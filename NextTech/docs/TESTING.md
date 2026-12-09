@@ -844,5 +844,5 @@ at 10 000), campus 1 157 B per device (11.0 MiB at 10 000).
 | 2026-12-09 | `./gradlew --offline :nextech-mod:runGameTest` with the `NETWORK` phase registration removed (mutation) | **FAIL as intended**: 3 of 28 required tests failed |
 | 2026-12-09 | `scripts/server-integration-test.sh` (M4.6) | first run 66/67: the new "network world started" check looked for the wrong log line. Fixed, then **PASS: 67/67** (65 M1/M3 checks + 2 network-world checks). No network gameplay is covered: there are no network blocks before M5 |
 | 2026-12-09 | `./gradlew --offline :nextech-core:networkBenchmark` (2 final runs) and `:nextech-mod:networkSaveBenchmark` | recorded in §7.4 |
-| — | `networkBenchmark` | **NOT RUN**: planned for M4.6. Informal single-run timings are in docs/NETWORK_SYSTEM.md §5, §6 and §7 |
+| — | `networkBenchmark` (before M4.6) | **NOT RUN** before M4.6; informal single-run timings are in docs/NETWORK_SYSTEM.md §5, §6 and §7. It was run in M4.6 (row above, §7.4) |
 | — | Multiplayer check (§6, two clients) | **NOT RUN** |

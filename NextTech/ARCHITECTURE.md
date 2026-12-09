@@ -1,6 +1,8 @@
 # NexTech — Technical Architecture
 
-Status: **Approved foundation. M0, M1, M2 and M3 implemented and tested** (see ROADMAP.md, docs/TESTING.md).
+Status: **Approved foundation. M0, M1, M2 and M3 implemented, tested and accepted. M4 completed,
+accepted and formally closed. M5 design approved (docs/NETWORK_SYSTEM.md §17); implementation not
+yet authorized** (see ROADMAP.md, docs/TESTING.md).
 Last updated: 2026-12-09
 
 Detailed subsystem documents:
@@ -251,7 +253,7 @@ The normative specification is **docs/POWER_SYSTEM.md**. In summary:
 
 ---
 
-## 6. Network Engine (simple global networking: M4.1–M4.6 implemented and benchmarked; M5 planned)
+## 6. Network Engine (simple global networking: M4.1–M4.6 implemented and benchmarked; M4 accepted and closed; M5 design approved, not implemented)
 
 See docs/NETWORK_SYSTEM.md. This is a game-oriented message network, not a protocol simulator:
 - **Engine:** pure Java, `dev.nextech.core.network.NetworkEngine`. Contracts are in
@@ -311,7 +313,11 @@ Two vanilla behaviours shaped this design (verified in the 1.21.9 sources):
 
 ---
 
-## 8. Security and permissions (designed, M5)
+## 8. Security and permissions (designed; not scheduled)
+
+> Not part of M5. The approved M5 plan has no security engine: configuration requires operator
+> level 2 or the device's recorded owner, fail-closed (docs/NETWORK_SYSTEM.md §17, M5-Q7, S3). The
+> fuller design below is not assigned to a milestone.
 
 Principals (player, group, device, server), namespaced permission nodes, ACLs with explicit deny
 beating grant, owner and operator override, a `PermissionProvider` SPI, device pairing through

@@ -52,7 +52,9 @@ Every milestone closes only when all of these are true: `./gradlew build` passes
 - Known limits: overloaded mesh-like networks cost 2–7 ms per tick at 1 000–10 000 nodes and use degraded mode above
   the work budget. Recompiling a 10 000-node network allocates about 9 MB
 
-## M3 — Energy in the world ◐ (implemented and tested 2026-12-09; awaiting owner approval)
+## M3 — Energy in the world ☑ (implemented and tested 2026-12-09; accepted)
+**Status: completed and accepted by the owner before M4 development began (project repository
+baseline commit `a7c8f8b`). The two-client check below was not run and remains open.**
 - ☑ `EnergyWorld` (mod): one `EnergyGrid` per server, fed by a live-host listener on `DeviceManager`.
   Nodes come from capabilities, connections from face adjacency of loaded, active nodes. Topology
   changes only in the TOPOLOGY phase, then POWER, then SYNC (POWER_SYSTEM.md §13.3). The M2 engine
