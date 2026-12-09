@@ -54,7 +54,9 @@ public final class NetworkStateNbt {
 	static final String WIRED = "wired";
 	static final String ASSOCIATIONS = "associations";
 	static final String QUARANTINE = "quarantine";
-	static final Set<String> TOP_KEYS = Set.of(SCHEMA_VERSION, NEXT_SEQUENCE, DEVICES, WIRED, ASSOCIATIONS, QUARANTINE);
+	/** Schema 2 (M5.1): settings set aside by reconfigurations ({@link QuarantinedSettingsStore}). */
+	static final String QUARANTINED_SETTINGS = "quarantined_settings";
+	static final Set<String> TOP_KEYS = Set.of(SCHEMA_VERSION, NEXT_SEQUENCE, DEVICES, WIRED, ASSOCIATIONS, QUARANTINE, QUARANTINED_SETTINGS);
 
 	private static final Set<String> DEVICE_KEYS = Set.of("id", "role", "enabled", "interfaces", "address_mode", "static_address", "sequence",
 			"reserved", "remembered", "groups", "access");

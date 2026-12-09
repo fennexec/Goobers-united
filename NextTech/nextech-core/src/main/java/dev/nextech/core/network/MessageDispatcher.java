@@ -309,6 +309,30 @@ final class MessageDispatcher {
 		accessLists.remove(device);
 	}
 
+	/**
+	 * Removes every handler of a device (M5.1: the device went offline, or was bound again or
+	 * reconfigured) and returns them, so a failed reconfiguration can put them back. Its access list
+	 * and queued messages are untouched.
+	 */
+	Map<NamespacedId, MessageHandler> takeHandlers(DeviceId device) {
+		Map<NamespacedId, MessageHandler> removed = handlers.remove(device);
+		return removed == null ? Map.of() : removed;
+	}
+
+	/** Puts back handlers returned by {@link #takeHandlers} (rollback of a failed reconfiguration only). */
+	void restoreHandlers(DeviceId device, Map<NamespacedId, MessageHandler> saved) {
+		if (saved.isEmpty()) {
+			handlers.remove(device);
+		} else {
+			handlers.put(device, saved instanceof HashMap<NamespacedId, MessageHandler> map ? map : new HashMap<>(saved));
+		}
+	}
+
+	int handlerCount(DeviceId device) {
+		Map<NamespacedId, MessageHandler> map = handlers.get(device);
+		return map == null ? 0 : map.size();
+	}
+
 	void verify() {
 		Map<DeviceId, Integer> counted = new HashMap<>();
 		long previous = 0;

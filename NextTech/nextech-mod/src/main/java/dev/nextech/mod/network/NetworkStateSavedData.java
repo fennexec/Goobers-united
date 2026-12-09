@@ -1,6 +1,7 @@
 package dev.nextech.mod.network;
 
 import com.mojang.serialization.Codec;
+import dev.nextech.core.data.Migration;
 import dev.nextech.core.data.MigrationChain;
 import dev.nextech.core.data.MigrationException;
 import dev.nextech.core.network.NetworkEngine;
@@ -20,6 +21,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -39,10 +41,20 @@ import java.util.function.Supplier;
 public final class NetworkStateSavedData extends SavedData {
 	/** Data name and file name (without {@code .dat}). */
 	public static final String NAME = "nextech_network";
-	/** Schema version written by this build. Version 1 is the first network schema. */
-	public static final int SCHEMA_VERSION = 1;
-	/** Migration steps. None yet: version 1 is the first schema. */
-	static final MigrationChain<CompoundTag> MIGRATIONS = MigrationChain.<CompoundTag>builder(NAME, SCHEMA_VERSION).build();
+	/**
+	 * Schema version written by this build. Version 1 is the first network schema (M4.5); version 2
+	 * (M5.1) adds {@code quarantined_settings}.
+	 */
+	public static final int SCHEMA_VERSION = 2;
+	/** Migration steps. */
+	static final MigrationChain<CompoundTag> MIGRATIONS = MigrationChain.<CompoundTag>builder(NAME, SCHEMA_VERSION)
+			.add(new Migration<>(1, "add quarantined_settings (M5.1)", tag -> {
+				if (!tag.contains(NetworkStateNbt.QUARANTINED_SETTINGS)) {
+					tag.put(NetworkStateNbt.QUARANTINED_SETTINGS, new ListTag());
+				}
+				return tag;
+			}))
+			.build();
 
 	/** The saved data type. The constructor branch also handles files vanilla could not decode. */
 	public static final SavedDataType<NetworkStateSavedData> TYPE = new SavedDataType<>(NAME,
@@ -54,12 +66,17 @@ public final class NetworkStateSavedData extends SavedData {
 	private final NetworkSnapshot loaded;
 	private final NetworkStateNbt.Extras extras;
 	private final Quarantine quarantine;
+	private final QuarantinedSettingsStore settings;
 	private Supplier<NetworkSnapshot> source;
+	/** The configuration the file holds: what was last written, or what was restored from it. */
+	private NetworkSnapshot written;
+	private LongSupplier clock = () -> 0;
 
 	private NetworkStateSavedData(NetworkSnapshot loaded, NetworkStateNbt.Extras extras, Quarantine quarantine) {
 		this.loaded = loaded;
 		this.extras = extras;
 		this.quarantine = quarantine;
+		this.settings = new QuarantinedSettingsStore(() -> clock.getAsLong(), this::setDirty);
 	}
 
 	/**
@@ -166,11 +183,16 @@ public final class NetworkStateSavedData extends SavedData {
 		}
 		long nextSequence = data.getLongOr(NetworkStateNbt.NEXT_SEQUENCE, 1);
 		NetworkStateSavedData result = new NetworkStateSavedData(new NetworkSnapshot(nextSequence, devices, wired, associations), extras, quarantine);
+		int malformedBefore = quarantine.size();
+		result.settings.load(data.getListOrEmpty(NetworkStateNbt.QUARANTINED_SETTINGS), quarantine::add);
+		if (quarantine.size() != malformedBefore) {
+			result.setDirty();
+		}
 		if (version != current) {
 			result.setDirty();
 		}
-		NexTechLog.DATA.info("Loaded network configuration: {} devices, {} cables, {} associations ({} quarantined entries on file)",
-				devices.size(), wired.size(), associations.size(), quarantine.size());
+		NexTechLog.DATA.info("Loaded network configuration: {} devices, {} cables, {} associations ({} quarantined entries, {} quarantined settings on file)",
+				devices.size(), wired.size(), associations.size(), quarantine.size(), result.settings.size());
 		return result;
 	}
 
@@ -188,6 +210,7 @@ public final class NetworkStateSavedData extends SavedData {
 	 */
 	public CompoundTag write() {
 		NetworkSnapshot snapshot = source != null ? source.get() : loaded;
+		written = snapshot;
 		CompoundTag tag = extras.start(NetworkStateNbt.Extras.top());
 		tag.putInt(NetworkStateNbt.SCHEMA_VERSION, SCHEMA_VERSION);
 		tag.putLong(NetworkStateNbt.NEXT_SEQUENCE, snapshot.nextSequence());
@@ -207,6 +230,7 @@ public final class NetworkStateSavedData extends SavedData {
 		}
 		tag.put(NetworkStateNbt.ASSOCIATIONS, associations);
 		tag.put(NetworkStateNbt.QUARANTINE, quarantine.toTag());
+		tag.put(NetworkStateNbt.QUARANTINED_SETTINGS, settings.toTag());
 		return tag;
 	}
 
@@ -227,7 +251,28 @@ public final class NetworkStateSavedData extends SavedData {
 			setDirty();
 		}
 		source = engine::snapshot;
+		written = engine.snapshot();
 		return report;
+	}
+
+	/**
+	 * Marks the data dirty if the attached engine's configuration differs from what the file holds
+	 * (M5.1). Called before each save, so the file is rewritten only when its content would change:
+	 * runtime changes (devices going online or offline, a failed and rolled back reconfiguration)
+	 * leave it alone. Settings set aside by reconfigurations mark it dirty directly.
+	 *
+	 * @return {@code true} if the configuration differs
+	 */
+	public boolean markDirtyIfContentChanged() {
+		if (source == null) {
+			return false;
+		}
+		NetworkSnapshot now = source.get();
+		if (now.equals(written)) {
+			return false;
+		}
+		setDirty();
+		return true;
 	}
 
 	/**
@@ -246,6 +291,24 @@ public final class NetworkStateSavedData extends SavedData {
 	 */
 	public int quarantineSize() {
 		return quarantine.size();
+	}
+
+	/**
+	 * Returns the store of settings set aside by reconfigurations (M5.1).
+	 *
+	 * @return the store
+	 */
+	public QuarantinedSettingsStore settings() {
+		return settings;
+	}
+
+	/**
+	 * Sets where entries of {@link #settings()} get their game time.
+	 *
+	 * @param clock the game time
+	 */
+	public void clock(LongSupplier clock) {
+		this.clock = java.util.Objects.requireNonNull(clock, "clock");
 	}
 
 	/**

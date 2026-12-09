@@ -118,14 +118,19 @@ It replaces the advanced proposal, which is archived and not planned.
 - **Exit:** the test matrix in NETWORK_SYSTEM.md §12 is green, `networkBenchmark` is recorded for
   100 / 1 000 / 10 000 devices, determinism checks pass, and all M0–M3 tests still pass.
 
-## M5 — Network in the world ☐ (plan approved 2026-12-09; not started)
+## M5 — Network in the world ☐ (plan approved 2026-12-09; M5.1 implemented, awaiting review)
 **Status: the M5 plan and the answers to M5-Q1 to M5-Q14 are approved (docs/NETWORK_SYSTEM.md §17).
 Approval of the plan does not authorize implementation: each sub-milestone below needs its own
 explicit approval, ends with a stop for review, and is committed on its own.** M4 is closed and is
 not redesigned.
 - Sub-milestones (dependencies in NETWORK_SYSTEM.md §17.5):
-  1. **M5.1** network capability and device registration (after M4)
-  2. **M5.2** `NetworkService`, handlers and registrar integration (after M5.1)
+  1. **M5.1** network capability and device registration (after M4) — **implemented 2026-12-09,
+     awaiting review and acceptance** (NETWORK_SYSTEM.md §17.7): `NetworkDevice` capability,
+     admission with fail-closed checks and a bounded queue, transactional reconfiguration with
+     quarantined settings (schema 2), handler cleanup on every offline path, diagnostic device as a
+     wired endpoint, test-only router. M5.2 has not been started
+  2. **M5.2** `NetworkService`, handler installation and registrar integration (after M5.1; handler
+     removal moved into M5.1)
   3. **M5.3** plain cable blocks and wired reconciliation (after M5.1, M5.2)
   4. **M5.4** wireless access and coverage (after M5.1, M5.2)
   5. **M5.5** router, switch and terminal blocks (after M5.3; M5.4 for wireless variants)

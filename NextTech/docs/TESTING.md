@@ -18,7 +18,7 @@ list the date, the command and the outcome. Anything not executed is marked **NO
 
 ## 2. What is covered
 
-### Pure Java (`nextech-core`, `nextech-api`): 356 tests (84 from M0/M1, 59 energy, 213 network)
+### Pure Java (`nextech-core`, `nextech-api`): 404 tests (84 from M0/M1, 59 energy, 261 network)
 - `DeviceRegistryTest` (18): creation, idempotent reconcile, unload → DORMANT → reload with the
   same id, copy of a loaded device, **copy of an unloaded device** (original never loaded),
   repair of missing records, type mismatch, replacement at the same location, chunk validation,
@@ -44,7 +44,7 @@ more than it offered, or a consumer received more than it requested.
 | `SimpleEnergyStorageTest` | 6 | rate and room limits, charge-efficiency remainder, discharge rounding against the storage, no overfill, restore clamping reported, invalid construction |
 | `EnergyMathTest` | 2 | overflow-safe mul-div, saturation, `grossFor`/`afterLoss` are exact inverses |
 
-### Minecraft types (`nextech-mod/src/test`): 26 tests
+### Minecraft types (`nextech-mod/src/test`): 35 tests
 - `DeviceRegistrySavedDataTest` (6): NBT round trip keeping unknown keys, field-level rejection
   reasons, corrupt-entry quarantine (malformed, wrong type, duplicate id, location conflict),
   quarantine surviving save/load, future-schema backup, unsupported old schema quarantined whole,
@@ -72,10 +72,21 @@ more than it offered, or a consumer received more than it requested.
   - a newer schema backed up and loaded best-effort; an unsupported older schema backed up and
     quarantined whole; migration through an injected test chain (v0 → v1) with a pre-migration
     backup.
+- `QuarantinedSettingsTest` (9, M5.1): schema 2. A real schema 1 file migrates to 2 with a
+  `pre-migration-v1` backup and an unchanged configuration, and is not migrated again; reserved
+  settings are stored only on commit (with seq, device, scope, index, cause, from/to, game time,
+  original) and survive save and load; equal settings are not stored twice; the sequence continues
+  after the highest loaded; a cancelled reservation stores nothing and leaves the file clean; the
+  per-device (64) and global (4 096) limits count pending reservations and never evict; malformed
+  entries go to the general quarantine while valid ones keep unknown keys. Review fixes: a commit
+  that fails partway (here: marking the file dirty) leaves the store exactly as before and the
+  reservation pending until cancelled; the file is marked dirty only when its content would change
+  (online/offline and a failed reconfiguration do not; a cable, an applied change and stored
+  settings do).
 - `NexTechServicesImplTest` (1, M4.5): access policies through the registrar, in id order,
   duplicates rejected, the map read-only, nothing accepted after the freeze, at most 64.
 
-### GameTests (`runGameTest`): 27 NexTech tests (9 identity + 15 energy + 3 network, +1 vanilla `always_pass`)
+### GameTests (`runGameTest`): 31 NexTech tests (9 identity + 15 energy + 7 network, +1 vanilla `always_pass`)
 | Test | What it proves |
 |---|---|
 | `placed_device_gets_identity_and_exposes_capabilities` | UUID generation, registration, capability discovery through `NexTechApi` only |
@@ -87,9 +98,13 @@ more than it offered, or a consumer received more than it requested.
 | `silently_removed_host_is_detected_by_liveness_sweep` | block removed with flag 256 → HOST_LOST via the sweep |
 | `chunk_unload_handler_keeps_device_dormant_and_reload_restores_it` | NexTech's unload/load handlers on a real chunk (the real unload is covered by the script) |
 | `registry_and_state_survive_serialization_round_trip` | registry and state serialization from a live world |
-| `network_follows_the_device_lifecycle_and_posts_events` | (M4.5) a bound diagnostic device registered through `NetworkWorld.register` comes online in the `NETWORK` phase; `DeviceRegistered` and `AvailabilityChanged` arrive on the NexTech bus; breaking the block (M1 `Removed`) unregisters it and posts `DeviceUnregistered` |
-| `dormant_devices_keep_their_address_and_come_back_with_it` | (M4.5, isolated batch) a router and a cabled host; NexTech's real chunk-unload handler makes both offline while the host keeps its address and cable; the reload brings both back with the same address |
-| `configuration_is_saved_through_the_world_save_file` | (M4.5) a configuration change marks `nextech_network.dat` dirty; what the server would write restores cleanly into a fresh engine with an equal snapshot, offline devices and no stored messages |
+| `network_follows_the_device_lifecycle_and_posts_events` | (M4.5; M5.1: no manual registration) a placed diagnostic device is admitted through its `nextech:network_device` capability (ENDPOINT, one wired interface) and comes online; `DeviceRegistered` is posted exactly once, then `AvailabilityChanged`; breaking the block (M1 `Removed`) unregisters it, posts `DeviceUnregistered` and forgets its admission |
+| `devices_without_the_network_capability_are_never_registered` | (M5.1) a bound battery is never registered or admitted |
+| `dormant_devices_keep_their_address_and_come_back_with_it` | (M4.5, isolated batch; M5.1: the router is the test-only `nextech-gametest:test_router`) both admitted; NexTech's real chunk-unload handler makes both offline, **removes the host's handler** and revokes its admission, while the host keeps its address and cable; the reload brings both back with the same address. With the offline cleanup removed from `NetworkWorld` (mutation) it fails at *"handlers are removed when the device goes offline"* |
+| `a_changed_declaration_reconfigures_through_the_lifecycle` | (M5.1, isolated batch) the test router's declaration changes and its host is rebound through the chunk handler: a compatible change (a port in a new LAN group) keeps the host's address, creates the group, sets nothing aside and posts no `DeviceUnregistered`; an incompatible one (port 0 moves to LAN group 1) removes the cable, stores one quarantined setting and marks the file dirty |
+| `a_declaration_that_starts_failing_takes_the_device_offline_without_a_rebind` | (M5.1 review fix, isolated batch) the test router's declaration starts throwing with no rebind: the re-check sweep revokes its admission and it goes offline with its record unchanged; when the declaration works again it is admitted again, still without a rebind |
+| `a_host_rebound_without_the_capability_stays_offline_and_keeps_its_record` | (M5.1 review fix, isolated batch) the test router is rebound through the chunk handler without the capability: never online, not admitted, record retained and unchanged, its LAN has no gateway; rebound with the capability it comes back and the host is addressed again |
+| `configuration_is_saved_through_the_world_save_file` | (M4.5; M5.1: admitted devices, schema 2; dirty marking as before a save) a configuration change marks `nextech_network.dat` dirty; what the server would write (schema 2) restores cleanly into a fresh engine with an equal snapshot, offline devices and no stored messages |
 
 **Energy GameTests (M3, `EnergyGameTests`)** use the real blocks, device manager and tick pipeline.
 Expected values are worked out by hand from the content values (generator 128 FE/t, lamp 32 FE/t,
@@ -117,8 +132,14 @@ of which is its own batch. The M1 chunk test was moved to such an environment to
 | `client_visible_state_follows_the_server_and_cannot_drive_it` | lamp and battery mirrors follow the server. The update tag sent to clients holds only id and status. Forged `tripped` and `charge` block states change nothing and are restored. A trip is mirrored |
 | `inspection_commands_are_read_only` | `energy node`, `network`, `stats`, `networks` and `verify` change no topology, energy or tick count |
 
-### Dedicated-server end-to-end (`scripts/server-integration-test.sh`): 65 checks (20 identity + 45 energy)
-A flat throw-away world in `nextech-mod/run/integration`, 5 server sessions:
+### Dedicated-server end-to-end (`scripts/server-integration-test.sh`): 75 checks (20 identity + 45 energy + 10 network)
+A flat throw-away world in `nextech-mod/run/integration`, 5 server sessions. Network checks (2 from
+M4.6, 8 from M5.1), through the diagnostic device's read-only `network:` line: the device and its
+clone are admitted and online; the reloaded device is admitted again; after the restart
+`nextech_network.dat` restores both (`Network ready: 2 devices`), with no restore or migration issue,
+and both come online again; after the registry files are deleted the network keeps both records and
+the repaired device is admitted again. The offline state while DORMANT is not visible from the
+console (diagnostics are shown only for ACTIVE devices); the GameTests check it.
 1. Startup. `/setblock` creates a device with a UUID (ACTIVE). Real `/clone` gives the copy a
    different UUID. **Real chunk unload** (`/forceload remove`): the server reports chunk [625, 625]
    unloaded (`/nextech chunk`: `loaded=false`, holder gone), then → DORMANT. Reload → ACTIVE with
@@ -161,8 +182,50 @@ There must be no errors or exceptions in sessions 1, 2, 4 and 5. The only except
 Yggdrasil public-key fetch, which fails without internet access and is not needed with
 `online-mode=false`. Run it offline with `NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh`.
 
-### Network (M4.1–M4.6): 222 tests, IMPLEMENTED
-213 pure Java (149 from M4.1–M4.4, 50 from M4.5, 14 from M4.6) and 9 Minecraft-type (above).
+### Network (M4.1–M5.1): 279 tests, IMPLEMENTED
+261 pure Java (149 from M4.1–M4.4, 50 from M4.5, 14 from M4.6, 48 from M5.1) and 18 Minecraft-type
+(above; 9 from M5.1).
+- **M5.1** `NetworkReconfigureTest` (18): planning (unchanged, invalid, unknown); kept configuration
+  (added interface keeps address, cable and access list; a removed interface quarantines only its
+  cable with its enabled flag; a kind change at the same index is incompatible; a dropped access
+  point quarantines its wireless network and associations; a disabled dropped interface; a router
+  keeps the groups it still declares and frees the dropped subnet; ENDPOINT → BRIDGE keeps the
+  address); role changes to and from ROUTER (addressing or groups quarantined, the reservation
+  released, `DeviceUnregistered` then `DeviceRegistered`); handlers removed on commit; stale and
+  foreign plans refused without change; repetition sets nothing aside twice. **Failure injection
+  (review fix: every change, not only every step):** for each of 5 scenarios the fault hook's calls
+  in a successful commit are counted, then the commit is failed at **every** call in turn and in
+  the `onApplied` callback; after each, the snapshot, every device's info, the networks, the handler
+  counts, the change counter, the subnet allocator's position and the published events are exactly
+  as before, `verify()` passes, and the same change then succeeds. An `Error` at the first, middle
+  and last fault point is rolled back the same way and rethrown. A failed change followed by the
+  device going offline publishes exactly what going offline publishes on an identical engine. A seeded random run of 300 operations (connects, availability,
+  reconfigurations) passes `verify()` after each and is identical across two runs. Every committed
+  state restores into a fresh engine without issues to the same snapshot. With the rollback removed
+  (mutation) the failure-injection and admission tests fail.
+- **M5.1** `NetworkAdmissionTest` (30, with the real M1 `DeviceRegistry`, in the server's order:
+  removals, admission, availability): registered once and online; no capability → never
+  registered; a registered device whose live host loses the capability is retained offline with its
+  record unchanged; five lookup failures (exception, null role, null list, null element, throwing
+  role) fail closed, also for a registered device; invalid declarations fail closed; no device
+  online before its turn; dormancy, removal, relocation; break and paste in the same tick
+  (`REPAIRED`) starts from defaults; copies of live and dormant devices get new identities and
+  defaults; **orphan reclamation keeps identity and configuration and a returning original gets a
+  new id** (the documented M1 limitation, NETWORK_SYSTEM.md §17.7.7); budget clamping (0, negative,
+  above 4 096, `Long` extremes) with 5 000 devices; carry-over in order and new arrivals waiting their
+  round; cheap checks bounded and the queue deduplicated; handlers removed on dormancy, rebind,
+  orphaning and failed admission, with a single offline event and no flicker; the offline callback;
+  `applyRemovals`; reconfiguration through admission stored once, refused when the quarantine is
+  full, and cancelled with no change and no event when the commit fails. Review fixes: a declaration
+  that starts failing, a capability that disappears and a declaration that changes, all **without a
+  rebind**, are found by the re-check sweep (offline with the record unchanged and back again; offline
+  and retained; reconfigured once, staying online); 100 devices are all re-checked within ⌈100/16⌉
+  ticks, unchanged ones keep their handlers and publish nothing; 200 seeded churn ticks with random
+  budgets never exceed the unit or check bounds and never leave a device online that is not admitted
+  and live; the sweep looks at no more than 128 ids after 4 080 were processed; a store that fails
+  inside the transaction rolls the engine change back and releases the reservation; a failed
+  re-admission publishes exactly an offline transition (compared with a control engine) and leaves
+  no handlers; server stop removes every handler, idempotently.
 - `Ipv4AddressTest` (24, api): parse and print; 10 000 random round trips; 19 malformed strings
   (leading zeros, signs, spaces, non-ASCII digits, too many or few octets...); unsigned order;
   reserved ranges.
@@ -845,4 +908,15 @@ at 10 000), campus 1 157 B per device (11.0 MiB at 10 000).
 | 2026-12-09 | `scripts/server-integration-test.sh` (M4.6) | first run 66/67: the new "network world started" check looked for the wrong log line. Fixed, then **PASS: 67/67** (65 M1/M3 checks + 2 network-world checks). No network gameplay is covered: there are no network blocks before M5 |
 | 2026-12-09 | `./gradlew --offline :nextech-core:networkBenchmark` (2 final runs) and `:nextech-mod:networkSaveBenchmark` | recorded in §7.4 |
 | — | `networkBenchmark` (before M4.6) | **NOT RUN** before M4.6; informal single-run timings are in docs/NETWORK_SYSTEM.md §5, §6 and §7. It was run in M4.6 (row above, §7.4) |
+| 2026-12-09 | `./gradlew --offline clean build` (M5.1) | **PASS**: 427 unit tests (api 53, core 341, mod 33; 267 of them network tests), 0 failures, `-Werror`, doclint |
+| 2026-12-09 | `./gradlew --offline :nextech-mod:runGameTest` (M5.1) | **PASS**: all 30 required tests (29 NexTech + vanilla `always_pass`), 3 runs; the persisted GameTest world was migrated from network schema 1 to 2 on the first run |
+| 2026-12-09 | `./gradlew --offline :nextech-core:test` with the reconfiguration rollback removed (mutation) | **FAIL as intended**: `aFailureAtAnyStepLeavesEverythingAsBefore` and `aFailedReconfigurationCancelsTheReservationAndChangesNothing` |
+| 2026-12-09 | `./gradlew --offline :nextech-mod:runGameTest` with the offline handler cleanup removed from `NetworkWorld` (mutation) | **FAIL as intended**: 1 of 30 (`dormant_devices_keep_their_address_and_come_back_with_it`: *handlers are removed when the device goes offline*) |
+| 2026-12-09 | `NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh` (M5.1) | **PASS: 75/75** (67 earlier checks + 8 network admission checks); no errors or exceptions in sessions 1, 2, 4, 5 |
+| 2026-12-09 | `./gradlew --offline :nextech-core:networkBenchmark -Pquick` (M5.1, one run) | no regression at 1 000 devices against §7.4: LAN world load 2.89 ms (2.9), campus clean restore 1.51 ms (1.58), lifecycle batch of 100 hosts 105 µs (102), idle NETWORK phase 0.02 µs (0.02). Admission itself is not benchmarked (M5.1 has no workload for it) |
+| 2026-12-09 | `./gradlew --offline clean build` (M5.1 review fixes) | **PASS**: 439 unit tests (api 53, core 351, mod 35; 279 of them network tests), 0 failures, `-Werror`, doclint |
+| 2026-12-09 | `./gradlew --offline :nextech-mod:runGameTest` (M5.1 review fixes) | first run **FAIL**: 1 of 32 (`a_changed_declaration_reconfigures_through_the_lifecycle`: 9 stored settings instead of 1 more). Cause: the test router's declaration switches were global, and the new re-check sweep applied them to every live test router in the world. Fixed (switches per block position), then **PASS** 4 runs in a row: all 32 required tests (31 NexTech + vanilla `always_pass`) |
+| 2026-12-09 | mutation checks (M5.1 review fixes), each run on the affected suite and reverted | **FAIL as intended** for every one: no allocator cursor restore, an `Error` rethrown before the rollback, the change counter not restored (all three caught by the failure-injection tests); no sweep (4 sweep tests); the sweep removing handlers; storing settings outside the engine transaction; an unbounded sweep visit count (`theBudgetIsClamped`); dirty marking on any counter change (`theFileIsMarkedDirtyOnlyWhenItsContentWouldChange`) |
+| 2026-12-09 | `NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh` (M5.1 review fixes) | **PASS: 75/75**; no errors or exceptions in sessions 1, 2, 4, 5. Ticks no longer mark the network file dirty, so session 2 ("network world restored both network devices after the restart") also confirms that the save on server stop writes the configuration |
+| 2026-12-09 | `./gradlew --offline :nextech-core:networkBenchmark -Pquick` (M5.1 review fixes, one run) | no regression at 1 000 devices against §7.4: LAN world load 2.94 ms (2.9), campus clean restore 1.53 ms (1.58), lifecycle batch of 100 hosts 92 µs (102), campus snapshot 178 µs (176, now paid once per save for dirty marking), idle NETWORK phase 0.02 µs. Admission and the sweep are not benchmarked |
 | — | Multiplayer check (§6, two clients) | **NOT RUN** |

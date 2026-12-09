@@ -252,8 +252,12 @@ public final class NetworkEngine {
 		/** A router's groups in number order (same content as {@code groups}), iterated without allocation by the search. */
 		Group[] groupOrder = new Group[0];
 		final DeviceId id;
-		final NetworkRole role;
-		final Iface[] ifaces;
+		/** Changed only by {@link NetworkEngine#commitReconfigure} (M5.1). */
+		NetworkRole role;
+		/** Replaced only by {@link NetworkEngine#commitReconfigure} (M5.1); matching interfaces keep their objects. */
+		Iface[] ifaces;
+		/** Event identity: a new object when a reconfiguration changes the role, so listeners see the old role end. */
+		Object identity = new Object();
 		/** Endpoint or bridge node; null for routers. */
 		Node node;
 		boolean online;
@@ -548,6 +552,535 @@ public final class NetworkEngine {
 	 */
 	public int deviceCount() {
 		return devices.size();
+	}
+
+	// ---------------------------------------------------------------- reconfiguration (M5.1, additive)
+
+	/** Commit steps, as reported to the fault hook ({@link #setReconfigureFaultsForTest}). */
+	static final int STEP_LINKS = 1;
+	static final int STEP_HANDLERS = 2;
+	static final int STEP_ROLE_STRUCTURE = 3;
+	static final int STEP_INTERFACES = 4;
+	static final int STEP_GROUPS = 5;
+	/** After the engine changed, just before the caller's {@code onApplied} runs. */
+	static final int STEP_APPLIED = 6;
+
+	/**
+	 * Called after <em>every</em> individual change a commit makes (each link, group, claim, subnet
+	 * and interface list), with the step it belongs to; tests throw from it at every call in turn to
+	 * check that a failure at any point is rolled back.
+	 */
+	interface ReconfigureFaults {
+		void reached(int step);
+	}
+
+	private ReconfigureFaults reconfigureFaults = step -> {
+	};
+
+	/** Installs a fault hook (tests only). */
+	void setReconfigureFaultsForTest(ReconfigureFaults faults) {
+		reconfigureFaults = Objects.requireNonNull(faults, "faults");
+	}
+
+	/**
+	 * Works out what changing a registered device's role or interfaces would do, without changing
+	 * anything (docs/NETWORK_SYSTEM.md §17.3 S2, M5-Q5). Interface {@code i} of the new declaration
+	 * keeps the stored interface {@code i} (its enabled flag, cable, wireless network and
+	 * associations) when both have the same kind and LAN group. The device keeps its enabled flag and
+	 * access rules. It keeps its address configuration unless the role changes to or from
+	 * {@link NetworkRole#ROUTER}; a router keeps the LAN groups (mode and subnet) it still declares.
+	 * Everything else that is not a default value is listed in {@link ReconfigurePlan#quarantine()}.
+	 *
+	 * @param id         the device
+	 * @param role       the declared role
+	 * @param interfaces the declared interfaces
+	 * @return the plan
+	 */
+	public ReconfigurePlan planReconfigure(DeviceId id, NetworkRole role, List<InterfaceSpec> interfaces) {
+		Objects.requireNonNull(id, "id");
+		Objects.requireNonNull(role, "role");
+		List<InterfaceSpec> specs = List.copyOf(interfaces);
+		Device device = devices.get(id);
+		if (device == null) {
+			return new ReconfigurePlan(this, ReconfigurePlan.Status.UNKNOWN_DEVICE, id, null, null, role, specs, List.of(), changes, null);
+		}
+		List<InterfaceSpec> current = specsOf(device);
+		if (invalidInterfaces(role, specs)) {
+			return new ReconfigurePlan(this, ReconfigurePlan.Status.INVALID_INTERFACES, id, device.role, current, role, specs, List.of(), changes, null);
+		}
+		if (role == device.role && specs.equals(current)) {
+			return new ReconfigurePlan(this, ReconfigurePlan.Status.UNCHANGED, id, device.role, current, role, specs, List.of(), changes, null);
+		}
+		boolean[] kept = new boolean[specs.size()];
+		for (int i = 0; i < kept.length; i++) {
+			kept[i] = i < device.ifaces.length && device.ifaces[i].kind == specs.get(i).kind() && device.ifaces[i].lanGroup == specs.get(i).lanGroup();
+		}
+		boolean routerChange = (device.role == NetworkRole.ROUTER) != (role == NetworkRole.ROUTER);
+		List<QuarantinedSetting> quarantine = new ArrayList<>();
+		if (routerChange && device.role != NetworkRole.ROUTER) {
+			QuarantinedSetting.Addressing addressing = new QuarantinedSetting.Addressing(device.mode, Optional.ofNullable(device.staticAddress),
+					device.sequence, Optional.ofNullable(device.held), Optional.ofNullable(device.remembered));
+			if (device.mode != AddressMode.AUTOMATIC || device.staticAddress != null || device.held != null || device.remembered != null) {
+				quarantine.add(new QuarantinedSetting(id, QuarantinedSetting.Scope.ADDRESSING, -1, addressing));
+			}
+		}
+		if (device.role == NetworkRole.ROUTER) {
+			Set<Integer> keptGroups = routerChange ? Set.of() : groupsOf(specs);
+			for (Group g : device.groups.values()) {
+				int number = g.ref.group();
+				LanGroupMode defaultMode = number == 0 ? LanGroupMode.SUBNET : LanGroupMode.TRANSIT;
+				if (!keptGroups.contains(number) && (g.subnet != null || g.mode != defaultMode)) {
+					quarantine.add(new QuarantinedSetting(id, QuarantinedSetting.Scope.LAN_GROUP, number,
+							new NetworkSnapshot.GroupEntry(number, g.mode, Optional.ofNullable(g.subnet), g.automatic)));
+				}
+			}
+		}
+		List<Integer> dropped = new ArrayList<>();
+		for (int i = 0; i < device.ifaces.length; i++) {
+			if (i >= kept.length || !kept[i]) {
+				dropped.add(i);
+			}
+		}
+		for (int i : dropped) {
+			Iface iface = device.ifaces[i];
+			if (!iface.enabled || iface.wireless != null) {
+				quarantine.add(new QuarantinedSetting(id, QuarantinedSetting.Scope.INTERFACE, i,
+						new NetworkSnapshot.InterfaceEntry(iface.kind, iface.lanGroup, iface.enabled, Optional.ofNullable(iface.wireless))));
+			}
+		}
+		for (int i : dropped) {
+			Iface iface = device.ifaces[i];
+			if (iface.wired != null) {
+				InterfaceRef a = iface.ref;
+				InterfaceRef b = iface.wired.other(iface).ref;
+				quarantine.add(new QuarantinedSetting(id, QuarantinedSetting.Scope.WIRED, i,
+						a.compareTo(b) < 0 ? new NetworkSnapshot.WiredEntry(a, b, iface.wired.enabled) : new NetworkSnapshot.WiredEntry(b, a, iface.wired.enabled)));
+			}
+		}
+		for (int i : dropped) {
+			Iface iface = device.ifaces[i];
+			if (iface.association != null) {
+				quarantine.add(new QuarantinedSetting(id, QuarantinedSetting.Scope.ASSOCIATION, i,
+						new NetworkSnapshot.AssociationEntry(iface.ref, iface.association.b.ref, Optional.ofNullable(iface.association.key))));
+			}
+			for (Link link : iface.clients.values()) {
+				quarantine.add(new QuarantinedSetting(id, QuarantinedSetting.Scope.ASSOCIATION, i,
+						new NetworkSnapshot.AssociationEntry(link.a.ref, iface.ref, Optional.ofNullable(link.key))));
+			}
+		}
+		return new ReconfigurePlan(this, ReconfigurePlan.Status.CHANGE, id, device.role, current, role, specs, quarantine, changes, kept);
+	}
+
+	/**
+	 * Applies a plan from {@link #planReconfigure} atomically. The plan is checked again first: if
+	 * the engine changed so that the plan would now do anything else, nothing happens
+	 * ({@link ReconfigureResult.Status#STALE_PLAN}). Otherwise the device gets its new role and
+	 * interfaces in place (same identity, same {@link DeviceId}), what the plan listed is removed,
+	 * and the device's message handlers are removed (its owner installs them again). If any step
+	 * fails, every change is undone before this returns ({@link ReconfigureResult.Status#FAILED}):
+	 * configuration, derived state, handlers, the subnet allocator and {@link #changeCount()} are as
+	 * before, and because events are only differences from what was last published, nothing of the
+	 * attempt is ever reported.
+	 *
+	 * @param plan the plan
+	 * @return the result
+	 */
+	public ReconfigureResult commitReconfigure(ReconfigurePlan plan) {
+		return commitReconfigure(plan, () -> {
+		});
+	}
+
+	/**
+	 * {@link #commitReconfigure(ReconfigurePlan)}, running {@code onApplied} inside the same
+	 * transaction: after every engine change is made and before anything is settled or can be
+	 * published. If {@code onApplied} throws, the engine change is rolled back as for any other
+	 * failure. M5.1 uses it to store the quarantined settings atomically with the change
+	 * ({@code onApplied} must itself be all-or-nothing).
+	 *
+	 * <p>Any {@link Throwable} rolls the change back. A {@link RuntimeException} (or a checked
+	 * exception) gives {@link ReconfigureResult.Status#FAILED}; an {@link Error} is rethrown after the
+	 * rollback.
+	 *
+	 * @param plan      the plan
+	 * @param onApplied run after the engine changed, inside the transaction
+	 * @return the result
+	 */
+	public ReconfigureResult commitReconfigure(ReconfigurePlan plan, Runnable onApplied) {
+		Objects.requireNonNull(plan, "plan");
+		Objects.requireNonNull(onApplied, "onApplied");
+		if (plan.status() != ReconfigurePlan.Status.CHANGE) {
+			return ReconfigureResult.NOT_APPLICABLE;
+		}
+		if (plan.engine() != this) {
+			return ReconfigureResult.STALE_PLAN;
+		}
+		ReconfigurePlan fresh = planReconfigure(plan.device(), plan.toRole(), plan.toInterfaces());
+		if (fresh.status() != ReconfigurePlan.Status.CHANGE || fresh.fromRole() != plan.fromRole()
+				|| !fresh.fromInterfaces().equals(plan.fromInterfaces()) || !fresh.quarantine().equals(plan.quarantine())) {
+			return ReconfigureResult.STALE_PLAN;
+		}
+		Device device = devices.get(plan.device());
+		long changesBefore = changes;
+		ReconfigureUndo undo = new ReconfigureUndo(device);
+		try {
+			applyReconfigure(device, fresh, undo);
+			reconfigureFaults.reached(STEP_APPLIED);
+			onApplied.run();
+		} catch (Throwable failure) {
+			try {
+				undo.rollback();
+				settle();
+			} catch (Throwable rollbackFailure) {
+				rollbackFailure.addSuppressed(failure);
+				throw rollbackFailure;
+			}
+			changes = changesBefore; // nothing changed: the world save must not see a change
+			if (failure instanceof Error error) {
+				throw error;
+			}
+			return ReconfigureResult.failed(failure.toString());
+		}
+		settle();
+		return ReconfigureResult.APPLIED;
+	}
+
+	private void applyReconfigure(Device device, ReconfigurePlan plan, ReconfigureUndo undo) {
+		NetworkRole newRole = plan.toRole();
+		List<InterfaceSpec> specs = plan.toInterfaces();
+		boolean routerChange = (device.role == NetworkRole.ROUTER) != (newRole == NetworkRole.ROUTER);
+		Iface[] old = device.ifaces;
+		boolean[] keepOld = new boolean[old.length];
+		for (int i = 0; i < old.length; i++) {
+			keepOld[i] = plan.kept(i);
+		}
+		touchDevice(device);
+		events.device(device.id);
+
+		for (int i = 0; i < old.length; i++) {
+			if (!keepOld[i]) {
+				for (Link link : old[i].links()) {
+					undo.links.add(link);
+					removeLink(link);
+					reconfigureFaults.reached(STEP_LINKS);
+				}
+			}
+		}
+		reconfigureFaults.reached(STEP_LINKS);
+
+		undo.handlers = messages.takeHandlers(device.id);
+		undo.handlersTaken = true;
+		reconfigureFaults.reached(STEP_HANDLERS);
+
+		if (routerChange) {
+			if (device.role == NetworkRole.ROUTER) {
+				for (Group g : List.copyOf(device.groups.values())) {
+					removeGroup(device, g, undo);
+					reconfigureFaults.reached(STEP_ROLE_STRUCTURE);
+				}
+			} else {
+				if (device.heldGroup != null) {
+					undo.releasedGroup = device.heldGroup;
+					undo.releasedAddress = device.held;
+					releaseClaim(device);
+					reconfigureFaults.reached(STEP_ROLE_STRUCTURE);
+				}
+				device.node.removed = true;
+				device.node = null;
+				reconfigureFaults.reached(STEP_ROLE_STRUCTURE);
+			}
+			device.mode = AddressMode.AUTOMATIC;
+			device.staticAddress = null;
+			device.sequence = 0;
+			device.remembered = null;
+			reconfigureFaults.reached(STEP_ROLE_STRUCTURE);
+			report(device, AddressState.UNASSIGNED, null, null);
+			device.identity = new Object(); // listeners see the old role end and the new one begin
+		}
+		reconfigureFaults.reached(STEP_ROLE_STRUCTURE);
+
+		Iface[] fresh = new Iface[specs.size()];
+		for (int i = 0; i < fresh.length; i++) {
+			fresh[i] = plan.kept(i) ? old[i] : new Iface(device, i, specs.get(i));
+		}
+		device.ifaces = fresh;
+		reconfigureFaults.reached(STEP_INTERFACES);
+		device.role = newRole;
+		reconfigureFaults.reached(STEP_INTERFACES);
+
+		if (newRole == NetworkRole.ROUTER) {
+			if (!routerChange) {
+				for (int i = 0; i < old.length; i++) {
+					if (!keepOld[i]) {
+						Group g = device.groups.get(old[i].lanGroup);
+						undo.saveIfaces(g);
+						g.ifaces.remove(old[i]);
+						reconfigureFaults.reached(STEP_GROUPS);
+					}
+				}
+				Set<Integer> used = groupsOf(specs);
+				for (Group g : List.copyOf(device.groups.values())) {
+					if (!used.contains(g.ref.group())) {
+						removeGroup(device, g, undo);
+						reconfigureFaults.reached(STEP_GROUPS);
+					}
+				}
+				for (int i = 0; i < fresh.length; i++) {
+					if (!plan.kept(i)) {
+						Group g = groupFor(device, fresh[i].lanGroup, undo);
+						reconfigureFaults.reached(STEP_GROUPS);
+						undo.saveIfaces(g);
+						g.ifaces.add(fresh[i]);
+						reconfigureFaults.reached(STEP_GROUPS);
+					}
+				}
+			} else {
+				Group first = groupFor(device, 0, undo);
+				first.mode = LanGroupMode.SUBNET;
+				reconfigureFaults.reached(STEP_GROUPS);
+				for (Iface iface : fresh) {
+					groupFor(device, iface.lanGroup, undo).ifaces.add(iface);
+					reconfigureFaults.reached(STEP_GROUPS);
+				}
+				Ipv4Subnet subnet = subnets.nextAutomatic(null, null);
+				reconfigureFaults.reached(STEP_GROUPS); // the allocator's cursor may have moved
+				if (subnet != null) {
+					addSubnet(first, subnet, true);
+					undo.createdSubnet = subnet;
+					reconfigureFaults.reached(STEP_GROUPS);
+				}
+			}
+			routingDirty.addAll(device.groups.values());
+		} else if (routerChange) {
+			device.node = new Node(device, null);
+			undo.createdNode = device.node;
+		}
+		reconfigureFaults.reached(STEP_GROUPS);
+		touchDevice(device);
+	}
+
+	/** Removes one LAN group of a router, recording everything needed to put it back. */
+	private void removeGroup(Device router, Group g, ReconfigureUndo undo) {
+		undo.droppedGroups.add(new DroppedGroup(g, g.mode, g.subnet, g.pool, g.automatic, new TreeMap<>(g.claimants),
+				g.claimants.values().stream().map(c -> new HeldAddress(c, c.held, c.heldGroup)).toList()));
+		dropSubnet(g);
+		g.node.removed = true;
+		router.groups.remove(g.ref.group());
+		router.groupOrder = router.groups.values().toArray(new Group[0]);
+		events.group(g.ref);
+		events.routing(g.ref);
+	}
+
+	private Group groupFor(Device router, int number, ReconfigureUndo undo) {
+		Group existing = router.groups.get(number);
+		if (existing != null) {
+			return existing;
+		}
+		Group created = group(router, number);
+		undo.createdGroups.add(created);
+		return created;
+	}
+
+	private static Set<Integer> groupsOf(List<InterfaceSpec> specs) {
+		Set<Integer> groups = new HashSet<>();
+		groups.add(0);
+		for (InterfaceSpec spec : specs) {
+			groups.add(spec.lanGroup());
+		}
+		return groups;
+	}
+
+	private static List<InterfaceSpec> specsOf(Device device) {
+		List<InterfaceSpec> specs = new ArrayList<>(device.ifaces.length);
+		for (Iface iface : device.ifaces) {
+			specs.add(new InterfaceSpec(iface.kind, iface.lanGroup));
+		}
+		return specs;
+	}
+
+	private static boolean invalidInterfaces(NetworkRole role, List<InterfaceSpec> specs) {
+		return specs.isEmpty() || specs.size() > NetworkLimits.MAX_INTERFACES
+				|| (role != NetworkRole.ROUTER && specs.stream().anyMatch(s -> s.lanGroup() != 0));
+	}
+
+	private record HeldAddress(Device device, Ipv4Address held, Group heldGroup) {
+	}
+
+	private record DroppedGroup(Group group, LanGroupMode mode, Ipv4Subnet subnet, AddressPool pool, boolean automatic,
+			TreeMap<DeviceId, Device> claimants, List<HeldAddress> held) {
+	}
+
+	/** Everything a reconfiguration changed, so a failure can put it all back. */
+	private final class ReconfigureUndo {
+		final Device device;
+		final NetworkRole role;
+		final Iface[] ifaces;
+		final Node node;
+		final Object identity;
+		final TreeMap<Integer, Group> groups;
+		final Group[] groupOrder;
+		final AddressMode mode;
+		final Ipv4Address staticAddress;
+		final long sequence;
+		final Ipv4Address held;
+		final Group heldGroup;
+		final Ipv4Address remembered;
+		final AddressState state;
+		final Ipv4Address address;
+		final Group gateway;
+		final int subnetCursor;
+		final List<Link> links = new ArrayList<>();
+		final List<DroppedGroup> droppedGroups = new ArrayList<>();
+		final List<Group> createdGroups = new ArrayList<>();
+		final IdentityHashMap<Group, List<Iface>> savedIfaces = new IdentityHashMap<>();
+		Map<NamespacedId, MessageHandler> handlers = Map.of();
+		boolean handlersTaken;
+		Group releasedGroup;
+		Ipv4Address releasedAddress;
+		Ipv4Subnet createdSubnet;
+		Node createdNode;
+
+		ReconfigureUndo(Device device) {
+			this.device = device;
+			this.role = device.role;
+			this.ifaces = device.ifaces;
+			this.node = device.node;
+			this.identity = device.identity;
+			this.groups = new TreeMap<>(device.groups);
+			this.groupOrder = device.groupOrder;
+			this.mode = device.mode;
+			this.staticAddress = device.staticAddress;
+			this.sequence = device.sequence;
+			this.held = device.held;
+			this.heldGroup = device.heldGroup;
+			this.remembered = device.remembered;
+			this.state = device.state;
+			this.address = device.address;
+			this.gateway = device.gateway;
+			this.subnetCursor = subnets.cursor();
+		}
+
+		void saveIfaces(Group group) {
+			savedIfaces.computeIfAbsent(group, g -> new ArrayList<>(g.ifaces));
+		}
+
+		/** Puts everything back, newest change first. */
+		void rollback() {
+			if (createdNode != null) {
+				createdNode.removed = true;
+			}
+			if (createdSubnet != null) {
+				subnets.remove(createdSubnet);
+			}
+			for (Group created : createdGroups.reversed()) {
+				created.node.removed = true;
+				device.groups.remove(created.ref.group());
+			}
+			for (Map.Entry<Group, List<Iface>> entry : savedIfaces.entrySet()) {
+				entry.getKey().ifaces.clear();
+				entry.getKey().ifaces.addAll(entry.getValue());
+			}
+			for (DroppedGroup dropped : droppedGroups.reversed()) {
+				Group g = dropped.group();
+				g.mode = dropped.mode();
+				g.subnet = dropped.subnet();
+				g.pool = dropped.pool();
+				g.automatic = dropped.automatic();
+				if (dropped.subnet() != null) {
+					subnets.put(dropped.subnet(), g);
+				}
+				g.claimants.clear();
+				g.claimants.putAll(dropped.claimants());
+				for (HeldAddress h : dropped.held()) {
+					h.device().held = h.held();
+					h.device().heldGroup = h.heldGroup();
+				}
+				g.node.removed = false;
+				dirtyNodes.add(g.node);
+				events.group(g.ref);
+			}
+			device.groups.clear();
+			device.groups.putAll(groups);
+			device.groupOrder = groupOrder;
+			device.ifaces = ifaces;
+			device.role = role;
+			device.identity = identity;
+			device.node = node;
+			if (node != null) {
+				node.removed = false;
+			}
+			device.mode = mode;
+			device.staticAddress = staticAddress;
+			device.sequence = sequence;
+			device.remembered = remembered;
+			device.state = state;
+			device.address = address;
+			device.gateway = gateway;
+			device.held = held;
+			device.heldGroup = heldGroup;
+			if (releasedGroup != null) {
+				releasedGroup.pool.claim(releasedAddress, device.id);
+				releasedGroup.claimants.put(device.id, device);
+			}
+			if (handlersTaken) {
+				messages.restoreHandlers(device.id, handlers);
+			}
+			for (Link link : links.reversed()) {
+				if (link.wireless) {
+					link.a.association = link;
+					link.b.clients.put(link.a.ref, link);
+				} else {
+					link.a.wired = link;
+					link.b.wired = link;
+				}
+				touchLink(link);
+			}
+			touchDevice(device);
+			if (device.role == NetworkRole.ROUTER) {
+				routingDirty.addAll(device.groups.values());
+			}
+			events.device(device.id);
+			subnets.cursor(subnetCursor); // last: removing and re-adding subnets above moves it too
+		}
+	}
+
+	/**
+	 * Removes every message handler of a device (M5.1: on every offline path, and whenever its host
+	 * is bound again, so no handler keeps a reference to an old host). Its access rules and queued
+	 * messages are untouched. Unknown devices are ignored.
+	 *
+	 * @param id the device
+	 * @return the number of handlers removed
+	 */
+	public int unlistenAll(DeviceId id) {
+		return messages.takeHandlers(Objects.requireNonNull(id, "id")).size();
+	}
+
+	/**
+	 * Removes the message handlers of every device (M5.1: server stop, §17.3 S4).
+	 *
+	 * @return the number of handlers removed
+	 */
+	public int unlistenAllDevices() {
+		int removed = 0;
+		for (DeviceId id : devices.keySet()) {
+			removed += messages.takeHandlers(id).size();
+		}
+		return removed;
+	}
+
+	/** The subnet allocator's search position (tests: a failed reconfiguration must restore it). */
+	int subnetCursorForTest() {
+		return subnets.cursor();
+	}
+
+	/**
+	 * Returns how many message handlers a device has (diagnostics and tests).
+	 *
+	 * @param id the device
+	 * @return the count, 0 for unknown devices
+	 */
+	public int handlerCount(DeviceId id) {
+		return messages.handlerCount(Objects.requireNonNull(id, "id"));
 	}
 
 	// ---------------------------------------------------------------- interfaces and links
@@ -2032,7 +2565,7 @@ public final class NetworkEngine {
 				Group g = d.node.network == null ? null : d.node.network.gateway;
 				gateway = g == null ? null : g.ref;
 			}
-			return new NetworkEventTracker.DeviceView(d, d.role, d.online, d.enabled, d.state, d.address, attached, gateway);
+			return new NetworkEventTracker.DeviceView(d.identity, d.role, d.online, d.enabled, d.state, d.address, attached, gateway);
 		}
 
 		@Override

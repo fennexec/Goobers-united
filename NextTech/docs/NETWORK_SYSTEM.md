@@ -660,9 +660,9 @@ not planned and would need its own design and approval.
 One global file in the overworld's `data` folder, keyed by `DeviceId`, following every convention of
 the M1 stores (docs/DATA_SYSTEM.md): pass-through vanilla codec, `schema_version`, migration chain,
 quarantine in the same file, verified last-known-good copy refreshed in `BEFORE_SAVE`, preserved
-unreadable files. Top level: `schema_version` (1), `next_sequence`, `devices`, `wired`,
-`associations`, `quarantine`. Addresses and subnets are stored as text (`192.168.1.2`,
-`10.0.0.0/16`), enums by name.
+unreadable files. Top level: `schema_version` (2), `next_sequence`, `devices`, `wired`,
+`associations`, `quarantine`, `quarantined_settings` (schema 2, M5.1, §17.7.4). Addresses and subnets
+are stored as text (`192.168.1.2`, `10.0.0.0/16`), enums by name.
 
 | Problem | Handling |
 |---|---|
@@ -670,7 +670,8 @@ unreadable files. Top level: `schema_version` (1), `next_sequence`, `devices`, `
 | unreadable file | preserved under `nextech/backups/`, last-known-good copy used, otherwise empty (logged) |
 | no `schema_version` | treated as the current version (logged) |
 | newer `schema_version` | original backed up (`future-vN`), loaded best-effort, unknown keys written back |
-| older `schema_version` | original backed up (`pre-migration-vN`), then migrated through the chain. **Version 1 is the first network schema, so the chain has no steps yet**; an older version is unsupported and the whole content is quarantined (kept, not discarded) and the network starts empty. The migration path itself is tested with a test-only step |
+| older `schema_version` | original backed up (`pre-migration-vN`), then migrated through the chain. **1 → 2 (M5.1)** adds an empty `quarantined_settings` list and changes nothing else. Version 1 is the first network schema; an older version is unsupported and the whole content is quarantined (kept, not discarded) and the network starts empty |
+| an invalid `quarantined_settings` entry (not a compound, unreadable device, scope or index, no `original`) | moved to the general `quarantine` with its original value; valid entries are kept as they are, unknown keys included |
 | a device without a readable id, role or interfaces; a cable or association without readable ends; an entry that is not a compound | that entry is quarantined |
 | an unreadable static, reserved or remembered address | that value is quarantined and dropped; the rest of the device is kept |
 | an unreadable router subnet | quarantined; the group gets a new automatic subnet |
@@ -718,8 +719,10 @@ manager's live-host listener. Inputs only record ids; the `NETWORK` phase applie
 - After a restart, all devices start offline. `recheckAll()` checks every restored device once, and
   then devices come online as their chunks load, in any order. Reservations and static addresses give
   the same addresses whatever the order (tested with shuffled orders).
-- Whoever registers a device (`NetworkWorld.register`, the M5 hook) has its liveness checked in the
-  next phase, so a device registered while live comes online.
+- **M5.1:** devices are registered by **admission** (§17.7.1), not by hand: the M4.5 hook
+  `NetworkWorld.register` was removed. A device is online only while it is **admitted** (its current
+  binding passed admission) **and** `liveHost(id)` is present; any exception in that check counts as
+  not online. Every registered device found not online loses its message handlers (§17.7.3).
 - **One settle per tick (M4.6).** All calls of one `apply` run in one `NetworkEngine.batch`, which
   rebuilds membership, addresses and routing domains once at the end. A chunk that loads 100 devices
   of a 10 000-device LAN costs one rebuild (≈ 1.4 ms) instead of 100 (≈ 136 ms). The result depends
@@ -898,13 +901,13 @@ Since M4.6 the rebuild and search visit marks are `long` too.
 | Persistence | The quarantine is unbounded by design (M1: never discard), but repairs do not recur: load, save, load adds nothing (tested). Network entries of devices that M1 deleted while no server was running stay, offline, because a later host repair may bring the same id back | No change; listed as a limitation |
 | Public API | Nothing found that needs a change | No API change in M4.6 (API 0.2) |
 
-## 11. Public API (`dev.nextech.api.network`, API version 0.2)
+## 11. Public API (`dev.nextech.api.network`, API version 0.3)
 
 | Type | Purpose |
 |---|---|
 | `Ipv4Address`, `Ipv4Subnet`, `InterfaceRef(DeviceId, int index)` | values |
 | `NetworkRole` {ENDPOINT, BRIDGE, ROUTER}; `InterfaceKind` {WIRED, WIRELESS_CLIENT, WIRELESS_AP}; `InterfaceSpec(kind, lanGroup)` | device description |
-| `NetworkDevice` (capability `nextech:network_device`) | returns the role and interfaces, plus an optional default `MessageHandler`. **This is how any mod's device becomes network-capable** (no class checks, ARCHITECTURE.md §1.3) |
+| `NetworkDevice` (capability `nextech:network_device`, **implemented in M5.1**, API 0.3) | returns the role and interfaces (§17.7.1). **This is how any mod's device becomes network-capable** (no class checks, ARCHITECTURE.md §1.3). The design's optional default `MessageHandler` is not part of it: installing handlers is M5.2 |
 | `NetworkService` (from `NexTechServices.network()`, empty without a server) | send, listen, lookups (`find`, `findByAddress`, `findByName`, `isOnline`, `networkOf`, `route`), configuration requests (static/automatic address, enable flags, connect/disconnect, wireless networks and association, router groups, access rules). Each request returns a validated result |
 | `Message`, `MessagePayload`, `MessageHandler`, `SendReceipt`, `SendResult`, `DeliveryResult`, `DeliveryOutcome`, `DeliveryCallback`, `MessageFault`, `MessageTickReport`, `MessageLimits` | messaging (implemented in M4.4) |
 | `NetworkDeviceInfo`, `NetworkInfo`, `RouteInfo` (with `RouteHop`, `RouteStatus`) | read-only inspection (`RouteInfo` implemented in M4.3) |
@@ -983,11 +986,18 @@ M4 is closed. The M5 sub-milestones and their gates are in §17.5.
 ```
 LIFECYCLE → TOPOLOGY → POWER → NETWORK → AUTOMATION → SYNC     (ARCHITECTURE.md §11)
                                   │
-                                  ├─ 1. NetworkLifecycle.apply: M1 changes → unregister / setOnline / coverageChanged
-                                  ├─ 2. NetworkEngine.tick(): deliver queued messages (≤ deliveriesPerTick, in order)
-                                  ├─ 3. publishEvents: post the collected NetworkEvents on the NexTech bus
-                                  └─ 4. mark nextech_network.dat dirty if the configuration may have changed
+                                  ├─ 1. NetworkLifecycle.applyRemovals: Removed → unregister            (M5.1)
+                                  ├─ 2. NetworkAdmission.run: queue, then re-check sweep, ≤ budget      (M5.1)
+                                  ├─ 3. NetworkLifecycle.apply: online = admitted ∧ live; offline → unlistenAll; coverageChanged
+                                  ├─ 4. NetworkEngine.tick(): deliver queued messages (≤ deliveriesPerTick, in order)
+                                  ├─ 5. publishEvents: post the collected NetworkEvents on the NexTech bus
+                                  └─ (before each save, not each tick) mark nextech_network.dat dirty if its content changed
 ```
+Removals run before admission so that a host claiming a deleted device's id in the same tick
+(M1 `REPAIRED`) starts from defaults instead of inheriting the deleted configuration. Admission runs
+before availability so that no device is online before it is admitted. Steps 1–3 each run in one
+engine batch; events are diffs against what was last published, so nothing between them is ever
+posted.
 Configuration calls and `send` can happen at any time on the server thread. Membership and
 addresses are settled before each configuration call returns (M4.2), so there is no separate split
 or re-association step. Delivery happens only in step 2, and events are posted only in step 3.
@@ -1053,12 +1063,13 @@ The table below is the decision record as proposed.
 
 ---
 
-## 17. M5 — Network in the world (plan APPROVED 2026-12-09, not implemented)
+## 17. M5 — Network in the world (plan APPROVED 2026-12-09; M5.1 implemented, awaiting review)
 
 M5 connects the closed M4 engine to the game: blocks, cables, wireless coverage, commands and
-permissions. **The plan and the answers to M5-Q1 to M5-Q14 are approved. Nothing in this section is
-implemented yet.** Each sub-milestone (§17.5) is implemented only after its own explicit approval,
-and each one ends with a stop for review, its own tests and its own commit.
+permissions. **The plan and the answers to M5-Q1 to M5-Q14 are approved.** M5.1 is implemented
+(§17.7) and awaits review and acceptance; nothing of M5.2 or later is implemented. Each
+sub-milestone (§17.5) is implemented only after its own explicit approval, and each one ends with a
+stop for review, its own tests and its own commit.
 
 ### 17.1 Status and gating
 - **M4 is closed.** M5 builds on it and does not redesign it (§17.6).
@@ -1112,7 +1123,7 @@ accepted without tests for the safeguards that apply to it.
   instead of tracing further and checking afterwards). Results are deterministic, independent of
   the order in which chunks load.
 - **S6 — Keep M4 stable.** M4 extensions that M5 needs (for example a `reconfigure` operation or an
-  `unlistenAll` handler cleanup; neither exists yet) must be **additive**, **separately tested** and
+  `unlistenAll` handler cleanup; both added in M5.1, §17.7.5) must be **additive**, **separately tested** and
   **documented** in this file and as `ApiVersion` additions (DEVICE_API.md §7). No routing redesign,
   no change to M4 semantics, and no unrelated refactoring.
 
@@ -1134,7 +1145,7 @@ accepted without tests for the safeguards that apply to it.
 | Step | Content | Depends on |
 |---|---|---|
 | **M5.1** Network capability and device registration | the `NetworkDevice` capability on content; registering network devices with the engine through `NetworkWorld`; ownership recorded for S3; interface reconfiguration that preserves compatible configuration (M5-Q5, S2) | M4 (closed) |
-| **M5.2** `NetworkService`, handlers and registrar integration | `NexTechServices.network()`; runtime handlers installed when active and removed on every offline path (M5-Q6, S4); registrar integration for addons | M5.1 |
+| **M5.2** `NetworkService`, handlers and registrar integration | `NexTechServices.network()`; runtime handlers installed when active (M5-Q6); registrar integration for addons. *Handler removal on every offline path (S4) and `unlistenAll` were moved into M5.1 (decision D4)* | M5.1 |
 | **M5.3** Plain cable blocks and wired reconciliation | plain cable blocks (M5-Q1); no branches (M5-Q2); bounded, resumable, non-loading tracing up to 256 blocks (M5-Q3, Q14, S5); three-state reconciliation (M5-Q4, S1) | M5.1, M5.2 |
 | **M5.4** Wireless access and coverage | `WirelessCoverage` implementation: spherical, same dimension, 64 blocks default, 8–256 in M1 device state (M5-Q12, Q13) | M5.1, M5.2 |
 | **M5.5** Router, switch and terminal blocks | router with six independent LAN-group faces (M5-Q9); switch as the branching device (M5-Q2); terminal endpoint; no FE (M5-Q10) | M5.3 (M5.4 for wireless-capable variants) |
@@ -1150,3 +1161,152 @@ M4 is closed. M5 uses the M4 engine through its existing API (§11) and `Network
 change M5 needs is an additive extension under S6, approved and tested on its own, recorded here
 and as `ApiVersion` additions (DEVICE_API.md §7). The M4 test suite, `networkBenchmark` and the
 M0–M3 tests must keep passing in every M5 sub-milestone.
+
+### 17.7 M5.1 — Network capability and admission (implemented 2026-12-09, awaiting review)
+
+Approved decisions for M5.1: **D1** online needs a live M1 host *and* a valid, admitted
+`NETWORK_DEVICE` capability; **D2** the diagnostic device is one wired endpoint; **D3** fully
+transactional reconfiguration; **D4** handler cleanup and `unlistenAll` belong to M5.1; **D5**
+admission budget 256 per tick, configurable 1–4096 with a hard bound; **D6** a test-only router;
+**D7** schema 2 with a migration from schema 1; **D8** at most 64 quarantined settings per device
+and 4 096 in all, never evicted. M1 is unchanged; ownership for S3 is M1's existing recorded owner
+(nothing new is stored in M5.1).
+
+#### 17.7.1 Admission (`NetworkAdmission`, nextech-core)
+A device takes part in the network only through its live host's `nextech:network_device`
+capability (`NetworkDevice`: `role()`, `interfaces()`; position in the list is the permanent
+interface index; the declaration holds no network configuration). `NetworkWorld` queues a device
+whenever its host is bound or unbound (live-host listener, `Registered`, `Activated`); queueing
+revokes the device's admission, so a new binding is always checked again. `Removed` forgets it.
+A declaration can also change or start failing **without** a new binding, so admitted devices are
+re-checked continuously by a bounded sweep (below).
+
+For each queued id, in the `NETWORK` phase:
+
+| Situation | Outcome | Engine |
+|---|---|---|
+| host not live | `NOT_LIVE` | nothing |
+| live, no capability, not registered | `NO_CAPABILITY` (not a network device) | nothing |
+| live, no capability, registered | `NETWORK_ORPHAN`: reported, kept offline (M5-Q11) | record unchanged |
+| a lookup or the declaration throws or returns null | `LOOKUP_FAILED`: reported, not admitted | record unchanged |
+| not registered, valid declaration | `REGISTERED`, admitted | `register` |
+| not registered, invalid declaration or engine limit | `INVALID_DECLARATION` / `REFUSED` | nothing |
+| registered, same declaration | `ADMITTED` | handlers removed (new binding) |
+| registered, invalid declaration | `INVALID_DECLARATION`, not admitted | record unchanged |
+| registered, different declaration | quarantine room reserved, then `commitReconfigure`: `RECONFIGURED` (reservation committed), `QUARANTINE_FULL` or `RECONFIGURE_FAILED` (reservation cancelled), not admitted on failure | §17.7.2 |
+
+Every failure **fails closed**: the device stays offline and its stored configuration is unchanged.
+No device is online before it is admitted, because availability is applied after admission in the
+same tick (§14). A previously admitted device loses its admission as soon as its host is bound or
+unbound, or the sweep finds its capability missing, failing, invalid or impossible to apply, and goes
+offline in that tick's availability step.
+
+**Queue.** Two sorted sets (the round in progress and the next round): an id is held at most once,
+never dropped, processed in `DeviceId` order within a round; ids arriving during a round wait for
+the next one, so low ids cannot starve others.
+
+**Re-check sweep.** Every device whose live host exposed the capability is *watched* (until it is
+forgotten, or its host shows no capability and it has no network record). Each tick the sweep
+re-checks up to 16 watched devices in `DeviceId` order, continuing where it stopped, skipping ids
+that are queued or were processed this tick. An unchanged device keeps its admission and its
+handlers and publishes nothing; a changed declaration is reconfigured as if rebound; a failure
+revokes the admission; a device that passes again is admitted again without a rebind. Only a change
+of admission (or a registration or reconfiguration) is reported. With *n* watched devices each is
+re-checked at least every ⌈*n* / 16⌉ ticks while the queue leaves the sweep its reserve.
+
+**Budget (hard bound).** Two limits cover the queue and the sweep **together**: at most `budget`
+checks that read a declaration (registering, comparing or reconfiguring), and at most `8 × budget`
+checks of any kind, cheap ones (not live, no capability, failed lookups) included: 32 768 at the
+maximum. The sweep has a reserve of `min(16, budget / 8)` units (none below a budget of 8) and looks
+at no more than 128 ids per tick, skipped ones included. The budget is
+`network.admissionBudgetPerTick` (default 256), clamped to [1, 4096] where it is used, whatever the
+config file says. What is left of the queue carries over in order.
+
+#### 17.7.2 Reconfiguration (`planReconfigure` / `commitReconfigure`, M5-Q5, S2)
+`planReconfigure(id, role, interfaces)` changes nothing and lists what would be set aside.
+Interface *i* of the new declaration keeps stored interface *i* (enabled flag, cable, wireless
+network, associations) when both have the **same kind and LAN group**. The device keeps its
+`DeviceId`, enabled flag and access list. It keeps its address configuration unless the role changes
+to or from `ROUTER` (`ENDPOINT` ↔ `BRIDGE` keeps it); a router keeps the LAN groups it still declares
+(group 0 always), with their mode and subnet. Everything else that is not a default is listed, in
+this order: `ADDRESSING` (non-router becoming a router with non-default addressing), `LAN_GROUP`
+(dropped groups with a subnet or a non-default mode), `INTERFACE` (dropped interfaces that were
+disabled or held a wireless network), `WIRED`, `ASSOCIATION` (as a client, or a client of a dropped
+access point).
+
+`commitReconfigure(plan[, onApplied])` plans again and refuses (`STALE_PLAN`) if anything differs,
+so what is quarantined is exactly what is removed. It then changes the device in place (same
+identity; kept interfaces keep their objects), removes the device's message handlers, runs
+`onApplied` and settles. Every individual change is journaled before it is made; on **any**
+`Throwable` (a `RuntimeException`, a checked exception or an `Error`) everything is undone in
+reverse: links, handlers, groups, subnets, claims and reservations, addressing, role, interfaces,
+the subnet allocator's search position and the engine's change counter. A `RuntimeException` then
+gives `FAILED`; an `Error` is rethrown after the rollback. (If the rollback itself fails, that
+failure propagates with the original attached; the engine is then not guaranteed consistent.)
+
+**Atomic with the quarantine.** Admission reserves quarantine room **before** the engine changes
+and stores the settings in `onApplied`, i.e. **inside** the engine transaction: if storing fails,
+the engine change is rolled back; if the engine change fails, nothing is stored. Storing is itself
+all-or-nothing (a failure partway removes what it added; the game time is read when reserving). The
+reservation is cancelled on every path that does not apply, including an `Error`. So a failed or
+refused reconfiguration leaves engine state, configuration and the quarantine store unchanged.
+
+**Events and the save file.** Events are diffs against the last published state, so neither the
+attempt nor a rolled back state is ever posted. When admission fails, failing closed then takes the
+device offline: what is published is exactly what taking that device offline publishes, nothing
+more (tested against a control engine). `nextech_network.dat` is marked dirty only when its content
+would change (below), so a failed reconfiguration does not cause a rewrite. A role change to or from `ROUTER` is posted as `DeviceUnregistered` for
+the old role followed by `DeviceRegistered` for the new one (same `DeviceId`).
+
+#### 17.7.3 Handler cleanup (S4, moved from M5.2 by D4)
+`NetworkEngine.unlistenAll(id)` removes every handler of a device (access list and queued messages
+untouched). It runs: for every registered device found not online in the availability step (chunk
+unload, dormancy, orphaning, host unbound, a failed admission or re-check, or any exception while
+checking liveness), on every admission of a rebound device (a new binding), on every successful
+reconfiguration, on unregistering (M4), and for every device when the server stops
+(`unlistenAllDevices`). It is idempotent and posts nothing. The sweep never removes the handlers of
+an unchanged device. After a failed admission the device has no handlers, because it is offline;
+the engine-level rollback restores handlers only for direct callers of `commitReconfigure` whose
+device stays online. Installing handlers is M5.2.
+
+#### 17.7.4 Quarantined settings (schema 2)
+`quarantined_settings` entries: `seq`, `device`, `scope`, `index`, `cause` (`reconfigure`), `from`
+and `to` (role and interfaces), `game_time`, `original` (in the same form as the rest of the file).
+An entry equal to one already kept (same device, scope, index and original) is not stored again.
+Limits: 64 per device, 4 096 in all, **counting reservations not yet committed**; when a
+reconfiguration needs more room it is refused and nothing changes. Nothing is evicted. Nothing reads
+the entries back in M5.1; they exist so that no player configuration is lost silently.
+
+**When the file is written (M5.1).** The engine's change counter only says that something *may*
+have changed (it also moves for runtime changes such as devices going online or offline). Before
+every save (Fabric `BEFORE_SAVE`, which runs for autosaves, `save-all` and the save on server stop),
+`NetworkWorld` compares the engine's configuration with what the file holds (what was last written
+or restored) and marks the file dirty only if they differ. Stored settings mark it dirty at once.
+The comparison keeps one snapshot of the configuration in memory and costs one snapshot per save
+(≈ 0.2 ms at 1 000 devices, §12 / TESTING.md §7.4).
+
+#### 17.7.5 M4 additions (additive, S6)
+`NetworkEngine.planReconfigure`, `commitReconfigure` (with and without `onApplied`), `unlistenAll`,
+`unlistenAllDevices`, `handlerCount`;
+`ReconfigurePlan`, `ReconfigureResult`, `QuarantinedSetting` (core);
+`NetworkLifecycle.applyRemovals` and `apply(live, offline)` (the old `apply(live)` delegates to it);
+`NetworkAdmission`. No existing method changed behavior. M4 routing, addressing, messaging and the
+existing save fields are untouched.
+
+#### 17.7.6 Content
+- `nextech:diagnostic_device` declares `NETWORK_DEVICE`: `ENDPOINT` with one wired interface (D2).
+  Its diagnostics add a read-only `network:` line (online/offline, address state and address) so the
+  dedicated-server script can observe admission.
+- `nextech-gametest:test_router` (GameTest mod only, D6): a `ROUTER` with one wired interface whose
+  declaration a test can change. NexTech itself ships no router before M5.5.
+
+#### 17.7.7 Known limitation: orphan reclamation (existing M1 identity behaviour)
+M1 decides identities (`DeviceRegistry.reconcileHost`); M5.1 does not change it. When a device's
+original host is still known (ACTIVE or DORMANT), a copy elsewhere is `DUPLICATE_REASSIGNED` and gets
+a new id, so it starts with default network configuration. But when the record is **ORPHANED**, any
+host elsewhere that claims the id **reclaims** it (`RECLAIMED_ORPHAN`): M1's host report carries no
+provenance, so it cannot tell a legitimately moved block from a copy. The network configuration
+follows the identity in that case. **It is therefore not true that every copied block claiming an
+orphaned id receives a new identity.** What does hold: at most one host has an id at any time, and
+an original host that returns later is `DUPLICATE_REASSIGNED` and gets a new id with defaults
+(tested in `NetworkAdmissionTest`).

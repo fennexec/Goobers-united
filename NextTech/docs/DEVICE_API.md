@@ -116,7 +116,8 @@ immediately.
 
 ## 7. Compatibility policy
 
-- `ApiVersion.MAJOR.MINOR` (currently 0.2: 0.2 added the `dev.nextech.api.network` value types in M4.1). While MAJOR is 0, breaking changes are possible
+- `ApiVersion.MAJOR.MINOR` (currently 0.3: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
+  `NetworkDevice` interface and the `NexTechCapabilities.NETWORK_DEVICE` key in M5.1, additions only). While MAJOR is 0, breaking changes are possible
   between minor versions and are listed in the changelog. From 1.0 on: MINOR only adds,
   MAJOR may break.
 - Sealed event hierarchies may gain new subtypes in a MINOR release. Switch statements over
@@ -135,8 +136,26 @@ immediately.
 | `nextech:energy_consumer` | `EnergyConsumer` | takes FE from a network, with priority and all-or-nothing option (M2) |
 | `nextech:energy_storage` | `EnergyStorage` | buffers FE. Limits are network-side (M2) |
 | `nextech:energy_connector` | `EnergyConnector` | carries FE. Capacity, optional loss, compatibility channel (M2) |
+| `nextech:network_device` | `NetworkDevice` | declares the device's network role and interfaces; a live host exposing it is admitted to the network (M5.1, NETWORK_SYSTEM.md §17.7) |
 
-Network, data and control capabilities are added with their engines (M4+).
+Data and control capabilities are added with their engines.
+
+### 8.1 Network devices (M5.1)
+- **Declare and expose:** add `NexTechCapabilities.NETWORK_DEVICE` to the `DeviceType` and expose a
+  `NetworkDevice` in `buildCapabilities`. Nothing else is needed: the device is registered with the
+  network, and comes online, in a later `NETWORK` phase while its host is live.
+- **Contract:** `role()` and `interfaces()` are called on the server thread, must be cheap and free
+  of side effects, and must not load chunks. The position of an interface in the list is its
+  permanent index. Store no network configuration in the device: the network keeps it, by `DeviceId`.
+- **Fail closed:** a declaration that throws, returns null or is invalid keeps the device offline and
+  leaves its stored configuration unchanged (reported in the log).
+- **Changing the declaration** (for example after an update) is checked each time the host is
+  bound and, without a new binding, by a bounded re-check of every network device (at least every
+  ⌈n / 16⌉ ticks): compatible configuration is kept (same index, kind and LAN group) and the rest is
+  kept in the network file's quarantine (NETWORK_SYSTEM.md §17.7.2). A declaration that starts
+  failing takes the device offline until it works again.
+- **Handlers:** a device's message handlers are removed whenever it goes offline or its host is
+  bound again. Installing them is M5.2.
 
 ## 9. Energy devices (M2)
 

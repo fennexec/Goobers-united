@@ -38,6 +38,11 @@ public final class NexTechConfig {
 	public static final ConfigValue<Integer> LIVENESS_CHECKS = BUILDER.add(ConfigValue.intRange("devices.livenessChecksPerTick", 32, 0, 4096,
 			"Active devices verified per tick to catch hosts removed without notification (0 disables the sweep)."));
 
+	/** Network admissions per tick (M5.1). */
+	public static final ConfigValue<Integer> NETWORK_ADMISSION_BUDGET = BUILDER.add(ConfigValue.intRange("network.admissionBudgetPerTick", 256, 1, 4096,
+			"Maximum number of devices admitted to the network (registered, checked or reconfigured) per server tick; the rest wait for the next tick. "
+					+ "Never more than 4096, whatever is set."));
+
 	/** Hard transfer limit of NexTech's breaker block, FE/t. */
 	public static final ConfigValue<Integer> BREAKER_CAPACITY = BUILDER.add(ConfigValue.intRange("energy.breakerCapacity", 1024, 1, 1_000_000_000,
 			"Hard transfer limit of the breaker block in FE/t. It never passes more than this. Read when a breaker joins the grid."));

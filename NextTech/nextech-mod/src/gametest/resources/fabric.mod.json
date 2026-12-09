@@ -7,6 +7,8 @@
 	"license": "LicenseRef-All-Rights-Reserved",
 	"environment": "*",
 	"entrypoints": {
+		"main": ["dev.nextech.gametest.TestNetworkContent"],
+		"nextech": ["dev.nextech.gametest.TestNetworkContent"],
 		"fabric-gametest": ["dev.nextech.gametest.DeviceLifecycleGameTests", "dev.nextech.gametest.EnergyGameTests", "dev.nextech.gametest.NetworkGameTests"]
 	},
 	"depends": {

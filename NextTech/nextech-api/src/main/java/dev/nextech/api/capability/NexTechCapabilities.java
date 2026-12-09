@@ -5,6 +5,7 @@ import dev.nextech.api.energy.EnergyConsumer;
 import dev.nextech.api.energy.EnergyProducer;
 import dev.nextech.api.energy.EnergyStorage;
 import dev.nextech.api.id.NamespacedId;
+import dev.nextech.api.network.NetworkDevice;
 
 /** Capability keys defined by NexTech itself. */
 public final class NexTechCapabilities {
@@ -27,6 +28,10 @@ public final class NexTechCapabilities {
 	/** The device carries energy (cable, distribution block). See {@link EnergyConnector}. */
 	public static final CapabilityKey<EnergyConnector> ENERGY_CONNECTOR =
 			CapabilityKey.of(NamespacedId.of("nextech", "energy_connector"), EnergyConnector.class);
+
+	/** The device takes part in the NexTech network (M5.1). See {@link NetworkDevice}. */
+	public static final CapabilityKey<NetworkDevice> NETWORK_DEVICE =
+			CapabilityKey.of(NamespacedId.of("nextech", "network_device"), NetworkDevice.class);
 
 	private NexTechCapabilities() {
 	}

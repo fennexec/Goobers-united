@@ -14,11 +14,13 @@ public final class NexTechBuiltinPlugin implements NexTechPlugin {
 	/** Development-only diagnostic device (see {@code DiagnosticDeviceBlock}). */
 	public static final DeviceType DIAGNOSTIC_DEVICE = DeviceType.builder(NamespacedId.of("nextech", "diagnostic_device"))
 			.capability(NexTechCapabilities.DIAGNOSTICS)
+			.capability(NexTechCapabilities.NETWORK_DEVICE)
 			.build();
 
 	@Override
 	public void register(NexTechRegistrar registrar) {
 		registrar.capability(NexTechCapabilities.DIAGNOSTICS);
+		registrar.capability(NexTechCapabilities.NETWORK_DEVICE);
 		registrar.capability(NexTechCapabilities.ENERGY_PRODUCER);
 		registrar.capability(NexTechCapabilities.ENERGY_CONSUMER);
 		registrar.capability(NexTechCapabilities.ENERGY_STORAGE);

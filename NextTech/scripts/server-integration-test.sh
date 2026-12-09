@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NexTech dedicated-server integration test (M1 identity + M3 energy).
+# NexTech dedicated-server integration test (M1 identity + M3 energy + M5.1 network admission).
 #
 # Starts a real headless dedicated server several times on a throw-away flat world in
 # nextech-mod/run/integration and drives it through its console. Verifies, against the
@@ -19,6 +19,10 @@
 #  10. battery charge, breaker trip and switch state survive a restart, registry corruption and
 #      registry deletion (state is keyed by device UUID)
 #  11. performance with ~4 300 energy blocks (session 5), recorded from /nextech energy stats
+#   M5.1 network admission (through the diagnostic device's read-only network line):
+#  12. the diagnostic device and its clone are admitted and online; the reloaded device is admitted
+#      again; nextech_network.dat restores both after a restart and after the registry is deleted
+#      (the offline state while DORMANT is not visible from the console: the GameTests check it)
 #
 # Usage: scripts/server-integration-test.sh            (from the repository root)
 #        NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh   (no network access)
@@ -117,6 +121,13 @@ status_of() { # prints the status line for an id
 	after_marker | grep -oE "status: [A-Z]+( \([A-Z_]+\))?|No such device" | head -1
 }
 
+network_status() { # prints the diagnostic device's network line (M5.1; shown only while the device is ACTIVE)
+	mark; send "nextech device info $1"
+	wait_for "network: |No such device" 10 >/dev/null
+	after_marker | grep -oE "network: (online|offline|not registered)" | head -1
+}
+net_online() { [ "$(network_status "$1")" == "network: online" ]; }
+
 energy_line() { # energy_line <x> <y> <z> <regex> ; first match in /nextech energy node output
 	mark; send "nextech energy node $1 $2 $3"
 	wait_for "Energy node |No active energy node" 20 >/dev/null
@@ -180,18 +191,21 @@ PROPS
 echo "== Session 1: fresh world"
 start_server
 check "dedicated server started with NexTech" "$(grep -q 'NexTech API' "$LOG"; echo $?)"
-# M4.5/M4.6: the network world restores nextech_network.dat at start (no network blocks exist before M5).
+# M4.5/M4.6: the network world restores nextech_network.dat at start (empty in a fresh world).
 check "network world started (nextech_network loaded)" "$(grep -q 'Network ready: 0 devices' "$LOG"; echo $?)"
 send "forceload add $X $Z"; sleep 2
 send "setblock $X $Y $Z nextech:diagnostic_device"; sleep 1
 ID1="$(device_at $X $Y $Z)"
 check "placed device received a UUID ($ID1)" "$([ -n "$ID1" ]; echo $?)"
 check "new device is ACTIVE" "$([[ "$(status_of "$ID1")" == "status: ACTIVE" ]]; echo $?)"
+# M5.1: the diagnostic device declares nextech:network_device and is admitted to the network.
+check "diagnostic device admitted to the network and online" "$(wait_until 10 net_online "$ID1"; echo $?)"
 
 send "clone $X $Y $Z $X $Y $Z $X2 $Y $Z"; sleep 1
 ID2="$(device_at $X2 $Y $Z)"
 check "cloned device received a different UUID ($ID2)" "$([ -n "$ID2" ] && [ "$ID2" != "$ID1" ]; echo $?)"
 check "original keeps its UUID after clone" "$([ "$(device_at $X $Y $Z)" == "$ID1" ]; echo $?)"
+check "the clone is admitted as its own network device" "$(wait_until 10 net_online "$ID2"; echo $?)"
 
 chunk_diag "before identity unload" $X $Y $Z
 send "forceload remove $X $Z"
@@ -212,6 +226,7 @@ for _ in $(seq 1 20); do
 	if [[ "$(status_of "$ID1")" == "status: ACTIVE" ]]; then ACTIVE=0; break; fi
 done
 check "chunk reload restores the same identity as ACTIVE" "$ACTIVE"
+check "the reloaded device is admitted again and online" "$(wait_until 10 net_online "$ID1"; echo $?)"
 
 echo "== Session 1 (energy): circuits across a chunk border"
 send "forceload add $CHUNK_A2_X $CHUNK_A2_Z"   # chunk 628; chunk 627 is loaded as its neighbour
@@ -302,7 +317,10 @@ echo "== Session 2: restart"
 start_server
 check "UUID persisted across restart" "$([ "$(device_at $X $Y $Z)" == "$ID1" ]; echo $?)"
 check "clone's UUID persisted across restart" "$([ "$(device_at $X2 $Y $Z)" == "$ID2" ]; echo $?)"
-check "network world started again after the restart" "$(grep -q 'Network ready: 0 devices' "$LOG"; echo $?)"
+check "network world restored both network devices after the restart" "$(grep -q 'Network ready: 2 devices' "$LOG"; echo $?)"
+check "network file migrated or written as schema 2 without issues" "$(! grep -qE 'Network restore|Could not migrate nextech_network' "$LOG"; echo $?)"
+check "restored device admitted again and online after the restart" "$(wait_until 15 net_online "$ID1"; echo $?)"
+check "restored clone admitted again and online after the restart" "$(wait_until 15 net_online "$ID2"; echo $?)"
 energy_persisted "restart"
 send "save-all flush"; sleep 2   # BEFORE_SAVE refreshes the last-known-good copy
 stop_server
@@ -323,6 +341,8 @@ start_server
 check "missing registry entries repaired from hosts" "$(grep -q 'had no registry record; repaired from its host' "$LOG"; echo $?)"
 check "repaired device keeps its UUID" "$([ "$(device_at $X $Y $Z)" == "$ID1" ]; echo $?)"
 check "repaired clone keeps its UUID" "$([ "$(device_at $X2 $Y $Z)" == "$ID2" ]; echo $?)"
+check "network kept the configuration of devices whose registry records were lost" "$(grep -q 'Network ready: 2 devices' "$LOG"; echo $?)"
+check "repaired device admitted to the network again" "$(wait_until 15 net_online "$ID1"; echo $?)"
 check "repaired battery keeps its UUID" "$([ "$(device_at $BAT_A $Y $ZA)" == "$BAT_ID" ]; echo $?)"
 energy_persisted "registry repaired"
 stop_server

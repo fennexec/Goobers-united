@@ -131,6 +131,16 @@ final class SubnetAllocator<V> {
 		byNetwork.put(subnet.network().bits(), new Entry<>(subnet, value));
 	}
 
+	/** Returns the search position (saved by a reconfiguration so a rollback can restore it). */
+	int cursor() {
+		return cursor;
+	}
+
+	/** Restores a search position returned by {@link #cursor()}. */
+	void cursor(int saved) {
+		cursor = saved;
+	}
+
 	/** Removes a subnet; its candidates become allocatable again. */
 	void remove(Ipv4Subnet subnet) {
 		Entry<V> removed = byNetwork.remove(subnet.network().bits());

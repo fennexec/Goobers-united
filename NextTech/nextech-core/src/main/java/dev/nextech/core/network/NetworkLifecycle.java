@@ -5,6 +5,7 @@ import dev.nextech.api.device.DeviceLifecycleEvent;
 
 import java.util.Objects;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
@@ -95,6 +96,49 @@ public final class NetworkLifecycle {
 	 * @return the number of engine calls made
 	 */
 	public int apply(Predicate<DeviceId> live) {
+		return apply(live, id -> {
+		});
+	}
+
+	/**
+	 * Applies only the recorded removals ({@link DeviceLifecycleEvent.Removed}: {@link NetworkEngine#unregister}),
+	 * in one batch (M5.1, additive). The M5 integration calls it before admitting devices, so a host
+	 * that claims a deleted device's id in the same tick ({@code REPAIRED}) starts from a clean
+	 * slate instead of finding the deleted device's configuration.
+	 *
+	 * @return the number of devices unregistered
+	 */
+	public int applyRemovals() {
+		if (removed.isEmpty()) {
+			return 0;
+		}
+		int[] calls = new int[1];
+		engine.batch(() -> {
+			for (DeviceId id : removed) {
+				availability.remove(id);
+				moved.remove(id);
+				if (engine.isRegistered(id)) {
+					engine.unregister(id);
+					calls[0]++;
+				}
+			}
+		});
+		removed.clear();
+		return calls[0];
+	}
+
+	/**
+	 * {@link #apply(Predicate)}, also telling {@code offline} about every registered device found not
+	 * live (M5.1, additive). It is called for each such device each time it is checked, whether or not
+	 * it was online before, so cleanup that must happen on every offline path (handlers,
+	 * docs/NETWORK_SYSTEM.md §17.3 S4) runs on all of them; it must therefore be idempotent.
+	 *
+	 * @param live    whether a device may be online now (must not load chunks)
+	 * @param offline told the id of each registered device found not live
+	 * @return the number of engine calls made
+	 */
+	public int apply(Predicate<DeviceId> live, Consumer<DeviceId> offline) {
+		Objects.requireNonNull(offline, "offline");
 		if (removed.isEmpty() && availability.isEmpty() && moved.isEmpty()) {
 			return 0;
 		}
@@ -112,7 +156,11 @@ public final class NetworkLifecycle {
 			}
 			for (DeviceId id : availability) {
 				if (engine.isRegistered(id)) {
-					engine.setOnline(id, live.test(id));
+					boolean on = live.test(id);
+					engine.setOnline(id, on);
+					if (!on) {
+						offline.accept(id);
+					}
 					calls[0]++;
 				}
 			}
