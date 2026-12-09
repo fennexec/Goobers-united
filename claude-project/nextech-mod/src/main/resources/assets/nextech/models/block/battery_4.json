@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/cube_bottom_top",
-  "textures": {
-    "side": "nextech:block/battery_side_4",
-    "top": "nextech:block/battery_top",
-    "bottom": "nextech:block/battery_top"
-  }
-}
