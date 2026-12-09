@@ -180,6 +180,8 @@ PROPS
 echo "== Session 1: fresh world"
 start_server
 check "dedicated server started with NexTech" "$(grep -q 'NexTech API' "$LOG"; echo $?)"
+# M4.5/M4.6: the network world restores nextech_network.dat at start (no network blocks exist before M5).
+check "network world started (nextech_network loaded)" "$(grep -q 'Network ready: 0 devices' "$LOG"; echo $?)"
 send "forceload add $X $Z"; sleep 2
 send "setblock $X $Y $Z nextech:diagnostic_device"; sleep 1
 ID1="$(device_at $X $Y $Z)"
@@ -300,6 +302,7 @@ echo "== Session 2: restart"
 start_server
 check "UUID persisted across restart" "$([ "$(device_at $X $Y $Z)" == "$ID1" ]; echo $?)"
 check "clone's UUID persisted across restart" "$([ "$(device_at $X2 $Y $Z)" == "$ID2" ]; echo $?)"
+check "network world started again after the restart" "$(grep -q 'Network ready: 0 devices' "$LOG"; echo $?)"
 energy_persisted "restart"
 send "save-all flush"; sleep 2   # BEFORE_SAVE refreshes the last-known-good copy
 stop_server

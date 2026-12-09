@@ -251,7 +251,7 @@ The normative specification is **docs/POWER_SYSTEM.md**. In summary:
 
 ---
 
-## 6. Network Engine (simple global networking: M4.1 addressing, M4.2 connections, M4.3 routing, M4.4 messages and M4.5 persistence/lifecycle/events implemented; M4.6 and M5 planned)
+## 6. Network Engine (simple global networking: M4.1–M4.6 implemented and benchmarked; M5 planned)
 
 See docs/NETWORK_SYSTEM.md. This is a game-oriented message network, not a protocol simulator:
 - **Engine:** pure Java, `dev.nextech.core.network.NetworkEngine`. Contracts are in
@@ -275,6 +275,10 @@ See docs/NETWORK_SYSTEM.md. This is a game-oriented message network, not a proto
   chunks.
 - **Events (M4.5):** `NetworkEvent`s are posted on the NexTech `EventBus` once per tick in the
   `NETWORK` phase, only for real changes and in a fixed order (NETWORK_SYSTEM.md §9.0.4).
+- **Performance (M4.6):** a change costs O(affected network or routing domain), never O(world).
+  Lifecycle changes of a tick settle once. Route searches allocate nothing but their result.
+  Benchmarked at 100, 1 000 and 10 000 devices and 1 000 routers (`networkBenchmark`,
+  NETWORK_SYSTEM.md §10, TESTING.md §7.4).
 
 Earlier, more advanced designs are archived in `docs/archive/` and are not planned.
 
@@ -383,7 +387,8 @@ sequenceDiagram
 | R2 | Ticking cost | engines tick graphs. Device block entities have **no ticker** (true in M1) |
 | R3 | Unloaded chunks inside grids | DORMANT = open circuit, no force-loading. **Tested in M3** with a real chunk unload across a grid (dedicated-server script) |
 | R4 | Identity duplication (`/clone`, structures, pick-block NBT, external tools) | location-authoritative rule, no integration API needed. **Tested** with real `/clone` and `/data` |
-| R5 | Message floods from devices or addons | message size limit, per-source outbox, global queue, deliveries per tick, expiry (NETWORK_SYSTEM.md §7, §10) |
+| R5 | Message floods from devices or addons | message size limit, per-source outbox, global queue, deliveries per tick, expiry (NETWORK_SYSTEM.md §7, §10). **Tested at scale** in M4.6 (exact refusal and expiry counts with 3 000 devices) |
+| R13 | Very large networks and routing domains | per-network rebuilds, lifecycle batching, route cache. Benchmarked to 10 000 devices and 1 000 routers; random traffic over 1 000 routers misses the cache (NETWORK_SYSTEM.md §10) |
 | R6 | Client sync spam | sync only on change. View models only to viewers |
 | R7 | Client classes on a dedicated server | split source sets. **Tested**: dedicated server and production jar start |
 | R8 | Spoofed client actions | server validation. Payload size limits (snapshot decoder tested) |

@@ -5,11 +5,12 @@ devices with persistent identities, a graph-based FE energy system, simulated co
 persistent data and automation. It is built so that other mods can add devices, capabilities
 and services without modifying NexTech.
 
-> **Status: pre-alpha (milestones M0–M3 complete, M4 in progress).** The build, the device identity
+> **Status: pre-alpha (milestones M0–M3 complete, M4 implemented and awaiting acceptance).** The build, the device identity
 > system, persistence, the test infrastructure and the FE energy engine work, and energy is
-> connected to the world (M3). The network engine has its first five phases (M4.1 device identities
-> and IPv4 addressing, M4.2 connections and network membership, M4.3 routing between networks, M4.4
-> messages and access control, M4.5 persistence, lifecycle and events). It is **not in the game yet**: there are no network
+> connected to the world (M3). The network engine is implemented and benchmarked to 10 000 devices
+> and 1 000 routers (M4.1 device identities and IPv4 addressing, M4.2 connections and network
+> membership, M4.3 routing between networks, M4.4 messages and access control, M4.5 persistence,
+> lifecycle and events, M4.6 benchmarks and stress tests). It is **not in the game yet**: there are no network
 > blocks, and devices cannot use the network in game until M5. See [ROADMAP.md](ROADMAP.md).
 
 ## Requirements
@@ -26,6 +27,7 @@ and services without modifying NexTech.
 ```bash
 ./gradlew build                         # compile all modules, run unit tests, build jars
 ./gradlew :nextech-mod:runGameTest      # in-world integration tests on a headless server
+./gradlew :nextech-core:networkBenchmark   # network engine benchmark (also energyBenchmark)
 scripts/server-integration-test.sh      # dedicated-server restart/unload/corruption test
 ./gradlew :nextech-mod:runClient        # development client
 ./gradlew :nextech-mod:runServer        # development dedicated server (type commands into the console)

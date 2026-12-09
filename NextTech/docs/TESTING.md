@@ -18,7 +18,7 @@ list the date, the command and the outcome. Anything not executed is marked **NO
 
 ## 2. What is covered
 
-### Pure Java (`nextech-core`, `nextech-api`): 342 tests (84 from M0/M1, 59 energy, 199 network)
+### Pure Java (`nextech-core`, `nextech-api`): 356 tests (84 from M0/M1, 59 energy, 213 network)
 - `DeviceRegistryTest` (18): creation, idempotent reconcile, unload → DORMANT → reload with the
   same id, copy of a loaded device, **copy of an unloaded device** (original never loaded),
   repair of missing records, type mismatch, replacement at the same location, chunk validation,
@@ -161,8 +161,8 @@ There must be no errors or exceptions in sessions 1, 2, 4 and 5. The only except
 Yggdrasil public-key fetch, which fails without internet access and is not needed with
 `online-mode=false`. Run it offline with `NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh`.
 
-### Network (M4.1 addressing + M4.2 connections + M4.3 routing + M4.4 messages + M4.5 persistence, lifecycle, events): 208 tests, IMPLEMENTED
-199 pure Java (149 from M4.1–M4.4, 50 from M4.5) and 9 Minecraft-type (above).
+### Network (M4.1–M4.6): 222 tests, IMPLEMENTED
+213 pure Java (149 from M4.1–M4.4, 50 from M4.5, 14 from M4.6) and 9 Minecraft-type (above).
 - `Ipv4AddressTest` (24, api): parse and print; 10 000 random round trips; 19 malformed strings
   (leading zeros, signs, spaces, non-ASCII digits, too many or few octets...); unsigned order;
   reserved ranges.
@@ -329,7 +329,8 @@ M4.5 tests (`nextech-core`):
     invalid statics, conflicting reservations, stale connections, inconsistent entries, the device
     limit, each listed in the `RestoreReport`;
   - random topologies (6 seeds) surviving a restart unchanged.
-- `NetworkLifecycleTest` (11), driven by the real M1 `DeviceRegistry` events: unload and reload
+- `NetworkLifecycleTest` (12; the 12th, from M4.6, checks that one `apply` rebuilds membership
+  once however many devices changed), driven by the real M1 `DeviceRegistry` events: unload and reload
   keeping the address; a middle router unloading (`NO_ROUTE`, one `RoutesChanged`) and coming back;
   deletion cleaning up only that device; relocation keeping identity and re-checking range; orphan
   and reclaim; a copied device (`DUPLICATE_REASSIGNED`) never duplicating an address or cable;
@@ -369,8 +370,51 @@ M4.5 mutation checks (2026-12-09), each run against the core network tests (148)
 | (mod) Unreadable subnet not replaced by an automatic one | 1 |
 | (GameTest) `NETWORK` tick phase not registered | 3 of 28 required GameTests |
 
-Still planned (docs/NETWORK_SYSTEM.md §12): the full determinism digest and the `networkBenchmark` for
-100 / 1 000 / 10 000 devices (M4.6).
+M4.6 tests (`nextech-core`):
+- `NetworkScaleTest` (13), at benchmark scale. Covers:
+  - routes in a 1 000-router, 10 000-device campus equal `ReferenceRoutes` before, during and after
+    5 % of the routers fail together, and recovery in two batches; the hop limit at 39 routers;
+  - the route cache stays at its bound (1 000) over 6 000 random queries, and routes stay correct;
+  - an uncached route search allocates less than 4 KiB, its result only (≈ 150 KB before M4.6);
+  - a 10 000-device LAN: every host addressed, addresses unique and found by `findByAddress`;
+    12 cycles of 1 000 random hosts (and sometimes a bridge with its subtree) unloading and coming
+    back in shuffled halves give exactly the same addresses, and newcomers never take a reservation;
+  - a 10 000-device campus with statics, disabled devices and disabled cables: restore is exact, and
+    three restarts with shuffled load orders in uneven batches give the same network;
+  - 20 000 messages over a 256-router grid: each delivered once, in global send order, to its
+    destination's handler, and no tick over its budget;
+  - limits: outbox (4) and global queue (5 000) with exact refusal counts, 500 deliveries per tick,
+    expiry exactly after 5 ticks (2 500 delivered, 2 500 expired), outbox slots released; device limit
+    (10 000) and access-point clients (256) at their boundary;
+  - events at scale: 40 lifecycle batches over a 3 000-device campus; the event model equals the
+    state after every drain, no event twice, nothing left over;
+  - lifecycle batches: the same result for any order inside the batch (6 seeds × 60 ticks, mixed
+    topology with wireless, statics and conflicts), equal to a plain call for a single change, and
+    one membership rebuild per batch;
+  - rebuild marks never wrap around: each step makes the next mark equal, in `int` arithmetic, to the
+    mark of nodes no rebuild has visited since;
+  - determinism: a full scenario (build, churn, cable changes, 12 000 sends, restart) gives the same
+    SHA-256 digest twice in the same JVM and once in another JVM with `-XX:hashCode=2`.
+
+M4.6 mutation checks (2026-12-09), each run against the core network tests (162) or the mod tests
+(26), then undone. The 19 M4.5 mutations above were run again and all were caught again. New:
+
+| Mutation | Failing tests |
+|---|---|
+| `batch()` settles after every call | 3 |
+| Lifecycle `apply` not batched | 1 |
+| Rebuild marks truncated to `int` | 1 (after the test was strengthened: the first version did not detect it) |
+| Route cache bound ignored | 3 |
+| Route search marks reused between searches | 29 |
+| Router group array not updated when a group is created | 127 |
+| Route hops stored in reverse order | 17 |
+| Outbox limit ignored | 3 |
+| Delivery budget ignored | 5 |
+| Expiry off by one | 3 |
+| (GameTest) `NETWORK` tick phase not registered | 3 of 28 required GameTests |
+
+The M4.1–M4.4 mutation sets were not re-run one by one (their scripts were not kept). The four
+message-limit mutations above repeat the most critical M4.4 ones.
 
 ## 3. Mutation check
 To confirm the GameTests can fail, `devices.livenessChecksPerTick` was set to 0. The liveness
@@ -587,6 +631,179 @@ exercised (the two-client check, §6, is still NOT RUN). Chunks dropped from mem
 to level 34 are both covered. A demotion followed by a real drop (`CHUNK_UNLOAD` after the level-type
 event) is covered only implicitly by the identity test.
 
+### 7.4 Network benchmark (M4.6, 2026-12-09)
+
+**How to run:** `./gradlew --offline :nextech-core:networkBenchmark` (about 12 minutes; add
+`-Pquick` for 100 and 1 000 only, or `-Psteady` for the design workload only), and
+`./gradlew --offline :nextech-mod:networkSaveBenchmark`. Neither is part of `build`.
+
+**Machine:** Intel Core Ultra 7 255H, 16 cores, 14 GiB RAM, Linux (Arch, kernel 7.3), OpenJDK
+21.0.13.1 (HotSpot 64-Bit Server VM, G1, `-Xms2g -Xmx2g`). Single-threaded workloads; the machine
+was otherwise idle. No other Gradle work ran during the recorded runs.
+
+**Method:**
+- Every topology is built from a fixed seed.
+- Each workload runs 2 warm-up rounds, then 5 measured rounds on the same engine. A round has 100 to
+  1 000 samples, depending on scale and cost.
+- A sample is one operation. Sub-microsecond operations are timed in batches of 100, and the batch
+  time is divided by 100.
+- Work that only prepares or undoes an operation (for example re-connecting a cable after a timed
+  disconnect) runs outside the timer.
+- Reported: median (p50) and p95 per operation over all measured samples, ops per second of timed
+  work, and bytes allocated per operation on the benchmark thread (`ThreadMXBean`). The allocation
+  figure includes the workload's untimed work, so for paired operations it covers both halves.
+- Builds are repeated 20 times (5 at 10 000 devices, 3 for the slow one-at-a-time builds).
+- The whole benchmark ran twice in separate JVMs (runs 3 and 4, both on the final code). The tables
+  show run 3 with p95 in brackets, plus run 4's p50 at the largest scale. Across all 135 workloads,
+  run 4's p50 is a median 1.03× run 3's (10 % of workloads below 0.91×, 10 % above 1.16×). The
+  largest differences, 15–25 %, are in a few workloads at 1 000 and above (for example a delivery
+  tick at 10 000: 119 vs 151 µs).
+- Runs 1 and 2 (before the M4.6 fixes) agreed just as closely (median 1.00×).
+- Treat differences under about 25 % between workloads as noise.
+
+**Topologies:**
+- **LAN:** one router whose group 0 is a /16, a tree of 64-port bridges, and endpoints; "devices"
+  counts all of them.
+- **Campus:** routers in a square grid, joined through transit uplink groups (so every path has
+  many equal-length alternatives and the tie-break decides), with 9 hosts per router: 10 devices per
+  router, so 1 000 routers at 10 000 devices.
+- **Wireless:** one router with access points of 200 clients each, at most 2 000 devices for the
+  per-operation workloads.
+
+**Results** (p50, with p95 in brackets):
+
+**steady**
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| design workload: steady traffic + churn, per tick | 2.27 µs (6.58 µs) | 18.2 µs (29.1 µs) | 1.89 ms (2.23 ms) | 1.72 ms | 111 016 |
+
+**build**
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| LAN, world load (offline, then one batch) | 1.2 ms (2.0 ms) | 2.9 ms (3.1 ms) | 41.9 ms (44.6 ms) | 47.1 ms | 120 949 409 |
+| LAN, one device online at a time | 2.8 ms (3.3 ms) | 71.0 ms (72.8 ms) | 7.58 s (7.59 s) | 7.83 s | 23 363 467 920 |
+| campus (router grid, 9 hosts per router) | 1.0 ms (7.6 ms) | 8.4 ms (12.6 ms) | 886.5 ms (932.9 ms) | 911.1 ms | 1 147 861 344 |
+| wireless, one client at a time (access points, 200 clients each) | 1.7 ms (2.5 ms) | 78.7 ms (80.5 ms) | 9.91 s (10.03 s) | 10.11 s | 19 568 249 512 |
+
+**topology**
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| endpoint register + online + cable (joins LAN) | 25.4 µs (30.1 µs) | 120 µs (130 µs) | 1.45 ms (1.53 ms) | 1.47 ms | 8 747 280 |
+| endpoint unregister (leaves LAN) | 24.2 µs (26.9 µs) | 127 µs (139 µs) | 1.49 ms (1.60 ms) | 1.56 ms | 8 747 280 |
+| endpoint cable disconnect | 24.2 µs (27.1 µs) | 135 µs (143 µs) | 1.57 ms (1.65 ms) | 1.61 ms | 8 683 830 |
+| endpoint cable disable/enable (alternating) | 14.9 µs (23.9 µs) | 59.1 µs (126 µs) | 1.40 ms (1.52 ms) | 1.47 ms | 3 933 221 |
+| bridge uplink cut (half the LAN splits off) | 23.7 µs (30.2 µs) | 65.0 µs (68.7 µs) | 1.33 ms (1.43 ms) | 1.35 ms | 7 599 352 |
+| bridge uplink restore (half the LAN rejoins) | 23.9 µs (30.8 µs) | 71.6 µs (76.0 µs) | 1.35 ms (1.45 ms) | 1.40 ms | 7 599 352 |
+| wireless associate | 19.4 µs (23.8 µs) | 143 µs (154 µs) | 2 000: 321 µs (344 µs) | 335 µs | 1 592 488 |
+| wireless disassociate | 11.3 µs (12.7 µs) | 146 µs (155 µs) | 2 000: 327 µs (348 µs) | 338 µs | 1 592 488 |
+| router offline (domain of devices/10 routers) | 9.64 µs (13.0 µs) | 48.3 µs (53.1 µs) | 787 µs (834 µs) | 833 µs | 2 167 622 |
+| router online (domain of devices/10 routers) | 9.78 µs (11.0 µs) | 50.8 µs (62.2 µs) | 789 µs (840 µs) | 838 µs | 2 167 624 |
+| router-to-router cable toggle | 4.05 µs (4.59 µs) | 39.5 µs (42.8 µs) | 759 µs (805 µs) | 809 µs | 1 070 188 |
+
+**addressing**
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| set static (free address) | 5.05 µs (5.80 µs) | 60.5 µs (63.9 µs) | 1.07 ms (1.24 ms) | 1.10 ms | 426 280 |
+| set automatic (pool assignment) | 5.01 µs (5.71 µs) | 59.7 µs (63.0 µs) | 803 µs (875 µs) | 826 µs | 426 280 |
+| set static refused (address in use) | 0.20 µs (0.22 µs) | 0.04 µs (0.05 µs) | 0.19 µs (0.38 µs) | 0.18 µs | 24 |
+| device returns into a conflict (CONFLICT) | 11.7 µs (14.4 µs) | 121 µs (128 µs) | 1.57 ms (1.75 ms) | 1.52 ms | 9 113 599 |
+| find by address (hit) | 0.03 µs (0.03 µs) | 0.02 µs (0.03 µs) | 0.03 µs (0.03 µs) | 0.02 µs | 32 |
+| find by address (miss) | 0.02 µs (0.03 µs) | 0.02 µs (0.02 µs) | 0.02 µs (0.02 µs) | 0.02 µs | 16 |
+| subnet owner (devices/10 subnets) | 0.03 µs (0.09 µs) | 0.03 µs (0.03 µs) | 0.04 µs (0.05 µs) | 0.04 µs | 16 |
+| device info (address read) | 0.11 µs (0.13 µs) | 0.06 µs (0.07 µs) | 0.07 µs (0.08 µs) | 0.06 µs | 456 |
+
+**routing**
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| route query, cached (1 000 random pairs) | 0.05 µs (0.07 µs) | 0.08 µs (0.09 µs) | 0.10 µs (0.11 µs) | 0.10 µs | 24 |
+| route query, uncached, random pairs | 0.66 µs (1.11 µs) | 2.73 µs (5.28 µs) | 35.7 µs (66.1 µs) | 38.5 µs | 665 |
+| route query, uncached, 2 routers (neighbours) | 0.27 µs (0.33 µs) | 0.18 µs (0.20 µs) | 0.21 µs (0.23 µs) | 0.17 µs | 216 |
+| route query, uncached, longest path within the hop limit | 0.74 µs (0.88 µs) | 4.54 µs (4.94 µs) | 56.5 µs (66.8 µs) | 67.4 µs | 1 176 |
+| route query, no route (separate domain) | 0.06 µs (0.08 µs) | 0.02 µs (0.02 µs) | 0.03 µs (0.03 µs) | 0.02 µs | 32 |
+| cache invalidation: uplink toggle + re-query | 4.61 µs (5.37 µs) | 50.2 µs (54.1 µs) | 883 µs (919 µs) | 833 µs | 1 069 580 |
+
+**messaging**
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| send (accepted, same LAN) | 0.07 µs (0.16 µs) | 0.07 µs (0.08 µs) | 0.16 µs (0.21 µs) | 0.16 µs | 766 |
+| tick: deliver ~1 000 messages, same LAN, handler | 5.97 µs (6.73 µs) | 71.8 µs (78.2 µs) | 119 µs (160 µs) | 151 µs | 765 559 |
+| tick: deliver ~1 000 messages across routers (cached) | 12.6 µs (14.3 µs) | 220 µs (231 µs) | 737 µs (1.15 ms) | 709 µs | 1 733 473 |
+| tick: ~1 000 messages, 64-rule lists on hosts and routers | 67.1 µs (73.3 µs) | 1.43 ms (1.50 ms) | 3.61 ms (4.10 ms) | 3.78 ms | 1 732 627 |
+| send across routers, random pairs (mostly cache misses) | 0.69 µs (1.04 µs) | 1.46 µs (2.40 µs) | 30.8 µs (55.1 µs) | 33.2 µs | 1 402 |
+| send with 64-rule lists (accepted) | 0.66 µs (0.71 µs) | 1.43 µs (1.59 µs) | 2.95 µs (3.66 µs) | 2.94 µs | 834 |
+| idle NETWORK phase (tick + drain events, nothing to do) | 0.02 µs (0.02 µs) | 0.02 µs (0.02 µs) | 0.02 µs (0.02 µs) | 0.02 µs | 64 |
+| tick: ~1 000 expired messages | 3.31 µs (8.76 µs) | 20.5 µs (23.0 µs) | 2 000: 20.7 µs (22.8 µs) | 21.2 µs | 1 134 601 |
+| send refused (queue full) | 0.06 µs (0.07 µs) | 0.06 µs (0.07 µs) | 2 000: 0.06 µs (0.07 µs) | 0.07 µs | 288 |
+
+**persistence**
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| snapshot (campus) | 20.3 µs (23.4 µs) | 176 µs (190 µs) | 1.70 ms (2.03 ms) | 1.51 ms | 4 589 464 |
+| restore (campus, clean) | 196 µs (252 µs) | 1.58 ms (1.72 ms) | 20.40 ms (21.36 ms) | 20.51 ms | 34 404 456 |
+| restore (LAN) | 160 µs (183 µs) | 1.08 ms (1.13 ms) | 14.54 ms (15.88 ms) | 14.23 ms | 24 660 600 |
+| restore with 10 % invalid entries | 195 µs (240 µs) | 1.53 ms (1.59 ms) | 21.98 ms (23.27 ms) | 21.88 ms | 34 555 272 |
+
+**lifecycle** (LAN; 100 hosts need at least 1 000 devices)
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| lifecycle: 100 LAN hosts online, one batch | — | 102 µs (109 µs) | 1.42 ms (1.52 ms) | 1.46 ms | 7 675 208 |
+| lifecycle: 100 LAN hosts online, one at a time | — | 6.86 ms (7.06 ms) | 136.27 ms (140.62 ms) | 140.68 ms | 379 574 425 |
+
+**full delivery budget** (LAN; needs at least 1 000 devices)
+
+| workload | 100 | 1 000 | 10 000 | run 4, largest scale | bytes/op, largest scale |
+|---|---|---|---|---|---|
+| tick: 10 000 deliveries (full budget) | — | 727 µs (771 µs) | 1.22 ms (1.37 ms) | 1.29 ms | 7 569 877 |
+
+**Design workload** (NETWORK_SYSTEM.md §12) on the campus. One sample is a whole tick of network
+work: sends, lifecycle batch, cable change, delivery and event drain.
+- 10 % of the hosts send every 20 ticks to random hosts, half by id and half by address.
+- An uplink is toggled every 20 ticks, and 1 % of the devices go offline or come back every 100
+  ticks.
+- Route searches per tick: 0.3 at 100 devices, 4.3 at 1 000, 44 at 10 000. At 10 000 the cache is
+  full (16 384 entries).
+- At 10 000 devices, 23 530 of 126 000 sends (19 %) were refused, and 102 452 of the 102 470
+  accepted messages were delivered. The benchmark doesn't break refusals or the other 18 results
+  down by kind. Expected causes are the hop limit (the grid's far corners are more than 32 routers
+  apart) and devices or uplinks taken away by the churn.
+- Proposed target: under 1 ms per tick at 10 000 devices. **Met at 100 (2.3 µs) and 1 000 (18 µs);
+  not met at 10 000 (1.7–1.9 ms)** with uniform random traffic over 1 000 routers (NETWORK_SYSTEM.md
+  §10).
+- Before the M4.6 search fix the same workload measured 6.9 ms (p95 8.3 ms) with 6.6 MB allocated
+  per tick. That was a separate `-Psteady` run.
+
+**Save file** (`networkSaveBenchmark`; campus; 3 warm-up and 10 measured repetitions per step,
+median):
+
+| devices | cables | encode | gzip | file size | gunzip | decode | restore | whole load |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 103 | 0.41 ms | 1.61 ms | 2.1 KiB | 0.25 ms | 0.71 ms | 0.81 ms | 1.8 ms |
+| 1 000 | 1 080 | 2.76 ms | 3.42 ms | 16.3 KiB | 2.68 ms | 2.53 ms | 2.88 ms | 8.1 ms |
+| 10 000 | 10 936 | 18.1 ms | 29.0 ms | 149 KiB | 13.9 ms | 6.1 ms | 26.6 ms | 46.5 ms |
+
+The save-file run was taken before the final route-search change, which doesn't touch the
+save path. "Restore" is `attach` (validation, restore, settling) minus decoding. The round trip was
+checked equal at every size.
+
+**Memory** (retained heap after a build, `System.gc`, approximate): LAN 841 B per device (8.0 MiB
+at 10 000), campus 1 157 B per device (11.0 MiB at 10 000).
+
+**Limits found:**
+- A single change in one very large network costs O(that network): about 1.5 ms in a
+  10 000-device LAN.
+- Building such a network one change at a time is therefore quadratic: 7.6 s for a LAN, 9.9 s for
+  wireless, 0.9 s for the campus at 10 000. A world load is batched instead (42 ms).
+- Uniform random traffic over 1 000 routers misses the route cache.
+- None of these workloads became impractical: every scale listed ran in full.
+
 ## 8. Latest results
 
 | Date | Command | Result |
@@ -622,5 +839,10 @@ event) is covered only implicitly by the identity test.
 | 2026-12-09 | `./gradlew --offline runGameTest` (M4.5) | **PASS**: all 28 required tests (27 NexTech + vanilla `always_pass`) |
 | 2026-12-09 | `./gradlew --offline :nextech-mod:runGameTest` with the `NETWORK` phase registration removed (mutation) | **FAIL as intended**: 3 of 28 required tests failed (the three network GameTests) |
 | — | `scripts/server-integration-test.sh` after M4.5 | **NOT RUN** (not requested; a real chunk unload of network devices needs M5 blocks) |
+| 2026-12-09 | `./gradlew --offline clean build` (M4.6) | **PASS**: 382 unit tests (api 53, core 303, mod 26; 222 of them network tests), 0 failures, `-Werror`, doclint; also ran the 28 required GameTests |
+| 2026-12-09 | `./gradlew --offline runGameTest` (M4.6) | first run **FAIL**: 1 of 28 (`dormant_devices_keep_their_address_and_come_back_with_it` timed out; the test unloaded only the router's chunk, while the host can lie in the next chunk). Fixed (both chunks), then **PASS** 3 runs in a row: all 28 required tests |
+| 2026-12-09 | `./gradlew --offline :nextech-mod:runGameTest` with the `NETWORK` phase registration removed (mutation) | **FAIL as intended**: 3 of 28 required tests failed |
+| 2026-12-09 | `scripts/server-integration-test.sh` (M4.6) | first run 66/67: the new "network world started" check looked for the wrong log line. Fixed, then **PASS: 67/67** (65 M1/M3 checks + 2 network-world checks). No network gameplay is covered: there are no network blocks before M5 |
+| 2026-12-09 | `./gradlew --offline :nextech-core:networkBenchmark` (2 final runs) and `:nextech-mod:networkSaveBenchmark` | recorded in §7.4 |
 | — | `networkBenchmark` | **NOT RUN**: planned for M4.6. Informal single-run timings are in docs/NETWORK_SYSTEM.md §5, §6 and §7 |
 | — | Multiplayer check (§6, two clients) | **NOT RUN** |

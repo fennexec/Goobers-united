@@ -146,6 +146,13 @@ public final class NetworkEngine {
 		final List<Group> routerGroups = new ArrayList<>();
 		Node min;
 		Group gateway;
+		/** Route search scratch (M4.6): valid only while {@code searchMark} equals the current search. */
+		long searchMark;
+		Network searchPrevious;
+		Device searchRouter;
+		Group searchIngress;
+		Group searchEgress;
+		int searchRouters;
 	}
 
 	/** A connected component of the router graph; a new object (and version) whenever it is recomputed. */
@@ -240,6 +247,10 @@ public final class NetworkEngine {
 	}
 
 	private static final class Device {
+		/** Route search scratch (M4.6): the search that last visited this router. */
+		long searchMark;
+		/** A router's groups in number order (same content as {@code groups}), iterated without allocation by the search. */
+		Group[] groupOrder = new Group[0];
 		final DeviceId id;
 		final NetworkRole role;
 		final Iface[] ifaces;
@@ -304,6 +315,11 @@ public final class NetworkEngine {
 		epoch = value;
 		domainEpoch = value;
 	}
+
+	/** Route searches so far, used as their visit mark ({@code long}, never wraps). */
+	private long searchEpoch;
+	/** Reused by {@link #search}; empty between searches. */
+	private final ArrayDeque<Network> searchQueue = new ArrayDeque<>();
 
 	/** Membership rebuilds so far (tests: a lifecycle batch costs one). */
 	private long rebuilds;
@@ -1262,43 +1278,56 @@ public final class NetworkEngine {
 	 */
 	private RouteInfo search(Network source, Network target) {
 		routeSearches++;
-		record Arrival(Network previous, RouteHop hop, int routers) {
-		}
-		Map<Network, Arrival> arrivals = new IdentityHashMap<>();
-		Set<Device> visitedRouters = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-		ArrayDeque<Network> queue = new ArrayDeque<>();
-		arrivals.put(source, new Arrival(null, null, 0));
+		// Visit marks live on the objects (like rebuild's epochs), so a search allocates nothing but
+		// its result: no per-search maps (M4.6 benchmark: a miss over 1 000 routers allocated ~150 KB).
+		long mark = ++searchEpoch;
+		ArrayDeque<Network> queue = searchQueue;
+		queue.clear();
+		source.searchMark = mark;
+		source.searchPrevious = null;
+		source.searchRouters = 0;
 		queue.add(source);
-		while (!queue.isEmpty()) {
-			Network network = queue.poll();
-			int routers = arrivals.get(network).routers() + 1;
-			for (Group ingress : network.routerGroups) {
-				Device router = ingress.router;
-				if (!usable(router) || !visitedRouters.add(router)) {
-					continue;
-				}
-				for (Group egress : router.groups.values()) {
-					Network next = egress.node.network;
-					if (arrivals.containsKey(next)) {
+		try {
+			while (!queue.isEmpty()) {
+				Network network = queue.poll();
+				int routers = network.searchRouters + 1;
+				List<Group> ingresses = network.routerGroups;
+				for (int g = 0; g < ingresses.size(); g++) {
+					Group ingress = ingresses.get(g);
+					Device router = ingress.router;
+					if (!usable(router) || router.searchMark == mark) {
 						continue;
 					}
-					arrivals.put(next, new Arrival(network, new RouteHop(router.id, ingress.ref, egress.ref), routers));
-					if (next == target) {
-						if (routers > NetworkLimits.MAX_ROUTER_HOPS) {
-							return RouteInfo.of(RouteStatus.HOP_LIMIT_EXCEEDED);
+					router.searchMark = mark;
+					for (Group egress : router.groupOrder) {
+						Network next = egress.node.network;
+						if (next.searchMark == mark) {
+							continue;
 						}
-						List<RouteHop> hops = new ArrayList<>();
-						for (Arrival at = arrivals.get(next); at.hop() != null; at = arrivals.get(at.previous())) {
-							hops.add(at.hop());
+						next.searchMark = mark;
+						next.searchPrevious = network;
+						next.searchRouter = router;
+						next.searchIngress = ingress;
+						next.searchEgress = egress;
+						next.searchRouters = routers;
+						if (next == target) {
+							if (routers > NetworkLimits.MAX_ROUTER_HOPS) {
+								return RouteInfo.of(RouteStatus.HOP_LIMIT_EXCEEDED);
+							}
+							RouteHop[] hops = new RouteHop[routers];
+							for (Network at = next; at.searchPrevious != null; at = at.searchPrevious) {
+								hops[at.searchRouters - 1] = new RouteHop(at.searchRouter.id, at.searchIngress.ref, at.searchEgress.ref);
+							}
+							return new RouteInfo(RouteStatus.ROUTED, List.of(hops));
 						}
-						java.util.Collections.reverse(hops);
-						return new RouteInfo(RouteStatus.ROUTED, hops);
+						queue.add(next);
 					}
-					queue.add(next);
 				}
 			}
+			return RouteInfo.of(RouteStatus.NO_ROUTE);
+		} finally {
+			queue.clear();
 		}
-		return RouteInfo.of(RouteStatus.NO_ROUTE);
 	}
 
 	// ---------------------------------------------------------------- messages (M4.4)
@@ -2205,6 +2234,7 @@ public final class NetworkEngine {
 		if (group == null) {
 			group = new Group(new LanGroupRef(router.id, number), router);
 			router.groups.put(number, group);
+			router.groupOrder = router.groups.values().toArray(new Group[0]);
 			dirtyNodes.add(group.node);
 			events.group(group.ref);
 		}
@@ -2688,6 +2718,7 @@ public final class NetworkEngine {
 		Ipv4Subnet previous = null;
 		int groupsWithSubnet = 0;
 		for (Device d : devices.values()) {
+			check(java.util.Arrays.equals(d.groupOrder, d.groups.values().toArray(new Group[0])), null, "router group order of " + d.id);
 			for (Group g : d.groups.values()) {
 				groupsWithSubnet += g.subnet == null ? 0 : 1;
 			}

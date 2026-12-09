@@ -65,6 +65,14 @@ public final class NetworkGameTests {
 		};
 	}
 
+	/** The distinct chunks holding A and B. */
+	private static List<LevelChunk> chunks(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LevelChunk a = level.getChunkAt(helper.absolutePos(A));
+		LevelChunk b = level.getChunkAt(helper.absolutePos(B));
+		return a == b ? List.of(a) : List.of(a, b);
+	}
+
 	private static NetworkDeviceInfo info(DeviceId id) {
 		return engine().info(id).orElseThrow(() -> new IllegalStateException(id + " is not a network device"));
 	}
@@ -120,17 +128,15 @@ public final class NetworkGameTests {
 					address.set(info(host.get()).address().get());
 				})
 				.thenExecute(() -> {
-					// Drives NexTech's chunk handler with the real chunk (a real unload: scripts/server-integration-test.sh).
-					ServerLevel level = helper.getLevel();
-					LevelChunk chunk = level.getChunkAt(helper.absolutePos(A));
-					manager().chunkUnloaded(level, chunk);
+					// Drives NexTech's chunk handler with the real chunks (a real unload: scripts/server-integration-test.sh).
+					// A and B may lie in different chunks, depending on where the test is placed: unload both.
+					chunks(helper).forEach(c -> manager().chunkUnloaded(helper.getLevel(), c));
 				})
 				.thenWaitUntil(() -> check(helper, !info(host.get()).online() && !info(router.get()).online(), "dormant devices go offline"))
 				.thenExecute(() -> {
 					check(helper, info(host.get()).address().equals(Optional.of(address.get())), "the reservation is kept while dormant");
 					check(helper, engine().interfaceInfo(new InterfaceRef(host.get(), 0)).orElseThrow().links().size() == 1, "the cable is kept");
-					ServerLevel level = helper.getLevel();
-					manager().chunkLoaded(level, level.getChunkAt(helper.absolutePos(A)));
+					chunks(helper).forEach(c -> manager().chunkLoaded(helper.getLevel(), c));
 				})
 				.thenWaitUntil(() -> check(helper, info(host.get()).online() && info(router.get()).online(), "back online after the reload"))
 				.thenExecute(() -> check(helper, info(host.get()).address().equals(Optional.of(address.get())), "same address after the reload"))

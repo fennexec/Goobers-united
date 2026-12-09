@@ -308,15 +308,17 @@ class NetworkScaleTest {
 	void rebuildMarksDoNotWrapAround() {
 		Campus reference = new Campus(new NetworkEngine(), 16, 3);
 		Campus campus = new Campus(new NetworkEngine(), 16, 3);
-		InterfaceRef cable = campus.uplink(campus.routers.get(5), 4);
-		InterfaceRef same = reference.uplink(reference.routers.get(5), 4);
-		for (long k = 0; k < 200; k++) {
-			campus.engine.setRebuildCountersForTest((1L << 32) + k);
-			ok(campus.engine.setConnectionEnabled(cable, k % 2 == 1));
-			ok(reference.engine.setConnectionEnabled(same, k % 2 == 1));
+		// The last rebuild (the batch that brought everything online) visited every node with mark
+		// E = rebuildCount(). Step k moves the counter so the next mark is (k + 1) · 2³² + E: new as a
+		// long, but equal to E in int arithmetic. It then changes a LAN no rebuild has visited since.
+		long last = campus.engine.rebuildCount();
+		for (int k = 0; k < campus.hosts.size(); k++) {
+			campus.engine.setRebuildCountersForTest(((k + 1L) << 32) + last - 1);
+			ok(campus.engine.setConnectionEnabled(port(campus.hosts.get(k), 0), false));
+			ok(reference.engine.setConnectionEnabled(port(reference.hosts.get(k), 0), false));
 			campus.engine.verify();
-			assertEquals(reference.engine.networks(), campus.engine.networks(), "mark " + k);
-			assertEquals(views(reference.engine), views(campus.engine), "mark " + k);
+			assertEquals(reference.engine.networks(), campus.engine.networks(), "host " + k);
+			assertEquals(views(reference.engine), views(campus.engine), "host " + k);
 		}
 	}
 
@@ -365,6 +367,32 @@ class NetworkScaleTest {
 		}
 		assertEquals(1_000, campus.engine.cachedRoutes());
 		compareRoutes(campus, random, 200);
+	}
+
+	/**
+	 * A route search allocates only its result (M4.6: the previous search allocated maps over every
+	 * network it visited, ~150 KB per miss over 1 000 routers). Measured with the thread's allocation
+	 * counter over uncached searches in a 400-router campus.
+	 */
+	@Test
+	void anUncachedRouteSearchAllocatesOnlyItsResult() {
+		Campus campus = new Campus(new NetworkEngine(NetworkLimits.MAX_DEVICES, 1), 400, 2);
+		DeviceId a = campus.hosts.getFirst();
+		DeviceId b = campus.hosts.get(campus.hosts.size() / 2 + 10);
+		DeviceId c = campus.hosts.getLast();
+		com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+		for (int i = 0; i < 2_000; i++) {
+			campus.engine.route(a, i % 2 == 0 ? b : c); // warm up; the one-entry cache misses every time
+		}
+		long searches = campus.engine.routeSearches();
+		long before = mx.getThreadAllocatedBytes(Thread.currentThread().threadId());
+		for (int i = 0; i < 1_000; i++) {
+			campus.engine.route(a, i % 2 == 0 ? b : c);
+		}
+		long perSearch = (mx.getThreadAllocatedBytes(Thread.currentThread().threadId()) - before) / 1_000;
+		assertEquals(searches + 1_000, campus.engine.routeSearches(), "every query searched");
+		assertTrue(perSearch < 4_096, "bytes per search: " + perSearch);
+		compareRoutes(campus, new Random(2), 50);
 	}
 
 	// ------------------------------------------------------------------ addresses at scale

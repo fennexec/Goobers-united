@@ -88,8 +88,12 @@ Every milestone closes only when all of these are true: `./gradlew build` passes
 **Status: simplified design approved 2026-12-09 (docs/NETWORK_SYSTEM.md §16, Q-9 with chunk-reload
 reconciliation of cable connections in M5). Git baseline created. M4.1 (identities and IPv4
 addressing), M4.2 (connections, wireless, bridges, network membership), M4.3 (routing between
-networks), M4.4 (messages and access control) and M4.5 (persistence, lifecycle and events) DONE
-2026-12-09; M4.6 (benchmark and acceptance) awaits the go-ahead.**
+networks), M4.4 (messages and access control), M4.5 (persistence, lifecycle and events) and M4.6
+(benchmarks, stress tests, review, acceptance report) DONE 2026-12-09. M4 awaits acceptance; M5
+awaits the go-ahead.** Results: docs/TESTING.md §7.4 and docs/NETWORK_SYSTEM.md §10. Known limit:
+uniform random traffic over ~1 000 routers misses the route cache (≈ 1.7–1.9 ms per tick in the
+design workload, above the proposed 1 ms target); a different route-cache structure is a candidate for
+later.
 It replaces the advanced proposal, which is archived and not planned.
 - Pure Java in `core.network` + `api.network`. Covers:
   - devices by `DeviceId`;

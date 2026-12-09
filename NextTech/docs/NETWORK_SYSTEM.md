@@ -2,10 +2,10 @@
 
 Status: **M4 design APPROVED 2026-12-09 (with the clarifications in §16). M4.1 (identities and IPv4
 addressing), M4.2 (connections and network membership), M4.3 (routing between networks), M4.4
-(messages and access control) and M4.5 (persistence, lifecycle and events) are IMPLEMENTED; M4.6
-and M5 are planned, not implemented.**
-Sections 4 to 9 open with what is implemented. Everything from §10 on (benchmarks, world
-integration) is design.
+(messages and access control), M4.5 (persistence, lifecycle and events) and M4.6 (benchmarks,
+stress tests, review) are IMPLEMENTED; M5 (the network in the world) is planned, not implemented.**
+Sections 4 to 10 and 12 open with what is implemented. The rest of §11 (the game-facing
+`NetworkService` and `NetworkDevice`) and §14's M5 parts are design.
 Last updated: 2026-12-09
 
 > **What this is.** A simple, game-oriented network that lets NexTech devices send each other
@@ -715,6 +715,12 @@ manager's live-host listener. Inputs only record ids; the `NETWORK` phase applie
   the same addresses whatever the order (tested with shuffled orders).
 - Whoever registers a device (`NetworkWorld.register`, the M5 hook) has its liveness checked in the
   next phase, so a device registered while live comes online.
+- **One settle per tick (M4.6).** All calls of one `apply` run in one `NetworkEngine.batch`, which
+  rebuilds membership, addresses and routing domains once at the end. A chunk that loads 100 devices
+  of a 10 000-device LAN costs one rebuild (≈ 1.4 ms) instead of 100 (≈ 136 ms). The result depends
+  only on the state before the tick and the set of changes in it, never on their order. It can differ
+  from applying them one at a time: a device that goes offline in the same tick as its network
+  changes keeps its reservation instead of first being re-addressed by an intermediate state.
 
 ### 9.0.4 Events (`NetworkEvent`)
 
@@ -822,36 +828,67 @@ mean devices come back with the same IP.
 
 ---
 
-## 10. Performance and determinism
+## 10. Performance and determinism (measured and reviewed in M4.6)
 
-- **Data structures:**
-  - devices in a map keyed by `DeviceId`, iterated through a sorted index where order matters;
-  - interfaces in dense arrays per device;
-  - networks with merge/split as in §6.3;
-  - an address index per managed subnet;
-  - a router graph with adjacency lists sorted by `DeviceId`.
-- **Per-tick cost:** split checks of networks marked this tick, plus at most `deliveriesPerTick`
-  deliveries, each checking access rules and doing an O(1) route cache lookup or, on a miss, one BFS
-  over the routing domain (routers + networks). Nothing scales with total device count per tick.
-- **Bounded:**
-  - message size, outbox per source, global queue, deliveries per tick, message expiry;
-  - route-cache entries, hop limit, rules per device, interfaces per device, clients per AP;
-  - devices per engine (2^20).
+**Cost model (as implemented):**
+- A configuration change re-searches only the networks it touches, then re-checks those networks'
+  addresses and, if routers were regrouped, rebuilds the affected routing domains. One change
+  therefore costs O(size of the affected network) and, for router changes, O(size of the routing
+  domain). It never scales with the whole world, but a single change inside one very large network
+  is not O(1): ≈ 1.4–1.6 ms in a 10 000-device LAN, ≈ 0.8 ms for a router in a 1 000-router domain
+  (TESTING.md §7.4).
+- Lifecycle changes of one tick are applied in one batch (§9.0.3): one rebuild per tick, however
+  many devices loaded or unloaded.
+- Routes: a cache hit is ≈ 0.1 µs. A miss is one breadth-first search of the routing domain,
+  allocation-free since M4.6 apart from its result: ≤ 1 µs at 10 routers, ≈ 3–5 µs at 100,
+  ≈ 35–60 µs at 1 000 routers. The cache holds `routeCacheEntries` (16 384) (source subnet,
+  destination subnet) pairs.
+- Delivery: ≈ 0.1 µs per message inside a LAN, plus the access rules (≈ 1–4 µs with 64-rule lists
+  on hosts and routers), plus a route lookup across routers. A tick never delivers more than
+  `deliveriesPerTick`.
+- An idle `NETWORK` phase (nothing queued, nothing changed) costs ≈ 0.02 µs.
 
-  All sizes are validated. Every counter and sequence number is a `long`, and ticks are `long`.
-- **Deterministic:**
-  - messages in global submission order;
-  - BFS neighbours in `DeviceId` order;
-  - the lowest free address and lowest free subnet;
-  - conflicts decided by assignment sequence numbers.
+**Known limits:**
+- **Uniform random traffic over many routers misses the route cache.** With 1 000 subnets there
+  are a million subnet pairs, against a 16 384-entry cache. The design workload of §12 (45 random
+  sends per tick over 1 000 routers, plus churn) costs ≈ 1.7–1.9 ms per tick (p95 ≈ 2.3 ms):
+  about 4 % of a 50 ms server tick, but above the proposed 1 ms target. At 100 routers it is
+  ≈ 18 µs. Traffic to a
+  limited set of destinations (servers, controllers) stays in the cache. Going lower needs a
+  different route-cache structure (for example per-destination distance tables). That would be a
+  design change for a later milestone, not a fix.
+- **Building a large network one change at a time is quadratic.** For example, a 10 000-device LAN
+  built device by device takes ≈ 7 s in total, and a 2 000-client wireless network or a 1 000-router
+  grid likewise (≈ 0.9 s), because each step rebuilds the whole network or domain. In game, players build at
+  player speed, and world loads go through the lifecycle batch (a 10 000-device LAN loads in
+  ≈ 40 ms).
+- Memory: ≈ 0.8 KB per device in a LAN, ≈ 1.1 KB in a router campus (retained heap, approximate).
 
-  There is no `HashMap` iteration where order matters, no randomness, and no wall-clock time. A test
-  checks that adding the same devices in a different order gives identical addresses, routes and
-  results.
-- **Duplicate ids and addresses** are handled by the rules in §4.4 and §9.3, never by exceptions
-  that could stop the tick.
+**Deterministic:** messages in submission order; BFS neighbours in sorted order; the lowest free
+address and subnet; conflicts by assignment sequence; lifecycle batches independent of their
+internal order. Hash maps are only iterated after sorting or in `verify()`. A test runs a full
+scenario (build, churn, messages, restart) in a second JVM with `-XX:hashCode=2`, where every
+identity hash code is the same, and gets the same SHA-256 digest of everything observable.
 
----
+**Bounded:** message size, outbox per source, global queue, deliveries per tick, expiry, route-cache
+entries, hop limit, rules, handlers, policies, interfaces, clients per access point, devices per
+engine (2^20), faults per report (64). Counters, sequence numbers, message ids and ticks are `long`.
+Since M4.6 the rebuild and search visit marks are `long` too.
+
+### 10.1 Architecture review (M4.6)
+
+| Area | Finding | Action |
+|---|---|---|
+| Membership rebuilds | One change costs O(affected network), by design. When many devices of one large network loaded together, the lifecycle applied them one at a time, one full rebuild per device: 100 hosts in a 10 000-device LAN took ≈ 136 ms in one tick | **Fixed:** `NetworkLifecycle.apply` runs in `NetworkEngine.batch` (package-private), which settles once (≈ 1.4 ms). Tests count rebuilds and check that the result does not depend on the order inside the batch |
+| Route search | A cache miss allocated identity maps over every network it visited (≈ 150 KB per miss at 1 000 routers, 6.6 MB per tick in the design workload) and took ≈ 175 µs | **Fixed:** visit marks on the objects, a group array per router and a reused queue. Same routes (reference tests). A miss now takes ≈ 36 µs and allocates ≈ 0.7 KB, its result. The design workload went from 6.9 ms to ≈ 1.8 ms per tick, and from 6.6 MB to 0.11 MB allocated per tick. A test bounds the bytes per search |
+| Rebuild marks | `epoch` and `domainMark` were `int`, compared for equality. After 2³² rebuilds (≈ 25 days at 2 000 rebuilds/s), a node last visited exactly 2³² rebuilds earlier looked already visited and was left out of its network | **Fixed:** `long`. The regression test makes the marks collide in `int` arithmetic; with `int` marks it fails |
+| Iteration order | No result depends on hash or identity-hash order | No change; cross-JVM digest test |
+| Bounded collections | route cache (LRU), queue and outboxes, faults, event marks (proportional to changes; published state removed with its device, link or group), lifecycle inputs (cleared every tick) | No change; limits re-tested at 10 000 devices |
+| Stale cache entries | Routes carry their domain's version. A stale entry is never used and the LRU bound evicts it | No change |
+| Identifiers | ids, sequences, versions and ticks are `long`; `MAX_DEVICES` 2²⁰; 69 886 automatic subnets, then `SUBNETS_EXHAUSTED` | No change |
+| Limits at the boundary | device limit, access-point clients (256), queue, outbox, delivery budget, expiry, hop limit and route cache, checked exactly at scale | No change |
+| Persistence | The quarantine is unbounded by design (M1: never discard), but repairs do not recur: load, save, load adds nothing (tested). Network entries of devices that M1 deleted while no server was running stay, offline, because a later host repair may bring the same id back | No change; listed as a limitation |
+| Public API | Nothing found that needs a change | No API change in M4.6 (API 0.2) |
 
 ## 11. Public API (`dev.nextech.api.network`, API version 0.2)
 
@@ -879,41 +916,42 @@ mean devices come back with the same IP.
 
 ---
 
-## 12. Testing plan (M4.6, with tests added in every phase)
+## 12. Testing (implemented; M4.6 completed it)
 
-Pure-Java JUnit tests in `nextech-core`, no Minecraft. Expectations are worked out by hand, and
-critical parts are checked against an independent reference: brute-force BFS over an uncompressed
-device graph for routes, and a set-based model for address allocation.
+Pure-Java JUnit tests in `nextech-core` (no Minecraft), Minecraft-type tests and GameTests in
+`nextech-mod`. Expectations are worked out by hand, and critical parts are checked against
+independent references: `ReferenceRoutes` (routes by a different algorithm), a message model
+(delivery, ordering, results), an event model (state rebuilt from events only) and set-based address
+checks. The suites, counts and mutation checks are listed in TESTING.md §2. M4.6 added
+`NetworkScaleTest`, which covers:
+- the reference checks at benchmark scale: 1 000 routers and 10 000 devices, with router failures
+  and recovery;
+- 20 000 messages delivered once and in order;
+- unique addresses through 12 unload/reload cycles of a 10 000-device LAN;
+- restarts in shuffled load orders;
+- limits at their boundary;
+- events at scale;
+- the cross-JVM determinism digest.
 
-| Area | Tests |
-|---|---|
-| Device identity | unique ids; stable id across offline/online; `ALREADY_REGISTERED`; unregister removes config |
-| IP addressing | automatic lowest-free assignment; sticky previous address; static valid/invalid; `ADDRESS_IN_USE`; subnet maths for /16–/30; pool exhaustion; world-unique automatic subnets; overlap rejection; `CONFLICT` and recovery; reservation kept offline |
-| Connections | wired connect/disconnect/enable; invalid connects; wireless association with right/wrong key, out of range, re-association after coming online; disabled interfaces; bridges merging networks; endpoint active-interface switch |
-| Routers | 2 devices through 1 router; 2 networks through 2 routers (the §6 example); chain of 5 routers; unreachable destination; broken uplink → `NO_ROUTE`; repair → route returns; tie-break determinism; hop limit; transit groups |
-| Messages | `DELIVERED`; every refusal result of §7.2 in its own test; re-check at delivery (destination goes offline after `send`); `NO_HANDLER`, `HANDLER_FAILED`; outbox and global queue limits; per-tick budget carry-over in order; `EXPIRED`; replies queued for the next tick; `ACCESS_DENIED` from device, router and global policy, fail-closed |
-| Global communication | devices tagged with different (opaque) locations and dimensions route identically; long chains with no "loaded" concept at all; availability changes mid-flow |
-| Persistence | snapshot → restore → equal configuration; same ids, addresses, subnets, connections, associations and rules after "restart" (new engine); every recovery row of §9.3 |
-| Determinism | insertion-order permutations → identical addresses, routes and delivery order; two runs → identical result digest |
-| Performance | benchmark (below); a test bounds work per tick (deliveries ≤ budget) |
+**Benchmarks** (not part of `build`):
+- `./gradlew :nextech-core:networkBenchmark` (add `-Pquick` for 100 and 1 000 only, or `-Psteady`
+  for the design workload only): builds, topology, addressing, routing, messaging and persistence
+  workloads at 100, 1 000 and 10 000 devices.
+- `./gradlew :nextech-mod:networkSaveBenchmark`: encoding, compression and loading of
+  `nextech_network.dat`.
 
-**Benchmark** (`./gradlew :nextech-core:networkBenchmark`, like `energyBenchmark`, not part of
-`build`):
-- **Topologies:** 100, 1 000 and 10 000 devices: home networks (a router + AP + 5–20 endpoints)
-  chained by uplinks into a few regional routers, plus one large flat office network.
-- **Workloads:**
-  - steady messaging: 10 % of devices send 1 message every 20 ticks, to random destinations by id
-    and by IP;
-  - bursts that fill the queue;
-  - churn: a link toggled every 20 ticks, and 1 % of devices going offline/online every 100 ticks.
-- **Recorded:** mean, p95 and max µs per tick, deliveries per tick, route-cache hit rate, and the
-  deterministic digest.
-- **Proposed targets** (to be confirmed by the first measurement): 10 000 devices with steady
-  traffic under 1 ms mean per tick, and a full 10 000-delivery tick under 10 ms.
+Method, hardware and results: TESTING.md §7.4.
 
-All existing M0–M3 tests must keep passing. Each phase ends with `./gradlew --offline clean build`.
+The design workload, as specified: on the campus topology (routers in a grid, 9 hosts each),
+- 10 % of the hosts send one message every 20 ticks to random hosts, half by id and half by
+  address;
+- every 20 ticks a router uplink is toggled;
+- every 100 ticks 1 % of the devices go offline or come back.
 
----
+Proposed targets and results:
+- **a full 10 000-delivery tick under 10 ms:** met (≈ 1.2 ms);
+- **steady traffic at 10 000 devices under 1 ms per tick:** met at 100 and 1 000 devices, not at
+  10 000 (≈ 1.7–1.9 ms per tick with uniform random traffic over 1 000 routers; §10).
 
 ## 13. Implementation phases (each one stops for approval)
 
@@ -924,7 +962,7 @@ All existing M0–M3 tests must keep passing. Each phase ends with `./gradlew --
 | **M4.3** Routers and global reach **(DONE 2026-12-09)** | router groups (`SUBNET`/`TRANSIT`), router graph, BFS routes, hop limit, route cache with domain versions | router + global rows green; brute-force route cross-check |
 | **M4.4** Message delivery **(DONE 2026-12-09)** | `Message`, send checks, queue, per-tick delivery, results, handlers, callbacks, expiry; access rules + `AccessPolicy` | message + access rows green |
 | **M4.5** Persistence and lifecycle **(DONE 2026-12-09)** | online/offline, re-association, reservations; `NetworkSnapshot`, restore, validator, recovery rules; events; the world-save file | persistence + lifecycle rows green |
-| **M4.6** Tests, benchmarks, docs | remaining tests, determinism digest, `networkBenchmark` results in TESTING.md, acceptance report (`ApiVersion` became 0.2 in M4.1, with the first additions) | all of §12 green; benchmark recorded |
+| **M4.6** Tests, benchmarks, docs **(DONE 2026-12-09)** | remaining tests, determinism digest, `networkBenchmark` results in TESTING.md, acceptance report (`ApiVersion` became 0.2 in M4.1, with the first additions) | all of §12 green; benchmark recorded |
 
 ---
 

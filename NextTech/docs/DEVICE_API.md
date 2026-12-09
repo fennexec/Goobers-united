@@ -179,9 +179,9 @@ default implementations within a minor version.
 - Rebuilding capabilities (a new bind) rebuilds the device's node. Keep capability objects stateless,
   or back them with state owned elsewhere (as storages are).
 
-## 10. Network devices (M4 engine in progress, M5 world)
+## 10. Network devices (M4 engine implemented, M5 world)
 
-**Implemented (M4.1–M4.5, API 0.2):**
+**Implemented (M4.1–M4.6, API 0.2; M4.6 changed no API):**
 - the value types and views in `dev.nextech.api.network`: `Ipv4Address`, `Ipv4Subnet`,
   `InterfaceSpec`, `InterfaceRef`, `WirelessNetworkConfig`, `NetworkDeviceInfo`, `NetworkInfo`, ...;
 - the engine in `nextech-core`: addressing, interfaces, cables, wireless associations, network
@@ -198,6 +198,14 @@ NexTechApi.get().events().subscribe(NetworkEvent.AddressChanged.class,
 Events are posted on the server thread in the `NETWORK` tick phase, once per tick, only for real
 changes, in a fixed order. A throwing listener is logged and skipped. Loading a world posts nothing.
 Full contract: docs/NETWORK_SYSTEM.md §9.0.4.
+
+**Performance notes for device authors (M4.6 measurements, NETWORK_SYSTEM.md §10):** a message
+inside a LAN costs about 0.1 µs to deliver, and an idle network costs nothing per tick. Routes
+between subnets are cached per (source subnet, destination subnet) pair. Traffic to a limited set
+of destinations, such as a server or a controller, stays cheap. A device that sends to a random
+destination in a very large router network every tick pays a full route search each time (tens of
+µs at 1 000 routers). Keep access lists short when possible: every rule is checked at send time and
+again at delivery.
 
 **Global access policies (M4.5).** Register them in your plugin; NexTech installs them into every
 server's network engine at start, in id order:
