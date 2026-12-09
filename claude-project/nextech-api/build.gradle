@@ -1,0 +1,12 @@
+// Public, loader-agnostic contracts. MUST NOT depend on Minecraft, Fabric or any other library.
+plugins {
+	id 'java-library'
+}
+
+base { archivesName = 'nextech-api' }
+
+dependencies {
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}

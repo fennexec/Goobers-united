@@ -1,0 +1,109 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap'
+}
+
+base { archivesName = 'nextech' }
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"nextech" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+
+	runs {
+		configureEach {
+			ideConfigGenerated true
+		}
+		server {
+			// A separate run directory keeps the dedicated-server world apart from the client's.
+			runDir 'run/server'
+		}
+		client {
+			runDir 'run/client'
+		}
+		// Second client for the two-client multiplayer procedure (docs/TESTING.md §6): own run directory and name.
+		client2 {
+			client()
+			name 'Minecraft Client (Player B)'
+			runDir 'run/client2'
+			programArgs '--username', 'PlayerB'
+		}
+		// Headless dedicated server driven by scripts/server-integration-test.sh (own world, never the dev world).
+		integrationServer {
+			server()
+			name 'Integration Test Server'
+			runDir 'run/integration'
+			ideConfigGenerated false
+		}
+	}
+}
+
+// Configure the gameTest run created by fabricApi.configureTests (below) once it exists.
+afterEvaluate {
+	loom.runs.named('gameTest') {
+		runDir 'run/gametest'
+		vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest/junit.xml"
+	}
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "nextech-gametest"
+		enableGameTests = true
+		enableClientGameTests = false
+		eula = true
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	implementation project(':nextech-api')
+	implementation project(':nextech-core')
+	// Ship the pure-Java modules inside the mod jar (jar-in-jar).
+	include project(':nextech-api')
+	include project(':nextech-core')
+
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testImplementation "net.fabricmc:fabric-loader-junit:${loader_version}"
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') {
+		expand 'version': version
+	}
+}
+
+// Let scripted sessions (scripts/server-integration-test.sh) and developers type console commands.
+tasks.matching { it.name in ['runServer', 'runIntegrationServer'] }.configureEach {
+	standardInput = System.in
+}
+
+// Save-file benchmark (M4.6): ./gradlew :nextech-mod:networkSaveBenchmark (not part of `build`).
+// A JUnit class tagged "benchmark", so it runs with the same Minecraft test classpath as the unit tests.
+tasks.named('test') {
+	useJUnitPlatform { excludeTags 'benchmark' }
+}
+tasks.register('networkSaveBenchmark', Test) {
+	group = 'verification'
+	description = 'Measures nextech_network.dat encoding, compression and loading at 100 / 1,000 / 10,000 devices.'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform { includeTags 'benchmark' }
+	testLogging.showStandardStreams = true
+	outputs.upToDateWhen { false }
+	minHeapSize = '2g'
+	maxHeapSize = '2g'
+}

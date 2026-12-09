@@ -1,0 +1,1000 @@
+# NexTech — Network System (simple global networking)
+
+Status: **M4 design APPROVED 2026-12-09 (with the clarifications in §16). M4.1 (identities and IPv4
+addressing), M4.2 (connections and network membership), M4.3 (routing between networks), M4.4
+(messages and access control) and M4.5 (persistence, lifecycle and events) are IMPLEMENTED; M4.6
+and M5 are planned, not implemented.**
+Sections 4 to 9 open with what is implemented. Everything from §10 on (benchmarks, world
+integration) is design.
+Last updated: 2026-12-09
+
+> **What this is.** A simple, game-oriented network that lets NexTech devices send each other
+> messages over wired and wireless connections, across any distance, chunk or dimension, through
+> routers. It is **not** a recreation of real networking protocols. It runs only on the logical
+> server, in memory, and is completely separate from Minecraft's own client/server networking
+> (`dev.nextech.mod.sync`). Nothing ever reaches the real internet.
+
+This document replaces two earlier designs, kept only for reference in `docs/archive/`:
+- the pre-M1 sketch (`NETWORK_SYSTEM-sketch-pre-M4.md`);
+- the advanced M4 proposal (`NETWORK_SYSTEM-advanced-proposal-M4.md`).
+
+Neither is planned. §15 lists what was dropped. Open decisions are marked **[Q-n]** and collected in §16.
+
+---
+
+## 1. Scope at a glance
+
+| In M4 (pure-Java engine) | Planned later | Deliberately out of scope |
+|---|---|---|
+| network devices identified by their permanent `DeviceId` | M5: blocks, cables, router/AP blocks, availability from the world, saving to the world, commands, player permissions | TCP/UDP/IP stack simulation, ARP, DNS, DHCP protocol |
+| IPv4 addresses: automatic (router address manager) and static, validation, duplicate prevention, subnets | M6+: computer applications using the message API | MAC addresses and learning, spanning tree |
+| wired connections and simple wireless networks (abstract) | later, only if gameplay needs it: transfer capacity enforcement, firewall rules | dynamic routing protocols, complex routing tables |
+| routers joining networks; simple deterministic route calculation; global reach through router chains | | fragmentation, reliable streams, retransmission, congestion simulation |
+| bounded message delivery with clear results | | wireless physics, channels, interference, propagation |
+| simple allow/deny access rules | | router GUIs, operating systems, apps, real internet |
+| save/restore model (snapshot), online/offline lifecycle | | |
+| tests, benchmark (100 / 1 000 / 10 000 devices) | | |
+
+---
+
+## 2. Architecture and modules
+
+| Module | Package | M4 content |
+|---|---|---|
+| `nextech-api` | `dev.nextech.api.network` | value types, device description, the `NetworkService` contract, message types, results, events, access-policy SPI (§11) |
+| `nextech-core` | `dev.nextech.core.network` | `NetworkEngine` and its internals: device table, address manager, segments, router graph, route cache, message queue, access rules, snapshot/validation |
+| `nextech-mod` | `dev.nextech.mod.network` | M4.5: `NetworkStateSavedData` + `NetworkStateNbt` (the world-save file) and a minimal `NetworkWorld` (restore, lifecycle bridge, `NETWORK` phase, events). M5: cable and router blocks, commands, the game-facing service |
+
+- There is no new Gradle module, no shared graph package and no new dependency. The energy engine and the
+  device lifecycle are not touched.
+- `nextech-core` stays free of Minecraft and Fabric (enforced by the build, ARCHITECTURE.md §1).
+- **Package name:** `core.network`, not the older `netsim`. The `Sim*`/`netsim` names in
+  ARCHITECTURE.md §3 marked a packet simulator, which this no longer is. The separation from
+  `mod.sync` (real Minecraft networking) is unchanged.
+- The engine has **no threads** and reads **no wall-clock time**. It advances only when the server
+  tick pipeline calls `tick()` in the existing `NETWORK` phase (after POWER, before AUTOMATION).
+
+---
+
+## 3. Concepts
+
+```
+   Computer A ──wired──┐                                   ┌──wired── Server B
+   192.168.1.10        │                                   │          192.168.2.10
+                  [Router A] ═══════ wired uplink ═══════ [Router B]
+   Laptop ~~wireless~~┘ 192.168.1.1        (no addresses     192.168.2.1
+   192.168.1.11      (LAN group 0)          needed here)    (LAN group 0)
+```
+
+### 3.1 Network device
+A device known to the engine, keyed by its **permanent `DeviceId`** (the M1 registry UUID; a copied
+block gets a new id, so it is a new network device). It has:
+- a **role**:
+  - `ENDPOINT`: computers, servers, cameras, lights and other smart devices;
+  - `BRIDGE`: switches, access points;
+  - `ROUTER`;
+- 1–64 **interfaces** (wired, wireless client, or wireless access point), declared by the device;
+- an **enabled** flag (configuration, persisted) and an **online** flag (runtime, never persisted);
+- an optional human-readable **name**. Names are not unique and never used as identity;
+- addresses: an `ENDPOINT` or `BRIDGE` has **one** address; a `ROUTER` has one address per LAN
+  group (§3.3).
+
+### 3.2 Interfaces and connections
+| Interface kind | Connects to | How |
+|---|---|---|
+| `WIRED` | exactly one other `WIRED` interface | a **connection** (an abstract cable) |
+| `WIRELESS_CLIENT` | one wireless network | **association** with a `WIRELESS_AP` interface |
+| `WIRELESS_AP` | up to 256 wireless clients | it *hosts* a wireless network (name, optional key) |
+
+- **Interface up** = the device is registered, online and enabled, the interface is enabled, and it is
+  connected or associated with a peer interface that is also up.
+- **Connection up** = the connection is enabled and both of its interfaces are up.
+
+### 3.3 Networks (segments)
+A **network** (internally a *segment*) is a group of interfaces that can talk to each other
+directly. It is the connected component formed by:
+- up connections and up wireless associations;
+- **inside a `BRIDGE`:** all of its interfaces (a switch or AP joins everything plugged into it);
+- **inside a `ROUTER`:** the interfaces of the same **LAN group**. Every interface declares a group
+  number. A home router might have group 0 = 4 wired ports + Wi-Fi AP, and group 1 = one uplink
+  port. Different groups are different networks, and the router forwards between them;
+- **an `ENDPOINT`** takes part through one **active interface**: the lowest-index interface that is
+  up. It never joins two networks together. A laptop with a cable and Wi-Fi uses the cable while
+  it is plugged in.
+
+Loops (two switches joined twice) are harmless. A network is a set, not a path, so nothing
+circulates and no spanning tree is needed.
+
+### 3.4 Managed and unmanaged networks
+- A network is **managed** when it contains a router LAN group with a subnet (§4.3). That router
+  group is the network's **gateway and address manager**. Managed networks can be reached through
+  routers.
+- An **unmanaged** network (for example a switch with two computers, no router) works only
+  internally, with static addresses.
+- A router LAN group without a subnet is a **transit** group: it joins router-to-router links and
+  needs no addresses (like "Router A ═ Router B" above).
+
+---
+
+## 4. IPv4 addressing (M4.1, integrated with membership in M4.2): IMPLEMENTED
+
+**Implemented, 2026-12-09:**
+- **API (`dev.nextech.api.network`):**
+  - M4.1: `Ipv4Address`, `Ipv4Subnet`, `NetworkRole`, `AddressMode`, `AddressState`,
+    `LanGroupMode`, `LanGroupRef`, `NetworkConfigResult`, `NetworkDeviceInfo`, `LanGroupInfo`,
+    `NetworkLimits`;
+  - M4.2 additions are listed in §5.
+- **Core (`dev.nextech.core.network`):** `NetworkEngine` (device table, topology and addressing),
+  `SubnetAllocator` (world-unique router subnets) and `AddressPool` (per-subnet hosts).
+- **Engine operations:**
+  - identity: `register`, `unregister`, `setOnline`, `setEnabled`;
+  - endpoint and bridge addresses: `setStatic`, `setAutomatic`, `releaseAddress`;
+  - router groups: `setLanGroupSubnet`, `setLanGroupAutomatic`, `setLanGroupTransit`;
+  - queries: `info`, `lanGroup`, `findByAddress`, `subnetOwner`;
+  - `verify()` checks every internal invariant.
+
+**How addressing follows network membership (M4.2):**
+- **Gateway:** a network's gateway is its router LAN group that has a subnet. If a network contains
+  several (two routers' LANs joined by a switch), the lowest `LanGroupRef` manages it, and the other
+  groups' subnets host nobody in that network.
+- **Re-checks:** whenever a network changes (topology, a static address, a subnet), its endpoints and
+  bridges are re-checked in a fixed order:
+  1. a device that already holds an address in the gateway's subnet keeps it;
+  2. static devices, in assignment-sequence order:
+     - in a managed network the address must be a host of the gateway's subnet (otherwise
+       `INVALID`) and not held by anyone else, the router's own address included (otherwise
+       `CONFLICT`);
+     - in an unmanaged network the first device in sequence keeps an address, and later devices with
+       the same address are `CONFLICT`;
+  3. automatic devices, in `DeviceId` order: their remembered address if free, otherwise the lowest
+     free one. In an unmanaged network, or with a full pool, they are `UNASSIGNED`. Automatic
+     addresses only ever come from a router (clarification 3, §16).
+- **Static validation at request time:** `setStatic` checks the device's current network. A
+  managed network needs a free host of the gateway's subnet (`INVALID_ADDRESS`, `ADDRESS_IN_USE`).
+  An unmanaged network rejects an address another static device there already uses. An offline
+  device's address is checked when it comes back. Any address is allowed in an unmanaged network,
+  even one inside a router subnet elsewhere: unmanaged networks are not reachable, so it cannot
+  clash.
+- **Reservations:**
+  - An address held in a router pool stays reserved while the device is offline, disabled or
+    unplugged.
+  - It is released only when the device gets an address in a different managed network, changes
+    mode, is unregistered, or an admin calls `releaseAddress`, or when the router's subnet is
+    changed or removed (remembered addresses stay).
+  - An offline device reports `ASSIGNED` with its reservation. An online device outside its
+    reservation's network reports `UNASSIGNED` (static devices: their state in the current network).
+- **Waiting devices:** when a held address is freed, the network that owns it is re-checked, so a
+  waiting `CONFLICT` device (or one whose pool was full) gets it.
+- **Routers:**
+  - A newly registered router gets group 0 in `SUBNET` mode with the next automatic subnet (none if
+    all are taken). Its other groups start as `TRANSIT`.
+  - Router `NetworkDeviceInfo` reports mode `AUTOMATIC`, no address and `UNASSIGNED`. Its addresses
+    are per LAN group in `lanGroups()`.
+- **Removed in M4.2:** the M4.1 stand-ins `assignAutomatic(device, gateway)` and "a static address is
+  placed by the address alone", and the result codes `NO_SUBNET` and `POOL_EXHAUSTED`, which only
+  `assignAutomatic` could return. A full pool now shows as `UNASSIGNED`.
+- **Limits:** `NetworkLimits.MAX_DEVICES` (2<sup>20</sup>, configurable lower per engine) and 64 LAN
+  groups per router. Allocation cost: lowest free host O(hosts/64); the next automatic subnet is
+  amortised by a cursor.
+- **Later:** events and persistence came in M4.5 (§9); the `NetworkService` facade is M5. Looking up an address inside an unmanaged network comes with messaging (M4.4):
+  `findByAddress` answers only for router subnets.
+
+### 4.1 Values
+- `Ipv4Address` wraps an `int` and is written `a.b.c.d`. `Ipv4Subnet` holds an address and a prefix
+  length 0–32, normalised (host bits cleared).
+- Subnet helpers: network, broadcast, first and last host, `contains`. They use unsigned arithmetic
+  and no `java.net` (ARCHITECTURE.md §1).
+- **Valid device address:** unicast, not in `0.0.0.0/8`, `127.0.0.0/8`, `224.0.0.0/4` or
+  `240.0.0.0/4`, and not the network or broadcast address of its subnet.
+- **Valid router subnet:** prefix length `/16` to `/30` *(the range is Q-6)*.
+
+### 4.2 Assignment modes (per device, or per router group)
+| Mode | Who assigns | Valid when |
+|---|---|---|
+| `AUTOMATIC` (default) | the gateway router of the device's current managed network | the device is in a managed network and the pool has a free address |
+| `STATIC` | a player or application (`NetworkService.configure…`) | the address is valid, is inside the network's subnet if the network is managed, and is not in use there |
+
+**Address states:**
+- `ASSIGNED`: usable.
+- `UNASSIGNED`: no managed network for automatic mode, or the pool is full.
+- `INVALID`: a static address outside the current network's subnet.
+- `CONFLICT`: another device holds the address (§4.4).
+
+Only `ASSIGNED` addresses can send or receive.
+
+### 4.3 Router subnets and default private ranges
+- Each router LAN group is `SUBNET` (with a subnet: its own address is the first host, for example
+  `192.168.1.1/24`) or `TRANSIT` (no address). By default group 0 is `SUBNET` and the others are
+  `TRANSIT`. A device type can declare other defaults.
+- An **automatic subnet** is allocated once, persisted, and is **unique in the whole world**
+  **[Q-1]**. The allocator takes the lowest free `/24` in this order:
+  1. `192.168.1.0/24` … `192.168.254.0/24`;
+  2. then `10.0.0.0/24` … `10.255.255.0/24`;
+  3. then `172.16.0.0/24` … `172.31.255.0/24`.
+
+  That is about 70 000 router networks before running out.
+- **Static subnets** are allowed if they do not overlap another router's subnet anywhere in the
+  world. If they do, the change is rejected with `SUBNET_IN_USE`.
+- **Why world-unique:** routing then never has to choose between two networks with the same
+  address range. Connecting two bases later never creates a clash. No NAT is needed.
+
+### 4.4 Address manager and duplicate prevention
+- The **pool** of a router group is its subnet's hosts minus the router's own address. **Choice
+  (deterministic):**
+  1. the device's **previous** address in this subnet (remembered and persisted), if still free;
+  2. otherwise the lowest free address.
+- A **reservation** keeps the address while the device is **offline** and still registered **[Q-4]**,
+  so devices keep their IP across chunk unloads and restarts. A reservation is released when:
+  - the device is unregistered;
+  - the device switches to `STATIC`;
+  - the device gets an address in a different managed network;
+  - an admin explicitly releases it.
+- **Duplicates:**
+  - A static address already reserved or held by another device in the same managed subnet, or
+    held in the same unmanaged network, is **rejected** (`ADDRESS_IN_USE`).
+  - Duplicates that appear later, when two unmanaged networks are connected, are resolved
+    deterministically: the device that got the address first (a persisted global sequence number)
+    keeps it. The other goes to `CONFLICT`, and an `AddressConflict` event is posted. It recovers
+    automatically when the clash disappears.
+- **IP is never identity:** every internal table is keyed by `DeviceId`. The address index maps
+  address → `DeviceId` for lookups only.
+
+---
+
+## 5. Connections (M4.2): IMPLEMENTED
+
+**Implemented (M4.2), 2026-12-09:**
+- **API additions:**
+  - `InterfaceKind`, `InterfaceSpec`, `InterfaceRef`, `WirelessNetworkConfig` and `WirelessCoverage`;
+  - read-only views `InterfaceInfo` and `NetworkInfo`;
+  - result codes `INVALID_INTERFACES`, `UNKNOWN_INTERFACE`, `INCOMPATIBLE_INTERFACES`, `SAME_DEVICE`,
+    `ALREADY_CONNECTED`, `NOT_CONNECTED`, `NO_WIRELESS_NETWORK`, `WRONG_KEY`, `OUT_OF_RANGE` and
+    `ACCESS_POINT_FULL`;
+  - `NetworkLimits.MAX_INTERFACES` (64) and `MAX_ACCESS_POINT_CLIENTS` (256);
+  - `NetworkDeviceInfo` gains `enabled` and `interfaces`.
+- **Engine operations:**
+  - `register(id, role, interfaces)` takes 1–64 interfaces, and only routers may use LAN groups
+    other than 0. `register(id, role)` is a shorthand for one wired port;
+  - `connect`, `disconnect`, `setConnectionEnabled`, `setInterfaceEnabled`, `setEnabled`;
+  - `setWirelessNetwork`, `clearWirelessNetwork`, `associate`, `disassociate`;
+  - `setWirelessCoverage`, `coverageChanged`;
+  - queries: `interfaceInfo`, `networkOf(DeviceId)`, `networkOf(LanGroupRef)`, `sameNetwork`,
+    `networks()`.
+- **Membership:**
+  - A network (§3.3) is maintained incrementally. A change marks the nodes it touches: the device's
+    nodes, plus the nodes of every device linked to it, because their active interface may change.
+  - Before the operation returns, only the networks containing those nodes, or reached from them,
+    are dissolved and searched again. Untouched networks are not visited.
+  - A merge is one search over both networks; the design text below proposed relabelling only the
+    smaller one. This is simpler, and its cost is bounded by the size of the touched networks.
+  - `verify()` compares the result with a from-scratch computation.
+- **Differences from the design text below:**
+  - incompatible kinds give `INCOMPATIBLE_INTERFACES` rather than `NOT_WIRED`;
+  - a client already associated elsewhere moves to the new access point;
+  - changing an access point's key keeps old associations remembered but inactive until the client
+    associates again with the new key;
+  - a coverage callback that throws counts as out of range;
+  - the cable `capacity` property is **not implemented** (it would not be enforced in M4 anyway);
+  - the device `enabled` flag is implemented (`setEnabled`); the device `name` is not (M4.5).
+- **Not in M4.2:** forwarding between LAN groups or routers (M4.3), messages (M4.4), events and
+  persistence (M4.5).
+- **Cost:** O(nodes + links) of the touched networks per change. In one informal run (not a
+  benchmark), toggling a device in a flat network of 4 000 endpoints took about 0.34 ms. The
+  `networkBenchmark` (M4.6) will measure 100 / 1 000 / 10 000 devices.
+
+
+### 5.1 Wired connections
+- `connect(InterfaceRef a, InterfaceRef b)`: both must be `WIRED` and registered, on different
+  devices, and not already connected. Otherwise it returns a result naming the reason
+  (`NOT_WIRED`, `ALREADY_CONNECTED`, `SAME_DEVICE`, `UNKNOWN_INTERFACE`).
+- `disconnect`, `setConnectionEnabled(enabled)`. A connection may be created while one or both
+  devices are offline. It is **configuration**, kept until it is removed or a device is unregistered.
+- **Capacity:** an optional, persisted `capacity` property (messages per tick) is stored and
+  shown, but **not enforced in M4**. It is future-ready, as the specification asks.
+- **Survives chunk unloads (Q-9):** a saved connection stays configured while its chunks are
+  unloaded. When those chunks load again, M5 reconciles it against the cable actually in the world
+  (it adds or removes connections). The engine only receives `connect` / `disconnect` calls and
+  never looks at the world.
+- **Distance and dimension are irrelevant to the engine.** A connection is just a pair of
+  interfaces. Whether a cable or uplink is physically possible is decided by M5.
+
+### 5.2 Wireless networks
+- A `WIRELESS_AP` interface hosts a **wireless network**: a name (1–32 characters), an optional key
+  (game-level access, not cryptography), and an enabled flag. All of it is persisted.
+- `associate(client, apInterface, key)` checks that the network exists and is enabled, that the
+  key matches, and that it is **in range**. On success the client's association is **remembered**
+  (persisted) and re-established automatically whenever both sides are online and in range.
+- **Range abstraction:** the engine asks an optional `WirelessCoverage` callback
+  `inRange(clientDevice, apDevice)`. It never computes distance itself.
+  - M4 default: always in range.
+  - M5 implements it, for example "same dimension and within the AP's configured range in blocks",
+    evaluated only for loaded devices and only when one of them moves, comes online or changes range.
+  - A coverage change is reported with `coverageChanged(device)`.
+- Out of scope: channels, interference, signal strength, propagation.
+
+---
+
+## 6. Routers and global reach (M4.3): IMPLEMENTED
+
+**Implemented (M4.3), 2026-12-09:**
+- **API additions:**
+  - `RouteHop(router, ingress, egress)`;
+  - `RouteStatus`: `DIRECT`, `ROUTED`, `SOURCE_NOT_FOUND`, `SOURCE_UNAVAILABLE`, `SOURCE_UNMANAGED`,
+    `DESTINATION_NOT_FOUND`, `DESTINATION_UNAVAILABLE`, `DESTINATION_UNMANAGED`, `NO_ROUTE`,
+    `HOP_LIMIT_EXCEEDED`;
+  - `RouteInfo(status, hops)`, with `reachable()` and `routerCount()`;
+  - `NetworkLimits.MAX_ROUTER_HOPS` (32) and `DEFAULT_ROUTE_CACHE_ENTRIES` (16 384).
+- **Engine operations:**
+  - `route(DeviceId source, DeviceId destination)` and `route(DeviceId source, Ipv4Address destination)`;
+  - the constructor `NetworkEngine(maxDevices, routeCacheEntries)`.
+- **Router connections:**
+  - Routers are cabled (or joined through switches) port to port, like any wired interface. A
+    cable between two routers' ports forms a small network of the two LAN groups (usually transit).
+  - Forwarding is a **separate graph** over networks and usable routers. LAN membership (§3.3) is
+    never merged, and a router forwards between all of its own groups.
+- **Route rules (§6.2):**
+  - Ends: the same network gives `DIRECT`. Otherwise both ends must be managed networks;
+    unmanaged and transit networks may only appear in the middle of a route.
+  - Destination by address: the network of the router LAN group whose world-unique subnet contains
+    it (whether a device holds the address is checked by messaging, M4.4).
+  - Source and destination devices must be endpoints or bridges. Routers are reached through their
+    LAN-group addresses.
+- **Search and tie-break:** breadth-first, from a network to routers in `DeviceId` order (entering
+  through their lowest group there), and from a router to its networks in group order. Each router
+  and network is visited once, so routes have no loops. Result:
+  - the fewest routers wins;
+  - among equal routes, the lexicographically smallest sequence of (router `DeviceId`, egress
+    group) wins, compared from the source side.
+
+  An earlier router's lower egress group therefore decides before a later router's id. This is the
+  rule stated in step 3 below, made exact.
+- **Hop limit:** more than 32 routers gives `HOP_LIMIT_EXCEEDED`.
+- **Routing domains and cache (§6.3):**
+  - A domain is a connected component of the router graph, maintained incrementally like networks.
+  - Domains are recomputed only around router groups whose grouping into networks changed, or whose
+    router became available or unavailable. A rebuilt domain gets a new version. Devices joining or
+    leaving a LAN never touch routing.
+  - Ends in different domains give `NO_ROUTE` without a search.
+  - Found routes go into a bounded LRU cache keyed by (source gateway group, destination group) and
+    tagged with the domain version. A change in another domain leaves them valid. Nothing is
+    recomputed eagerly: a stale route is searched again on its next query.
+- **`verify()` additionally checks:**
+  - each network's router-group list;
+  - the domains against a from-scratch computation;
+  - every still-valid cached route against a fresh search.
+- **Cost:** informal single runs on a 32 × 32 router grid (1 024 routers, 4 096 devices), not a
+  benchmark:
+  - an uncached route query about 165 µs, a cached one under 1 µs;
+  - toggling a router about 0.35 ms;
+  - LAN churn caused no route search.
+
+  The `networkBenchmark` (M4.6) will measure this properly.
+- **Not in M4.3:** messages and delivery (M4.4), access rules (M4.4), events and persistence (M4.5),
+  configurable or static routes (not planned).
+
+
+### 6.1 The router graph
+The engine keeps a small graph whose vertices are **networks** and **routers**. A router group's
+membership in a network is an edge. Routes are computed on this graph, not over individual devices
+or cables, so it stays small: a 10 000-device world with 200 routers has a few hundred vertices.
+
+### 6.2 Route calculation (simple, deterministic) **[Q-2]**
+1. Resolve the destination network: for an `Ipv4Address`, the world-unique managed subnet that
+   contains it (§4.3); for a `DeviceId`, the network of its active interface.
+2. If it is the source's own network, deliver directly (no router).
+3. Otherwise run a breadth-first search from the source network over the router graph. It finds
+   the path with the **fewest routers**. Ties are broken by visiting neighbours in ascending
+   `DeviceId` order, then by LAN group, so the same topology always gives the same path.
+4. A path longer than `maxRouterHops` (default 32) counts as no route. Since BFS paths never revisit
+   a vertex, a message can never circulate.
+5. **Transit networks** may appear in the middle of a path. Endpoint networks must be managed for
+   routed delivery, and an unmanaged network is reachable only from inside itself.
+6. **Only online, enabled routers with up interfaces are in the graph.** A broken router or uplink
+   simply removes edges.
+
+This is effectively automatic routing that every router "knows". There are no routing tables to
+configure, no protocol messages, and no static routes in M4. Example: Computer A (`192.168.1.10`) →
+Router A → uplink → Router B → Server B (`192.168.2.10`): 2 routers, found by one BFS, then cached.
+
+### 6.3 Caching and incremental updates
+- **Networks** are maintained incrementally:
+  - a new connection or association merges two networks (the smaller one is relabelled);
+  - a removal or failure marks the network, which is split by one search over that network only,
+    before the next query or tick.
+- A **routing domain** is a connected component of the router graph. Each domain has a **version**
+  that increases on every change inside it.
+- **Route cache:** `(source network, destination network) → path`, tagged with the domain version.
+  It is LRU and bounded (default 16 384 entries). A stale version means recompute on demand. Nothing
+  is rebuilt every tick, and nothing is computed for a message whose cached route is still valid.
+
+### 6.4 Global reach
+Distance, chunks and dimensions play no part in routing. Two routers joined by any connection, of
+any length and across any dimension, form one routing domain, so every managed network in the
+domain can reach every other one. A device that is offline, unaddressed or without a path is
+reported as such. "Global" never means "everything is connected": a path must exist.
+
+---
+
+## 7. Messages (M4.4): IMPLEMENTED
+
+**Implemented (M4.4), 2026-12-09.** The design below holds, with these differences and details:
+- **API:**
+  - Values: `Message`, `MessagePayload` (immutable bytes, never more than 65 536), `SendReceipt`,
+    `SendResult`, `DeliveryResult`, `DeliveryOutcome`, `MessageFault`, `MessageTickReport` and
+    `MessageLimits`.
+  - Callbacks: `MessageHandler` and `DeliveryCallback`.
+  - New `NetworkConfigResult` values: `CHANNEL_IN_USE`, `NOT_LISTENING`, `POLICY_IN_USE` and
+    `UNKNOWN_POLICY`.
+- **Engine operations:**
+  - `send(source, DeviceId | Ipv4Address, channel, payload[, callback])`;
+  - `listen` and `unlisten`;
+  - `tick()`: the message part of the NETWORK phase. `MessageDispatcher` holds the queue, handlers
+    and rules; ends and routes come from the engine's M4.3 `route`, with no routing code of its own;
+  - `tickCount`, `queuedMessages` and `messageLimits`;
+  - the constructor `NetworkEngine(maxDevices, routeCacheEntries, MessageLimits)`.
+- **Ends:** sources and destinations are endpoints or bridges. Routers forward and are never ends
+  (`NOT_AN_ENDPOINT`), and they cannot listen.
+- **Checks at send, in order:**
+  1. the source is registered, not a router, online and enabled, and has an `ASSIGNED` address;
+  2. the payload size;
+  3. the destination is resolved;
+  4. the destination is online and enabled, and has an address;
+  5. the route: `DIRECT`, or `ROUTED` through managed networks (otherwise `UNMANAGED_NETWORK`,
+     `NO_ROUTE` or `HOP_LIMIT_EXCEEDED`);
+  6. access (§8);
+  7. the source's outbox and the global queue.
+
+  There is no separate "has an up interface" check. A device with no usable interface has no
+  address, so it fails the address check.
+- **Resolving an address** (the address must belong to a device now; a subnet alone is not enough):
+  1. An address that is not usable unicast, or is a router subnet's network or broadcast address,
+     gives `INVALID_ADDRESS`.
+  2. If the sender's network is unmanaged, a device in that network that uses the address is the
+     destination. Unmanaged addresses are only unique inside their network.
+  3. Otherwise the address must be in a router subnet; if not, `ADDRESS_UNMANAGED`. Inside the
+     subnet, the outcome depends on who holds the address:
+
+     | Who holds the address | Result |
+     |---|---|
+     | Nobody, or only a reservation by a device not using it now | `ADDRESS_NOT_ASSIGNED` |
+     | The router itself | `NOT_AN_ENDPOINT` |
+     | An offline or disabled holder | `DESTINATION_UNAVAILABLE` |
+     | An online device using it | that device is the destination |
+- **Delivery** (`tick()`):
+  - Messages are finished in submission order. A tick handles only messages queued **before it
+    started**, so replies sent by handlers wait for a later tick.
+  - At most `deliveriesPerTick` messages are finished per tick, expired ones included.
+  - For each message:
+    1. expiry: a message older than `expiryTicks` gets `EXPIRED`;
+    2. every send check is repeated against the current world;
+    3. the handler is called, and the result is `DELIVERED`, `NO_HANDLER` or `HANDLER_FAILED`;
+    4. the optional callback gets the final result.
+
+    The report lists one `DeliveryOutcome` per finished message.
+  - A message sent by **address** stays bound to the device resolved at send time. If that device
+    no longer uses the address, the result is `ADDRESS_CHANGED`; it is never delivered to a new
+    holder. A message sent by **id** follows the device.
+  - `Message` carries both addresses as they were when it was sent.
+  - There are no retries: a failure is final.
+- **Exceptions:** an exception from a handler, a callback or a policy is caught (`Exception`, not
+  `Error`) and becomes a `MessageFault` (kind, message id, device, policy id, exception class) in the
+  next tick report. At most 64 are listed per report; any further ones are counted. Core does not
+  log; M5 will log them, rate-limited. Calling `tick()` from inside a handler throws
+  `IllegalStateException`, which counts as a handler failure.
+- **Limits** (`MessageLimits.DEFAULT`; every value is validated):
+
+  | Limit | Default | Allowed range |
+  |---|---|---|
+  | Payload | 4 096 bytes | 1 to 65 536 |
+  | Outbox per source | 64 | 1 to the queue size |
+  | Global queue | 65 536 | 1 to 2^20 |
+  | Messages finished per tick | 10 000 | 1 to 2^20 |
+  | Expiry | 200 ticks | 1 to 72 000 |
+  | Handlers per device | 64 | |
+
+  Everything else is bounded as well: rules (64 per device), policies (64), faults per report
+  (64), and the route cache (§6). Handlers and rules are dropped when a device is unregistered.
+  Queued messages from or to an unregistered device fail at delivery with `*_NOT_FOUND`.
+- **Cost:** informal single runs on a 32 × 32 router grid (1 024 routers, 3 072 hosts, 10 000
+  random sends per round), not a benchmark:
+  - a send costs about 160 µs, almost all of it a route search, since random pairs among 1 024
+    networks rarely hit the cache;
+  - the tick finishes about 8 200 messages in 4–6 ms, about 0.6 µs each, because the re-checks hit
+    the cache.
+
+  The other sends of the round (about 18%) were `HOP_LIMIT_EXCEEDED`, because many routes across
+  a 32 × 32 grid need more than 32 routers.
+- **Not in M4.4:**
+  - registration through `NexTechRegistrar` or `NexTechServices.network()`, and the
+    `NetworkDevice` capability's default handler (M5);
+  - `NetworkEvent`s (M4.5);
+  - TCP/UDP-style protocols, DNS, DHCP, retransmission and fragmentation (not planned).
+
+
+### 7.1 Message
+`Message(id, source DeviceId, source address, destination DeviceId, destination address,
+channel NamespacedId, payload, sentTick)`. A message carries:
+- a **channel**, a namespaced id such as `nextech:ping` or `mymod:camera_frame`, so one device can
+  run several features;
+- a **payload** of immutable bytes, at most `maxMessageBytes` (default 4 096, configurable 1–65 536).
+
+### 7.2 Sending **[Q-3]**
+`send(source, destination (DeviceId or Ipv4Address), channel, payload)` performs steps 1–4 of the
+specification **immediately** and returns a `SendReceipt(messageId, SendResult)`:
+
+| Check (in order) | Result if it fails |
+|---|---|
+| source registered | `SOURCE_NOT_FOUND` |
+| source online and enabled | `SOURCE_OFFLINE` |
+| source has an up interface | `CONNECTION_UNAVAILABLE` |
+| source has an `ASSIGNED` address | `SOURCE_NO_ADDRESS` |
+| payload size | `MESSAGE_TOO_LARGE` |
+| destination address is valid (when sending by IP) | `INVALID_ADDRESS` |
+| destination resolved (id registered / address held by a device) | `DESTINATION_NOT_FOUND` |
+| destination online and enabled | `DESTINATION_OFFLINE` |
+| destination has an up interface and an `ASSIGNED` address | `CONNECTION_UNAVAILABLE` |
+| route exists (§6.2) | `NO_ROUTE` |
+| access rules (§8) | `ACCESS_DENIED` |
+| source outbox has room (default 64) and the global queue has room (default 65 536) | `QUEUE_FULL` |
+| all passed | `ACCEPTED` (the message is queued) |
+
+Nothing is lost silently: a message is either refused with a reason, or queued and later given
+exactly one final result.
+
+### 7.3 Delivery (in the `NETWORK` tick phase)
+1. Messages are taken from the global queue in **submission order** (a global sequence number), up
+   to `deliveriesPerTick` (default 10 000).
+2. For each message, the availability, route and access checks are **repeated**, because the world
+   may have changed since `send`. A failure becomes the final result (for example
+   `DESTINATION_OFFLINE`).
+3. The destination's handler for the channel is called (§7.4). The final result is `DELIVERED`, or:
+   - `NO_HANDLER` if the device has no handler for that channel;
+   - `HANDLER_FAILED` if the handler threw. The exception is logged, rate-limited, and the tick
+     continues.
+4. The sender's optional `DeliveryCallback` receives the final result, and the message is removed.
+
+**Limits:**
+- Messages sent **during** delivery (for example a handler replying) are queued for the **next
+  tick**. Chains cannot run away within one tick.
+- When the per-tick budget is used up, the remaining messages simply wait, in order, for the next tick.
+- A message still queued after `messageTimeoutTicks` (default 200 ticks = 10 s) gets `EXPIRED`.
+- There are no hop delays or bandwidth simulation: a routed message arrives in the first network phase that
+  processes it.
+
+### 7.4 Receiving
+`listen(DeviceId, channel, MessageHandler)` returns a `Subscription`. A device may also provide a
+default handler through its capability (§11). At most one handler is allowed per (device, channel); a
+second registration is rejected. Handlers run on the server thread during the network phase and
+must not block.
+
+---
+
+## 8. Access control (M4.4): IMPLEMENTED
+
+**Implemented (M4.4), 2026-12-09.** One deliberate change from the design below: **any matching
+`DENY` wins**, instead of the first matching rule. This is what the approval asked for.
+- **Types:**
+  - `AccessRule(action, source selector, destination selector, optional channel)`;
+  - `AccessSelector`: `ANY`, `device(id)` or `subnet(Ipv4Subnet)`;
+  - `AccessList(defaultAction, rules ≤ 64)`.
+- **How a list decides:** any matching `DENY` denies. Otherwise any matching `ALLOW` allows.
+  Otherwise the default action decides. Rule order never matters, so `ALLOW` rules are only useful
+  with a default of `DENY` (an allow list).
+- **Where lists apply:** `setAccessList(device, list)` and `accessList(device)`.
+  - On an endpoint or bridge, the list applies when it is the **destination**.
+  - On a router, it applies to messages whose route **crosses** it. It never applies to traffic
+    inside one of its LANs (a direct message crosses no router).
+  - Routing ignores access: if a denying router is on the chosen route, the message is denied even
+    if another route exists. Routes stay deterministic and policy routing stays out of scope.
+- **Global policies:** `addAccessPolicy(id, AccessPolicy)` and `removeAccessPolicy(id)`, at most 64.
+  - `AccessPolicy.permits(MessageView)` returns `false` to deny. `MessageView` has the ids,
+    addresses, channel, size and routers on the route, but never the payload.
+  - Policies run in id order and stop at the first deny. One that throws denies (fail-closed) and
+    is reported as a `MessageFault`.
+- **Order:** the destination's list, then each router on the route in order, then the policies.
+  Everything is checked at send and again at delivery.
+- **Not in M4.4:** rules are not persisted (M4.5); who may edit them (M5); registering policies
+  through the plugin registrar (M5).
+
+
+Simple allow/deny rules, extendable later:
+- `AccessRule(source selector, destination selector, channel selector, ALLOW | DENY)`. A selector is
+  `ANY`, `DEVICE(id)` or `SUBNET(Ipv4Subnet)`. The channel selector is `ANY` or a channel id.
+- **Where rules live and the order they are checked in:**
+  1. rules on the **destination device** (who may message me);
+  2. rules on **each router on the path** (what may cross me);
+  3. global `AccessPolicy` callbacks registered by mods through the plugin registrar. These get a
+     read-only view: ids, addresses, channel, size, and never the payload.
+
+  In each list the first matching rule wins; no match means allow. Any `DENY` gives `ACCESS_DENIED`.
+- Limits: at most 64 rules per device. A policy that throws counts as `DENY` for that message
+  (fail-closed), and the exception is logged.
+- Rules are persisted with the device's configuration. **Who may edit them** (player permissions)
+  is M5.
+
+---
+
+## 9. Persistence, lifecycle and events (M4.5): IMPLEMENTED
+
+**Implemented (M4.5), 2026-12-09.** Where the design text below (§9.1–§9.3 as approved) differs,
+this summary wins.
+
+**Where the code lives:**
+
+| Module | What |
+|---|---|
+| `nextech-api` | `NetworkEvent` (sealed: 8 events) and `ConnectionState`; `NexTechRegistrar.accessPolicy(id, policy)` |
+| `nextech-core` | `NetworkSnapshot` (durable configuration), `NetworkEngine.snapshot()` / `restore()` with `RestoreReport`, `NetworkEventTracker` (internal), `NetworkLifecycle` (M1 lifecycle → engine) |
+| `nextech-mod` | `network/NetworkStateNbt` (codec), `network/NetworkStateSavedData` (`nextech_network.dat`), `network/NetworkWorld` (the minimal server bridge; not the M5 integration) |
+
+There is no second device registry: the engine is keyed by M1's `DeviceId`, and whether a device is
+live is always asked of M1 (`DeviceManager.liveHost`).
+
+### 9.0.1 What is persisted
+
+| Persisted (`NetworkSnapshot`, `nextech_network.dat`) | Not persisted (runtime, rebuilt or registered again) |
+|---|---|
+| device: id, role, enabled flag | online flag (every device is restored **offline**) |
+| interfaces: kind, LAN group, enabled flag | networks (segments), router graph, routing domains |
+| address mode, static address, sequence number, reserved address, remembered address | route cache, route search counters |
+| router LAN groups: mode, subnet, automatic flag | message queue, pending callbacks, message ids, tick count |
+| cables: both interfaces, enabled flag | message handlers (`listen`) |
+| access points' wireless networks: name, key, enabled flag | global access policies (code, installed at every start) |
+| remembered associations: client, access point, key presented | wireless coverage answers (re-asked when a device comes online) |
+| access lists | event baseline (the restored state is the new baseline) |
+| the next static-address sequence number | faults, report counters |
+
+The design's device **name** and cable **capacity** were never implemented, so there is nothing to
+store; unknown keys keep room for them.
+
+**Messages pending at shutdown are lost by design.** They are never delivered after a restart and
+their callbacks are never called; senders that care must send again. A durable-message feature is
+not planned and would need its own design and approval.
+
+### 9.0.2 File format and recovery (`nextech_network.dat`)
+One global file in the overworld's `data` folder, keyed by `DeviceId`, following every convention of
+the M1 stores (docs/DATA_SYSTEM.md): pass-through vanilla codec, `schema_version`, migration chain,
+quarantine in the same file, verified last-known-good copy refreshed in `BEFORE_SAVE`, preserved
+unreadable files. Top level: `schema_version` (1), `next_sequence`, `devices`, `wired`,
+`associations`, `quarantine`. Addresses and subnets are stored as text (`192.168.1.2`,
+`10.0.0.0/16`), enums by name.
+
+| Problem | Handling |
+|---|---|
+| no file | empty network; devices M5 registers get defaults |
+| unreadable file | preserved under `nextech/backups/`, last-known-good copy used, otherwise empty (logged) |
+| no `schema_version` | treated as the current version (logged) |
+| newer `schema_version` | original backed up (`future-vN`), loaded best-effort, unknown keys written back |
+| older `schema_version` | original backed up (`pre-migration-vN`), then migrated through the chain. **Version 1 is the first network schema, so the chain has no steps yet**; an older version is unsupported and the whole content is quarantined (kept, not discarded) and the network starts empty. The migration path itself is tested with a test-only step |
+| a device without a readable id, role or interfaces; a cable or association without readable ends; an entry that is not a compound | that entry is quarantined |
+| an unreadable static, reserved or remembered address | that value is quarantined and dropped; the rest of the device is kept |
+| an unreadable router subnet | quarantined; the group gets a new automatic subnet |
+| an unreadable wireless network | quarantined and dropped (associations to it are then rejected) |
+| an unreadable access list | quarantined and replaced by **deny everything** (fail-closed, like a failing policy) |
+| missing optional fields | defaults: enabled, automatic, sequence 0, no rules, `next_sequence` 1 |
+| unknown keys | kept per entry (top level, device, interface, LAN group, cable, association) and written back |
+
+`NetworkEngine.restore` then validates the content (§9.3) and lists every rejected or repaired entry
+in its `RestoreReport`; `NetworkStateSavedData.attach` quarantines each with its original value.
+The rules, all deterministic:
+- a repeated device id: the first entry wins, later ones are rejected (no duplicate identities);
+- invalid interfaces, or more devices than the limit: rejected;
+- router subnets are placed **static first, then by LAN group**; an invalid or overlapping one is
+  replaced by a new automatic subnet (the design said "lower assignment sequence", but groups have
+  no sequence);
+- a router without data for group 0 gets the default (an automatic subnet); a transit group's
+  subnet and router device addresses are dropped;
+- an invalid static address: the device falls back to automatic mode;
+- reservations are claimed **static devices first, by sequence, then automatic devices by id**. A
+  reservation outside every router subnet, different from the static address, or already held is
+  dropped, so the loser waits in `CONFLICT` or gets a fresh address when it comes online;
+- the sequence counter is raised past every restored sequence, so conflict order survives a lost
+  `next_sequence`;
+- a cable or association to a missing or wrong interface, a second one on the same interface, or an
+  association to an access point without a network: rejected.
+
+### 9.0.3 Lifecycle (`NetworkLifecycle`, reusing M1)
+`NetworkWorld` subscribes `NetworkLifecycle` to M1's `DeviceLifecycleEvent`s and to the device
+manager's live-host listener. Inputs only record ids; the `NETWORK` phase applies them in id order:
+
+| M1 change | Network effect |
+|---|---|
+| `Activated`, live host bound | `setOnline(true)`: interfaces up, networks merge, the reserved or static address returns, associations re-checked against coverage |
+| `Deactivated` (chunk unload or demotion), `Orphaned` | `setOnline(false)`: configuration, cables, associations and **the address reservation are kept**; routes through it disappear |
+| `Relocated` | identity and configuration kept; `coverageChanged` re-checks wireless range |
+| `Removed` | `unregister`: its configuration, cables, associations, reservation, handlers and access list are deleted; others keep theirs |
+| `Registered` with `DUPLICATE_REASSIGNED` | nothing: the copy's new id is a new, unregistered network device, so addresses and cables are never duplicated |
+| any event for a device the engine does not know | ignored |
+
+- Online is always `liveHost(id).isPresent()`, which only looks at loaded chunks. **Nothing loads a
+  chunk**, and a cable to an unloaded device just stays configured.
+- Router availability changes rebuild the affected routing domains. Cached routes in them carry an
+  old domain version and are searched again on their next use (M4.3).
+- After a restart, all devices start offline. `recheckAll()` checks every restored device once, and
+  then devices come online as their chunks load, in any order. Reservations and static addresses give
+  the same addresses whatever the order (tested with shuffled orders).
+- Whoever registers a device (`NetworkWorld.register`, the M5 hook) has its liveness checked in the
+  next phase, so a device registered while live comes online.
+
+### 9.0.4 Events (`NetworkEvent`)
+
+| Event | When |
+|---|---|
+| `DeviceRegistered(device, role)` | a device joined the engine |
+| `AvailabilityChanged(device, role, online, enabled)` | online or enabled changed. With role `ROUTER` it is the router availability change |
+| `LanGroupChanged(group, previous mode/subnet, mode/subnet)` | a router LAN group's addressing changed (a new router reports its group 0 subnet) |
+| `ConnectionChanged(a, b, wireless, previous, current)` | a cable or association was added or removed (`NONE`), or went `UP` or `DOWN` |
+| `MembershipChanged(device, previouslyAttached, previousGateway, attached, gateway)` | an endpoint or bridge became attached or detached, or its network's gateway changed |
+| `AddressChanged(device, previous state/address, state/address)` | the reported address or state changed; `kind()` = `ASSIGNED`, `CHANGED`, `RELEASED` or `STATE` |
+| `RoutesChanged(gateways)` | the routing domain of these subnet groups now holds a different set of LAN groups (routers or uplinks appeared or disappeared) |
+| `DeviceUnregistered(device, role)` | a device left the engine |
+
+Contract:
+- **Phase, never immediate.** Changes are marked as they happen and posted once per tick in the
+  `NETWORK` phase, after message delivery, on the NexTech `EventBus` (`NexTechServices.events()`).
+- **Only real changes.** Each marked device, connection or LAN group is compared with what was last
+  posted, so a change undone within the tick (offline then online) posts nothing, and the same state
+  is never posted twice. Cost is proportional to what was marked, never to the world size.
+- **Fixed order:** Registered, Availability, LanGroup, Connection, Membership, Address, at most one
+  Routes, Unregistered. Within a kind, by device id, then interface or LAN group. A device
+  unregistered and registered again under the same id in one tick posts its `DeviceUnregistered`
+  right before the new `DeviceRegistered`.
+- **Removal:** a removed device's connections are posted as `NONE`, then its `DeviceUnregistered`;
+  nothing else is posted about it.
+- **Chunk unloads:** an offline device keeps reporting its reserved address, so an unload posts
+  availability, connection and membership events but no address event.
+- **Listener safety:** the bus catches and logs each listener's exception and goes on. A listener may
+  change the network; the resulting events are posted in the next tick. A publish from inside a
+  listener posts nothing, so dispatch never recurses and each tick posts a bounded number of events.
+- **Restore:** loading a world posts no events. The loaded state is the baseline.
+- **Not posted:** one event per message (use `DeliveryCallback` or `MessageTickReport`), route
+  length changes inside an unchanged domain, interface enable flags and wireless-network edits as
+  such (their effects appear as connection events).
+
+**Third-party mods** need only `nextech-api`: subscribe to `NetworkEvent` types on
+`NexTechServices.events()`, and register global access policies with
+`NexTechRegistrar.accessPolicy(id, policy)` in their `NexTechPlugin` (installed into every server's
+engine at start, in id order, at most 64). Device message handlers stay runtime-registered.
+
+### 9.0.5 Not in M4.5
+The M5 game integration: blocks, cables, the `NetworkDevice` capability, `NexTechServices.network()`,
+commands, player permissions, reconciling saved cables with the world on chunk load (Q-9), and the
+wireless range callback. No device registers itself with the network yet, so in a normal game the
+network file stays empty. Benchmarks are M4.6.
+
+The text below is the approved design as written before implementation.
+
+### 9.1 Lifecycle
+```
+ (unknown) ──register(id, spec)──▶ REGISTERED/offline ──setOnline(true)──▶ online
+                                         ▲                  │
+                                         └─setOnline(false)─┘
+ any ──unregister(id)──▶ removed: configuration, reservations, connections, rules deleted
+```
+- `register` of an id that is already registered returns `ALREADY_REGISTERED` and changes nothing.
+  `unregister` of an unknown id is a no-op.
+- **Offline** keeps identity, configuration, address reservations, connections and remembered
+  associations. The device just stops being up. Messages to it get `DESTINATION_OFFLINE`, and routes
+  through it disappear.
+- **Back online:** the interfaces come up and the networks merge again. The address comes back from
+  the reservation or the static config, associations are re-established, and routes are rebuilt on
+  demand.
+- **M5 contract:** `NetworkWorld` calls `setOnline` from `DeviceManager`'s live-host listener,
+  exactly as `EnergyWorld` does (which, since the M3 fix, also covers chunks that become inaccessible
+  without unloading). It calls `unregister` on M1's `Removed` event. **The engine never queries the
+  world and never loads a chunk.** Configuration is kept whether or not the chunk is loaded.
+
+### 9.2 What is persisted
+| Persisted (configuration) | Not persisted (runtime) |
+|---|---|
+| device: id, role, name, enabled flag | online status |
+| interfaces: index, kind, LAN group, enabled flag | networks (segments), router graph, domains |
+| address mode, static address, remembered address, assignment sequence number | route cache |
+| router groups: `SUBNET`/`TRANSIT`, subnet | message queue, in-progress deliveries |
+| wired connections: the two interfaces, enabled flag, capacity | handler subscriptions (re-registered by their owners) |
+| wireless networks: AP interface, name, key, range, enabled; remembered client associations | coverage answers |
+| access rules | counters |
+| allocator: next assignment sequence number | |
+
+- **Store (M5):** one **global** file, `nextech_network.dat`, keyed by `DeviceId`. It is not split
+  per dimension, as the specification requires, and it follows every M1 convention:
+  - schema version and migration chain;
+  - pass-through codec, validation, quarantine of invalid entries;
+  - verified last-known-good copy, backup of unreadable files;
+  - unknown keys kept.
+- **In M4:** core defines `NetworkSnapshot` (immutable records), `snapshot()` / `restore(snapshot)`
+  and a `SnapshotValidator`. There are no Minecraft types, and the NBT codec is M5.
+
+### 9.3 Restore and recovery rules (validated on `restore`, deterministic)
+| Problem in saved data | Handling |
+|---|---|
+| a device id appears twice | the first entry is kept, later ones quarantined |
+| an interface index the device no longer declares | that interface's config is quarantined; its connection is dropped and reported |
+| a connection to an unknown device or interface, or a second connection on one wired interface | quarantined (stale) |
+| two routers with overlapping subnets | the lower assignment sequence keeps its subnet; the other group gets a new automatic subnet, logged |
+| two devices with the same static address in one subnet | the lower assignment sequence keeps it; the other goes to `CONFLICT` |
+| an invalid address or subnet | the device falls back to `AUTOMATIC`, the original value is quarantined |
+| missing data for a device that M5 registers | default configuration (automatic address, router subnet allocated), logged as a repair |
+| a corrupt file | M1 machinery: preserve it, use the last-known-good copy (M5) |
+
+After a restart every device is offline until M5 reports it. Reservations and static addresses
+mean devices come back with the same IP.
+
+---
+
+## 10. Performance and determinism
+
+- **Data structures:**
+  - devices in a map keyed by `DeviceId`, iterated through a sorted index where order matters;
+  - interfaces in dense arrays per device;
+  - networks with merge/split as in §6.3;
+  - an address index per managed subnet;
+  - a router graph with adjacency lists sorted by `DeviceId`.
+- **Per-tick cost:** split checks of networks marked this tick, plus at most `deliveriesPerTick`
+  deliveries, each checking access rules and doing an O(1) route cache lookup or, on a miss, one BFS
+  over the routing domain (routers + networks). Nothing scales with total device count per tick.
+- **Bounded:**
+  - message size, outbox per source, global queue, deliveries per tick, message expiry;
+  - route-cache entries, hop limit, rules per device, interfaces per device, clients per AP;
+  - devices per engine (2^20).
+
+  All sizes are validated. Every counter and sequence number is a `long`, and ticks are `long`.
+- **Deterministic:**
+  - messages in global submission order;
+  - BFS neighbours in `DeviceId` order;
+  - the lowest free address and lowest free subnet;
+  - conflicts decided by assignment sequence numbers.
+
+  There is no `HashMap` iteration where order matters, no randomness, and no wall-clock time. A test
+  checks that adding the same devices in a different order gives identical addresses, routes and
+  results.
+- **Duplicate ids and addresses** are handled by the rules in §4.4 and §9.3, never by exceptions
+  that could stop the tick.
+
+---
+
+## 11. Public API (`dev.nextech.api.network`, API version 0.2)
+
+| Type | Purpose |
+|---|---|
+| `Ipv4Address`, `Ipv4Subnet`, `InterfaceRef(DeviceId, int index)` | values |
+| `NetworkRole` {ENDPOINT, BRIDGE, ROUTER}; `InterfaceKind` {WIRED, WIRELESS_CLIENT, WIRELESS_AP}; `InterfaceSpec(kind, lanGroup)` | device description |
+| `NetworkDevice` (capability `nextech:network_device`) | returns the role and interfaces, plus an optional default `MessageHandler`. **This is how any mod's device becomes network-capable** (no class checks, ARCHITECTURE.md §1.3) |
+| `NetworkService` (from `NexTechServices.network()`, empty without a server) | send, listen, lookups (`find`, `findByAddress`, `findByName`, `isOnline`, `networkOf`, `route`), configuration requests (static/automatic address, enable flags, connect/disconnect, wireless networks and association, router groups, access rules). Each request returns a validated result |
+| `Message`, `MessagePayload`, `MessageHandler`, `SendReceipt`, `SendResult`, `DeliveryResult`, `DeliveryOutcome`, `DeliveryCallback`, `MessageFault`, `MessageTickReport`, `MessageLimits` | messaging (implemented in M4.4) |
+| `NetworkDeviceInfo`, `NetworkInfo`, `RouteInfo` (with `RouteHop`, `RouteStatus`) | read-only inspection (`RouteInfo` implemented in M4.3) |
+| `NetworkEvent` (sealed): `DeviceRegistered`, `AvailabilityChanged`, `LanGroupChanged`, `ConnectionChanged` (with `ConnectionState`), `MembershipChanged`, `AddressChanged`, `RoutesChanged`, `DeviceUnregistered` | observation through the existing `EventBus`, posted in the network phase (implemented in M4.5, §9.0.4; the design's `DeviceOnlineChanged`, `AssociationChanged` and `AddressConflict` became `AvailabilityChanged`, wireless `ConnectionChanged` and an `AddressChanged` to `CONFLICT`). Not one event per message |
+| `AccessPolicy`, `MessageView`, `AccessList`, `AccessRule`, `AccessSelector`, `AccessAction` | access rules and the global access-policy SPI (implemented in M4.4 on the engine; `NexTechRegistrar.accessPolicy(id, policy)` implemented in M4.5 and installed into the server's engine at start) |
+| `WirelessCoverage` | range callback, implemented by M5 (§5.2) |
+| `NetworkLimits` | constants and limits |
+
+- The API names no machine types (no "computer", "camera", "router" classes). Routers are just
+  devices with the `ROUTER` role.
+- Internal classes (segments, router graph, cache, queue) stay in `nextech-core` and are not exposed.
+- **Versioning:** additions only, so `ApiVersion` goes from 0.1 to **0.2** (DEVICE_API.md §7). While
+  MAJOR is 0, breaking changes are possible but are listed in the changelog. The network API is
+  marked provisional until M5 has used it in the world. Persisted ids (channels, policy ids) are
+  permanent.
+- **Player permissions:** M5. In M4 the API itself performs no caller authorization.
+
+---
+
+## 12. Testing plan (M4.6, with tests added in every phase)
+
+Pure-Java JUnit tests in `nextech-core`, no Minecraft. Expectations are worked out by hand, and
+critical parts are checked against an independent reference: brute-force BFS over an uncompressed
+device graph for routes, and a set-based model for address allocation.
+
+| Area | Tests |
+|---|---|
+| Device identity | unique ids; stable id across offline/online; `ALREADY_REGISTERED`; unregister removes config |
+| IP addressing | automatic lowest-free assignment; sticky previous address; static valid/invalid; `ADDRESS_IN_USE`; subnet maths for /16–/30; pool exhaustion; world-unique automatic subnets; overlap rejection; `CONFLICT` and recovery; reservation kept offline |
+| Connections | wired connect/disconnect/enable; invalid connects; wireless association with right/wrong key, out of range, re-association after coming online; disabled interfaces; bridges merging networks; endpoint active-interface switch |
+| Routers | 2 devices through 1 router; 2 networks through 2 routers (the §6 example); chain of 5 routers; unreachable destination; broken uplink → `NO_ROUTE`; repair → route returns; tie-break determinism; hop limit; transit groups |
+| Messages | `DELIVERED`; every refusal result of §7.2 in its own test; re-check at delivery (destination goes offline after `send`); `NO_HANDLER`, `HANDLER_FAILED`; outbox and global queue limits; per-tick budget carry-over in order; `EXPIRED`; replies queued for the next tick; `ACCESS_DENIED` from device, router and global policy, fail-closed |
+| Global communication | devices tagged with different (opaque) locations and dimensions route identically; long chains with no "loaded" concept at all; availability changes mid-flow |
+| Persistence | snapshot → restore → equal configuration; same ids, addresses, subnets, connections, associations and rules after "restart" (new engine); every recovery row of §9.3 |
+| Determinism | insertion-order permutations → identical addresses, routes and delivery order; two runs → identical result digest |
+| Performance | benchmark (below); a test bounds work per tick (deliveries ≤ budget) |
+
+**Benchmark** (`./gradlew :nextech-core:networkBenchmark`, like `energyBenchmark`, not part of
+`build`):
+- **Topologies:** 100, 1 000 and 10 000 devices: home networks (a router + AP + 5–20 endpoints)
+  chained by uplinks into a few regional routers, plus one large flat office network.
+- **Workloads:**
+  - steady messaging: 10 % of devices send 1 message every 20 ticks, to random destinations by id
+    and by IP;
+  - bursts that fill the queue;
+  - churn: a link toggled every 20 ticks, and 1 % of devices going offline/online every 100 ticks.
+- **Recorded:** mean, p95 and max µs per tick, deliveries per tick, route-cache hit rate, and the
+  deterministic digest.
+- **Proposed targets** (to be confirmed by the first measurement): 10 000 devices with steady
+  traffic under 1 ms mean per tick, and a full 10 000-delivery tick under 10 ms.
+
+All existing M0–M3 tests must keep passing. Each phase ends with `./gradlew --offline clean build`.
+
+---
+
+## 13. Implementation phases (each one stops for approval)
+
+| Phase | Content | Done when |
+|---|---|---|
+| **M4.1** Identities and IP addressing **(DONE 2026-12-09)** | api value types and enums; `Ipv4` maths and validation; engine device table (register / unregister / duplicate); address manager (automatic + static, sticky, reservations), subnet allocator, duplicate prevention | identity + IP rows of §12 green; clean build |
+| **M4.2** Connections **(DONE 2026-12-09)** | interfaces, wired connections, wireless networks + association + `WirelessCoverage`; networks (segments) with merge/split; bridges; endpoint active interface | connection rows green |
+| **M4.3** Routers and global reach **(DONE 2026-12-09)** | router groups (`SUBNET`/`TRANSIT`), router graph, BFS routes, hop limit, route cache with domain versions | router + global rows green; brute-force route cross-check |
+| **M4.4** Message delivery **(DONE 2026-12-09)** | `Message`, send checks, queue, per-tick delivery, results, handlers, callbacks, expiry; access rules + `AccessPolicy` | message + access rows green |
+| **M4.5** Persistence and lifecycle **(DONE 2026-12-09)** | online/offline, re-association, reservations; `NetworkSnapshot`, restore, validator, recovery rules; events; the world-save file | persistence + lifecycle rows green |
+| **M4.6** Tests, benchmarks, docs | remaining tests, determinism digest, `networkBenchmark` results in TESTING.md, acceptance report (`ApiVersion` became 0.2 in M4.1, with the first additions) | all of §12 green; benchmark recorded |
+
+---
+
+## 14. Tick integration (implemented in M4.5 by `NetworkWorld`)
+
+```
+LIFECYCLE → TOPOLOGY → POWER → NETWORK → AUTOMATION → SYNC     (ARCHITECTURE.md §11)
+                                  │
+                                  ├─ 1. NetworkLifecycle.apply: M1 changes → unregister / setOnline / coverageChanged
+                                  ├─ 2. NetworkEngine.tick(): deliver queued messages (≤ deliveriesPerTick, in order)
+                                  ├─ 3. publishEvents: post the collected NetworkEvents on the NexTech bus
+                                  └─ 4. mark nextech_network.dat dirty if the configuration may have changed
+```
+Configuration calls and `send` can happen at any time on the server thread. Membership and
+addresses are settled before each configuration call returns (M4.2), so there is no separate split
+or re-association step. Delivery happens only in step 2, and events are posted only in step 3.
+
+---
+
+## 15. What was dropped from the earlier designs (and why)
+
+The following are **not part of M4** (specification §14). Some may return if gameplay needs them:
+- MAC addresses and MAC learning, spanning tree, ARP;
+- DHCP and DNS protocols, the name service, service discovery;
+- TCP/UDP-like transports, reliable streams, retransmission;
+- per-link bandwidth, latency, queues and congestion; packet rounds; fragmentation;
+- wireless airtime, link quality, channels, interference;
+- firewall chains and rule compilation;
+- routing tables, static routes, dynamic routing.
+
+The earlier step-counted budgets became one simple budget (deliveries per tick).
+
+**Kept from the earlier designs:**
+- identity by `DeviceId` and a global store keyed by it (not per dimension);
+- the never-query-the-world rule, and availability from the M1 lifecycle (like `EnergyWorld`);
+- canonical ordering and determinism tests;
+- bounded everything;
+- the separation from Minecraft networking.
+
+---
+
+## 16. Decisions (approved 2026-12-09)
+
+**Outcome:**
+- Q-1 to Q-8 are approved as recommended.
+- **Q-9 is approved with a clarification:** connections survive chunk unloads, and devices keep
+  their network configuration. When the relevant chunks load again, M5 **reconciles** the saved
+  physical cable connections against the actual world state: a saved connection whose cable is
+  really gone is removed, and a cable present in the world but missing from the store is added.
+  Nothing is force-loaded, and reconciliation only looks at chunks that are already loaded.
+- Q-10 is done: Git history was created with the M3 baseline commit, followed by this design.
+
+**Further clarifications:**
+- Automatic addresses come only from routers. Networks without an address-assigning router need
+  manual addresses (§3.4, §4.2).
+- Access control stays minimal: basic allow/deny (§8), no firewall or security framework in M4.
+- The limits on routing complexity, message size, queues and processing (§6, §7, §10) stay as
+  designed.
+
+The table below is the decision record as proposed.
+
+| # | Question | Recommendation | Alternative |
+|---|---|---|---|
+| Q-1 | Router subnets unique world-wide or per routing domain? | **World-wide** (automatic allocator + overlap rejection), so connecting networks later never clashes | unique per connected domain; clashes on merge need conflict handling and confuse players |
+| Q-2 | Route choice | **Fewest routers** by BFS, ties by `DeviceId`; no configurable routes in M4 | static routes / metrics (more to configure and debug) |
+| Q-3 | Send semantics | **Checks immediately + queued delivery in the network phase**, final result by callback. Bounded, ordered, no re-entrancy | synchronous delivery inside `send` (handlers could recurse without bound) |
+| Q-4 | Address reservations of offline devices | **Kept** while registered (stable IPs across chunk unloads and restarts) | released when offline (pools stay emptier, IPs change) |
+| Q-5 | Messaging without an address | **Not allowed**: both ends need an `ASSIGNED` address, even in an unmanaged network | allow id-only delivery inside one network |
+| Q-6 | Router subnet sizes | **/16 to /30**, default /24 | allow /8 |
+| Q-7 | Result names | the specification's list plus `ACCEPTED`, `SOURCE_NOT_FOUND`, `SOURCE_NO_ADDRESS`, `QUEUE_FULL`, `NO_HANDLER`, `HANDLER_FAILED`, `EXPIRED` | only the specification's list (some failures would be indistinguishable) |
+| Q-8 | Package name | `dev.nextech.core.network` / `dev.nextech.api.network` | keep the older `netsim` name |
+| Q-9 | Persisted connections vs M5 cables | connections are **engine configuration** (persisted, survive unloaded chunks). M5 cable blocks create and remove them. A cable path through an unloaded chunk is not re-checked | rebuild links from loaded cable blocks (as energy does). This breaks the "works without loaded chunks" requirement |
+| Q-10 | Version control | initialise Git and commit the M3 baseline before M4.1 (there is still no repository) | continue without |

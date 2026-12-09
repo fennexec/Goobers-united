@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "tripped=false": {
+      "model": "nextech:block/circuit_breaker"
+    },
+    "tripped=true": {
+      "model": "nextech:block/circuit_breaker_tripped"
+    }
+  }
+}

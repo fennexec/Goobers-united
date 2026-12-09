@@ -1,0 +1,54 @@
+package dev.nextech.mod.content;
+
+import dev.nextech.mod.content.diagnostic.DiagnosticDeviceBlock;
+import dev.nextech.mod.content.diagnostic.DiagnosticDeviceBlockEntity;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
+
+/** Minecraft registrations for NexTech's blocks, items and block entity types. */
+public final class NexTechContent {
+	private static final ResourceLocation DIAGNOSTIC_ID = ResourceLocation.fromNamespaceAndPath("nextech", "diagnostic_device");
+	private static final ResourceKey<net.minecraft.world.level.block.Block> DIAGNOSTIC_BLOCK_KEY = ResourceKey.create(Registries.BLOCK, DIAGNOSTIC_ID);
+	private static final ResourceKey<Item> DIAGNOSTIC_ITEM_KEY = ResourceKey.create(Registries.ITEM, DIAGNOSTIC_ID);
+
+	/** Development-only diagnostic device block. */
+	public static final DiagnosticDeviceBlock DIAGNOSTIC_DEVICE = Registry.register(BuiltInRegistries.BLOCK, DIAGNOSTIC_BLOCK_KEY,
+			new DiagnosticDeviceBlock(BlockBehaviour.Properties.of()
+					.setId(DIAGNOSTIC_BLOCK_KEY)
+					.mapColor(MapColor.COLOR_GRAY)
+					.strength(1.5f, 6.0f)
+					.sound(SoundType.METAL)
+					.pushReaction(PushReaction.BLOCK)));
+
+	/** Item form of the diagnostic device. */
+	public static final Item DIAGNOSTIC_DEVICE_ITEM = Registry.register(BuiltInRegistries.ITEM, DIAGNOSTIC_ITEM_KEY,
+			new BlockItem(DIAGNOSTIC_DEVICE, new Item.Properties().setId(DIAGNOSTIC_ITEM_KEY).useBlockDescriptionPrefix()));
+
+	/** Block entity type of the diagnostic device. */
+	public static final BlockEntityType<DiagnosticDeviceBlockEntity> DIAGNOSTIC_DEVICE_BLOCK_ENTITY = Registry.register(
+			BuiltInRegistries.BLOCK_ENTITY_TYPE, DIAGNOSTIC_ID,
+			FabricBlockEntityTypeBuilder.create(DiagnosticDeviceBlockEntity::new, DIAGNOSTIC_DEVICE).build());
+
+	private NexTechContent() {
+	}
+
+	/** Forces class initialisation (registration) and adds items to creative tabs. */
+	public static void register() {
+		// Development-only block: listed in the operator utilities tab only.
+		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register(entries -> entries.accept(DIAGNOSTIC_DEVICE_ITEM));
+		dev.nextech.mod.content.energy.EnergyContent.register();
+	}
+}

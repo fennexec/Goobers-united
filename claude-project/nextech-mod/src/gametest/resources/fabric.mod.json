@@ -1,0 +1,16 @@
+{
+	"schemaVersion": 1,
+	"id": "nextech-gametest",
+	"version": "1.0.0",
+	"name": "NexTech GameTests",
+	"description": "In-world integration tests for NexTech. Not shipped.",
+	"license": "LicenseRef-All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": ["dev.nextech.gametest.DeviceLifecycleGameTests", "dev.nextech.gametest.EnergyGameTests", "dev.nextech.gametest.NetworkGameTests"]
+	},
+	"depends": {
+		"nextech": "*",
+		"fabric-gametest-api-v1": "*"
+	}
+}
