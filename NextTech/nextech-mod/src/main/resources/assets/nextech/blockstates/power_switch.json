@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "closed=false": {
+      "model": "nextech:block/power_switch"
+    },
+    "closed=true": {
+      "model": "nextech:block/power_switch_on"
+    }
+  }
+}

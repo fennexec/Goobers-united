@@ -1,0 +1,36 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+}
+
+subprojects {
+	group = project.maven_group
+	version = project.mod_version
+
+	repositories {
+		mavenCentral()
+	}
+
+	plugins.withType(JavaPlugin).configureEach {
+		java {
+			sourceCompatibility = JavaVersion.VERSION_21
+			targetCompatibility = JavaVersion.VERSION_21
+			withSourcesJar()
+		}
+		tasks.withType(JavaCompile).configureEach {
+			options.release = 21
+			options.encoding = 'UTF-8'
+			options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile', '-Werror']
+		}
+		tasks.withType(Test).configureEach {
+			useJUnitPlatform()
+			testLogging {
+				events = ['failed', 'skipped']
+				exceptionFormat = 'full'
+			}
+		}
+		tasks.withType(Javadoc).configureEach {
+			options.encoding = 'UTF-8'
+			(options as StandardJavadocDocletOptions).addBooleanOption('Xdoclint:all,-missing', true)
+		}
+	}
+}

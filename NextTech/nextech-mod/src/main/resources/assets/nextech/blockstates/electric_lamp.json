@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "nextech:block/electric_lamp"
+    },
+    "lit=true": {
+      "model": "nextech:block/electric_lamp_on"
+    }
+  }
+}

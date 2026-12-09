@@ -1,0 +1,10 @@
+{
+  "block.nextech.diagnostic_device": "Diagnostic Device [DEV]",
+  "block.nextech.copper_cable": "Copper Cable",
+  "block.nextech.reinforced_cable": "Reinforced Cable",
+  "block.nextech.generator": "Generator",
+  "block.nextech.battery": "Battery",
+  "block.nextech.electric_lamp": "Electric Lamp",
+  "block.nextech.power_switch": "Power Switch",
+  "block.nextech.circuit_breaker": "Circuit Breaker"
+}
