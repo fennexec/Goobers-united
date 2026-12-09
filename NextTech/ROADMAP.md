@@ -84,13 +84,14 @@ Every milestone closes only when all of these are true: `./gradlew build` passes
 - Not done (deliberately): GUIs, recipes, item-held battery charge, identity-free cables, generic
   `graph` package extraction
 
-## M4 — Network Engine (simple global networking)
+## M4 — Network Engine (simple global networking) ☑ CLOSED (2026-12-09)
 **Status: simplified design approved 2026-12-09 (docs/NETWORK_SYSTEM.md §16, Q-9 with chunk-reload
 reconciliation of cable connections in M5). Git baseline created. M4.1 (identities and IPv4
 addressing), M4.2 (connections, wireless, bridges, network membership), M4.3 (routing between
 networks), M4.4 (messages and access control), M4.5 (persistence, lifecycle and events) and M4.6
-(benchmarks, stress tests, review, acceptance report) DONE 2026-12-09. M4 awaits acceptance; M5
-awaits the go-ahead.** Results: docs/TESTING.md §7.4 and docs/NETWORK_SYSTEM.md §10. Known limit:
+(benchmarks, stress tests, review, acceptance report) DONE 2026-12-09. M4 is accepted and formally
+closed: it must stay stable, and M5 may extend it only additively (NETWORK_SYSTEM.md §17.3 S6,
+§17.6).** Results: docs/TESTING.md §7.4 and docs/NETWORK_SYSTEM.md §10. Known limit:
 uniform random traffic over ~1 000 routers misses the route cache (≈ 1.7–1.9 ms per tick in the
 design workload, above the proposed 1 ms target); a different route-cache structure is a candidate for
 later.
@@ -115,14 +116,45 @@ It replaces the advanced proposal, which is archived and not planned.
 - **Exit:** the test matrix in NETWORK_SYSTEM.md §12 is green, `networkBenchmark` is recorded for
   100 / 1 000 / 10 000 devices, determinism checks pass, and all M0–M3 tests still pass.
 
-## M5 — Network in the world, Security Engine
-- Extend `NetworkWorld` (online/offline and `nextech_network.dat` exist since M4.5): the
-  `NetworkDevice` capability registering devices, wireless range callback
-- Network cable, switch, router and wireless AP blocks; the `nextech:network_device` capability on content
-- Reconcile saved cable connections with the world when their chunks load (Q-9); never force-load
-- `core.security` + `SecurityService`: who may configure devices and rules, ownership, op override, pairing
-- `/nextech net` commands (device info, send a test message, route, access rules)
-- GameTests: message across routers in-world, chunk unload → offline → back online with the same IP, access denied
+## M5 — Network in the world ☐ (plan approved 2026-12-09; not started)
+**Status: the M5 plan and the answers to M5-Q1 to M5-Q14 are approved (docs/NETWORK_SYSTEM.md §17).
+Approval of the plan does not authorize implementation: each sub-milestone below needs its own
+explicit approval, ends with a stop for review, and is committed on its own.** M4 is closed and is
+not redesigned.
+- Sub-milestones (dependencies in NETWORK_SYSTEM.md §17.5):
+  1. **M5.1** network capability and device registration (after M4)
+  2. **M5.2** `NetworkService`, handlers and registrar integration (after M5.1)
+  3. **M5.3** plain cable blocks and wired reconciliation (after M5.1, M5.2)
+  4. **M5.4** wireless access and coverage (after M5.1, M5.2)
+  5. **M5.5** router, switch and terminal blocks (after M5.3; M5.4 for wireless variants)
+  6. **M5.6** commands, permissions and diagnostics (after M5.5)
+  7. **M5.7** persistence reconciliation and restart behaviour (after M5.3–M5.6)
+  8. **M5.8** multiplayer, real delivery, performance and acceptance (after M5.1–M5.7)
+- Approved decisions (full table: NETWORK_SYSTEM.md §17.2):
+  - Q1 network cables are plain blocks, not device records;
+  - Q2 cable branches are invalid; switches provide branching;
+  - Q3 tracing uses non-loading chunk lookups; unknown/unloaded is distinct from empty;
+  - Q4 a positively observed empty live port removes its saved connection, even if the far end is unloaded;
+  - Q5 interface reconfiguration preserves compatible configuration by index, kind and group;
+  - Q6 runtime handlers are removed when a device goes offline and reinstalled when it is active;
+  - Q7 security is operator level 2 or the recorded owner; no full security engine in M5;
+  - Q8 commands and inspection only; GUIs deferred;
+  - Q9 routers have six faces, each an independent LAN group; subnet and transit set by commands;
+  - Q10 no FE integration for networking devices;
+  - Q11 orphan network records are retained and reported; purging needs an explicit authorized action;
+  - Q12 wireless range 64 blocks default, spherical, same dimension, 8–256, stored in M1 device state;
+  - Q13 no cross-dimensional cable or wireless links;
+  - Q14 maximum cable run 256 blocks.
+- Mandatory safeguards (NETWORK_SYSTEM.md §17.3): S1 three-state cable reconciliation; S2 preserve
+  compatible configuration, quarantine or report the rest; S3 fail-closed permissions, including
+  orphan purges; S4 handler cleanup on every offline path, no stale references; S5 bounded,
+  resumable, non-loading tracing with the 256-block limit enforced during traversal; S6 M4 stays
+  stable, extensions additive, separately tested and documented.
+- Not in M5 (NETWORK_SYSTEM.md §17.4): GUIs, a security engine (`core.security`, `SecurityService`,
+  pairing), FE for networking devices, cable devices, branches and runs over 256 blocks,
+  cross-dimensional links, automatic orphan purges, force-loading, M4 redesign.
+- **Exit:** every sub-milestone accepted; M5.8 acceptance report with real in-world delivery,
+  dedicated-server and multiplayer checks; all M0–M4 tests still pass.
 
 ## M6 — UI framework and first computer
 - Client toolkit, theme, server-validated `UiActionPayload` pipeline, view-model sync
@@ -142,8 +174,8 @@ Servers, distribution panels, more device families, server administration UI, st
 ## Open problems / risks being tracked
 - See ARCHITECTURE.md §12 (R1–R16).
 - Overloaded large mesh networks are the expensive energy case (POWER_SYSTEM.md §12).
-- Every cable is a registered device. Saved-data size and load-time reconciliation grow with cable
-  count (measured in TESTING.md §7.2).
+- Every energy cable is a registered device. Saved-data size and load-time reconciliation grow with
+  cable count (measured in TESTING.md §7.2). M5 network cables are plain blocks (M5-Q1).
 - M3 content art is placeholder. The two-client check has not been run.
 - The Team Reborn Energy version for 1.21.9 is unverified. Not to be added without verification and a decision.
 - License not chosen.

@@ -3,14 +3,17 @@
 Status: **M4 design APPROVED 2026-12-09 (with the clarifications in §16). M4.1 (identities and IPv4
 addressing), M4.2 (connections and network membership), M4.3 (routing between networks), M4.4
 (messages and access control), M4.5 (persistence, lifecycle and events) and M4.6 (benchmarks,
-stress tests, review) are IMPLEMENTED; M5 (the network in the world) is planned, not implemented.**
+stress tests, review) are IMPLEMENTED. M4 is CLOSED: it is accepted and must stay stable (§17.6).
+M5 (the network in the world) is APPROVED AS A PLAN (2026-12-09, §17) and not implemented; each of
+its eight sub-milestones (M5.1–M5.8) still needs its own implementation approval.**
 Sections 4 to 10 and 12 open with what is implemented. The rest of §11 (the game-facing
 `NetworkService` and `NetworkDevice`) and §14's M5 parts are design.
 Last updated: 2026-12-09
 
 > **What this is.** A simple, game-oriented network that lets NexTech devices send each other
 > messages over wired and wireless connections, across any distance, chunk or dimension, through
-> routers. It is **not** a recreation of real networking protocols. It runs only on the logical
+> routers. (Only routed reach crosses dimensions: an individual cable or wireless link never does,
+> §17.2 M5-Q13.) It is **not** a recreation of real networking protocols. It runs only on the logical
 > server, in memory, and is completely separate from Minecraft's own client/server networking
 > (`dev.nextech.mod.sync`). Nothing ever reaches the real internet.
 
@@ -26,7 +29,7 @@ Neither is planned. §15 lists what was dropped. Open decisions are marked **[Q-
 
 | In M4 (pure-Java engine) | Planned later | Deliberately out of scope |
 |---|---|---|
-| network devices identified by their permanent `DeviceId` | M5: blocks, cables, router/AP blocks, availability from the world, saving to the world, commands, player permissions | TCP/UDP/IP stack simulation, ARP, DNS, DHCP protocol |
+| network devices identified by their permanent `DeviceId` | M5 (plan approved, §17): network capability, plain cable blocks, wireless coverage, router/switch/terminal blocks, commands, owner/operator permissions, world reconciliation | TCP/UDP/IP stack simulation, ARP, DNS, DHCP protocol |
 | IPv4 addresses: automatic (router address manager) and static, validation, duplicate prevention, subnets | M6+: computer applications using the message API | MAC addresses and learning, spanning tree |
 | wired connections and simple wireless networks (abstract) | later, only if gameplay needs it: transfer capacity enforcement, firewall rules | dynamic routing protocols, complex routing tables |
 | routers joining networks; simple deterministic route calculation; global reach through router chains | | fragmentation, reliable streams, retransmission, congestion simulation |
@@ -307,8 +310,10 @@ Only `ASSIGNED` addresses can send or receive.
 - **Range abstraction:** the engine asks an optional `WirelessCoverage` callback
   `inRange(clientDevice, apDevice)`. It never computes distance itself.
   - M4 default: always in range.
-  - M5 implements it, for example "same dimension and within the AP's configured range in blocks",
-    evaluated only for loaded devices and only when one of them moves, comes online or changes range.
+  - M5 implements it (approved, §17.2 M5-Q12): same dimension and within a sphere of the AP's
+    configured range (default 64 blocks, 8–256, stored in the AP's M1 device state, not in
+    `nextech_network.dat`), evaluated only for loaded devices and only when one of them moves,
+    comes online or changes range.
   - A coverage change is reported with `coverageChanged(device)`.
 - Out of scope: channels, interference, signal strength, propagation.
 
@@ -791,6 +796,9 @@ The text below is the approved design as written before implementation.
   world and never loads a chunk.** Configuration is kept whether or not the chunk is loaded.
 
 ### 9.2 What is persisted
+> Superseded where it differs from §9.0.1 (what M4.5 actually stores). In particular, wireless
+> **range** is not in the network store: M5 keeps it in the AP's M1 device state (§17.2 M5-Q12).
+
 | Persisted (configuration) | Not persisted (runtime) |
 |---|---|
 | device: id, role, name, enabled flag | online status |
@@ -912,7 +920,9 @@ Since M4.6 the rebuild and search visit marks are `long` too.
   MAJOR is 0, breaking changes are possible but are listed in the changelog. The network API is
   marked provisional until M5 has used it in the world. Persisted ids (channels, policy ids) are
   permanent.
-- **Player permissions:** M5. In M4 the API itself performs no caller authorization.
+- **Player permissions:** M5. In M4 the API itself performs no caller authorization. M5 adds no
+  security engine: configuration requires operator level 2 or the device's recorded owner, fail-closed
+  (§17.2 M5-Q7, §17.3 S3).
 
 ---
 
@@ -964,6 +974,8 @@ Proposed targets and results:
 | **M4.5** Persistence and lifecycle **(DONE 2026-12-09)** | online/offline, re-association, reservations; `NetworkSnapshot`, restore, validator, recovery rules; events; the world-save file | persistence + lifecycle rows green |
 | **M4.6** Tests, benchmarks, docs **(DONE 2026-12-09)** | remaining tests, determinism digest, `networkBenchmark` results in TESTING.md, acceptance report (`ApiVersion` became 0.2 in M4.1, with the first additions) | all of §12 green; benchmark recorded |
 
+M4 is closed. The M5 sub-milestones and their gates are in §17.5.
+
 ---
 
 ## 14. Tick integration (implemented in M4.5 by `NetworkWorld`)
@@ -1013,6 +1025,8 @@ The earlier step-counted budgets became one simple budget (deliveries per tick).
   physical cable connections against the actual world state: a saved connection whose cable is
   really gone is removed, and a cable present in the world but missing from the store is added.
   Nothing is force-loaded, and reconciliation only looks at chunks that are already loaded.
+  M5 makes this precise with three-state reconciliation (§17.3 S1, M5-Q3/Q4): only a positively
+  observed empty port removes a saved connection; unknown or unloaded observations keep it.
 - Q-10 is done: Git history was created with the M3 baseline commit, followed by this design.
 
 **Further clarifications:**
@@ -1036,3 +1050,103 @@ The table below is the decision record as proposed.
 | Q-8 | Package name | `dev.nextech.core.network` / `dev.nextech.api.network` | keep the older `netsim` name |
 | Q-9 | Persisted connections vs M5 cables | connections are **engine configuration** (persisted, survive unloaded chunks). M5 cable blocks create and remove them. A cable path through an unloaded chunk is not re-checked | rebuild links from loaded cable blocks (as energy does). This breaks the "works without loaded chunks" requirement |
 | Q-10 | Version control | initialise Git and commit the M3 baseline before M4.1 (there is still no repository) | continue without |
+
+---
+
+## 17. M5 — Network in the world (plan APPROVED 2026-12-09, not implemented)
+
+M5 connects the closed M4 engine to the game: blocks, cables, wireless coverage, commands and
+permissions. **The plan and the answers to M5-Q1 to M5-Q14 are approved. Nothing in this section is
+implemented yet.** Each sub-milestone (§17.5) is implemented only after its own explicit approval,
+and each one ends with a stop for review, its own tests and its own commit.
+
+### 17.1 Status and gating
+- **M4 is closed.** M5 builds on it and does not redesign it (§17.6).
+- **M5 is approved as a plan only.** Approval of the plan does not authorize implementation of any
+  sub-milestone. M5.1 starts only when it is approved on its own, and so does every later step.
+- Every sub-milestone ends with `./gradlew --offline clean build`, its tests (unit, GameTest and,
+  where the world is involved, the dedicated-server script), updated docs and a stop for approval.
+  Compiling is not enough to close one.
+
+### 17.2 Approved decisions (M5-Q1 to M5-Q14)
+
+| # | Topic | Decision |
+|---|---|---|
+| M5-Q1 | Cable identity | Network cables are **plain blocks**, not device records. They have no `DeviceId`, no M1 registry entry and no network-store entry. Only the devices at their ends are network devices; a traced cable becomes an M4 `connect` between two interfaces |
+| M5-Q2 | Branching | A cable run is a simple path between two device ports. **Cable branches are invalid**; **switches** provide branching |
+| M5-Q3 | Tracing and chunks | Cable tracing uses **non-loading** chunk lookups. An unloaded or otherwise unavailable position is **unknown**, which is distinct from **empty** (loaded, and positively without cable) |
+| M5-Q4 | Empty live port | A **positively observed empty** live port removes its saved connection, **even if the far end is unloaded**. An unknown observation never removes anything (§17.3 S1) |
+| M5-Q5 | Interface reconfiguration | When a device's declared interfaces change, compatible configuration (addresses, connections, LAN-group settings) is **preserved**, matched by stable interface attributes: index, kind and LAN group. Incompatible configuration is quarantined or reported (§17.3 S2) |
+| M5-Q6 | Message handlers | Runtime message handlers are **removed when a device goes offline** and **reinstalled when it becomes active** again. Handlers are never persisted (as in M4, §9.0.1) |
+| M5-Q7 | Security | Configuration is allowed for **operator level 2** or the device's **recorded owner**. **No full security engine in M5** (no `core.security` module, no `SecurityService`, no pairing) |
+| M5-Q8 | User interface | **Commands and inspection** are sufficient. GUIs are deferred (M6 or later) |
+| M5-Q9 | Routers | A router block has **six faces, each an independent LAN group**. Subnet and transit (`SUBNET`/`TRANSIT`) configuration is done with **commands** |
+| M5-Q10 | Energy | **No FE integration** for networking devices in M5. They need no power |
+| M5-Q11 | Orphan records | Network records of devices that no longer exist in the world are **retained and reported**. Purging them requires an **explicit, authorized** action (§17.3 S3) |
+| M5-Q12 | Wireless range | Default **64 blocks**, **spherical**, **same dimension only**. Configurable from **8 to 256** blocks, stored in the access point's **M1 device state** (not in `nextech_network.dat`) |
+| M5-Q13 | Dimensions | **No cross-dimensional cable or wireless links.** Routed reach between dimensions through router chains (M4, §6.4) is unchanged |
+| M5-Q14 | Cable length | The **maximum cable run is 256 blocks**, enforced during traversal (§17.3 S5) |
+
+### 17.3 Mandatory implementation safeguards
+
+These are binding on every M5 sub-milestone. A sub-milestone that touches the area cannot be
+accepted without tests for the safeguards that apply to it.
+
+- **S1 — Three-state cable reconciliation.** Every observation of a port or cable run is one of
+  **connected**, **positively empty** or **unknown**. Only a positively empty observation may remove
+  a saved connection. Unknown, unloaded or incomplete observations (including a trace that ran out
+  of budget or reached an unloaded chunk) **preserve** the saved configuration.
+- **S2 — Preserve compatible configuration.** Interface reconfiguration keeps compatible addresses
+  and connections (matched by index, kind and LAN group, M5-Q5). Incompatible configuration is
+  **quarantined or reported, never silently discarded** (consistent with the M4 recovery rules,
+  §9.3).
+- **S3 — Fail-closed permissions.** An unowned device is **not** configurable by everyone: it needs
+  operator authority. Configuration requires operator level 2 unless the requester is the recorded
+  owner. This applies to every mutating and destructive command, including **orphan purges**.
+- **S4 — Handler lifecycle cleanup.** Runtime handlers are removed on **every** offline path,
+  including chunk unload, chunks that become inaccessible without unloading, block removal, orphaning,
+  unregistering, server stop, and exceptional or failed lifecycle transitions. Handlers and services
+  keep **no stale block-entity or device references**.
+- **S5 — Bounded tracing.** Cable tracing is **bounded per tick**, **resumable** across ticks,
+  **non-loading**, and enforces the **256-block maximum during traversal** (it stops at the limit
+  instead of tracing further and checking afterwards). Results are deterministic, independent of
+  the order in which chunks load.
+- **S6 — Keep M4 stable.** M4 extensions that M5 needs (for example a `reconfigure` operation or an
+  `unlistenAll` handler cleanup; neither exists yet) must be **additive**, **separately tested** and
+  **documented** in this file and as `ApiVersion` additions (DEVICE_API.md §7). No routing redesign,
+  no change to M4 semantics, and no unrelated refactoring.
+
+### 17.4 Exclusions (not in M5)
+- GUIs or screens for network configuration (M5-Q8; commands and inspection only).
+- A security engine: `core.security`, `SecurityService`, pairing, roles or group permissions (M5-Q7).
+- FE power use by networking devices (M5-Q10).
+- Cables as device records, cable branches, and cable runs longer than 256 blocks (M5-Q1, Q2, Q14).
+- Cross-dimensional cable or wireless links (M5-Q13).
+- Automatic purging of orphan network records (M5-Q11).
+- Force-loading chunks for any reason, including tracing and reconciliation.
+- Redesigning M4: routing, addressing, message semantics or the save format, beyond additive,
+  separately approved extensions (S6).
+- Everything §1 and §15 already list as out of scope (protocol stacks, MAC, DHCP/DNS, wireless
+  physics, firewalls, dynamic routing).
+
+### 17.5 Sub-milestones (each needs separate implementation approval)
+
+| Step | Content | Depends on |
+|---|---|---|
+| **M5.1** Network capability and device registration | the `NetworkDevice` capability on content; registering network devices with the engine through `NetworkWorld`; ownership recorded for S3; interface reconfiguration that preserves compatible configuration (M5-Q5, S2) | M4 (closed) |
+| **M5.2** `NetworkService`, handlers and registrar integration | `NexTechServices.network()`; runtime handlers installed when active and removed on every offline path (M5-Q6, S4); registrar integration for addons | M5.1 |
+| **M5.3** Plain cable blocks and wired reconciliation | plain cable blocks (M5-Q1); no branches (M5-Q2); bounded, resumable, non-loading tracing up to 256 blocks (M5-Q3, Q14, S5); three-state reconciliation (M5-Q4, S1) | M5.1, M5.2 |
+| **M5.4** Wireless access and coverage | `WirelessCoverage` implementation: spherical, same dimension, 64 blocks default, 8–256 in M1 device state (M5-Q12, Q13) | M5.1, M5.2 |
+| **M5.5** Router, switch and terminal blocks | router with six independent LAN-group faces (M5-Q9); switch as the branching device (M5-Q2); terminal endpoint; no FE (M5-Q10) | M5.3 (M5.4 for wireless-capable variants) |
+| **M5.6** Commands, permissions and diagnostics | `/nextech net` inspection and configuration, router subnet and transit commands (M5-Q9); operator level 2 or owner, fail-closed (M5-Q7, S3); orphan reporting and authorized purge (M5-Q11) | M5.5 |
+| **M5.7** Persistence reconciliation and restart behaviour | world reconciliation of saved configuration across chunk loads and restarts; orphans retained; no configuration lost on unknown observations (S1, S2) | M5.3–M5.6 |
+| **M5.8** Multiplayer, real delivery, performance and acceptance | real message delivery between in-world devices, dedicated-server and multiplayer checks, tracing and coverage cost measured against the per-tick budget, acceptance report | M5.1–M5.7 |
+
+The dependency column was reconstructed on 2026-12-09 from the approved sub-milestone list and
+decisions; any correction by the owner takes precedence.
+
+### 17.6 M4 stays stable
+M4 is closed. M5 uses the M4 engine through its existing API (§11) and `NetworkWorld`. Any M4
+change M5 needs is an additive extension under S6, approved and tested on its own, recorded here
+and as `ApiVersion` additions (DEVICE_API.md §7). The M4 test suite, `networkBenchmark` and the
+M0–M3 tests must keep passing in every M5 sub-milestone.
