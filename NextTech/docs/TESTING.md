@@ -18,7 +18,7 @@ list the date, the command and the outcome. Anything not executed is marked **NO
 
 ## 2. What is covered
 
-### Pure Java (`nextech-core`, `nextech-api`): 404 tests (84 from M0/M1, 59 energy, 261 network)
+### Pure Java (`nextech-core`, `nextech-api`): 665 tests (84 from M0/M1, 59 energy, 522 network)
 - `DeviceRegistryTest` (18): creation, idempotent reconcile, unload → DORMANT → reload with the
   same id, copy of a loaded device, **copy of an unloaded device** (original never loaded),
   repair of missing records, type mismatch, replacement at the same location, chunk validation,
@@ -44,7 +44,7 @@ more than it offered, or a consumer received more than it requested.
 | `SimpleEnergyStorageTest` | 6 | rate and room limits, charge-efficiency remainder, discharge rounding against the storage, no overfill, restore clamping reported, invalid construction |
 | `EnergyMathTest` | 2 | overflow-safe mul-div, saturation, `grossFor`/`afterLoss` are exact inverses |
 
-### Minecraft types (`nextech-mod/src/test`): 35 tests
+### Minecraft types (`nextech-mod/src/test`): 40 tests
 - `DeviceRegistrySavedDataTest` (6): NBT round trip keeping unknown keys, field-level rejection
   reasons, corrupt-entry quarantine (malformed, wrong type, duplicate id, location conflict),
   quarantine surviving save/load, future-schema backup, unsupported old schema quarantined whole,
@@ -86,7 +86,7 @@ more than it offered, or a consumer received more than it requested.
 - `NexTechServicesImplTest` (1, M4.5): access policies through the registrar, in id order,
   duplicates rejected, the map read-only, nothing accepted after the freeze, at most 64.
 
-### GameTests (`runGameTest`): 31 NexTech tests (9 identity + 15 energy + 7 network, +1 vanilla `always_pass`)
+### GameTests (`runGameTest`): 36 NexTech tests (9 identity + 15 energy + 12 network, +1 vanilla `always_pass`)
 | Test | What it proves |
 |---|---|
 | `placed_device_gets_identity_and_exposes_capabilities` | UUID generation, registration, capability discovery through `NexTechApi` only |
@@ -105,6 +105,11 @@ more than it offered, or a consumer received more than it requested.
 | `a_declaration_that_starts_failing_takes_the_device_offline_without_a_rebind` | (M5.1 review fix, isolated batch) the test router's declaration starts throwing with no rebind: the re-check sweep revokes its admission and it goes offline with its record unchanged; when the declaration works again it is admitted again, still without a rebind |
 | `a_host_rebound_without_the_capability_stays_offline_and_keeps_its_record` | (M5.1 review fix, isolated batch) the test router is rebound through the chunk handler without the capability: never online, not admitted, record retained and unchanged, its LAN has no gateway; rebound with the capability it comes back and the host is addressed again |
 | `configuration_is_saved_through_the_world_save_file` | (M4.5; M5.1: admitted devices, schema 2; dirty marking as before a save) a configuration change marks `nextech_network.dat` dirty; what the server would write (schema 2) restores cleanly into a fresh engine with an equal snapshot, offline devices and no stored messages |
+| `messages_flow_through_installed_handlers_and_endpoints` | (M5.2) two `nextech-gametest:test_endpoint` blocks (receiver + sender; their host overrides `capabilities()` to return a new container on every call, so this also proves M5.2 uses the binding token): both cabled to the test router and addressed, both installed (the router installs without handlers), the endpoint is attached once and bound to its own device; a message sent through it reaches the other's handler with the right source and a `DELIVERED` callback; API 0.4; `NexTechServices.network()` reads the engine (online, same route); the endpoint and the service refuse other threads |
+| `breaking_the_block_ends_its_endpoint_and_handlers` | (M5.2) the diagnostic device installs without handlers; breaking a test endpoint ends its endpoint and handlers at once (send refused `SOURCE_UNAVAILABLE`), then the device is unregistered and reported offline |
+| `devices_sharing_a_sender_object_are_refused_until_one_remains` | (M5.2) two endpoints exposing the same sender object get no handlers or endpoint and stay `shared sender` over time; replacing one with air installs the other with a usable endpoint |
+| `an_invalid_declaration_installs_nothing_and_keeps_the_device_online` | (M5.2) 65 handlers: `installation failed`, the device stays online, no handlers, no endpoint |
+| `unloading_ends_the_installation_and_reloading_gives_a_new_one` | (M5.2, isolated batch `chunk_isolated_messaging`) NexTech's real chunk unload ends the endpoint and handlers before any tick and the devices go offline; the reload installs again with a new working endpoint, the old one stays dead (`SOURCE_UNAVAILABLE`) |
 
 **Energy GameTests (M3, `EnergyGameTests`)** use the real blocks, device manager and tick pipeline.
 Expected values are worked out by hand from the content values (generator 128 FE/t, lamp 32 FE/t,
@@ -112,7 +117,10 @@ battery 512 FE/t, copper 256 FE/t, reinforced 4 096 FE/t, breaker trip ≥ 512 F
 Every test ends with `EnergyWorld.verify()` (no duplicate or stale nodes, symmetric links, one
 storage per UUID). Tests run concurrently, so assertions only look at the test's own positions.
 Tests that fire the chunk handlers run in their own test environments (`chunk_isolated_*`), each
-of which is its own batch. The M1 chunk test was moved to such an environment too.
+of which is its own batch. The M1 chunk test was moved to such an environment too. In M5.2
+`silently_removed_cable_is_dropped_from_the_grid_at_once` moved to `isolated_silent_cable`: until the
+next energy tick its silently removed cable is a stale node, which the global `verify()` of energy
+tests running in the same batch reported (a pre-existing race that the new GameTests' timing exposed).
 
 | Test | What it proves |
 |---|---|
@@ -132,9 +140,10 @@ of which is its own batch. The M1 chunk test was moved to such an environment to
 | `client_visible_state_follows_the_server_and_cannot_drive_it` | lamp and battery mirrors follow the server. The update tag sent to clients holds only id and status. Forged `tripped` and `charge` block states change nothing and are restored. A trip is mirrored |
 | `inspection_commands_are_read_only` | `energy node`, `network`, `stats`, `networks` and `verify` change no topology, energy or tick count |
 
-### Dedicated-server end-to-end (`scripts/server-integration-test.sh`): 75 checks (20 identity + 45 energy + 10 network)
+### Dedicated-server end-to-end (`scripts/server-integration-test.sh`): 80 checks (20 identity + 45 energy + 15 network)
 A flat throw-away world in `nextech-mod/run/integration`, 5 server sessions. Network checks (2 from
-M4.6, 8 from M5.1), through the diagnostic device's read-only `network:` line: the device and its
+M4.6, 8 from M5.1, 5 from M5.2: API 0.4 reported at startup; the diagnostic device, its clone, the
+reloaded device and both after the restart show `handlers: installed, no handlers`), through the diagnostic device's read-only `network:` line: the device and its
 clone are admitted and online; the reloaded device is admitted again; after the restart
 `nextech_network.dat` restores both (`Network ready: 2 devices`), with no restore or migration issue,
 and both come online again; after the registry files are deleted the network keeps both records and
@@ -182,9 +191,126 @@ There must be no errors or exceptions in sessions 1, 2, 4 and 5. The only except
 Yggdrasil public-key fetch, which fails without internet access and is not needed with
 `online-mode=false`. Run it offline with `NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh`.
 
-### Network (M4.1–M5.1): 279 tests, IMPLEMENTED
-261 pure Java (149 from M4.1–M4.4, 50 from M4.5, 14 from M4.6, 48 from M5.1) and 18 Minecraft-type
-(above; 9 from M5.1).
+### Network (M4.1–M5.3.1): 545 tests, IMPLEMENTED
+522 pure Java (149 from M4.1–M4.4, 50 from M4.5, 14 from M4.6, 48 from M5.1, 74 from M5.2, 187 from
+M5.3.1) and 23 Minecraft-type (above; 9 from M5.1, 5 from M5.2).
+- **M5.3.1 cable core** (`nextech-core/src/test/.../network/cable`, 187 tests, NETWORK_SYSTEM.md
+  §17.9; the real M4 engine wherever links are involved):
+  - **Tracing and placement.**
+    - `CableTracerTest` (29): every C3 case. Runs of 256 and 257 cells, turns and climbs,
+      one-sided, dangling and no-port bits, unknown before or after an inconsistency, two cables at
+      either end, same device, pending hosts and mappings. Tracing never writes.
+    - `CableEditorTest` (31): placement candidates, extending open ends, parallel runs never
+      merged, unknown neighbours never linked, taken ports, joins and shared cells, the same device
+      on the same or different interfaces, malformed meeting cells, existing cycles, three or more
+      candidates, run and join length boundaries (255 to 257), `addLink`, `removeLink`,
+      `removeCell`.
+    - `CableProbeTest` (5).
+  - **Bounds and architecture.**
+    - `CableBoundsTest` (8): exact unit counts. Trace 2L + 27; worst trace 539, or 543 with the
+      apply reads; worst probe 1 040; constructed worst placement 1 034. One unit per view call.
+      300 random adversarial worlds of long runs with defects (maxima: trace 525, probe 605,
+      placement 523), all under the caps.
+    - `CableArchitectureTest` (5): only java.* and NexTech imports; algorithms never hold the raw
+      world; engine reads metered; only `EngineCableLinks` knows `NetworkEngine`; no device
+      identity for cables.
+  - **Reconciliation.**
+    - `CableReconcilerTest` (14): D4 actions, far-end dedup, the near end's EMPTY removes a link
+      with the far end unloaded, UNKNOWN preserved and retried on chunk load, unchanged link keeps
+      its enabled flag, stale and gone devices, quarantine reported only, mutation cap and budget
+      respected and resumed, probes, order independent of triggers.
+    - `CableReconcilerMutationTest` (11): replacement order and drained M4 events. A failure at
+      each of the three steps restores the snapshot and posts **no** connection events. A disabled
+      flag is restored. A failed undo suspends with events matching the real topology. A throw
+      suspends. Retry, three failures, the 3-mutation reserve. The reconciler never ticks the
+      engine.
+  - **Chunk data and classification.**
+    - `CableChunkDataTest` (9): round trip, the CRC covers `logSeq`, a CRC mismatch is written
+      back verbatim, reserved bits and out-of-range y and duplicates are kept as damage, per
+      position and per chunk repairs, opaque data.
+    - `CableChunkClassifierTest` (10): KNOWN_EMPTY only with a trusted log that does not list the
+      chunk; MISSING; LOG_UNTRUSTED. A `logSeq` naming another chunk within the count is a
+      mismatch that degrades the log, and so are another dimension's log id, a sequence beyond the
+      count and cells without a record.
+  - **The chunk log.**
+    - `CableChunkLogTest` (28): the five correction 1 tests
+      (`corruptAcknowledgedFinalRecordDegrades`,
+      `corruptAcknowledgedFinalRecordWithMissingAttachmentRemainsUnknown`,
+      `shortTrailingFragmentCanBeTruncatedAndForced`, `completeBadFinalRecordIsNeverTruncated`,
+      `validRecordThenInvalidBytesDegradesAndPreservesFile`). Also: fragment salvage, truncation
+      failure, the id rules of correction 2, the write order, a failure at each write step (FAILED,
+      no acknowledgement, no count advance, no retry, clean restart), partial writes, size
+      mismatch, world mismatch, the IO-thread service.
+    - `CableLogAnchorTest` (21): clean truncation by 1, 2 or all records; anchor ahead; anchor one
+      behind (covered) or two behind (detected); missing, short or unreadable anchor; both or one
+      slot corrupt; slot of another log; chain mismatch in the newest or older slot; non-adjacent
+      slots; wrong parity; the unacknowledged record covered only after the whole chain checks;
+      anchor extension failure; fragment beside an unacknowledged record; startup force failure.
+    - `CableLogAnchorCrashTest` (3): a crash at every append step (2 anchor parities and 11 torn
+      lengths × both disk images: 330 cases) always restarts READY with every acknowledged
+      record; a crash at every recovery step; no append after a failed append.
+    - `CableLogBootstrapCrashTest` (6): a crash at every creation step (B1, B1a, B2, B2a, B3)
+      never becomes READY without a recorded id; after the id is recorded the log is READY with
+      that id; without directory sync it fails closed; a later bootstrap is never adopted.
+    - `NioCableLogFilesTest` (3): the real file system (create, append, reopen, lock, torn tail).
+  - **Property tests (10 000 seeds each).**
+    - `CableSafetyPropertyTest` (3):
+      - tracer monotonicity (42 905 positive traces, each unchanged under 3 completions of the
+        unknown);
+      - reconciler justification (2 395 links added, 13 769 removed, 955 kept, each justified by
+        a positive observation);
+      - placement and edit invariant (106 016 link ends).
+    - `CableLogPropertyTest` (1): appends, crashes with torn writes, injected IO failures,
+      restarts from both images, crashes during recovery, and at most one piece of outside damage
+      per run. Totals: 64 163 acknowledged records, 30 535 restarts, 5 239 crashes, 5 345 failed
+      writes, 4 779 runs degraded by damage. No acknowledged chunk was lost while the records were
+      trusted, and the log was never DEGRADED without damage. Excluded double failures: a
+      consistent rollback of both files, or a record rewritten so that its CRC and the SHA-256
+      chain both still match.
+- **M5.2** `HandlerInstallerTest` (41, real engine; simulated bindings, admission and server thread;
+  invariants checked after every tick): installation of admitted online devices only; provisional
+  endpoint during `attached` (sends refused, nothing queued, no revoke); a device never split, a
+  device without handlers costs 1; budget clamping; id order over several ticks; invalid
+  declarations (> 64, null key/value/map) not retried until the next binding; routers refused;
+  throwing `handlers()`/`attached` retried at 20 then 40 ticks; an `Error` in `attached` leaves no
+  handler and propagates; reentrant revocation during `attached`; immediate revocation on
+  notification; rebind, silent unbind and changed sender detected on use; forget; shared senders
+  refused until one remains and a later sharer revoking the holder; suspension while a new binding
+  is checked; a failing lookup keeps the gate shut; other-thread and post-close behaviour; the
+  service reads the engine. **Callbacks (rev 6.1):** structural field check of `GuardedCallback`
+  (exactly `Installation`, `int`, `long`, `boolean`; acceptance test); GC reachability of the callback
+  and table while the message is queued (supplementary; aborted, not failed, if no collection in 20
+  attempts; collected in every run so far); no call after revoke or close (queued and delivered);
+  stale wrappers vs a later installation's slot 0 and vs a reused slot; 63 → 64 exactly once,
+  duplicates and refusals; reentrant callbacks (revoke own installation, send again, complete another
+  wrapper, throw an `Exception` → `CALLBACK` fault, throw an `Error` → propagates, slot released
+  first in both); silent unbind (cleared and replaced token) → suppressed, revoked STALE.
+  Lifecycle: reconfiguration reinstalls without rediscovery; unload/reload gives fresh handlers and
+  endpoint.
+- **M5.2** `SenderIndexTest` (19): identity not equality, collisions never merge; bounded resumable
+  placement (exact node-visit count); cursors on one and on two consecutive unlinked nodes (no match,
+  match further on, end unlinked); cancelled placement; resolution items dropped on rebind, on a new
+  claimant, on removal; 64 per tick FIFO by creation with valid and stale mixed; one item per claim
+  over repeated 2 → 1 → 2 → 1; discovery fail-closed, absent bindings not gating, a later bind raising
+  the flag, a failing lookup not starving others; validation of silent unbinds; GC-independent stale
+  claims (weak references that never clear give the same answers); random churn against a model (20
+  seeds); **the gate never opens over an undiscovered sender binding** (30 seeds × 600 steps with
+  random lookup failures, brute-force reference, invariants after every unit).
+- **M5.2** `HandlerInstallerWorkloadTest` (10): 1 000 and 10 000 devices at B = 64/256/4096 (and
+  collision-heavy runs with 8 or 64 hash buckets): registration, 50 idle ticks (no work), 200 ticks of
+  1 % churn (unload, reload with a new declaration, reconfiguration, silent unbind/rebind notified a
+  tick later, offline/online); every tick's report within its limits; final state equals a
+  brute-force model (installed / shared sender / offline, handler counts, usable endpoints).
+- **M5.2** `NetworkAdmissionTest` (+4): the listener hears each fresh admitted binding once,
+  reconfiguration and re-admission by the sweep; a throwing listener is counted and changes nothing;
+  admission is identical with and without it.
+- **M5.2** `NexTechServicesImplTest` (+1): a receiver or sender capability without
+  `nextech:network_device` is refused at registration. `BindingTokenArchitectureTest` (4, source
+  checks): `reconcile` keeps `live.put` → `bind` → `notifyLive`; the token is set in `bind`, cleared in
+  `unbind`, read through a package-private final accessor while `capabilities()` stays overridable;
+  the installer gets `DeviceManager::binding` and nothing in the mod reads receivers or senders
+  elsewhere; every `capabilities()` call in `HandlerInstaller` and `SenderIndex` is on a
+  `BindingToken`.
 - **M5.1** `NetworkReconfigureTest` (18): planning (unchanged, invalid, unknown); kept configuration
   (added interface keeps address, cable and access list; a removed interface quarantines only its
   cable with its enabled flag; a kind change at the same index is incompatible; a dropped access
@@ -476,6 +602,13 @@ M4.6 mutation checks (2026-12-09), each run against the core network tests (162)
 | Expiry off by one | 3 |
 | (GameTest) `NETWORK` tick phase not registered | 3 of 28 required GameTests |
 
+M5.3.1 (2026-12-10, `./gradlew --offline :nextech-core:test --tests 'dev.nextech.core.network.cable.*'`):
+
+| Mutation | Cable tests failing |
+|---|---|
+| Reconciler acts on UNKNOWN observations too | 2 (`unknownPreservesTheLinkAndRetriesWhenTheChunkLoads`, `reconcilerChangesOnlyWhatAPositiveObservationJustifies`) |
+| Log accepts fewer records than anchored | 5 (`cleanTruncationOfAcknowledgedRecordsIsDetected` ×3, `anchorAheadOfTheLogIsDetected`, `acknowledgedChunksAreNeverLost`) |
+
 The M4.1–M4.4 mutation sets were not re-run one by one (their scripts were not kept). The four
 message-limit mutations above repeat the most critical M4.4 ones.
 
@@ -495,13 +628,85 @@ registration was restored afterwards (§7.3).
 4. Expect: the mod list shows `nextech` with nested `nextech-api` and `nextech-core`, plus
    "NexTech API … ready", a device UUID, status ACTIVE, and `nextech:diagnostics [live]`.
 
+5. Client: `./gradlew :nextech-mod:prodClient -PprodClientArgs="--username Tester --quickPlayMultiplayer localhost:<port>"`
+   runs the real client with only the release jar and Fabric API (fresh `build/run/prodClient`).
+   On a fresh run directory set `onboardAccessibility:false` in its `options.txt` first, or the
+   accessibility screen blocks quick play.
+
 ## 5. Client check (procedure)
 `./gradlew :nextech-mod:runClient`, then check `run/client/logs/latest.log`: all texture
 atlases are built and there are no missing-model, missing-texture or blockstate errors mentioning
 `nextech`. In-game: get the block with `/give @s nextech:diagnostic_device`, place it, right-click
 it. Chat shows the server snapshot and "client mirror: in sync".
 
+### 5.1 Client GameTest (automated, opens a window)
+
+`./gradlew --offline :nextech-mod:runClientGameTest` starts a real client (about one minute, needs
+a display), creates a flat singleplayer world, builds a network with commands (terminals, router,
+switch, access point, a cable inside glass), pings and sends a redstone signal, then saves, closes
+and reopens the world and checks that cables, links, addresses, wireless and settings came back.
+Screenshots go to `nextech-mod/build/run/clientGameTest/screenshots/` (copies in
+`docs/screenshots/`). It is not part of `build`. Running `runGameTest` afterwards deletes the run
+directory.
+
 ## 6. Multiplayer check (procedure, two clients)
+
+### 6.0 Automated two-client run (network content, 2026-12-10)
+
+`NEXTECH_GRADLE_FLAGS=--offline scripts/multiplayer-test.sh` starts a real dedicated server
+(`runMpServer`, flat world, offline mode, port 25599, PlayerA operator via `ops.json`) and two real
+clients (`runMpClientA`, `runMpClientB`, client test mode with the network synchronizer disabled),
+which join it over the network. `NexTechMultiplayerClientTest` drives them: PlayerA (operator,
+owner of what it places) acts and orchestrates; PlayerB (ordinary player) acts when asked through
+files in `run/mp-sync`. Actions are real key presses (use, sneak-use, hotbar) or chat commands;
+checks read what each client actually received (chat, action bar, its own block states). The script
+restarts the server half-way. Two game windows open for about five minutes. Logs and screenshots:
+`nextech-mod/run/mp-results/`; copies in `docs/screenshots/multiplayer/`.
+
+Result on 2026-12-10, 35/35 checks (both clients exit 0; no server log line with ERROR or an
+exception mentioning NexTech):
+
+- PASS A: the router placed by A's real input is in A's client world
+- PASS A: the access point placed by A's real input is in A's client world
+- PASS A: real use of a cable on the glass lays a cable (action bar)
+- PASS A: the analyzer shows the cable inside the glass as linked
+- PASS B: B's analyzer shows the cable A laid inside the glass as linked
+- PASS A: T2 behind router and switch answers a ping {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3}
+- PASS A: T3 (wireless, no cable) answers a ping {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3}
+- PASS A: T4 at 70 blocks (outside 64) does not answer {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3}
+- PASS A: T4 outside the access point's range is not connected
+- PASS A: after range 128, T4 joins the access point
+- PASS A: T2 lights up in A's client after a redstone pulse into T1
+- PASS B: T2 lights up in B's client after A's redstone pulse into T1
+- PASS B: B takes A's cable out with a real sneak-use (action bar)
+- PASS A: the cable B removed is gone on the server
+- PASS A: with the cable cut, T2 no longer answers, T3 still does {-6 -60 8=192.168.4.3, 70 -60 3=192.168.4.4}
+- PASS A: with the cable back, T2 answers again {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3, 70 -60 3=192.168.4.4}
+- PASS B: a renamed paper from B (not owner, not operator) on A's access point is refused
+- PASS B: /nextech is not available to B (not an operator): Unknown or incomplete command. See below for error
+- PASS A: the owner secures the access point with a renamed paper
+- PASS A: T3 without the key loses the secured wireless network
+- PASS A: an operator sets T3's key with a renamed paper
+- PASS A: with the key, T3 joins the secured network
+- PASS A: on the secured network T3 (key) answers, T4 (no key) does not {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3}
+- PASS A: the network's chunk unloads when both players are away (not kept loaded by NexTech)
+- PASS A: a router in an unloaded chunk is reported as not loaded (and not loaded for it): That position is not loaded
+- PASS A: after the reload the same terminals answer with the same addresses {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3} -> {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3}
+- PASS B: B reconnects and sees the network blocks again
+- PASS B: B's analyzer shows the cable A laid inside the glass as linked
+- PASS B: T2 lights up in B's client after A's redstone pulse into T1
+- PASS B: B rejoins after the server restart
+- PASS A: after a server restart the same terminals answer with the same addresses {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3} -> {-6 -60 8=192.168.4.3, 5 -60 0=192.168.6.3}
+- PASS A: the access point keeps its secured network: Wireless Access Point |  status: online |  address: 192.168.4.2 |  wireless: "NexTech-CB14" (secured), 2 clients |  connected: cable -> Wireless A
+- PASS A: T3 rejoins with its stored key after the restart
+- PASS A: the cable inside the glass survived the restart
+- PASS B: a renamed paper from B (not owner, not operator) on A's access point is refused
+
+Not covered by the automated run: survival-mode crafting and item consumption (both players are
+creative), more than two clients, and network latency beyond localhost.
+
+The manual procedure below (identity and energy) is unchanged.
+
 Reproducible setup on one machine:
 1. Set `online-mode=false` in `nextech-mod/run/server/server.properties` (created by the first start,
    with `eula=true` in `run/server/eula.txt`), then `./gradlew :nextech-mod:runServer`.
@@ -867,6 +1072,154 @@ at 10 000), campus 1 157 B per device (11.0 MiB at 10 000).
 - Uniform random traffic over 1 000 routers misses the route cache.
 - None of these workloads became impractical: every scale listed ran in full.
 
+### 7.5 Installer benchmark (M5.2, 2026-12-10)
+
+**How to run:** `./gradlew --offline :nextech-core:installerBenchmark` (about 40 s; `-Pquick` for
+1 000 devices at B = 256 only). Not part of `build`.
+
+**Setup:** Intel Core Ultra 7 255H (16 logical CPUs), 15 GiB RAM, OpenJDK 21.0.13.1, `-Xms2g -Xmx2g
+-XX:+UseG1GC`, Linux. Each device is an online endpoint with a receiver of 4 handlers and its own
+sender; bindings, admission and the server thread are simulated as in the unit tests. Times are the
+benchmark thread's CPU time per `HandlerInstaller.tick` (M4 delivery not included). *gate*: ticks
+that ended with endpoints suspended; *idx*/*inst*: ticks that used the whole index / install budget;
+*peak MiB*: largest used heap seen after a tick without forcing a collection (includes garbage and
+earlier runs in the same JVM, so it is an upper bound, not a footprint). Cold install: best of 3
+runs after a warm-up (median total in *total ms*).
+
+```
+workload                            N     B   ticks    p50 ms    p99 ms    max ms   total ms     gate      idx     inst  peak MiB
+cold install                     1000    64      64     0.033     0.987     0.987        6.1        1        1       62         5
+cold install                     1000   256      16     0.073     1.070     1.070        2.2        0        0       15         5
+cold install                     1000  4096       1     1.927     1.927     1.927        2.0        0        0        0         5
+steady, idle                     1000    64     300     0.004     0.004     0.007          -        0        0        0        12
+steady, 1% rebound per tick      1000    64     300     0.043     0.317     0.331          -        0        0        0        24
+    churn 10 devices/tick: endpoints suspended between the notifications and the tick in 400 of 400 ticks; still suspended after the tick in 0 of 300 measured ticks; 0 devices waiting at the end (install capacity 16 devices/tick)
+steady, idle                     1000   256     300     0.003     0.004     0.007          -        0        0        0        30
+steady, 1% rebound per tick      1000   256     300     0.028     0.049     0.286          -        0        0        0        42
+    churn 10 devices/tick: endpoints suspended between the notifications and the tick in 400 of 400 ticks; still suspended after the tick in 0 of 300 measured ticks; 0 devices waiting at the end (install capacity 64 devices/tick)
+steady, idle                     1000  4096     300     0.003     0.004     0.035          -        0        0        0        48
+steady, 1% rebound per tick      1000  4096     300     0.029     0.288     0.313          -        0        0        0        60
+    churn 10 devices/tick: endpoints suspended between the notifications and the tick in 400 of 400 ticks; still suspended after the tick in 0 of 300 measured ticks; 0 devices waiting at the end (install capacity 1024 devices/tick)
+collisions: 64 buckets           1000  4096       1     2.710     2.710     2.710        2.7        0        0        0         5
+collisions: one bucket (worst)   1000  4096      16     0.533     2.358     2.358       12.7       15       15        0        10
+cold install                    10000    64     644     0.033     0.688     1.024       36.0       19       19      625        42
+cold install                    10000   256     161     0.112     2.780     2.799       31.1        4        4      156        42
+cold install                    10000  4096      10     1.662    10.526    10.526       25.4        0        0        9        39
+steady, idle                    10000    64     300     0.008     0.013     0.013          -        0        0        0       104
+steady, 1% rebound per tick     10000    64     300     0.207     0.249     0.265          -        0        0      300       108
+    churn 100 devices/tick: endpoints suspended between the notifications and the tick in 400 of 400 ticks; still suspended after the tick in 0 of 300 measured ticks; 8200 devices waiting at the end (install capacity 16 devices/tick)
+steady, idle                    10000   256     300     0.004     0.006     0.016          -        0        0        0       112
+steady, 1% rebound per tick     10000   256     300     0.235     0.411     0.636          -        0        0      300       174
+    churn 100 devices/tick: endpoints suspended between the notifications and the tick in 400 of 400 ticks; still suspended after the tick in 0 of 300 measured ticks; 3514 devices waiting at the end (install capacity 64 devices/tick)
+steady, idle                    10000  4096     300     0.005     0.008     0.014          -        0        0        0       148
+steady, 1% rebound per tick     10000  4096     300     0.279     0.365     0.391          -        0        0        0       235
+    churn 100 devices/tick: endpoints suspended between the notifications and the tick in 400 of 400 ticks; still suspended after the tick in 0 of 300 measured ticks; 0 devices waiting at the end (install capacity 1024 devices/tick)
+collisions: 64 buckets          10000  4096      34     4.132    12.687    12.687      139.2       24       24        9       112
+collisions: one bucket (worst)  10000  4096    1536     2.381     2.961     6.599     3701.1     1526     1526        9      1234
+collisions: one bucket (worst)  10000   256   24573     0.606     0.804     2.282    14449.8    24416    24416      156      1236
+retained heap,   1000 devices: engine 0.7 MiB; bindings (test tokens) 0.5 MiB; installations + claims + engine handlers 1.7 MiB (1734 bytes per device with 4 handlers and a sender)
+retained heap,  10000 devices: engine 6.8 MiB; bindings (test tokens) 5.2 MiB; installations + claims + engine handlers 16.5 MiB (1726 bytes per device with 4 handlers and a sender)
+```
+
+**Reading:**
+- Cold install takes ⌈4N / B⌉ ticks (each device costs 4 units); the costliest tick at 10 000
+  devices was 10.5 ms at B = 4096 (one tick installs 1 024 devices), 2.8 ms at the default 256.
+- Idle steady state costs a few µs per tick at both scales.
+- **1 % of the devices rebound every tick** (10 or 100 rebinds per tick, a heavy synthetic load):
+  0.03–0.3 ms per tick. At 10 000 devices this exceeds the install capacity at B = 64 (16
+  devices/tick) and B = 256 (64 devices/tick): the pending backlog grew to 8 200 and 3 514 devices
+  after 400 ticks; endpoints of waiting devices are simply not installed yet. B = 4096 kept up. In
+  every steady run endpoints were suspended between the notifications and the tick (the gate closes
+  on any new sender binding) but never after the tick.
+- **Collisions:** 64 buckets at 10 000 devices: 34 ticks, max 12.7 ms. The adversarial worst case,
+  every sender in one bucket (identity hash codes all equal, which does not happen with real
+  objects), is quadratic as designed: 1 536 ticks at B = 4096 and 24 573 ticks at B = 256, with
+  endpoints suspended throughout (fail closed, NETWORK_SYSTEM.md §17.8.10).
+- **Retained heap** for installations, claims and the engine's handler maps: about 1.7 KiB per
+  device with 4 handlers and a sender (1.7 MiB at 1 000, 16.5 MiB at 10 000), measured as the
+  difference in used heap after forced collections.
+- **Limits of the method:** a synthetic single-threaded harness, not a game server (no world, chunk
+  or block-entity cost, no M4 delivery); one machine and JVM; CPU time per call via
+  `ThreadMXBean`; heap from `Runtime` after `System.gc()`, which is approximate. No figures beyond
+  10 000 devices were measured or are implied.
+
+### 7.6 Cable benchmark (M5.3.1, 2026-12-10)
+
+**How to run:** `./gradlew --offline :nextech-core:cableBenchmark` (about 2 minutes; `-Pquick` for
+1 000 ports only). Not part of `build`.
+
+**Setup:**
+- **Machine.** Same machine as §7.5. JVM flags `-Xms3g -Xmx3g -XX:+UseG1GC`.
+- **What is timed.** The benchmark thread's CPU time per `CableReconciler.tick`, including the M4
+  `connect` and `disconnect` calls it makes. The world is an in-memory map, so the mod's chunk
+  attachment lookups are not included.
+- **Layout.** Ports come in pairs joined by straight runs of 64 layers.
+- **Warm-up.** One warm-up pass is run and not reported.
+- **Acceptance (M5.3 plan).** The worst tick at the default budget is at most 2 ms.
+
+```
+NexTech M5.3.1 cable benchmark — Java 21.0.13.1 (OpenJDK 64-Bit Server VM), Linux amd64, 16 cores, max heap 3072 MiB
+ticks: ticks run (cold: until the backlog is empty); conv: tick of the last link change; units, maxop: largest units in a tick and in one operation; backlog: largest and final queued work
+workload                              ports  run     B  ticks   conv   p50 ms   p99 ms   max ms  units maxop backlog   final ns/unit   muts
+cold start                             1000   50  1100    118    107    0.064    0.357    0.403   1099   129    1000       0     121    500
+cold start                             1000   50  4096     20     20    0.200    0.563    0.563   4095   129    1000       0      72    500
+cold start                             1000  256  1100   1000    506    0.055    0.100    0.217   1099   541    1000       0      98    500
+cold start                             1000  256  4096     79     74    0.191    0.664    0.664   4095   541    1000       0      59    500
+churn 1 cell/tick + chunk/5 ticks      1000   50  4096    600    596    0.015    0.269    0.318   3662   129     396       0      49    668
+churn 1 cell/tick + chunk/5 ticks      1000  256  4096    600     20    0.055    0.299    0.347   3849   522    1620    1515      26     16
+churn 1 cell/2 ticks + chunk/5 ticks   1000  256  4096    600     85    0.060    0.268    0.398   4027   522    1120    1021      26     11
+churn 1 cell/3 ticks + chunk/5 ticks   1000  256  4096    600     70    0.041    0.311    0.427   3886   490     885     809      27      9
+churn 1 cell/2 ticks + chunk/5 ticks   1000  256  1100    600      9    0.004    0.029    0.178    792   522    1085    1085      17      3
+churn 1 cell/4 ticks + chunk/5 ticks   1000  256  1100    600      5    0.004    0.023    0.137    792   522     870     870      19      1
+churn 1 cell/6 ticks + chunk/5 ticks   1000  256  1100    600      7    0.004    0.038    0.237    891   490     783     783      24      1
+churn 4 cell/tick + chunk/5 ticks      1000  256  4096    600     10    0.043    0.262    0.285   3684   490    3781    3760      19     29
+adversarial (replace + invalid)        1000  256  1100    659    381    0.038    0.274    0.319   1099   542     875       0      52    375
+adversarial (replace + invalid)        1000  256  4096    101     91    0.134    0.384    0.391   4095   542     875       0      47    375
+cold start                            10000   50  1100   1175   1065    0.033    0.259    0.422   1099   129   10000       0      65   5000
+cold start                            10000   50  4096    199    196    0.208    0.331    0.355   4095   129   10000       0      58   5000
+cold start                            10000  256  1100  10000   5064    0.043    0.126    1.402   1099   541   10000       0      95   5000
+cold start                            10000  256  4096    787    732    0.275    0.724    0.819   4095   541   10000       0      86   5000
+churn 1 cell/tick + chunk/5 ticks     10000   50  4096    600    600    0.044    0.114    0.305   1873   129       0       0      79   1134
+churn 1 cell/tick + chunk/5 ticks     10000  256  4096    600    600    0.277    0.629    0.769   4057   541      40       0     109   1079
+churn 1 cell/2 ticks + chunk/5 ticks  10000  256  4096    600    600    0.148    0.360    0.418   4015   541      23       0      94    576
+churn 1 cell/3 ticks + chunk/5 ticks  10000  256  4096    600    599    0.101    0.334    0.393   3980   541      20       0      98    385
+churn 1 cell/2 ticks + chunk/5 ticks  10000  256  1100    600     -1    0.090    0.200    0.227   1069   540     595     594     117      0
+churn 1 cell/4 ticks + chunk/5 ticks  10000  256  1100    600    513    0.066    0.195    0.286   1076   541      49      30     102      2
+churn 1 cell/6 ticks + chunk/5 ticks  10000  256  1100    600    422    0.060    0.195    0.207   1076   541      45       0     103     12
+churn 4 cell/tick + chunk/5 ticks     10000  256  4096    600    233    0.099    0.245    0.497   4092   541    4223    4223      35      8
+adversarial (replace + invalid)       10000  256  1100   6588   3806    0.076    0.179    0.252   1099   542    8750       0      92   3750
+adversarial (replace + invalid)       10000  256  4096   1010    908    0.264    0.680    0.740   4095   542    8750       0      73   3750
+retained heap,   1000 ports: reconciler with full backlog 0.15 MiB; after convergence 0.08 MiB (observations kept per port); includes M4 link growth
+retained heap,  10000 ports: reconciler with full backlog 1.44 MiB; after convergence 2.18 MiB (observations kept per port); includes M4 link growth
+worst tick at the default budget: 0.819 ms (acceptance: at most 2.0 ms) — MET
+```
+
+**Results:**
+- **Acceptance met: 0.819 ms worst tick at the default budget.** The provisional 4 096 / 1 100
+  budgets are kept unchanged. About 15–120 ns per unit, below the 0.1–0.5 µs planning estimate.
+- **Budgets and caps hold.** Every tick stayed within its budget (largest 4 095 and 1 099). The
+  largest operations were 541 for a trace (542 with replacement reads) and 522 for a probe, under
+  the 560 and 1 060 caps.
+- **Cold start converges.**
+  - 10 000 ports with 256-cell runs: 732 ticks at the default budget, 5 064 at the minimum (one
+    trace per tick, because two traces would reserve 1 120).
+  - The adversarial mix: 908 and 3 806 ticks.
+- **Churn at 10 000 ports.** Removing one cell per tick (put back the next tick) plus a chunk
+  reload every 5 ticks is sustainable at the default budget: the backlog stays at 40 or less and
+  ends empty. At the minimum budget, one cell every 4 ticks is about the limit. One every 2 ticks
+  starves the traces (probes go first and each reserves 1 060), so the backlog grows with no link
+  changes while that load lasts.
+- **Churn at 1 000 ports.** All 500 runs cross the same 17 chunks, so every chunk reload re-queues
+  every port. The backlog grows at every rate. Nothing changes on these unknown traces (16 or
+  fewer link changes), and ticks stay bounded. This is the overload case in NETWORK_SYSTEM.md
+  §17.9 H.
+- **Saturating churn** (4 cells per tick) grows the backlog at both sizes.
+- **Retained heap** of the reconciler: 1.4 MiB with 10 000 ports queued, 2.2 MiB after convergence
+  (observations per port, plus the M4 link growth). Measured with `Runtime` after `System.gc()`,
+  so approximate.
+- **Limits of the method.** A synthetic single-threaded harness: one machine and JVM, no world,
+  chunk or block-entity cost. No figures beyond 10 000 ports were measured or are implied.
+
 ## 8. Latest results
 
 | Date | Command | Result |
@@ -919,4 +1272,26 @@ at 10 000), campus 1 157 B per device (11.0 MiB at 10 000).
 | 2026-12-09 | mutation checks (M5.1 review fixes), each run on the affected suite and reverted | **FAIL as intended** for every one: no allocator cursor restore, an `Error` rethrown before the rollback, the change counter not restored (all three caught by the failure-injection tests); no sweep (4 sweep tests); the sweep removing handlers; storing settings outside the engine transaction; an unbounded sweep visit count (`theBudgetIsClamped`); dirty marking on any counter change (`theFileIsMarkedDirtyOnlyWhenItsContentWouldChange`) |
 | 2026-12-09 | `NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh` (M5.1 review fixes) | **PASS: 75/75**; no errors or exceptions in sessions 1, 2, 4, 5. Ticks no longer mark the network file dirty, so session 2 ("network world restored both network devices after the restart") also confirms that the save on server stop writes the configuration |
 | 2026-12-09 | `./gradlew --offline :nextech-core:networkBenchmark -Pquick` (M5.1 review fixes, one run) | no regression at 1 000 devices against §7.4: LAN world load 2.94 ms (2.9), campus clean restore 1.53 ms (1.58), lifecycle batch of 100 hosts 92 µs (102), campus snapshot 178 µs (176, now paid once per save for dirty marking), idle NETWORK phase 0.02 µs. Admission and the sweep are not benchmarked |
+| 2026-12-10 | `./gradlew --offline clean build` (M5.2, includes `runGameTest`) | first run **FAIL** in GameTests: 2 of 37 energy tests (`rebinding_and_cloning_never_duplicate_nodes_or_energy`, `separate_grids_stay_independent`) saw the stale node of the concurrently running silent-cable test in the global `verify()`. Pre-existing race exposed by the new tests' timing; that test moved to its own batch. Then **PASS**: 518 unit tests (api 53, core 425, mod 40), 0 failures, `-Werror`, doclint; 37/37 required GameTests |
+| 2026-12-10 | `./gradlew --offline :nextech-mod:runGameTest` ×3 after the fix (M5.2) | **PASS** 3 of 3: all 37 required tests (36 NexTech + vanilla `always_pass`) |
+| 2026-12-10 | `NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh` (M5.2) | **PASS: 80/80**; no errors or exceptions in sessions 1, 2, 4, 5 |
+| 2026-12-10 | `./gradlew --offline :nextech-core:installerBenchmark` (M5.2) | recorded in §7.5 |
+| 2026-12-10 | GC reachability test (supplementary, M5.2) | callback and table collected after 1 `System.gc()` attempt in every run observed |
+| 2026-12-10 | `./gradlew --offline clean build :nextech-api:javadoc :nextech-core:javadoc` (M5.3.1) | **FAIL** in `:nextech-api:javadoc` only: `NetworkEvent.java:183` links `NetworkDeviceInfo#address()`, which does not exist. Pre-existing since M4.5 (`5b000d2`); `nextech-api` is unchanged in M5.3.1 and the earlier `clean build` rows did not run api javadoc. Not fixed (out of scope) |
+| 2026-12-10 | `./gradlew --offline clean build :nextech-core:javadoc` (M5.3.1, includes `runGameTest`) | **PASS**: 705 unit tests (api 53, core 612, mod 40; 187 new cable tests), 0 failures, `-Werror`, doclint; 37/37 required GameTests; core javadoc builds |
+| 2026-12-10 | `./gradlew --offline :nextech-core:cableBenchmark` (M5.3.1) | recorded in §7.6; acceptance met (0.819 ms ≤ 2 ms) |
+| 2026-12-10 | Cable mutation checks (M5.3.1) | **FAIL as intended**: 2 of 2 mutations detected (§3) |
+| — | `scripts/server-integration-test.sh` after M5.3.1 | **NOT RUN** (no `nextech-mod` change) |
 | — | Multiplayer check (§6, two clients) | **NOT RUN** |
+| 2026-12-10 | `./gradlew --offline clean build :nextech-core:javadoc` (deadline build: cables, network blocks, wireless) | **PASS**: api 53, core 556 (anchor-log tests removed with the log), mod 40; 42 required GameTests |
+| 2026-12-10 | `./gradlew --offline :nextech-mod:runGameTest` (after the two-router and owner tests) | **PASS**: all 44 required tests |
+| 2026-12-10 | `./gradlew --offline :nextech-mod:runClientGameTest` | **PASS**: network built, ping answered by 3 terminals, redstone signal, save/reload with identical addresses; screenshots in `docs/screenshots/` |
+| 2026-12-10 | `scripts/server-integration-test.sh` (deadline build) | **PASS**: 80 passed, 0 failed |
+| 2026-12-10 | `./gradlew --offline clean build :nextech-core:javadoc` (after analyzer and terminal-target fix) | **PASS**: api 53, core 556, mod 40; 44 required GameTests |
+| 2026-12-10 | `./gradlew --offline :nextech-mod:runClientGameTest` (with real key input: cable use/sneak-use, analyzer) | **PASS** |
+| 2026-12-10 | `scripts/server-integration-test.sh` (same build) | **PASS**: 80 passed, 0 failed |
+| 2026-12-10 | `NEXTECH_GRADLE_FLAGS=--offline scripts/multiplayer-test.sh` (two real clients, dedicated server, restart) | **PASS**: 35/35 checks (§6.0) |
+| 2026-12-10 | `./gradlew --offline clean build :nextech-core:javadoc` (release candidate) | **PASS**: api 53, core 556, mod 40 tests; 44/44 required GameTests |
+| 2026-12-10 | Release jar in a clean Fabric server (official launcher, Loader 0.20.1, only Fabric API 0.134.1 + `nextech-0.1.0-alpha.1.jar`), three sessions | **PASS**: nested api/core load; router, terminals, cable placed; router DeviceId, cable link and terminal address 192.168.6.2 unchanged across two restarts; reset-index warning shown |
+| 2026-12-10 | Release jar in a clean production client (`prodClient`: fresh game dir, only Fabric API + release jar) joining that server | **PASS**: client starts (NexTech API ready, 12 device types), joins over the network, NexTech blocks and items render; no NexTech errors in either log |
+| 2026-12-10 | Release metadata (MIT license, author): `./gradlew --offline clean build`, two clean builds, content diff, clean Fabric server | **PASS**: 44/44 GameTests; both builds give sha256 `2fc997be…40d53`; only `fabric.mod.json` differs from the validated `b268a81e…` jar (authors, license); the jar loads in the clean server and the saved world keeps address 192.168.6.2 |

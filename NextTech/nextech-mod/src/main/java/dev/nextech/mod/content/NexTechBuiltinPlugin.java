@@ -21,6 +21,8 @@ public final class NexTechBuiltinPlugin implements NexTechPlugin {
 	public void register(NexTechRegistrar registrar) {
 		registrar.capability(NexTechCapabilities.DIAGNOSTICS);
 		registrar.capability(NexTechCapabilities.NETWORK_DEVICE);
+		registrar.capability(NexTechCapabilities.MESSAGE_RECEIVER);
+		registrar.capability(NexTechCapabilities.NETWORK_SENDER);
 		registrar.capability(NexTechCapabilities.ENERGY_PRODUCER);
 		registrar.capability(NexTechCapabilities.ENERGY_CONSUMER);
 		registrar.capability(NexTechCapabilities.ENERGY_STORAGE);
@@ -28,5 +30,7 @@ public final class NexTechBuiltinPlugin implements NexTechPlugin {
 		registrar.deviceType(DIAGNOSTIC_DEVICE);
 		// M3 energy content: discovered by the energy world through these capabilities only.
 		dev.nextech.mod.content.energy.EnergyDeviceTypes.all().forEach(registrar::deviceType);
+		// M5 network content: routers, switches, access points and terminals.
+		dev.nextech.mod.content.network.NetworkContent.deviceTypes().forEach(registrar::deviceType);
 	}
 }

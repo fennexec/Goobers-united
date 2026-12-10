@@ -47,6 +47,7 @@ import java.util.UUID;
  * /nextech energy verify                      (read-only)
  * /nextech energy switch &lt;pos&gt; open|close    (same path as a player using the switch)
  * /nextech energy breaker &lt;pos&gt; trip|reset  (same path as a player using the breaker)
+ * /nextech cable info|place|remove &lt;pos&gt;, stats, reset-index   (CableCommands)
  * </pre>
  */
 public final class NexTechCommands {
@@ -81,6 +82,8 @@ public final class NexTechCommands {
 				.then(Commands.literal("data")
 						.then(Commands.literal("quarantine").executes(NexTechCommands::quarantine)))
 				.then(EnergyCommands.build())
+				.then(CableCommands.build())
+				.then(NetCommands.build())
 				.then(ChunkCommands.build()));
 	}
 

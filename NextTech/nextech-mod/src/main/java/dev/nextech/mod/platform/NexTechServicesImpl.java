@@ -2,18 +2,21 @@ package dev.nextech.mod.platform;
 
 import dev.nextech.api.NexTechServices;
 import dev.nextech.api.capability.CapabilityKey;
+import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceDirectory;
 import dev.nextech.api.device.DeviceType;
 import dev.nextech.api.event.EventBus;
 import dev.nextech.api.id.NamespacedId;
 import dev.nextech.api.network.AccessPolicy;
 import dev.nextech.api.network.NetworkLimits;
+import dev.nextech.api.network.NetworkService;
 import dev.nextech.api.plugin.NexTechRegistrar;
 import dev.nextech.api.registry.Registry;
 import dev.nextech.core.event.SimpleEventBus;
 import dev.nextech.core.registry.SimpleRegistry;
 import dev.nextech.mod.NexTechLog;
 import dev.nextech.mod.NexTechRuntime;
+import dev.nextech.mod.network.NetworkWorld;
 
 import java.util.Collections;
 import java.util.Map;
@@ -48,6 +51,11 @@ public final class NexTechServicesImpl implements NexTechServices {
 	@Override
 	public Optional<DeviceDirectory> devices() {
 		return NexTechRuntime.devices().map(m -> m);
+	}
+
+	@Override
+	public Optional<NetworkService> network() {
+		return NexTechRuntime.network().map(NetworkWorld::service);
 	}
 
 	/** Closes all registries. */
@@ -95,6 +103,13 @@ public final class NexTechServicesImpl implements NexTechServices {
 					if (registered.type() != key.type()) {
 						throw new IllegalArgumentException(pluginId + ": device type " + type.id() + " declares " + key.id()
 								+ " with a different interface than registered");
+					}
+				}
+				boolean network = type.declaredCapabilities().stream().anyMatch(k -> k.id().equals(NexTechCapabilities.NETWORK_DEVICE.id()));
+				for (CapabilityKey<?> key : type.declaredCapabilities()) {
+					if (!network && (key.id().equals(NexTechCapabilities.MESSAGE_RECEIVER.id()) || key.id().equals(NexTechCapabilities.NETWORK_SENDER.id()))) {
+						throw new IllegalArgumentException(pluginId + ": device type " + type.id() + " declares " + key.id()
+								+ " without " + NexTechCapabilities.NETWORK_DEVICE.id());
 					}
 				}
 				return deviceTypes.register(type);

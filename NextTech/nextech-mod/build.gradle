@@ -55,8 +55,48 @@ fabricApi {
 		createSourceSet = true
 		modId = "nextech-gametest"
 		enableGameTests = true
-		enableClientGameTests = false
+		enableClientGameTests = true
 		eula = true
+	}
+}
+
+// Two-client multiplayer validation (scripts/multiplayer-test.sh): a dedicated server and two real
+// clients driven by NexTechMultiplayerClientTest. Same mods on all three (main + gametest source sets).
+loom {
+	runs {
+		mpServer {
+			server()
+			name 'Multiplayer Test Server'
+			runDir 'run/mp-server'
+			source sourceSets.gametest
+			ideConfigGenerated false
+		}
+		mpClientA {
+			client()
+			name 'Multiplayer Test Client A'
+			runDir 'run/mp-client-a'
+			source sourceSets.gametest
+			vmArg '-Dfabric.client.gametest'
+			vmArg "-Dfabric.client.gametest.testModResourcesPath=${file('src/gametest/resources').absolutePath}"
+			vmArg '-Dfabric.client.gametest.disableNetworkSynchronizer'
+			vmArg '-Dnextech.mp.role=A'
+			vmArg "-Dnextech.mp.sync=${file('run/mp-sync').absolutePath}"
+			programArgs '--username', 'PlayerA'
+			ideConfigGenerated false
+		}
+		mpClientB {
+			client()
+			name 'Multiplayer Test Client B'
+			runDir 'run/mp-client-b'
+			source sourceSets.gametest
+			vmArg '-Dfabric.client.gametest'
+			vmArg "-Dfabric.client.gametest.testModResourcesPath=${file('src/gametest/resources').absolutePath}"
+			vmArg '-Dfabric.client.gametest.disableNetworkSynchronizer'
+			vmArg '-Dnextech.mp.role=B'
+			vmArg "-Dnextech.mp.sync=${file('run/mp-sync').absolutePath}"
+			programArgs '--username', 'PlayerB'
+			ideConfigGenerated false
+		}
 	}
 }
 
@@ -106,4 +146,21 @@ tasks.register('networkSaveBenchmark', Test) {
 	outputs.upToDateWhen { false }
 	minHeapSize = '2g'
 	maxHeapSize = '2g'
+}
+
+// Release check: the real game with only the release jar and Fabric API in a fresh run directory
+// (no dev classpath): `./gradlew :nextech-mod:prodClient -PprodClientArgs="--username Tester
+// --quickPlayMultiplayer localhost:25565"`. A fresh run directory shows the accessibility screen first,
+// which blocks quick play: set onboardAccessibility:false in build/run/prodClient/options.txt.
+configurations {
+	productionMods { transitive = false }
+}
+dependencies {
+	productionMods "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	mods.from(remapJar)
+	mods.from(configurations.productionMods)
+	runDir = layout.buildDirectory.dir('run/prodClient')
+	programArgs.addAll(providers.gradleProperty('prodClientArgs').map { it.split(' ').toList() }.orElse([]))
 }

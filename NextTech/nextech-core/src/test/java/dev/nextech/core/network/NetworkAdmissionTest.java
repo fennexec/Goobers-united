@@ -61,6 +61,9 @@ class NetworkAdmissionTest {
 	final DeviceRegistry registry = new DeviceRegistry(() -> new UUID(0xADL, nextUuid++), () -> 0, this::onEvent);
 	final List<NetworkEvent> events = new ArrayList<>();
 	NetworkAdmission.Report last;
+	/** Devices the M5.2 hook reported, in order. */
+	final List<DeviceId> hooked = new ArrayList<>();
+	boolean hookThrows;
 
 	NetworkAdmissionTest() {
 		admission = new NetworkAdmission(engine, lifecycle, new NetworkAdmission.Hosts() {
@@ -92,6 +95,11 @@ class NetworkAdmissionTest {
 					cancelled++;
 				}
 			});
+		}, id -> {
+			hooked.add(id);
+			if (hookThrows) {
+				throw new IllegalStateException("hook failed");
+			}
 		});
 	}
 
@@ -842,5 +850,104 @@ class NetworkAdmissionTest {
 		assertEquals(3, engine.unlistenAllDevices());
 		assertEquals(0, engine.unlistenAllDevices(), "idempotent");
 		assertEquals(0, engine.handlerCount(a) + engine.handlerCount(b));
+	}
+
+	// ------------------------------------------------------------------ M5.2 installation hook
+
+	@Test
+	void theHookReportsEachFreshlyAdmittedBindingOnce() {
+		DeviceId a = place(0, ENDPOINT);
+		tick();
+		assertEquals(List.of(a), hooked, "registered");
+		hooked.clear();
+		for (int i = 0; i < 40; i++) {
+			tick(); // the sweep re-checks an unchanged device: no hook
+		}
+		assertTrue(hooked.isEmpty());
+		unload(a);
+		tick();
+		assertTrue(hooked.isEmpty(), "not admitted while dormant");
+		reload(a);
+		tick();
+		assertEquals(List.of(a), hooked, "a fresh binding");
+		hooked.clear();
+		notifyLive(a);
+		tick();
+		assertEquals(List.of(a), hooked, "the same host bound again");
+	}
+
+	@Test
+	void theHookReportsReconfigurationAndReadmissionByTheSweep() {
+		DeviceId router = place(0, ROUTER);
+		DeviceId host = place(1, device(NetworkRole.ENDPOINT, List.of(InterfaceSpec.wired(), InterfaceSpec.wired())));
+		tick();
+		assertEquals(OK, engine.connect(new InterfaceRef(host, 1), new InterfaceRef(router, 0)));
+		hooked.clear();
+		hosts.put(at(1), () -> ENDPOINT); // the declaration changes without a notification
+		for (int i = 0; i < 40 && hooked.isEmpty(); i++) {
+			tick();
+		}
+		assertEquals(List.of(host), hooked, "reconfigured by the sweep");
+		hooked.clear();
+		hosts.put(at(1), () -> null); // capability gone: no longer admitted
+		for (int i = 0; i < 40 && admission.isAdmitted(host); i++) {
+			tick();
+		}
+		assertFalse(admission.isAdmitted(host));
+		assertTrue(hooked.isEmpty());
+		hosts.put(at(1), () -> ENDPOINT);
+		for (int i = 0; i < 40 && hooked.isEmpty(); i++) {
+			tick();
+		}
+		assertEquals(List.of(host), hooked, "admitted again by the sweep");
+	}
+
+	@Test
+	void aThrowingHookIsCountedAndChangesNothing() {
+		hookThrows = true;
+		DeviceId a = place(0, ENDPOINT);
+		DeviceId b = place(1, ENDPOINT);
+		tick();
+		assertEquals(2, admission.listenerFailures());
+		assertTrue(info(a).online());
+		assertTrue(info(b).online());
+		assertEquals(2, last.count(NetworkAdmission.Outcome.REGISTERED));
+	}
+
+	@Test
+	void theHookDoesNotChangeAdmission() {
+		// The same scenario without a hook gives the same reports and the same engine state.
+		NetworkAdmissionTest plain = new NetworkAdmissionTest();
+		NetworkAdmission noHook = new NetworkAdmission(plain.engine, plain.lifecycle, new NetworkAdmission.Hosts() {
+			@Override
+			public boolean isLive(DeviceId id) {
+				return plain.live(id);
+			}
+
+			@Override
+			public Optional<NetworkDevice> capability(DeviceId id) {
+				Supplier<NetworkDevice> host = plain.hosts.get(plain.registry.get(id).orElseThrow().location());
+				return host == null ? Optional.empty() : Optional.ofNullable(host.get());
+			}
+		}, plan -> Optional.empty());
+		plain.admission = noHook;
+		List<NetworkAdmission.Report> withHook = new ArrayList<>();
+		List<NetworkAdmission.Report> without = new ArrayList<>();
+		for (NetworkAdmissionTest t : List.of(this, plain)) {
+			t.place(0, ROUTER);
+			DeviceId e = t.place(1, ENDPOINT);
+			t.place(2, null);
+			t.tick();
+			(t == this ? withHook : without).add(t.last);
+			t.unload(e);
+			t.tick();
+			(t == this ? withHook : without).add(t.last);
+			t.reload(e);
+			t.tick();
+			(t == this ? withHook : without).add(t.last);
+		}
+		assertEquals(without, withHook);
+		assertEquals(plain.engine.snapshot(), engine.snapshot());
+		plain.engine.verify();
 	}
 }

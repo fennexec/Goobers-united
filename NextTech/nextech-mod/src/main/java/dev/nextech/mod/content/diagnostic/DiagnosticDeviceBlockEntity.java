@@ -73,6 +73,7 @@ public final class DiagnosticDeviceBlockEntity extends DeviceHostBlockEntity {
 					.map(info -> (info.online() ? "online" : "offline") + ", " + info.state().name().toLowerCase(java.util.Locale.ROOT)
 							+ info.address().map(a -> " " + a).orElse(""))
 					.orElse("not registered")));
+			NexTechRuntime.network().ifPresent(network -> sink.accept("handlers", network.installer().status(id).describe()));
 		}
 	}
 }

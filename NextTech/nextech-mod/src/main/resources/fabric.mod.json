@@ -4,8 +4,10 @@
 	"version": "${version}",
 	"name": "NexTech",
 	"description": "An extensible technology framework: devices, electrical power, simulated computer networks, persistent data and automation.",
-	"authors": [],
-	"license": "LicenseRef-All-Rights-Reserved",
+	"authors": [
+		"fennexec"
+	],
+	"license": "MIT",
 	"icon": "assets/nextech/icon.png",
 	"environment": "*",
 	"entrypoints": {

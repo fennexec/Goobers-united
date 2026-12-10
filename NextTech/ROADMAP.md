@@ -118,22 +118,40 @@ It replaces the advanced proposal, which is archived and not planned.
 - **Exit:** the test matrix in NETWORK_SYSTEM.md §12 is green, `networkBenchmark` is recorded for
   100 / 1 000 / 10 000 devices, determinism checks pass, and all M0–M3 tests still pass.
 
-## M5 — Network in the world ☐ (plan approved 2026-12-09; M5.1 implemented, awaiting review)
+## M5 — Network in the world ☐ (plan approved 2026-12-09; M5.1 and M5.2 accepted; M5.3–M5.5 built as a playable increment 2026-12-10)
+
+**Deadline mode (2026-12-10 to 2026-12-11 16:00):** the owner asked for a playable build first.
+M5.3 (cables), M5.4 (wireless) and M5.5 (router, switch, terminal) were built and tested as one
+increment without separate approval gates; the cable log was simplified to a chunk index. Details,
+deviations and known limitations: NETWORK_SYSTEM.md §17.10.
+
 **Status: the M5 plan and the answers to M5-Q1 to M5-Q14 are approved (docs/NETWORK_SYSTEM.md §17).
 Approval of the plan does not authorize implementation: each sub-milestone below needs its own
 explicit approval, ends with a stop for review, and is committed on its own.** M4 is closed and is
 not redesigned.
 - Sub-milestones (dependencies in NETWORK_SYSTEM.md §17.5):
-  1. **M5.1** network capability and device registration (after M4) — **implemented 2026-12-09,
-     awaiting review and acceptance** (NETWORK_SYSTEM.md §17.7): `NetworkDevice` capability,
+  1. **M5.1** network capability and device registration (after M4) — **implemented and accepted
+     2026-12-09** (NETWORK_SYSTEM.md §17.7): `NetworkDevice` capability,
      admission with fail-closed checks and a bounded queue, transactional reconfiguration with
      quarantined settings (schema 2), handler cleanup on every offline path, diagnostic device as a
-     wired endpoint, test-only router. M5.2 has not been started
+     wired endpoint, test-only router
   2. **M5.2** `NetworkService`, handler installation and registrar integration (after M5.1; handler
-     removal moved into M5.1)
-  3. **M5.3** plain cable blocks and wired reconciliation (after M5.1, M5.2)
-  4. **M5.4** wireless access and coverage (after M5.1, M5.2)
-  5. **M5.5** router, switch and terminal blocks (after M5.3; M5.4 for wireless variants)
+     removal moved into M5.1) — **implemented 2026-12-10 (design revision 6.1), accepted**
+     (NETWORK_SYSTEM.md §17.8): API 0.4 `MessageReceiver`, `NetworkSender` with sender-bound
+     `NetworkEndpoint`, read-only `NetworkService`; budgeted handler installation after admission;
+     shared-sender detection with a fail-closed discovery gate; binding tokens; guarded callbacks
+  3. **M5.3** plain cable blocks and wired reconciliation (after M5.1, M5.2), in three separately
+     gated steps:
+     - **M5.3.1** cable core — **implemented 2026-12-10, awaiting review** (NETWORK_SYSTEM.md
+       §17.9): pure-Java topology, bounded tracing (256 cells), proven placement, three-state
+       reconciliation with rollback, chunk data format, append-only cable chunk log with an
+       independent completeness anchor; crash, property (10 000 seeds) and benchmark results in
+       TESTING.md
+     - **M5.3.2** cable item and chunk attachments — **built 2026-12-10 (deadline mode, §17.10)**
+     - **M5.3.3** world integration, triggers, config and commands — **built 2026-12-10 (§17.10)**
+  4. **M5.4** wireless access and coverage (after M5.1, M5.2) — **built 2026-12-10 (§17.10)**
+  5. **M5.5** router, switch and terminal blocks (after M5.3; M5.4 for wireless variants) — **built
+     2026-12-10 (§17.10)**
   6. **M5.6** commands, permissions and diagnostics (after M5.5)
   7. **M5.7** persistence reconciliation and restart behaviour (after M5.3–M5.6)
   8. **M5.8** multiplayer, real delivery, performance and acceptance (after M5.1–M5.7)

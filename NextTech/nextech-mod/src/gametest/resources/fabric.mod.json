@@ -4,12 +4,13 @@
 	"version": "1.0.0",
 	"name": "NexTech GameTests",
 	"description": "In-world integration tests for NexTech. Not shipped.",
-	"license": "LicenseRef-All-Rights-Reserved",
+	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
 		"main": ["dev.nextech.gametest.TestNetworkContent"],
 		"nextech": ["dev.nextech.gametest.TestNetworkContent"],
-		"fabric-gametest": ["dev.nextech.gametest.DeviceLifecycleGameTests", "dev.nextech.gametest.EnergyGameTests", "dev.nextech.gametest.NetworkGameTests"]
+		"fabric-gametest": ["dev.nextech.gametest.DeviceLifecycleGameTests", "dev.nextech.gametest.EnergyGameTests", "dev.nextech.gametest.NetworkGameTests", "dev.nextech.gametest.CableGameTests", "dev.nextech.gametest.NetworkBlockGameTests"],
+		"fabric-client-gametest": ["dev.nextech.gametest.NexTechClientGameTest", "dev.nextech.gametest.NexTechMultiplayerClientTest"]
 	},
 	"depends": {
 		"nextech": "*",

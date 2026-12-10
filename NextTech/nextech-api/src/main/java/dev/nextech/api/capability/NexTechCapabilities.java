@@ -5,7 +5,9 @@ import dev.nextech.api.energy.EnergyConsumer;
 import dev.nextech.api.energy.EnergyProducer;
 import dev.nextech.api.energy.EnergyStorage;
 import dev.nextech.api.id.NamespacedId;
+import dev.nextech.api.network.MessageReceiver;
 import dev.nextech.api.network.NetworkDevice;
+import dev.nextech.api.network.NetworkSender;
 
 /** Capability keys defined by NexTech itself. */
 public final class NexTechCapabilities {
@@ -32,6 +34,14 @@ public final class NexTechCapabilities {
 	/** The device takes part in the NexTech network (M5.1). See {@link NetworkDevice}. */
 	public static final CapabilityKey<NetworkDevice> NETWORK_DEVICE =
 			CapabilityKey.of(NamespacedId.of("nextech", "network_device"), NetworkDevice.class);
+
+	/** The device's message handlers (M5.2); needs {@link #NETWORK_DEVICE}. See {@link MessageReceiver}. */
+	public static final CapabilityKey<MessageReceiver> MESSAGE_RECEIVER =
+			CapabilityKey.of(NamespacedId.of("nextech", "message_receiver"), MessageReceiver.class);
+
+	/** The device sends messages through its own endpoint (M5.2); needs {@link #NETWORK_DEVICE}. See {@link NetworkSender}. */
+	public static final CapabilityKey<NetworkSender> NETWORK_SENDER =
+			CapabilityKey.of(NamespacedId.of("nextech", "network_sender"), NetworkSender.class);
 
 	private NexTechCapabilities() {
 	}

@@ -71,12 +71,19 @@ public final class NexTech implements ModInitializer {
 			DataFiles.refreshKnownGood(server, DeviceStateSavedData.NAME);
 			DataFiles.refreshKnownGood(server, NetworkStateSavedData.NAME);
 		});
-		ServerChunkEvents.CHUNK_LOAD.register((level, chunk) -> NexTechRuntime.devices().ifPresent(m -> m.chunkLoaded(level, chunk)));
+		ServerChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
+			NexTechRuntime.devices().ifPresent(m -> m.chunkLoaded(level, chunk));
+			NexTechRuntime.network().flatMap(NetworkWorld::cables).ifPresent(c -> c.chunkLoaded(level, chunk));
+		});
 		ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> NexTechRuntime.devices().ifPresent(m -> m.chunkUnloaded(level, chunk)));
 		// A chunk that becomes inaccessible but stays in memory gets neither CHUNK_UNLOAD nor, when it
 		// becomes accessible again, CHUNK_LOAD: DeviceManager#chunkLevelTypeChanged.
-		ServerChunkEvents.CHUNK_LEVEL_TYPE_CHANGE.register((level, chunk, from, to) ->
-				NexTechRuntime.devices().ifPresent(m -> m.chunkLevelTypeChanged(level, chunk, from, to)));
+		ServerChunkEvents.CHUNK_LEVEL_TYPE_CHANGE.register((level, chunk, from, to) -> {
+			NexTechRuntime.devices().ifPresent(m -> m.chunkLevelTypeChanged(level, chunk, from, to));
+			if (to.isOrAfter(net.minecraft.server.level.FullChunkStatus.FULL) && !from.isOrAfter(net.minecraft.server.level.FullChunkStatus.FULL)) {
+				NexTechRuntime.network().flatMap(NetworkWorld::cables).ifPresent(c -> c.chunkLoaded(level, chunk));
+			}
+		});
 
 		// Phase order and what each phase may do: ARCHITECTURE.md §11 and EnergyWorld's class comment.
 		TICK.register(TickPhase.LIFECYCLE, server -> NexTechRuntime.devices().ifPresent(DeviceManager::tick));

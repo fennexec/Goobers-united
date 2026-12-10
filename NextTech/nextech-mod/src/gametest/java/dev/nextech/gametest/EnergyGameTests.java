@@ -56,8 +56,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * copper cable 256 FE/t, reinforced cable 4096 FE/t, breaker limit 1024 FE/t and trip at
  * &gt;= 512 FE/t for 20 ticks (config defaults).
  *
- * <p>Tests that fire NexTech's chunk unload handler run in their own environments, so each one is
- * a batch of its own and never makes devices of other tests dormant mid-measurement. Other tests
+ * <p>Tests that fire NexTech's chunk unload handler, or remove a host silently, run in their own
+ * environments, so each one is a batch of its own and never makes devices of other tests dormant (or
+ * leaves a stale node visible to their global invariant checks) mid-measurement. Other tests
  * run concurrently, so assertions use only the test's own positions, never server-wide counts.
  */
 public final class EnergyGameTests {
@@ -65,6 +66,11 @@ public final class EnergyGameTests {
 	private static final String ISOLATED_BATTERY = "nextech-gametest:chunk_isolated_battery";
 	private static final String ISOLATED_TOPOLOGY = "nextech-gametest:chunk_isolated_topology";
 	private static final String ISOLATED_LEVEL_TYPE = "nextech-gametest:chunk_isolated_level_type";
+	/**
+	 * The silent cable removal leaves, until the next energy tick, a node whose host is gone; the global
+	 * {@code energy().verify()} of concurrently running tests would see it. So that test runs alone too.
+	 */
+	private static final String ISOLATED_SILENT_CABLE = "nextech-gametest:isolated_silent_cable";
 
 	// ------------------------------------------------------------------ helpers
 
@@ -304,7 +310,7 @@ public final class EnergyGameTests {
 				.thenSucceed();
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(maxTicks = 100, environment = ISOLATED_SILENT_CABLE)
 	public void silentlyRemovedCableIsDroppedFromTheGridAtOnce(GameTestHelper helper) {
 		BlockPos middle = p(3, 1, 1);
 		BlockPos lamp = p(5, 1, 1);

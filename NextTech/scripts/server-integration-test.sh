@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NexTech dedicated-server integration test (M1 identity + M3 energy + M5.1 network admission).
+# NexTech dedicated-server integration test (M1 identity + M3 energy + M5.1 network admission + M5.2 handlers).
 #
 # Starts a real headless dedicated server several times on a throw-away flat world in
 # nextech-mod/run/integration and drives it through its console. Verifies, against the
@@ -23,6 +23,10 @@
 #  12. the diagnostic device and its clone are admitted and online; the reloaded device is admitted
 #      again; nextech_network.dat restores both after a restart and after the registry is deleted
 #      (the offline state while DORMANT is not visible from the console: the GameTests check it)
+#   M5.2 handler installation (through the diagnostic device's read-only handlers line):
+#  13. API 0.4 at startup; the diagnostic device, its clone and the reloaded device each get an
+#      installation (no handlers, as the diagnostic device declares none) once online, and again
+#      after a restart
 #
 # Usage: scripts/server-integration-test.sh            (from the repository root)
 #        NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh   (no network access)
@@ -128,6 +132,13 @@ network_status() { # prints the diagnostic device's network line (M5.1; shown on
 }
 net_online() { [ "$(network_status "$1")" == "network: online" ]; }
 
+handler_status() { # prints the diagnostic device's handlers line (M5.2)
+	mark; send "nextech device info $1"
+	wait_for "handlers: |No such device" 10 >/dev/null
+	after_marker | grep -oE "handlers: [a-z, 0-9]+" | head -1
+}
+installed_no_handlers() { [ "$(handler_status "$1")" == "handlers: installed, no handlers" ]; }
+
 energy_line() { # energy_line <x> <y> <z> <regex> ; first match in /nextech energy node output
 	mark; send "nextech energy node $1 $2 $3"
 	wait_for "Energy node |No active energy node" 20 >/dev/null
@@ -191,6 +202,7 @@ PROPS
 echo "== Session 1: fresh world"
 start_server
 check "dedicated server started with NexTech" "$(grep -q 'NexTech API' "$LOG"; echo $?)"
+check "NexTech API 0.4 (M5.2)" "$(grep -q 'NexTech API 0.4 ready' "$LOG"; echo $?)"
 # M4.5/M4.6: the network world restores nextech_network.dat at start (empty in a fresh world).
 check "network world started (nextech_network loaded)" "$(grep -q 'Network ready: 0 devices' "$LOG"; echo $?)"
 send "forceload add $X $Z"; sleep 2
@@ -200,12 +212,14 @@ check "placed device received a UUID ($ID1)" "$([ -n "$ID1" ]; echo $?)"
 check "new device is ACTIVE" "$([[ "$(status_of "$ID1")" == "status: ACTIVE" ]]; echo $?)"
 # M5.1: the diagnostic device declares nextech:network_device and is admitted to the network.
 check "diagnostic device admitted to the network and online" "$(wait_until 10 net_online "$ID1"; echo $?)"
+check "its handlers are installed (none declared)" "$(wait_until 10 installed_no_handlers "$ID1"; echo $?)"
 
 send "clone $X $Y $Z $X $Y $Z $X2 $Y $Z"; sleep 1
 ID2="$(device_at $X2 $Y $Z)"
 check "cloned device received a different UUID ($ID2)" "$([ -n "$ID2" ] && [ "$ID2" != "$ID1" ]; echo $?)"
 check "original keeps its UUID after clone" "$([ "$(device_at $X $Y $Z)" == "$ID1" ]; echo $?)"
 check "the clone is admitted as its own network device" "$(wait_until 10 net_online "$ID2"; echo $?)"
+check "the clone gets its own installation" "$(wait_until 10 installed_no_handlers "$ID2"; echo $?)"
 
 chunk_diag "before identity unload" $X $Y $Z
 send "forceload remove $X $Z"
@@ -227,6 +241,7 @@ for _ in $(seq 1 20); do
 done
 check "chunk reload restores the same identity as ACTIVE" "$ACTIVE"
 check "the reloaded device is admitted again and online" "$(wait_until 10 net_online "$ID1"; echo $?)"
+check "the reloaded device is installed again" "$(wait_until 10 installed_no_handlers "$ID1"; echo $?)"
 
 echo "== Session 1 (energy): circuits across a chunk border"
 send "forceload add $CHUNK_A2_X $CHUNK_A2_Z"   # chunk 628; chunk 627 is loaded as its neighbour
@@ -321,6 +336,8 @@ check "network world restored both network devices after the restart" "$(grep -q
 check "network file migrated or written as schema 2 without issues" "$(! grep -qE 'Network restore|Could not migrate nextech_network' "$LOG"; echo $?)"
 check "restored device admitted again and online after the restart" "$(wait_until 15 net_online "$ID1"; echo $?)"
 check "restored clone admitted again and online after the restart" "$(wait_until 15 net_online "$ID2"; echo $?)"
+check "both are installed again after the restart (handlers are never saved)" \
+	"$(wait_until 10 installed_no_handlers "$ID1" && wait_until 10 installed_no_handlers "$ID2"; echo $?)"
 energy_persisted "restart"
 send "save-all flush"; sleep 2   # BEFORE_SAVE refreshes the last-known-good copy
 stop_server

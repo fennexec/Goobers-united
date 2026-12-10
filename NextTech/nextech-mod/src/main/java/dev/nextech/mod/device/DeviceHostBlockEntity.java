@@ -51,6 +51,8 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	private UUID pendingOwner;
 	private CapabilityContainer capabilities = CapabilityContainer.EMPTY;
 	@Nullable
+	private HostBinding binding;
+	@Nullable
 	private String clientStatus;
 
 	protected DeviceHostBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -101,6 +103,12 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 		return capabilities;
 	}
 
+	/** The current binding (M5.2), null while unbound. Called by {@link DeviceManager} only. */
+	@Nullable
+	final HostBinding binding() {
+		return binding;
+	}
+
 	@Nullable
 	UUID pendingOwner() {
 		return pendingOwner;
@@ -116,12 +124,13 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	}
 
 	/** Binds the host to an id. Called by {@link DeviceManager} only. */
-	void bind(DeviceId id, boolean idChanged) {
+	void bind(DeviceId id, boolean idChanged, long serial) {
 		this.deviceId = id;
 		this.pendingOwner = null;
 		SimpleCapabilityContainer.Builder builder = SimpleCapabilityContainer.builder(deviceType());
 		buildCapabilities(builder);
 		this.capabilities = builder.build();
+		this.binding = new HostBinding(this.capabilities, serial);
 		if (idChanged) {
 			setChanged();
 		}
@@ -132,6 +141,7 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	/** Drops live capabilities. Called by {@link DeviceManager} only. */
 	void unbind() {
 		this.capabilities = CapabilityContainer.EMPTY;
+		this.binding = null;
 	}
 
 	/** Sends the block entity's update tag to tracking clients. */

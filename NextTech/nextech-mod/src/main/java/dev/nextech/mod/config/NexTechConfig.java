@@ -42,6 +42,15 @@ public final class NexTechConfig {
 	public static final ConfigValue<Integer> NETWORK_ADMISSION_BUDGET = BUILDER.add(ConfigValue.intRange("network.admissionBudgetPerTick", 256, 1, 4096,
 			"Maximum number of devices admitted to the network (registered, checked or reconfigured) per server tick; the rest wait for the next tick. "
 					+ "Never more than 4096, whatever is set."));
+	/** Message handler registrations per tick (M5.2). */
+	public static final ConfigValue<Integer> NETWORK_HANDLER_INSTALL_BUDGET = BUILDER.add(ConfigValue.intRange("network.handlerInstallBudgetPerTick", 256, 64, 4096,
+			"Maximum number of message handlers installed per server tick (a device without handlers counts as one); a device never gets only part "
+					+ "of its handlers, the rest wait for the next tick. Between 64 and 4096, whatever is set."));
+
+	/** Cable tracing work per tick (M5.3). */
+	public static final ConfigValue<Integer> NETWORK_CABLE_BUDGET = BUILDER.add(ConfigValue.intRange("network.cableTraceBudgetPerTick", 4096, 1100, 32768,
+			"Work units spent per server tick per dimension on tracing network cables and applying the links they prove; "
+					+ "the rest waits for the next tick. Between 1100 and 32768, whatever is set."));
 
 	/** Hard transfer limit of NexTech's breaker block, FE/t. */
 	public static final ConfigValue<Integer> BREAKER_CAPACITY = BUILDER.add(ConfigValue.intRange("energy.breakerCapacity", 1024, 1, 1_000_000_000,

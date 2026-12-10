@@ -901,14 +901,16 @@ Since M4.6 the rebuild and search visit marks are `long` too.
 | Persistence | The quarantine is unbounded by design (M1: never discard), but repairs do not recur: load, save, load adds nothing (tested). Network entries of devices that M1 deleted while no server was running stay, offline, because a later host repair may bring the same id back | No change; listed as a limitation |
 | Public API | Nothing found that needs a change | No API change in M4.6 (API 0.2) |
 
-## 11. Public API (`dev.nextech.api.network`, API version 0.3)
+## 11. Public API (`dev.nextech.api.network`, API version 0.4)
 
 | Type | Purpose |
 |---|---|
 | `Ipv4Address`, `Ipv4Subnet`, `InterfaceRef(DeviceId, int index)` | values |
 | `NetworkRole` {ENDPOINT, BRIDGE, ROUTER}; `InterfaceKind` {WIRED, WIRELESS_CLIENT, WIRELESS_AP}; `InterfaceSpec(kind, lanGroup)` | device description |
-| `NetworkDevice` (capability `nextech:network_device`, **implemented in M5.1**, API 0.3) | returns the role and interfaces (§17.7.1). **This is how any mod's device becomes network-capable** (no class checks, ARCHITECTURE.md §1.3). The design's optional default `MessageHandler` is not part of it: installing handlers is M5.2 |
-| `NetworkService` (from `NexTechServices.network()`, empty without a server) | send, listen, lookups (`find`, `findByAddress`, `findByName`, `isOnline`, `networkOf`, `route`), configuration requests (static/automatic address, enable flags, connect/disconnect, wireless networks and association, router groups, access rules). Each request returns a validated result |
+| `NetworkDevice` (capability `nextech:network_device`, **implemented in M5.1**, API 0.3) | returns the role and interfaces (§17.7.1). **This is how any mod's device becomes network-capable** (no class checks, ARCHITECTURE.md §1.3). The design's optional default `MessageHandler` is not part of it: handlers come from `MessageReceiver` (M5.2) |
+| `MessageReceiver` (capability `nextech:message_receiver`, **M5.2**, API 0.4) | the device's handlers by channel (≤ 64). NexTech installs them when the device is admitted and online and removes them on every offline or rebind path; there is no manual registration (§17.8) |
+| `NetworkSender` (capability `nextech:network_sender`, **M5.2**, API 0.4) and `NetworkEndpoint` | the device sends through an endpoint NexTech gives it in `attached(endpoint)`, bound to its own `DeviceId`: a caller cannot choose or spoof the source (§17.8) |
+| `NetworkService` (from `NexTechServices.network()`, empty without a server; **M5.2**, API 0.4) | **read-only in M5.2:** `device`, `isOnline`, `networkOf`, `route` (to a device or an address), `messageLimits`. Server thread only; a service kept past its server's stop throws. Sending is only through a device's own `NetworkEndpoint`; `listen` is replaced by `MessageReceiver`. *Not in M5.2:* the design's name/address lookups and configuration requests (later sub-milestones, with permissions, §17.3 S3) |
 | `Message`, `MessagePayload`, `MessageHandler`, `SendReceipt`, `SendResult`, `DeliveryResult`, `DeliveryOutcome`, `DeliveryCallback`, `MessageFault`, `MessageTickReport`, `MessageLimits` | messaging (implemented in M4.4) |
 | `NetworkDeviceInfo`, `NetworkInfo`, `RouteInfo` (with `RouteHop`, `RouteStatus`) | read-only inspection (`RouteInfo` implemented in M4.3) |
 | `NetworkEvent` (sealed): `DeviceRegistered`, `AvailabilityChanged`, `LanGroupChanged`, `ConnectionChanged` (with `ConnectionState`), `MembershipChanged`, `AddressChanged`, `RoutesChanged`, `DeviceUnregistered` | observation through the existing `EventBus`, posted in the network phase (implemented in M4.5, §9.0.4; the design's `DeviceOnlineChanged`, `AssociationChanged` and `AddressConflict` became `AvailabilityChanged`, wireless `ConnectionChanged` and an `AddressChanged` to `CONFLICT`). Not one event per message |
@@ -919,7 +921,7 @@ Since M4.6 the rebuild and search visit marks are `long` too.
 - The API names no machine types (no "computer", "camera", "router" classes). Routers are just
   devices with the `ROUTER` role.
 - Internal classes (segments, router graph, cache, queue) stay in `nextech-core` and are not exposed.
-- **Versioning:** additions only, so `ApiVersion` goes from 0.1 to **0.2** (DEVICE_API.md §7). While
+- **Versioning:** additions only: 0.2 (M4.1 value types), 0.3 (M5.1 `NetworkDevice`), **0.4** (M5.2 `MessageReceiver`, `NetworkSender`, `NetworkEndpoint`, `NetworkService`, `NexTechServices.network()`; DEVICE_API.md §7). While
   MAJOR is 0, breaking changes are possible but are listed in the changelog. The network API is
   marked provisional until M5 has used it in the world. Persisted ids (channels, policy ids) are
   permanent.
@@ -1063,11 +1065,12 @@ The table below is the decision record as proposed.
 
 ---
 
-## 17. M5 — Network in the world (plan APPROVED 2026-12-09; M5.1 implemented, awaiting review)
+## 17. M5 — Network in the world (plan APPROVED 2026-12-09; M5.1 and M5.2 accepted; M5.3–M5.5 built in deadline mode 2026-12-10, §17.10)
 
 M5 connects the closed M4 engine to the game: blocks, cables, wireless coverage, commands and
-permissions. **The plan and the answers to M5-Q1 to M5-Q14 are approved.** M5.1 is implemented
-(§17.7) and awaits review and acceptance; nothing of M5.2 or later is implemented. Each
+permissions. **The plan and the answers to M5-Q1 to M5-Q14 are approved.** M5.1 (§17.7) is
+accepted. M5.2 (§17.8, design revision 6.1) is accepted. M5.3.1, the cable core (§17.9), is
+implemented and awaits review; nothing of M5.3.2 or later is implemented. Each
 sub-milestone (§17.5) is implemented only after its own explicit approval, and each one ends with a
 stop for review, its own tests and its own commit.
 
@@ -1162,7 +1165,7 @@ change M5 needs is an additive extension under S6, approved and tested on its ow
 and as `ApiVersion` additions (DEVICE_API.md §7). The M4 test suite, `networkBenchmark` and the
 M0–M3 tests must keep passing in every M5 sub-milestone.
 
-### 17.7 M5.1 — Network capability and admission (implemented 2026-12-09, awaiting review)
+### 17.7 M5.1 — Network capability and admission (implemented and accepted 2026-12-09)
 
 Approved decisions for M5.1: **D1** online needs a live M1 host *and* a valid, admitted
 `NETWORK_DEVICE` capability; **D2** the diagnostic device is one wired endpoint; **D3** fully
@@ -1267,7 +1270,7 @@ reconfiguration, on unregistering (M4), and for every device when the server sto
 (`unlistenAllDevices`). It is idempotent and posts nothing. The sweep never removes the handlers of
 an unchanged device. After a failed admission the device has no handlers, because it is offline;
 the engine-level rollback restores handlers only for direct callers of `commitReconfigure` whose
-device stays online. Installing handlers is M5.2.
+device stays online. Installing handlers is M5.2 (§17.8).
 
 #### 17.7.4 Quarantined settings (schema 2)
 `quarantined_settings` entries: `seq`, `device`, `scope`, `index`, `cause` (`reconfigure`), `from`
@@ -1310,3 +1313,426 @@ follows the identity in that case. **It is therefore not true that every copied 
 orphaned id receives a new identity.** What does hold: at most one host has an id at any time, and
 an original host that returns later is `DUPLICATE_REASSIGNED` and gets a new id with defaults
 (tested in `NetworkAdmissionTest`).
+
+### 17.8 M5.2 — Message receivers, sender endpoints and `NetworkService` (implemented 2026-12-10, accepted)
+
+Implements the approved design revision 6.1. API 0.4 (additions only): `MessageReceiver`
+(`nextech:message_receiver`), `NetworkSender` (`nextech:network_sender`), `NetworkEndpoint`, the
+read-only `NetworkService` and `NexTechServices.network()`. The M4 engine, dispatcher and lifecycle are
+unchanged; M5.1 admission is unchanged except an additive listener (§17.8.2). Nothing new is saved.
+
+#### 17.8.1 Binding identity (`HostBinding`, `BindingToken`)
+- Every `DeviceHostBlockEntity.bind` creates a new `HostBinding` (`nextech-mod`, implements the core
+  interface `BindingToken`); `unbind` clears it. It is read through a package-private **final**
+  accessor by `DeviceManager.binding(id)` (present only for an ACTIVE record whose host is live).
+- `capabilities()` stays public and overridable (D-R5-1 withdrawn). `DeviceDirectory.capability` and
+  M5.1 admission still use it; **everything in M5.2** (identity checks, discovery, placement,
+  validation, and reading the receiver and sender) uses the token, compared by identity. An override
+  of `capabilities()` therefore cannot change what M5.2 installs (risk R12).
+- An "absent" lookup can be trusted because a binding starts only as `live.put` → `bind` →
+  `notifyLive` in `DeviceManager.reconcile` (risk R13; locked by `BindingTokenArchitectureTest`).
+
+#### 17.8.2 Installation (`HandlerInstaller`, nextech-core)
+- **Inputs** (server thread): `liveChanged` for every M1 live-host notification (revokes at once and
+  queues sender discovery); `needsInstallation` from the new `NetworkAdmission.Listener` (fresh binding
+  admitted, registered, reconfigured or re-admitted); `offline` from the availability step (replaces
+  M5.1's `unlistenAll` call); `forget` on M1 `Removed`; `close` at server stop. Off-thread
+  notifications are handed to the server thread and logged.
+- **Order in the network phase:** admission → availability (offline cleanup) → **installation** →
+  message delivery. The installer's failures are caught and logged; delivery continues.
+- **One installation per device** = its handlers plus, with a sender, its endpoint, created together:
+  handlers are snapshotted from `handlers()` once, registered in channel order, then `attached` is
+  called with a **provisional** endpoint; the installation commits only if nothing changed during
+  `attached` (no revocation, same token and sender, still online and admitted, sole claim). Any
+  failure, exception or `Error` removes every handler first (never a partial device).
+- **Pending order:** two rounds of `DeviceId`-ordered sets; a device waiting for sender discovery is
+  deferred to the next round at cheap-check cost.
+- **Validation:** > 64 handlers, a null map, key or value, a duplicate channel, or a router exposing a
+  receiver or sender is `INVALID_DECLARATION` (retried on the next binding, reconfiguration or
+  re-admission). A throwing `handlers()`, `listen` or `attached` is `INSTALL_FAILED`, retried after
+  20, 40, … up to 1 200 ticks. Registrar: a `DeviceType` declaring a receiver or sender without
+  `nextech:network_device` is refused at registration.
+- **Revocation** is immediate on every path (notification, offline, reinstall, stale use, conflict,
+  forget, close): the installation is dropped, its epoch advances and `unlistenAll` runs. Handlers and
+  endpoints check liveness on use: a handler whose binding is no longer live is blocked (M4 records
+  `HANDLER_FAILED`) and revoked as stale; this covers silent unbinds (token cleared without a
+  notification).
+
+#### 17.8.3 Endpoint states
+| State | `isValid()` | `send` |
+|---|---|---|
+| provisional (during `attached`) | false | `SOURCE_UNAVAILABLE`; nothing queued, no revoke |
+| committed and usable | true | passed to the M4 engine as this device |
+| committed, suspended (gate closed, §17.8.4) | false | `SOURCE_UNAVAILABLE`, no revoke |
+| committed, stale or conflicted | false | revoked, then `SOURCE_UNAVAILABLE` |
+| revoked | false | `SOURCE_UNAVAILABLE` |
+| server stopped | false | `IllegalStateException` |
+| off the server thread | `IllegalStateException` | `IllegalStateException` |
+
+#### 17.8.4 Shared senders (`SenderIndex`)
+- A **sender object exposed by two live bindings** gives neither an endpoint (nor handlers) until one
+  remains. Every live binding exposing a sender has a *claim*; claims of the same object (identity,
+  never `equals`) share an *entry*. A conflict starting (1 → 2) revokes the committed holder in O(1).
+- **Structure:** doubly linked buckets keyed by `identityHashCode`; one placement at a time per bucket
+  (its FIFO head), and only it appends; a node is unlinked only when empty, never relinked, and keeps
+  `next`, so a resumable placement cursor on an unlinked node still reaches every later linked node
+  (unlinked nodes visited cost one unit and are skipped). No tombstones, no compaction.
+- **Resolution items** `(seq, claim, entry)` are created when an entry goes 2 → 1, at most one per
+  claim, FIFO by `seq`, 64 per tick; an item applies only if the claim object is still current, still
+  in that entry, the entry linked and its only claimant; otherwise it is dropped with no effect.
+  Failure records carry their claim, so stale work cannot clear another claim's failure.
+- **Discovery** never drops a notification: every one queues the id; the flag `mayHaveBinding`
+  (lookup present *or threw*) decides whether it holds the gate. A lookup that throws during
+  processing re-queues the id with the flag (fail closed).
+- **Gate:** open ⇔ no flagged discovery queued and no placement outstanding. While closed, committed
+  endpoints are *suspended*, not revoked.
+- **Validation:** 16 claims per tick, round-robin, removes claims whose binding is no longer the live
+  one (silent unbinds). Stale checks compare tokens, so they never depend on garbage collection.
+
+#### 17.8.5 Work per tick (install budget `B`, config `network.handlerInstallBudgetPerTick`, default 256, clamped 64–4096)
+| Work | Unit | Limit per tick |
+|---|---|---|
+| discovery step (a failed lookup included) | 1 | 8B (at most one round swap per tick) |
+| placement: node visit or placement retired | 1 | 8B |
+| resolution item (valid or stale) | 1 | 64 |
+| claim validation | 1 | 16 |
+| cheap checks (pending entries, due retries) | 1 | 8B |
+| handler registrations | 1 per handler, a device without handlers costs 1; a device is never split | B (≥ 64, so the first device always fits) |
+| callback allocate / release / suppress | O(1) | per send or completion |
+
+#### 17.8.6 Delivery callbacks (revision 6.1)
+- `Installation` holds a fixed table `Object[maxOutbox]` (64) of callbacks and a stack of free slots.
+- `GuardedCallback` (what M4 holds) has **exactly** the fields `Installation inst`, `int slot`,
+  `long generation`, `boolean done`: never the table or the callback.
+- **Send:** take a slot, store the callback, hand M4 the wrapper; a refused send releases the slot at
+  once. **Completion:** a `done` wrapper returns; otherwise `done` is set, the table is read through
+  the installation; if it is null (revoked, aborted, server stopped) the callback is suppressed;
+  otherwise the slot is cleared and released (exactly once, before any user code), and the callback
+  runs only if the installation is still committed, current and live — else it is suppressed and the
+  installation revoked as stale. **Revoke, abort and close** set the table and free list to null in
+  O(1), so the table and every callback become unreachable at once even while messages are queued.
+- M4 still catches `Exception` from a called callback as a `CALLBACK` fault; an `Error` propagates
+  (unchanged).
+
+#### 17.8.7 Diagnostics
+- Per device (`HandlerInstaller.status`, the diagnostic device's `handlers:` line): offline;
+  awaiting installation (pending / sender discovery); installed, no handlers; installed, *n* handlers;
+  installation failed (reason; retry); shared sender (*n* devices, retry when resolved); plus the
+  endpoint state (usable / suspended).
+- Changes worth reporting are logged once per change (first 64 per tick, the rest counted); a
+  rate-limited summary reports devices without handlers. Cumulative counters: suppressed callbacks,
+  blocked stale handlers, suspended sends, conflict revocations, lookup failures, installs, reentrant
+  aborts, conflicts, stale claims removed, stale resolution items.
+
+#### 17.8.8 Invariants (checked by `HandlerInstaller.verify` / `SenderIndex.verify` in tests)
+I1 claim ↔ entry membership; I2 no linked entry without claimants; I3 one linked entry per sender
+object; I4 coverage (bucket and chain shape); I5 placement counter; I6 at most one queued resolution
+item per claim, markers consistent; **I7** for a live installation slots in use + free slots = 64, and
+once revoked table and free list are null; I8 the gating counter equals the flagged queued ids.
+
+#### 17.8.9 Measured (InstallerBenchmark, TESTING.md §7.5)
+See TESTING.md §7.5 for the 1 000 and 10 000-device measurements (cold install at B = 64/256/4096,
+steady state, 1 % churn, collisions, retained heap) and their limits.
+
+#### 17.8.10 Known limitations
+- The gate can stay closed for long under adversarial hash collisions or a binding lookup that keeps
+  throwing (fail closed, R8/R14); endpoints are suspended meanwhile, never revoked.
+- A backlog larger than 8B notifications in one tick briefly suspends endpoints (R9).
+- A false conflict can last up to ⌈claims/16⌉ ticks after a silent unbind until validation finds it
+  (R11).
+- `NetworkService` is read-only; name/address lookups and configuration requests are later work.
+
+### 17.9 M5.3.1 — Cable core: topology, tracing, reconciliation and the chunk log (implemented 2026-12-10, awaiting review)
+
+M5.3 is split into three separately gated steps: **M5.3.1** core (this section, pure Java in
+`dev.nextech.core.network.cable`), **M5.3.2** the cable block and chunk attachments, **M5.3.3**
+integration (world view, triggers, config, commands). Nothing of M5.3.2 or M5.3.3 exists yet: no
+block, item, attachment, rendering, overlay or command. M1, M4, M5.1 and M5.2 contracts and
+`ApiVersion` are unchanged.
+
+#### A. Scope and boundaries
+- Cable cells are plain world infrastructure: a position and a 6-bit link mask. They have no
+  `DeviceId`, M1 record or network-store entry.
+- The algorithms read the world only through `CableView` (wrapping the mod's `CableWorld`) and the
+  engine only through `MeteredLinks` (wrapping `CableLinkOps`). Both charge one work unit per
+  call, so no work happens outside the counters. Only `EngineCableLinks` knows `NetworkEngine`,
+  and it uses public methods only. No addon code runs during tracing. Nothing loads chunks.
+  `CableArchitectureTest` checks all of this in the source.
+
+#### B. Cells and effective links
+- A link needs reciprocal bits: two cells with matching bits, or a cell bit pointing at a bound
+  device host whose cached face table maps that face to a WIRED interface.
+- Placement keeps every cell at two links or fewer. There are no branches; switches branch
+  (M5-Q2).
+- Known inconsistencies (correction 3):
+  - a bit toward a clean cell that does not point back (one-sided);
+  - a bit toward a known empty position (dangling);
+  - a bit toward a known host face that is not a WIRED port.
+
+  They are INVALID in traces and ABORT in placement walks. They are never an ordinary open end,
+  and they are never repaired automatically.
+- Unknown positions stay unknown: unloaded chunks, damaged positions, unbound hosts and pending
+  face mappings.
+
+#### C. Tracing and placement
+- **C1 Work units.**
+  - `R`: one position read. `E`: one host lookup. `M`: one face-table lookup. `G`: one engine read.
+  - A trace costs `2L + 27` units for a connected run of `L` cells.
+  - Caps: trace 560, probe 1 060, placement 1 084 (`CableLimits`).
+  - Measured worst cases: trace 539 (543 with the reconciler's apply reads), probe 1 040,
+    constructed worst placement 1 034. In random adversarial worlds: trace 525, probe 605,
+    placement 523.
+- **C2 Placement** (`CableEditor`, `CableWalk`).
+  - A new cell links only to proven candidates:
+    - a neighbouring cell with at most two links and at most one link other than toward the new
+      position;
+    - a free WIRED port of a bound device.
+  - Each candidate's component is walked in full, at most 255 cells. The walk proves the end is
+    open or a free port, and finds no unknown, obstruction, over-linked cell, one-sided or dangling
+    bit, taken port, loop or run over 256 cells.
+  - Joining two candidates also proves the two components disjoint. The second walk forbids the
+    first walk's cells and has the remaining length, and the join is refused when both ends reach
+    the same device.
+  - With three or more candidates, only the last placed cell is linked. When a join fails, a
+    single link is tried instead.
+  - `addLink` follows the same rules. `removeLink` and `removeCell` are always allowed at known
+    positions and clear only the known sides.
+- **C3 Trace results** (`CableTracer`).
+  - **CONNECTED** to a far WIRED port (registered, the far end's other faces free), **EMPTY** (no
+    cable at the port's faces), **INVALID** with a reason, or **UNKNOWN** with a reason.
+  - UNKNOWN wins unless a monotone proof was already found: an inconsistency met before any
+    unknown is INVALID, and an unknown met first is UNKNOWN.
+  - Two cables at one port (at either end) are INVALID.
+  - Tracing never writes anything.
+
+#### D. Three-state reconciliation (`CableReconciler`)
+- **D2** Observations are stored per port. POSITION and HOST_PENDING unknowns are indexed by chunk
+  and re-queued when that chunk becomes accessible.
+- **D4 Actions.**
+  - CONNECTED creates the M4 link, or keeps an unchanged link with its enabled flag.
+  - Positively EMPTY or INVALID removes a saved link (decision 5: the near end's observation is
+    enough, even with the far end unloaded).
+  - UNKNOWN never changes anything.
+- **Replacement** (P linked elsewhere, the cable says P–Q) needs three mutations: disconnect P,
+  disconnect Q, connect P–Q.
+  - On a failed step, the completed steps are undone in reverse and a disabled flag is restored.
+  - A throw or a failed undo suspends the reconciler (no more mutations) and reports the
+    resulting topology.
+  - After three failures a port waits for a new trigger.
+- **M4 events (correction 4).** M4 posts the difference from the state it last reported, once per
+  tick. So a successful replacement posts the old links down and the new link up. A fully undone
+  replacement posts no connection events. A replacement whose undo failed posts the links that
+  really went down. The reconciler never ticks the engine, so no message is delivered between
+  steps.
+- Quarantined wired settings are reported, never changed.
+
+#### E. Work per tick
+- `tick(budget, mutationCap)` runs work in this order:
+  1. probes (cell edits);
+  2. device expansions;
+  3. port traces from two alternating sorted rounds;
+  4. a slow sweep that re-queues one live device per tick.
+- An operation starts only if its whole cap still fits (`used + cap ≤ budget`). The first
+  operation always runs. So a tick never exceeds its budget.
+- **Budget.** `network.cableTraceBudgetPerTick` defaults to 4 096 and is clamped to 1 100–32 768.
+  The minimum fits the largest operation. The constants are in `CableLimits`; wiring the mod
+  config is M5.3.3.
+- **Mutations.** At most 32 M4 mutations per tick. A replacement needs 3 remaining, otherwise the
+  port is deferred to the next tick.
+- Processing order does not depend on trigger order.
+
+#### F. The cable chunk log and completeness anchor (`CableChunkLog`) — SUPERSEDED
+
+> **Superseded on 2026-12-10 (deadline mode):** the two-slot anchor log below was replaced by the
+> simpler `CableChunkIndex` (§17.10 C). The text is kept as the record of the reviewed design.
+
+- **Purpose.** Each dimension has one append-only log listing every chunk that may hold cable
+  data. A chunk's first cell is committed only after its record is acknowledged. So a chunk whose
+  attachment is lost is still listed, and its positions read UNKNOWN, never EMPTY.
+- **Format.**
+  - Log `nextech_cable_chunks.log`: a 32-byte header (magic, version, log id, dimension hash,
+    CRC), then 16-byte records (magic, chunk x, chunk z, CRC).
+  - Anchor `nextech_cable_chunks.anchor`: 8 KiB with two slots, at 0 and 4 096. Each slot holds
+    magic, version, log id, a count S and a SHA-256 chain over the header and the first S records,
+    plus a CRC. Count S lives in slot `S mod 2`.
+- **Append.** Appends are serialized on one IO thread (`CableLogService`). The server thread never
+  blocks. The steps:
+  1. check both file sizes;
+  2. write the record;
+  3. force the log;
+  4. write the next slot from a cloned digest;
+  5. force the anchor;
+  6. acknowledge;
+  7. only then is the cell committed.
+
+  Any failed or uncertain step makes the log **FAILED**: no acknowledgement, no count advance, no
+  retry, no additions.
+- **Startup.** Every inconsistency or ambiguity is **DEGRADED**. Nothing is truncated or rebuilt
+  except as listed here, and a missing or invalid log or anchor is never replaced.
+  - **Accepted:** a log of S records with the newest valid slot S, or S + 1 records (the record
+    whose anchor write never finished).
+  - **The extra record** is covered by extending the anchor, but only after the whole prefix
+    chain and the record itself check.
+  - **One valid slot** requires exactly S + 1 records.
+  - **Torn tail.** A trailing fragment under 16 bytes is a torn write: it is truncated, forced and
+    size-checked. A fragment of 12 bytes or more with a valid magic is re-appended.
+  - **Corruption is DEGRADED:**
+    - a complete bad record, even the final one (correction 1);
+    - fewer records than anchored (clean truncation);
+    - more than one extra record;
+    - both slots invalid;
+    - slot id, parity or adjacency errors;
+    - a chain mismatch;
+    - a missing, unreadable, mismatched or other-dimension log;
+    - a locked file.
+- **Bootstrap** (correction 2):
+  1. B1: write the log tmp, then B1a: write the anchor tmp.
+  2. B2 and B2a: rename both.
+  3. B3: force the directory.
+  4. The log is **AWAITING_ID** until the network file durably records its id.
+  5. Only then (`confirmIdRecorded`) does it become **READY**.
+
+  Without a recorded id, only a zero-record log with an empty anchor is replaced; anything else is
+  DEGRADED. Where directory sync is unavailable, an unforced creation can be lost after the id is
+  recorded. The log then reads LOG_MISSING and is DEGRADED: it fails closed (stated limitation).
+- **States.**
+  - READY: additions allowed.
+  - AWAITING_ID and FAILED: no additions, records trusted for detection.
+  - DEGRADED: no additions, records not trusted.
+  - Removals stay allowed in every state; that gating is M5.3.3's.
+  - DEGRADED dominates and is never left at runtime.
+- **F1 Chunk data and classification** (`CableChunkData`, `CableChunkClassifier`).
+  - **Attachment format.** Entries pack local x and z, a y offset and a mask; reserved bits must
+    be zero. A CRC covers the version, generation, log id, `logSeq` and cells.
+  - **Damage is kept.** Reserved bits, out-of-range y and duplicates are kept as damaged entries.
+    A CRC mismatch is written back verbatim, and an unknown version is kept whole. Repairs are
+    explicit, per position or per chunk.
+  - **No attachment.** The chunk is known empty only if the log's records are trusted and do not
+    list it. A listed chunk without an attachment is UNKNOWN.
+  - **Data that depends on the log** must carry the log id and a `logSeq` whose acknowledged
+    record names exactly this chunk; a bound check alone is not enough. Otherwise the chunk is
+    UNKNOWN and the log is degraded (WORLD_MISMATCH).
+
+#### G. Tests and measurements
+See TESTING.md (M5.3.1 test list) and §7.6 (`cableBenchmark`).
+- **Acceptance (M5.3 plan).** The worst tick at the default budget must be at most 2 ms. Measured:
+  0.819 ms at 10 000 ports, met. The provisional 4 096 / 1 100 budgets are kept.
+
+#### H. Deviations from the approved plan and known limitations
+- **Enabled flag.** M4 has no accessor for a link's enabled flag. `EngineCableLinks` derives it
+  from `activeLinks`, otherwise from one `snapshot()` cached until the next mutation. Each read is
+  still charged as one `G` unit; there is no engine change.
+- **LOOP.** The trace reason `LOOP` cannot be reached, because the link-count check fires first.
+  It is kept as a defence.
+- **Overload.** Probes go first and each reserves its full 1 060-unit cap, while traces reserve
+  560. Sustained edits faster than the budget allows grow the backlog. Traces then starve while
+  the edit load lasts. Ticks stay bounded and nothing changes on unknown observations.
+  - Measured at 10 000 ports with 256-cell runs: 1 cell per tick at the default budget is
+    sustainable; at the minimum budget, 1 cell per 4 ticks is.
+  - Mass chunk reloads that re-queue many ports, for example when all runs cross the same chunk,
+    behave the same way.
+- **Directory sync.** It is unavailable on some platforms (reported by
+  `directorySyncUnsupported()`); see F.
+
+### 17.10 Deadline build: playable cables, network blocks and wireless (2026-12-10)
+
+On 2026-12-10 the owner switched to deadline mode: a playable build by 2026-12-11 16:00, M1–M5.2
+frozen, the cable log simplified, wireless and network blocks next. This section records what was
+built, where it departs from §17.2–17.5, and what is known not to work.
+
+#### A. What exists
+- **Network Cable item** (`nextech:network_cable`). Cells are hidden: a 6-bit link mask per
+  position, stored in a persistent Fabric chunk attachment (`nextech:cables`, `CableAttachment`,
+  the M5.3.1 `CableChunkData` format), so a cable can run inside any block and never changes it.
+  Use places a cell inside the clicked block (or in front of it when the block is a network device
+  or already holds a cell); sneak-use removes it and returns the item. Placement uses the M5.3.1
+  `CableEditor` (proven links only, at most two per cell, no loops, 256-cell runs). Players
+  holding a cable see cells within 12 blocks as dust particles (server-sent to that player only).
+- **Reconciliation**: `CableNetwork` holds one `CableService` per dimension (index, a non-loading
+  `LevelCableWorld`, the M5.3.1 `CableReconciler`), ticked in the NETWORK phase before message
+  delivery with `network.cableTraceBudgetPerTick` (default 4096, 1100–32768). Triggers: edits,
+  chunk load and entering FULL, devices coming online, devices unregistered.
+- **Face rule** (mod-internal, no API change): face i (down, up, north, south, west, east) uses
+  wired interface `i mod k` of a device with k wired interfaces.
+- **Blocks** (M5.5): Router (`ROUTER`, six wired interfaces in LAN groups 0–5, one per face),
+  Network Switch (`BRIDGE`, six wired ports), Wireless Access Point (`BRIDGE`, one wired port on
+  every face plus an access point interface), Terminal (`ENDPOINT`, one wired port on every face
+  plus a wireless client; message receiver and sender). No FE use (M5-Q10).
+- **Wireless** (M5.4, `NetworkBlocks`): `WirelessCoverage` is spherical, same dimension, live hosts
+  only (nothing is loaded); range 64 by default, 8–256 in the access point's M1 device state
+  (`AccessPointState`). A new access point gets an open network named `NexTech-XXXX`. Every 20
+  ticks a terminal without a cable joins the nearest in-range access point whose network is open
+  or uses the terminal's key; a terminal that gets a cable leaves its wireless network.
+- **Terminal gameplay**: channels `nextech:ping`/`pong` (use: status and ping the other online
+  terminals, nearest 64) and `nextech:signal` (a rising redstone edge sends the terminal's channel 0–15 to
+  every other terminal; receivers on that channel light up and emit redstone for 10 ticks).
+  Handlers find the terminal by device id when a message arrives, so they hold no block entity.
+- **Network Analyzer** (`nextech:network_analyzer`): use on any block to see its cable and, on a
+  device, its status and where each wired port's cable leads (read-only, for everyone). Network
+  blocks let the cable and analyzer items act instead of running their own use action.
+- **Commands** (operator level 2): `/nextech cable info|place|remove|stats|reset-index [confirm]`,
+  `/nextech net status|wifi|terminal|router`.
+
+#### B. Deviations from the approved plan
+- **Cables are hidden chunk data, not blocks** (M5-Q1 said "plain blocks"). They still have no
+  `DeviceId`, no M1 record and no network-store entry; only devices at their ends are network
+  devices. This was the approved hidden-cable direction before the deadline switch.
+- **Persistence simplified** (owner's instruction): the two-slot SHA-256 anchor log (§17.9 F) is
+  replaced by `CableChunkIndex` (C below).
+- **Router faces get automatic subnets**: a new router sets LAN groups 1–5 to automatic once (group
+  0 already is), recorded in its device state (`RouterState`) so later command choices are kept.
+  Without this a fresh router addresses only its bottom face. Faces can be set to transit by command.
+- **Permissions** (M5-Q7, S3): commands need operator level 2. In the world, an access point or
+  terminal is configured by its recorded owner or an operator: a renamed Name Tag on an access
+  point sets an open network with that name, a renamed Paper on an access point sets its key, a
+  renamed Paper on a terminal sets the key it presents. Unowned devices need an operator (fail
+  closed). Router faces and ranges stay command-only.
+- **Cable-managed devices only**: the reconciler manages a device only if a cell (or an unknown
+  position) touches one of its faces, or an edit happened next to it. Links made through the M4 API
+  between devices with no cable near them are not removed (they are not positively empty cable
+  ports). This keeps the M4/M5.2 GameTests and addon-made links working.
+- The M5.2 architecture guard (`BindingTokenArchitectureTest`) now flags *reads* of
+  `MESSAGE_RECEIVER`/`NETWORK_SENDER` (`get(KEY)`, `capability(id, KEY)`) rather than any mention,
+  so content can declare these capabilities as addons do.
+
+#### C. Cable persistence: the chunk index
+- One file per dimension: `<dimension folder>/data/nextech_cable_chunks.idx`. Format: magic
+  `NXCI`, version 1, a random index id (UUID), a hash of the dimension id, the number of chunks, the
+  chunk keys, CRC32 over everything. Rewritten atomically (write a temporary file and force it,
+  move it over the old file, force the directory); a leftover temporary file is deleted at start.
+- A chunk is added to the index **before** its first cell is written; each chunk's attachment
+  carries the index id and the chunk's sequence number. The index answers "should this chunk have
+  cable data": a listed chunk with no attachment reads **unknown** (MISSING), an unlisted chunk
+  without data reads **known empty**. Attachment data with a bad CRC or unknown version is kept
+  verbatim and reads unknown.
+- A chunk whose valid data names another index (a restored backup, a copied region) is re-listed
+  when it loads.
+- **States**: READY; DEGRADED (corrupt file, unknown version, other dimension, unreadable): cables
+  still trace where chunk data is valid and listed chunks stay unknown, but no cable can be added
+  until an operator runs `/nextech cable reset-index confirm` (the bare command only explains the
+  consequences; `confirm` first copies the index file to `nextech_cable_chunks.idx.bak-<time>`); FAILED (a write failed): no additions.
+  Removals are always allowed.
+- **Limitations, accepted for this build**: no second copy of the index; after a reset, a listed
+  chunk whose cable data was lost reads known empty, so its devices' cable links can be removed
+  (the log/anchor design existed to prevent exactly this); the index only grows (chunks whose
+  cells were all removed stay listed).
+
+#### D. Known issues and limits
+- No GUIs; terminals talk through chat and redstone only.
+- Unmanaged networks (no router) have no automatic addresses, so terminals need a router.
+- Two routers cabled face to face work with default (automatic) faces in tests; complex router
+  meshes and transit configuration were only checked by command, not by a GameTest.
+- Terminal pings and signals go to the nearest 64 online terminals (signals only to those on the
+  sender's channel); terminals beyond that are not reached.
+
+#### E. Evidence
+- Server GameTests (`CableGameTests`, `NetworkBlockGameTests`): cables inside a stone block link
+  two devices; removal unlinks; a replaced device relinks; placement into a device is refused and
+  a loop is never closed; terminals cabled to a router get addresses in different subnets and pass
+  redstone; a terminal without cable joins an access point and receives a signal; terminals
+  behind two cabled routers reach each other.
+- Client GameTest (`NexTechClientGameTest`, `./gradlew :nextech-mod:runClientGameTest`): a real
+  client builds a network, pings and signals, then saves, closes and reopens the world; cables,
+  links, terminal addresses (identical), access point name, terminal channel and the wireless
+  client survive. Screenshots: `docs/screenshots/`.
+- Dedicated server: `scripts/server-integration-test.sh` 80/80 with the new content loaded.

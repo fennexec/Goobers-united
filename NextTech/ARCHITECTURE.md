@@ -1,9 +1,10 @@
 # NexTech — Technical Architecture
 
 Status: **Approved foundation. M0, M1, M2 and M3 implemented, tested and accepted. M4 completed,
-accepted and formally closed. M5 design approved (docs/NETWORK_SYSTEM.md §17); implementation not
-yet authorized** (see ROADMAP.md, docs/TESTING.md).
-Last updated: 2026-12-09
+accepted and formally closed. M5 plan approved (docs/NETWORK_SYSTEM.md §17); M5.1 and M5.2
+accepted; M5.3.1 (cable core) implemented and awaiting review; later steps not yet authorized** (see ROADMAP.md,
+docs/TESTING.md).
+Last updated: 2026-12-10
 
 Detailed subsystem documents:
 [DEVICE_API](docs/DEVICE_API.md) · [DATA_SYSTEM](docs/DATA_SYSTEM.md) · [POWER_SYSTEM](docs/POWER_SYSTEM.md) ·
@@ -253,7 +254,7 @@ The normative specification is **docs/POWER_SYSTEM.md**. In summary:
 
 ---
 
-## 6. Network Engine (simple global networking: M4.1–M4.6 implemented and benchmarked; M4 accepted and closed; M5 design approved, not implemented)
+## 6. Network Engine (simple global networking: M4.1–M4.6 implemented and benchmarked; M4 accepted and closed; M5.1 and M5.2 accepted, M5.3.1 cable core implemented, later M5 steps not implemented)
 
 See docs/NETWORK_SYSTEM.md. This is a game-oriented message network, not a protocol simulator:
 - **Engine:** pure Java, `dev.nextech.core.network.NetworkEngine`. Contracts are in

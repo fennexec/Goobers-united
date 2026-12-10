@@ -198,6 +198,8 @@ public final class NetworkAdmission {
 	private final NetworkLifecycle lifecycle;
 	private final Hosts hosts;
 	private final QuarantineReserver reserver;
+	private final Listener listener;
+	private long listenerFailures;
 	private TreeSet<DeviceId> current = new TreeSet<>();
 	private TreeSet<DeviceId> next = new TreeSet<>();
 	private final Set<DeviceId> admitted = new HashSet<>();
@@ -215,10 +217,57 @@ public final class NetworkAdmission {
 	 * @param reserver  the quarantine store
 	 */
 	public NetworkAdmission(NetworkEngine engine, NetworkLifecycle lifecycle, Hosts hosts, QuarantineReserver reserver) {
+		this(engine, lifecycle, hosts, reserver, id -> {
+		});
+	}
+
+	/**
+	 * Creates admission for one engine, telling {@code listener} about every device whose current binding
+	 * needs its handlers installed again (M5.2, additive): one processed from the queue that ends
+	 * admitted (a fresh binding), and one the sweep admits anew, registers or reconfigures. The listener
+	 * runs after the decision is recorded, inside the engine batch; an exception it throws is caught and
+	 * counted ({@link #listenerFailures()}) and changes nothing here.
+	 *
+	 * @param engine    the engine
+	 * @param lifecycle the lifecycle bridge of the same engine
+	 * @param hosts     the host lookups
+	 * @param reserver  the quarantine store
+	 * @param listener  told about devices that need installation
+	 */
+	public NetworkAdmission(NetworkEngine engine, NetworkLifecycle lifecycle, Hosts hosts, QuarantineReserver reserver, Listener listener) {
 		this.engine = Objects.requireNonNull(engine, "engine");
 		this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
 		this.hosts = Objects.requireNonNull(hosts, "hosts");
 		this.reserver = Objects.requireNonNull(reserver, "reserver");
+		this.listener = Objects.requireNonNull(listener, "listener");
+	}
+
+	/** Told about devices whose current binding needs its handlers installed (M5.2). */
+	@FunctionalInterface
+	public interface Listener {
+		/**
+		 * The device was admitted with a fresh binding, registered, reconfigured or admitted again.
+		 *
+		 * @param id the device
+		 */
+		void needsInstallation(DeviceId id);
+	}
+
+	/**
+	 * Returns how many times the {@link Listener} threw.
+	 *
+	 * @return the count
+	 */
+	public long listenerFailures() {
+		return listenerFailures;
+	}
+
+	private void notifyListener(DeviceId id) {
+		try {
+			listener.needsInstallation(id);
+		} catch (RuntimeException e) {
+			listenerFailures++;
+		}
 	}
 
 	/**
@@ -327,6 +376,9 @@ public final class NetworkAdmission {
 				state.processed++;
 				state.done.add(id);
 				state.count(id, check(id, state, true));
+				if (admitted.contains(id)) {
+					notifyListener(id);
+				}
 			}
 			sweep(state, budget, cheapLimit);
 		});
@@ -360,6 +412,9 @@ public final class NetworkAdmission {
 			boolean now = admitted.contains(id);
 			if (was != now) {
 				lifecycle.liveChanged(id); // availability follows the new admission in this tick
+			}
+			if (now && (!was || outcome == Outcome.REGISTERED || outcome == Outcome.RECONFIGURED)) {
+				notifyListener(id);
 			}
 			if ((was && !now) || outcome == Outcome.REGISTERED || outcome == Outcome.RECONFIGURED) {
 				state.count(id, outcome);

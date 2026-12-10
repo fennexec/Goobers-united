@@ -1,5 +1,6 @@
 package dev.nextech.gametest;
 
+import dev.nextech.api.ApiVersion;
 import dev.nextech.api.NexTechApi;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.event.EventBus;
@@ -9,9 +10,15 @@ import dev.nextech.api.id.NamespacedId;
 import dev.nextech.api.network.Ipv4Address;
 import dev.nextech.api.network.NetworkConfigResult;
 import dev.nextech.api.network.LanGroupRef;
+import dev.nextech.api.network.DeliveryResult;
+import dev.nextech.api.network.MessagePayload;
 import dev.nextech.api.network.NetworkDeviceInfo;
+import dev.nextech.api.network.NetworkEndpoint;
+import dev.nextech.api.network.NetworkService;
+import dev.nextech.api.network.SendResult;
 import dev.nextech.api.network.NetworkEvent;
 import dev.nextech.api.network.NetworkRole;
+import dev.nextech.core.network.HandlerInstaller;
 import dev.nextech.core.network.NetworkEngine;
 import dev.nextech.core.network.NetworkSnapshot;
 import dev.nextech.mod.NexTechRuntime;
@@ -37,7 +44,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * In-world checks of the network world through the real Fabric lifecycle: M4.5 (lifecycle, events,
- * persistence) and M5.1 (admission). Devices join the network only through their
+ * persistence), M5.1 (admission) and M5.2 (handler installation, endpoints). Devices join the network only through their
  * {@code nextech:network_device} capability: the diagnostic device is an endpoint, and the test-only
  * {@code nextech-gametest:test_router} ({@link TestNetworkContent}) is a router. No test registers a
  * device by hand.
@@ -339,6 +346,207 @@ public final class NetworkGameTests {
 					check(helper, fresh.snapshot().equals(live), "the saved configuration equals the live one");
 					check(helper, fresh.info(host.get()).map(i -> !i.online()).orElse(false), "restored devices start offline");
 					check(helper, engine().queuedMessages() == 0 && fresh.queuedMessages() == 0, "no messages stored");
+				})
+				.thenSucceed();
+	}
+
+	// ------------------------------------------------------------------ M5.2: handlers and endpoints
+
+	private static final BlockPos R = new BlockPos(5, 1, 1);
+
+	private static HandlerInstaller.Status status(DeviceId id) {
+		return network().installer().status(id);
+	}
+
+	private static boolean installed(DeviceId id, int handlers) {
+		HandlerInstaller.Status s = status(id);
+		return handlers == 0 ? s.state() == HandlerInstaller.InstallState.INSTALLED_NO_HANDLERS
+				: s.state() == HandlerInstaller.InstallState.INSTALLED && s.handlers() == handlers;
+	}
+
+	@GameTest(maxTicks = 200)
+	public void messagesFlowThroughInstalledHandlersAndEndpoints(GameTestHelper helper) {
+		BlockPos absA = helper.absolutePos(A);
+		BlockPos absB = helper.absolutePos(B);
+		BlockPos absR = helper.absolutePos(R);
+		TestNetworkContent.resetEndpoint(absA);
+		TestNetworkContent.resetEndpoint(absB);
+		TestNetworkContent.setInterfaces(absR, List.of(InterfaceSpec.wired(), InterfaceSpec.wired()));
+		AtomicReference<DeviceId> a = new AtomicReference<>();
+		AtomicReference<DeviceId> b = new AtomicReference<>();
+		AtomicReference<DeviceId> r = new AtomicReference<>();
+		List<DeliveryResult> results = new CopyOnWriteArrayList<>();
+		helper.setBlock(R, TestNetworkContent.TEST_ROUTER);
+		helper.setBlock(A, TestNetworkContent.TEST_ENDPOINT);
+		helper.setBlock(B, TestNetworkContent.TEST_ENDPOINT);
+		helper.startSequence()
+				.thenWaitUntil(bound(helper, A, a))
+				.thenWaitUntil(bound(helper, B, b))
+				.thenWaitUntil(bound(helper, R, r))
+				.thenWaitUntil(() -> check(helper, online(a.get()) && online(b.get()) && online(r.get()), "all online"))
+				.thenExecute(() -> {
+					check(helper, engine().connect(new InterfaceRef(a.get(), 0), new InterfaceRef(r.get(), 0)) == NetworkConfigResult.OK, "cable a");
+					check(helper, engine().connect(new InterfaceRef(b.get(), 0), new InterfaceRef(r.get(), 1)) == NetworkConfigResult.OK, "cable b");
+				})
+				.thenWaitUntil(() -> check(helper, info(a.get()).address().isPresent() && info(b.get()).address().isPresent(), "addressed"))
+				.thenWaitUntil(() -> check(helper, installed(a.get(), 1) && installed(b.get(), 1), "installed: " + status(a.get()).describe()))
+				.thenExecute(() -> {
+					check(helper, status(a.get()).endpoint() == HandlerInstaller.EndpointState.USABLE, "endpoint usable");
+					check(helper, TestNetworkContent.endpoints(absA).size() == 1, "attached once");
+					check(helper, status(r.get()).state() == HandlerInstaller.InstallState.INSTALLED_NO_HANDLERS, "a router without message capabilities");
+					NetworkEndpoint endpoint = TestNetworkContent.endpoints(absA).getLast();
+					check(helper, endpoint.device().equals(a.get()), "bound to its own device");
+					check(helper, endpoint.send(b.get(), TestNetworkContent.PROBE, MessagePayload.ofUtf8("hi"), (id, result) -> results.add(result))
+							.result() == SendResult.ACCEPTED, "accepted");
+				})
+				.thenWaitUntil(() -> check(helper, TestNetworkContent.received(absB).size() == 1 && results.equals(List.of(DeliveryResult.DELIVERED)),
+						"delivered " + results))
+				.thenExecute(() -> {
+					check(helper, TestNetworkContent.received(absB).getFirst().source().equals(a.get()), "sent as a");
+					check(helper, ApiVersion.string().equals("0.4"), "API 0.4");
+					NetworkService service = NexTechApi.get().network().orElseThrow();
+					check(helper, service.isOnline(a.get()), "service reads the engine");
+					check(helper, service.route(a.get(), b.get()).equals(engine().route(a.get(), b.get())), "same route");
+					AtomicReference<Throwable> serviceOff = new AtomicReference<>();
+					AtomicReference<Throwable> endpointOff = new AtomicReference<>();
+					Thread other = new Thread(() -> {
+						try {
+							service.isOnline(a.get());
+						} catch (Throwable t) {
+							serviceOff.set(t);
+						}
+						try {
+							TestNetworkContent.endpoints(absA).getLast().isValid();
+						} catch (Throwable t) {
+							endpointOff.set(t);
+						}
+					});
+					other.start();
+					try {
+						other.join();
+					} catch (InterruptedException e) {
+						throw new IllegalStateException(e);
+					}
+					check(helper, serviceOff.get() instanceof IllegalStateException, "service refuses other threads: " + serviceOff.get());
+					check(helper, endpointOff.get() instanceof IllegalStateException, "endpoint refuses other threads: " + endpointOff.get());
+					TestNetworkContent.reset(absR);
+				})
+				.thenSucceed();
+	}
+
+	@GameTest(maxTicks = 120)
+	public void breakingTheBlockEndsItsEndpointAndHandlers(GameTestHelper helper) {
+		BlockPos absA = helper.absolutePos(A);
+		TestNetworkContent.resetEndpoint(absA);
+		AtomicReference<DeviceId> a = new AtomicReference<>();
+		AtomicReference<DeviceId> diag = new AtomicReference<>();
+		helper.setBlock(A, TestNetworkContent.TEST_ENDPOINT);
+		helper.setBlock(B, NexTechContent.DIAGNOSTIC_DEVICE);
+		helper.startSequence()
+				.thenWaitUntil(bound(helper, A, a))
+				.thenWaitUntil(bound(helper, B, diag))
+				.thenWaitUntil(() -> check(helper, installed(a.get(), 1), "installed"))
+				.thenWaitUntil(() -> check(helper, installed(diag.get(), 0), "the diagnostic device installs without handlers"))
+				.thenExecute(() -> {
+					NetworkEndpoint endpoint = TestNetworkContent.endpoints(absA).getLast();
+					check(helper, endpoint.isValid(), "valid");
+					helper.setBlock(A, Blocks.AIR);
+					check(helper, !endpoint.isValid(), "ended at once with the binding");
+					check(helper, endpoint.send(diag.get(), TestNetworkContent.PROBE, MessagePayload.ofUtf8("x")).result() == SendResult.SOURCE_UNAVAILABLE,
+							"refused");
+					check(helper, engine().handlerCount(a.get()) == 0, "handlers removed at once");
+				})
+				.thenWaitUntil(() -> check(helper, !engine().isRegistered(a.get()), "removed"))
+				.thenExecute(() -> check(helper, status(a.get()).state() == HandlerInstaller.InstallState.OFFLINE, "offline"))
+				.thenSucceed();
+	}
+
+	@GameTest(maxTicks = 160)
+	public void devicesSharingASenderObjectAreRefusedUntilOneRemains(GameTestHelper helper) {
+		BlockPos absA = helper.absolutePos(A);
+		BlockPos absB = helper.absolutePos(B);
+		String group = "shared@" + absA.toShortString();
+		TestNetworkContent.resetEndpoint(absA);
+		TestNetworkContent.resetEndpoint(absB);
+		TestNetworkContent.setSharedSender(absA, group);
+		TestNetworkContent.setSharedSender(absB, group);
+		AtomicReference<DeviceId> a = new AtomicReference<>();
+		AtomicReference<DeviceId> b = new AtomicReference<>();
+		helper.setBlock(A, TestNetworkContent.TEST_ENDPOINT);
+		helper.setBlock(B, TestNetworkContent.TEST_ENDPOINT);
+		helper.startSequence()
+				.thenWaitUntil(bound(helper, A, a))
+				.thenWaitUntil(bound(helper, B, b))
+				.thenWaitUntil(() -> check(helper, online(a.get()) && online(b.get()), "online"))
+				.thenWaitUntil(() -> check(helper, status(a.get()).state() == HandlerInstaller.InstallState.SHARED_SENDER_CONFLICT
+						&& status(b.get()).state() == HandlerInstaller.InstallState.SHARED_SENDER_CONFLICT, "both refused: " + status(a.get()).describe()))
+				.thenIdle(10)
+				.thenExecute(() -> {
+					check(helper, engine().handlerCount(a.get()) == 0 && engine().handlerCount(b.get()) == 0, "no handlers either");
+					check(helper, status(a.get()).state() == HandlerInstaller.InstallState.SHARED_SENDER_CONFLICT, "still refused");
+					helper.setBlock(B, Blocks.AIR);
+				})
+				.thenWaitUntil(() -> check(helper, installed(a.get(), 1) && status(a.get()).endpoint() == HandlerInstaller.EndpointState.USABLE,
+						"installed once the conflict ends: " + status(a.get()).describe()))
+				.thenExecute(() -> {
+					TestNetworkContent.setSharedSender(absA, null);
+					TestNetworkContent.setSharedSender(absB, null);
+				})
+				.thenSucceed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void anInvalidDeclarationInstallsNothingAndKeepsTheDeviceOnline(GameTestHelper helper) {
+		BlockPos absA = helper.absolutePos(A);
+		TestNetworkContent.resetEndpoint(absA);
+		TestNetworkContent.setInvalidHandlers(absA, true);
+		AtomicReference<DeviceId> a = new AtomicReference<>();
+		helper.setBlock(A, TestNetworkContent.TEST_ENDPOINT);
+		helper.startSequence()
+				.thenWaitUntil(bound(helper, A, a))
+				.thenWaitUntil(() -> check(helper, status(a.get()).state() == HandlerInstaller.InstallState.FAILED, "failed: " + status(a.get()).describe()))
+				.thenExecute(() -> {
+					check(helper, online(a.get()), "still online");
+					check(helper, engine().handlerCount(a.get()) == 0, "no handlers");
+					check(helper, TestNetworkContent.endpoints(absA).isEmpty(), "no endpoint");
+					TestNetworkContent.setInvalidHandlers(absA, false);
+				})
+				.thenSucceed();
+	}
+
+	// Isolated batch: the chunk handler makes every device in the chunk dormant.
+	@GameTest(maxTicks = 200, environment = "nextech-gametest:chunk_isolated_messaging")
+	public void unloadingEndsTheInstallationAndReloadingGivesANewOne(GameTestHelper helper) {
+		BlockPos absA = helper.absolutePos(A);
+		BlockPos absB = helper.absolutePos(B);
+		TestNetworkContent.resetEndpoint(absA);
+		TestNetworkContent.resetEndpoint(absB);
+		AtomicReference<DeviceId> a = new AtomicReference<>();
+		AtomicReference<DeviceId> b = new AtomicReference<>();
+		AtomicReference<NetworkEndpoint> first = new AtomicReference<>();
+		helper.setBlock(A, TestNetworkContent.TEST_ENDPOINT);
+		helper.setBlock(B, TestNetworkContent.TEST_ENDPOINT);
+		helper.startSequence()
+				.thenWaitUntil(bound(helper, A, a))
+				.thenWaitUntil(bound(helper, B, b))
+				.thenWaitUntil(() -> check(helper, installed(a.get(), 1) && installed(b.get(), 1), "installed"))
+				.thenExecute(() -> {
+					first.set(TestNetworkContent.endpoints(absA).getLast());
+					check(helper, first.get().isValid(), "valid");
+					unloadChunks(helper);
+					check(helper, !first.get().isValid(), "the endpoint ends with the unload, before any tick");
+					check(helper, engine().handlerCount(a.get()) == 0 && engine().handlerCount(b.get()) == 0, "handlers removed at once");
+				})
+				.thenWaitUntil(() -> check(helper, !online(a.get()) && status(a.get()).state() == HandlerInstaller.InstallState.OFFLINE, "offline"))
+				.thenExecute(() -> loadChunks(helper))
+				.thenWaitUntil(() -> check(helper, installed(a.get(), 1) && installed(b.get(), 1), "installed again: " + status(a.get()).describe()))
+				.thenExecute(() -> {
+					List<NetworkEndpoint> all = TestNetworkContent.endpoints(absA);
+					check(helper, all.size() == 2, "a new endpoint for the new binding: " + all.size());
+					check(helper, all.getLast() != first.get() && all.getLast().isValid(), "the new endpoint works");
+					check(helper, !first.get().isValid(), "the old one never comes back");
+					check(helper, first.get().send(b.get(), TestNetworkContent.PROBE, MessagePayload.ofUtf8("x")).result() == SendResult.SOURCE_UNAVAILABLE,
+							"old endpoint refused");
 				})
 				.thenSucceed();
 	}

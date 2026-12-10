@@ -6,5 +6,11 @@
   "block.nextech.battery": "Battery",
   "block.nextech.electric_lamp": "Electric Lamp",
   "block.nextech.power_switch": "Power Switch",
-  "block.nextech.circuit_breaker": "Circuit Breaker"
+  "block.nextech.circuit_breaker": "Circuit Breaker",
+  "item.nextech.network_cable": "Network Cable",
+  "block.nextech.router": "Router",
+  "block.nextech.network_switch": "Network Switch",
+  "block.nextech.access_point": "Wireless Access Point",
+  "block.nextech.terminal": "Terminal",
+  "item.nextech.network_analyzer": "Network Analyzer"
 }

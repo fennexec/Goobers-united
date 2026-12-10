@@ -116,8 +116,10 @@ immediately.
 
 ## 7. Compatibility policy
 
-- `ApiVersion.MAJOR.MINOR` (currently 0.3: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
-  `NetworkDevice` interface and the `NexTechCapabilities.NETWORK_DEVICE` key in M5.1, additions only). While MAJOR is 0, breaking changes are possible
+- `ApiVersion.MAJOR.MINOR` (currently 0.4: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
+  `NetworkDevice` interface and the `NexTechCapabilities.NETWORK_DEVICE` key in M5.1; 0.4 added `MessageReceiver`,
+  `NetworkSender`, `NetworkEndpoint`, the read-only `NetworkService`, the `MESSAGE_RECEIVER` and `NETWORK_SENDER` keys
+  and `NexTechServices.network()` in M5.2; additions only). While MAJOR is 0, breaking changes are possible
   between minor versions and are listed in the changelog. From 1.0 on: MINOR only adds,
   MAJOR may break.
 - Sealed event hierarchies may gain new subtypes in a MINOR release. Switch statements over
@@ -137,6 +139,8 @@ immediately.
 | `nextech:energy_storage` | `EnergyStorage` | buffers FE. Limits are network-side (M2) |
 | `nextech:energy_connector` | `EnergyConnector` | carries FE. Capacity, optional loss, compatibility channel (M2) |
 | `nextech:network_device` | `NetworkDevice` | declares the device's network role and interfaces; a live host exposing it is admitted to the network (M5.1, NETWORK_SYSTEM.md §17.7) |
+| `nextech:message_receiver` | `MessageReceiver` | the device's message handlers by channel; installed by NexTech while the device is admitted and online (M5.2, §8.2) |
+| `nextech:network_sender` | `NetworkSender` | the device sends messages through the `NetworkEndpoint` NexTech gives it (M5.2, §8.2) |
 
 Data and control capabilities are added with their engines.
 
@@ -155,7 +159,35 @@ Data and control capabilities are added with their engines.
   kept in the network file's quarantine (NETWORK_SYSTEM.md §17.7.2). A declaration that starts
   failing takes the device offline until it works again.
 - **Handlers:** a device's message handlers are removed whenever it goes offline or its host is
-  bound again. Installing them is M5.2.
+  bound again, and installed again from its `MessageReceiver` (§8.2).
+
+### 8.2 Receiving and sending messages (M5.2)
+- **Declare** `NETWORK_DEVICE` plus `MESSAGE_RECEIVER` and/or `NETWORK_SENDER` in the `DeviceType`
+  (registration refuses a receiver or sender without `NETWORK_DEVICE`), and expose them in
+  `buildCapabilities`. Routers cannot receive or send.
+- **Receiving:** return your handlers from `MessageReceiver.handlers()` (≤ 64 channels, no nulls,
+  same handlers for the life of the capability object). NexTech calls it once per installation and
+  registers the handlers itself; there is no manual `listen`. An invalid declaration installs nothing,
+  keeps the device online and is reported (`handlers:` line, log); it is tried again on the next
+  binding or reconfiguration. A throwing one is retried after 20 to 1 200 ticks.
+- **Sending:** NexTech calls `NetworkSender.attached(endpoint)` once per installation. Store the
+  endpoint privately and use `endpoint.send(...)`; it always sends as your own device. It is not
+  usable during `attached`, and stops working when the binding ends (unload, removal, rebind,
+  reconfiguration, server stop); the next installation brings a new one. Check `isValid()` or the
+  send result (`SOURCE_UNAVAILABLE` while unusable or briefly suspended; `IllegalStateException`
+  after the server stopped or off the server thread).
+- **One sender object per host:** return a new `NetworkSender` from every `buildCapabilities` call. A
+  sender object exposed by two live devices gives neither of them handlers or an endpoint until only
+  one remains.
+- **Callbacks** passed to `send` run at most once, on the server thread in the network phase, and
+  never after the installation that sent the message ended. An exception is recorded as a `CALLBACK`
+  fault, as in M4.
+- **Reading the network:** `NexTechServices.network()` gives the read-only `NetworkService`
+  (`device`, `isOnline`, `networkOf`, `route`, `messageLimits`) while a server runs; server thread
+  only; get it per use.
+- **Do not rely on overriding `capabilities()`:** it stays public and overridable, but the network
+  reads receivers and senders from the binding NexTech made in `bind` (built by `buildCapabilities`).
+- Contract details: NETWORK_SYSTEM.md §17.8.
 
 ## 9. Energy devices (M2)
 
@@ -238,22 +270,24 @@ At most 64 policies; ids must be unique. A throwing policy denies (fail-closed).
 The network API is provisional: it is not released, and M4.2 changed the shape of
 `NetworkDeviceInfo` without another version bump.
 
-**Not implemented yet:** the `NetworkDevice` capability and `NexTechServices.network()` (M5); any
-in-world behaviour. Devices cannot use the network in game yet.
+**Implemented in M5:** the `NetworkDevice` capability and admission (M5.1); message receivers, sender
+endpoints and the read-only `NexTechServices.network()` (M5.2, §8.2). **Not implemented yet:** cable
+blocks, wireless coverage, network blocks, commands and permissions (M5.3–M5.6). The notes below are
+the original M4 design summary; where they differ, §8.1–§8.2 and NETWORK_SYSTEM.md §17 apply.
 
 Design: docs/NETWORK_SYSTEM.md (approved). In short, for device authors:
 - **Expose the `nextech:network_device` capability** (`NetworkDevice`), and declare it in the
   `DeviceType`. It gives:
   - the role: `ENDPOINT`, `BRIDGE` or `ROUTER`;
   - the interfaces: `WIRED`, `WIRELESS_CLIENT` or `WIRELESS_AP`, each with a LAN group;
-  - optionally, a default message handler.
+  - handlers and sending come from the separate `MessageReceiver` and `NetworkSender` capabilities (§8.2).
 
   There are no class checks: any mod's device works the same way.
 - **Identity is the device's `DeviceId`.** IP addresses may change. A copied device gets a new id, so
   it is a new network device with default configuration (§4).
 - **Lifecycle (implemented in M4.5):** the network world follows this device's ACTIVE/DORMANT state
   (online/offline). Its network configuration is deleted with the device (`Removed`). Offline devices
-  keep their configuration and their address reservation. Message handlers are not saved: register
-  them again when the device's host loads. Messages pending at shutdown are never delivered.
-- **Messaging:** `NexTechServices.network()` → `NetworkService.send(...)` / `listen(...)`.
-  Handlers run on the server thread in the `NETWORK` tick phase and must not block.
+  keep their configuration and their address reservation. Message handlers are not saved: NexTech
+  installs them again from `MessageReceiver` when the device's host loads (§8.2). Messages pending at shutdown are never delivered.
+- **Messaging:** receive through `MessageReceiver`, send through your own `NetworkEndpoint` (§8.2);
+  `NexTechServices.network()` is read-only. Handlers run on the server thread in the `NETWORK` tick phase and must not block.

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " E ",
+    "IRI",
+    "ICI"
+  ],
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "C": "nextech:network_cable"
+  },
+  "result": {
+    "id": "nextech:access_point",
+    "count": 1
+  }
+}

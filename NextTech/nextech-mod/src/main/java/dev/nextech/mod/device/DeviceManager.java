@@ -72,6 +72,7 @@ public final class DeviceManager implements DeviceDirectory {
 	private final Set<PendingChunk> pendingChunks = new LinkedHashSet<>(); // a chunk is validated once per tick
 	private final ArrayDeque<DeviceId> sweepQueue = new ArrayDeque<>();
 	private final List<Consumer<DeviceId>> liveListeners = new ArrayList<>();
+	private long bindingSerial;
 
 	private record PendingChunk(ResourceKey<Level> dimension, ChunkPos pos) {
 	}
@@ -229,7 +230,7 @@ public final class DeviceManager implements DeviceDirectory {
 		DeviceId id = resolution.record().id();
 		DeviceHostBlockEntity previous = live.put(id, host);
 		if (previous != host || resolution.outcome() != HostResolution.Outcome.UNCHANGED) {
-			host.bind(id, resolution.idChanged());
+			host.bind(id, resolution.idChanged(), ++bindingSerial);
 			if (previous == null) {
 				sweepQueue.add(id);
 			}
@@ -323,6 +324,21 @@ public final class DeviceManager implements DeviceDirectory {
 	 */
 	public void addLiveListener(Consumer<DeviceId> listener) {
 		liveListeners.add(listener);
+	}
+
+	/**
+	 * Returns the current binding of an ACTIVE device's live host (M5.2). Never loads a chunk.
+	 *
+	 * @param id the device
+	 * @return the binding, or null if the device is not active and loaded
+	 */
+	public HostBinding binding(DeviceId id) {
+		Optional<DeviceRecord> record = registry.get(id);
+		DeviceHostBlockEntity host = live.get(id);
+		if (record.isEmpty() || record.get().status() != DeviceStatus.ACTIVE || host == null) {
+			return null;
+		}
+		return host.binding();
 	}
 
 	/**

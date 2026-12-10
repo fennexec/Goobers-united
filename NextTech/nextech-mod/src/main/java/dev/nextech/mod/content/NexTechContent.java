@@ -42,6 +42,20 @@ public final class NexTechContent {
 			BuiltInRegistries.BLOCK_ENTITY_TYPE, DIAGNOSTIC_ID,
 			FabricBlockEntityTypeBuilder.create(DiagnosticDeviceBlockEntity::new, DIAGNOSTIC_DEVICE).build());
 
+	private static final ResourceKey<Item> NETWORK_CABLE_KEY = ResourceKey.create(Registries.ITEM,
+			ResourceLocation.fromNamespaceAndPath("nextech", "network_cable"));
+
+	/** Hidden network cable (M5.3): lays cable cells inside blocks. */
+	public static final Item NETWORK_CABLE = Registry.register(BuiltInRegistries.ITEM, NETWORK_CABLE_KEY,
+			new dev.nextech.mod.content.network.NetworkCableItem(new Item.Properties().setId(NETWORK_CABLE_KEY)));
+
+	private static final ResourceKey<Item> NETWORK_ANALYZER_KEY = ResourceKey.create(Registries.ITEM,
+			ResourceLocation.fromNamespaceAndPath("nextech", "network_analyzer"));
+
+	/** Network analyzer: read-only cable and port inspection for players. */
+	public static final Item NETWORK_ANALYZER = Registry.register(BuiltInRegistries.ITEM, NETWORK_ANALYZER_KEY,
+			new dev.nextech.mod.content.network.NetworkAnalyzerItem(new Item.Properties().setId(NETWORK_ANALYZER_KEY).stacksTo(1)));
+
 	private NexTechContent() {
 	}
 
@@ -50,5 +64,11 @@ public final class NexTechContent {
 		// Development-only block: listed in the operator utilities tab only.
 		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register(entries -> entries.accept(DIAGNOSTIC_DEVICE_ITEM));
 		dev.nextech.mod.content.energy.EnergyContent.register();
+		dev.nextech.mod.cable.CableAttachment.register();
+		dev.nextech.mod.content.network.NetworkContent.register();
+		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(entries -> {
+			entries.accept(NETWORK_CABLE);
+			entries.accept(NETWORK_ANALYZER);
+		});
 	}
 }
