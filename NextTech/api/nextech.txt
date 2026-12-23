@@ -1,6 +1,6 @@
 public final class dev.nextech.api.ApiVersion
-dev.nextech.api.ApiVersion | public static final int MAJOR = 0
-dev.nextech.api.ApiVersion | public static final int MINOR = 6
+dev.nextech.api.ApiVersion | public static final int MAJOR = 1
+dev.nextech.api.ApiVersion | public static final int MINOR = 0
 dev.nextech.api.ApiVersion | public static java.lang.String string()
 public final class dev.nextech.api.NexTechApi
 dev.nextech.api.NexTechApi | public static dev.nextech.api.NexTechServices get()

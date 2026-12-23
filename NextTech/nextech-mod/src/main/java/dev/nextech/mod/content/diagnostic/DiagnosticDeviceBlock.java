@@ -28,7 +28,7 @@ import java.util.Optional;
 /**
  * <b>Development only.</b> A test block that hosts a device and lets a player inspect its
  * identity, registry status, capabilities and persistent state. It is not gameplay content
- * and will be excluded from release builds before 1.0.
+ * and exists only in a development environment ({@link dev.nextech.mod.content.NexTechContent#DIAGNOSTICS}).
  */
 public final class DiagnosticDeviceBlock extends DeviceHostBlock {
 	/** Codec required by vanilla block serialization. */

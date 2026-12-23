@@ -29,7 +29,12 @@ import java.util.zip.CRC32;
  * DEGRADED (no additions; chunks without data are unknown) until an operator resets it. A failed
  * write makes it FAILED (no additions; the records stay trusted).
  *
- * <p>Known limitation (documented): if the file is deleted while cable data exists, a fresh index
+ * <p>A second copy, {@value #COPY}, is written after every change of the first. A missing or corrupt
+ * first file is replaced by a valid copy at the next start (a corrupt one is kept as {@value #DAMAGED}).
+ * The copy may lack the last chunk if the server died between the two writes; that chunk is re-listed
+ * from its own data. A copy that cannot be written never stops cables: it is deleted, or tried again at the next change.
+ *
+ * <p>Known limitation (documented): if both files are lost while cable data exists, a fresh index
  * is created; chunks whose data carries the old index id are re-listed from their own data when
  * they load (see {@link #relist}). A chunk that lost both its data and its index entry reads empty.
  *
@@ -40,6 +45,11 @@ public final class CableChunkIndex implements CableLogView {
 	public static final String FILE = "nextech_cable_chunks.idx";
 	/** Temporary file name. */
 	public static final String TMP = FILE + ".tmp";
+	/** The second copy. */
+	public static final String COPY = FILE + ".copy";
+	/** Where a corrupt first file is kept once the copy replaced it. */
+	public static final String DAMAGED = FILE + ".damaged";
+	private static final String COPY_TMP = COPY + ".tmp";
 	static final int MAGIC = 0x4E584349; // "NXCI"
 	static final int VERSION = 1;
 	static final int HEADER = 4 + 4 + 16 + 4 + 4;
@@ -50,6 +60,8 @@ public final class CableChunkIndex implements CableLogView {
 		NONE,
 		/** Created fresh. */
 		CREATED,
+		/** Restored from the second copy: the file was missing or corrupt. */
+		RESTORED,
 		/** The file could not be read. */
 		UNREADABLE,
 		/** Bad magic, length or CRC. */
@@ -70,6 +82,7 @@ public final class CableChunkIndex implements CableLogView {
 	private volatile List<Long> chunks = List.of();
 	private volatile Map<Long, Integer> seqByChunk = Map.of();
 	private boolean directorySyncUnsupported;
+	private volatile boolean copyCurrent;
 
 	private CableChunkIndex(CableLogFiles files, String dimension) {
 		this.files = Objects.requireNonNull(files, "files");
@@ -94,6 +107,9 @@ public final class CableChunkIndex implements CableLogView {
 		try {
 			files.delete(TMP); // never acknowledged
 			if (!files.exists(FILE)) {
+				if (restore(false)) {
+					return;
+				}
 				write(UUID.randomUUID(), List.of());
 				problem = Problem.CREATED;
 				state = State.READY;
@@ -102,6 +118,16 @@ public final class CableChunkIndex implements CableLogView {
 			reading = true;
 			byte[] bytes = files.read(FILE);
 			parse(bytes);
+			reading = false;
+			if (state == State.READY) {
+				if (!files.exists(COPY) || !java.util.Arrays.equals(readCopy(), bytes)) {
+					writeCopy(bytes);
+				} else {
+					copyCurrent = true;
+				}
+			} else if (problem == Problem.CORRUPT) {
+				restore(true);
+			}
 		} catch (IOException | RuntimeException e) {
 			if (state == State.UNAVAILABLE) {
 				if (reading) {
@@ -111,6 +137,71 @@ public final class CableChunkIndex implements CableLogView {
 				}
 			}
 		}
+	}
+
+	/** Puts a valid second copy in the first file's place. The records are trusted even if writing them back fails. */
+	private boolean restore(boolean keepDamaged) throws IOException {
+		byte[] bytes = files.exists(COPY) ? readCopy() : null;
+		if (bytes == null) {
+			return false;
+		}
+		Problem was = problem;
+		parse(bytes);
+		if (state != State.READY) {
+			problem = was;
+			state = keepDamaged ? State.DEGRADED : State.UNAVAILABLE;
+			return false;
+		}
+		problem = Problem.RESTORED;
+		copyCurrent = true;
+		try {
+			if (keepDamaged) {
+				files.move(FILE, DAMAGED);
+			}
+			replace(TMP, FILE, bytes);
+		} catch (IOException | RuntimeException e) {
+			fail(Problem.WRITE_FAILED);
+		}
+		return true;
+	}
+
+	/** @return the copy's bytes, or null if it cannot be read */
+	private byte[] readCopy() {
+		try {
+			return files.read(COPY);
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
+	/** Writes the second copy. A failure only means there is no current copy; a stale one is deleted if possible. */
+	private void writeCopy(byte[] bytes) {
+		try {
+			replace(COPY_TMP, COPY, bytes);
+			copyCurrent = true;
+		} catch (IOException | RuntimeException e) {
+			copyCurrent = false;
+			try {
+				files.delete(COPY);
+			} catch (IOException | RuntimeException again) {
+				// stale until the next change; chunks it lacks are re-listed from their own data
+			}
+		}
+	}
+
+	private void replace(String tmp, String name, byte[] bytes) throws IOException {
+		files.writeNew(tmp, bytes); // written and forced
+		files.move(tmp, name);
+		try {
+			files.forceDirectory();
+		} catch (UnsupportedOperationException e) {
+			directorySyncUnsupported = true;
+		}
+	}
+
+	/** @return whether the second copy matches the index */
+	public boolean copyCurrent() {
+		return copyCurrent;
 	}
 
 	private void parse(byte[] bytes) {
@@ -215,14 +306,9 @@ public final class CableChunkIndex implements CableLogView {
 			b.putLong(key);
 		}
 		b.putInt(crc(b.array(), b.position()));
-		files.writeNew(TMP, b.array()); // written and forced
-		files.move(TMP, FILE);
-		try {
-			files.forceDirectory();
-		} catch (UnsupportedOperationException e) {
-			directorySyncUnsupported = true;
-		}
+		replace(TMP, FILE, b.array());
 		commit(newId, list);
+		writeCopy(b.array());
 	}
 
 	private void commit(UUID newId, List<Long> list) {

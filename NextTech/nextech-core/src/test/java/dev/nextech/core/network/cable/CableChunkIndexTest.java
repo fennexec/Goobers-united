@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -38,7 +39,7 @@ final class CableChunkIndexTest {
 
 	@Test
 	void crashAtEveryWriteStepKeepsAConsistentIndex() throws IOException {
-		for (int at = 0; at < 6; at++) {
+		for (int at = 0; at < 12; at++) {
 			for (boolean keep : new boolean[] {false, true}) {
 				SimFs fs = new SimFs();
 				CableChunkIndex index = CableChunkIndex.open(fs, DIM);
@@ -69,6 +70,7 @@ final class CableChunkIndexTest {
 		byte[] bytes = fs.bytes(CableChunkIndex.FILE);
 		bytes[bytes.length - 10] ^= 1;
 		fs.damage(CableChunkIndex.FILE, bytes);
+		fs.damage(CableChunkIndex.COPY, bytes);
 		CableChunkIndex index = CableChunkIndex.open(fs, DIM);
 		assertEquals(State.DEGRADED, index.state());
 		assertEquals(Problem.CORRUPT, index.problem());
@@ -79,6 +81,81 @@ final class CableChunkIndexTest {
 		assertEquals(State.READY, index.state());
 		assertNotEquals(before, index.logId());
 		assertEquals(0, index.add(2, 2));
+	}
+
+	@Test
+	void theCopyReplacesAMissingOrCorruptFile() throws IOException {
+		for (boolean missing : new boolean[] {true, false}) {
+			SimFs fs = new SimFs();
+			CableChunkIndex first = CableChunkIndex.open(fs, DIM);
+			first.add(1, 1);
+			first.add(2, 2);
+			assertTrue(first.copyCurrent());
+			byte[] damaged = {1, 2, 3};
+			if (missing) {
+				fs.remove(CableChunkIndex.FILE);
+			} else {
+				fs.damage(CableChunkIndex.FILE, damaged);
+			}
+			CableChunkIndex index = CableChunkIndex.open(fs, DIM);
+			assertEquals(State.READY, index.state());
+			assertEquals(Problem.RESTORED, index.problem());
+			assertEquals(first.logId(), index.logId());
+			assertTrue(index.contains(1, 1) && index.contains(2, 2));
+			assertEquals(2, index.add(3, 3));
+			if (!missing) {
+				assertArrayEquals(damaged, fs.bytes(CableChunkIndex.DAMAGED));
+			}
+			CableChunkIndex again = CableChunkIndex.open(fs.image(false), DIM);
+			assertEquals(Problem.NONE, again.problem());
+			assertEquals(3, again.anchoredCount());
+		}
+	}
+
+	@Test
+	void crashWhileRestoringLosesNothing() throws IOException {
+		for (int at = 0; at < 8; at++) {
+			for (boolean keep : new boolean[] {false, true}) {
+				SimFs fs = new SimFs();
+				CableChunkIndex.open(fs, DIM).add(1, 1);
+				fs.damage(CableChunkIndex.FILE, new byte[] {9});
+				fs.crashAt = fs.ops + at;
+				try {
+					CableChunkIndex.open(fs, DIM);
+				} catch (RuntimeException e) {
+					// the crash
+				}
+				CableChunkIndex again = CableChunkIndex.open(fs.image(keep), DIM);
+				assertEquals(State.READY, again.state(), "crash " + at + " keep " + keep);
+				assertTrue(again.contains(1, 1), "crash " + at + " keep " + keep);
+			}
+		}
+	}
+
+	@Test
+	void aCopyThatCannotBeWrittenStopsNothing() throws IOException {
+		SimFs fs = new SimFs();
+		CableChunkIndex index = CableChunkIndex.open(fs, DIM);
+		fs.failOn = op -> op.contains(CableChunkIndex.COPY) && !op.startsWith("delete");
+		assertEquals(0, index.add(1, 1));
+		assertEquals(State.READY, index.state());
+		assertFalse(index.copyCurrent());
+		assertFalse(fs.exists(CableChunkIndex.COPY));
+		fs.failOn = op -> false;
+		index.add(2, 2);
+		assertTrue(index.copyCurrent());
+	}
+
+	@Test
+	void aWorldWithoutACopyGetsOneAndForeignFilesAreNotReplaced() throws IOException {
+		SimFs fs = new SimFs();
+		CableChunkIndex.open(fs, DIM).add(1, 1);
+		fs.remove(CableChunkIndex.COPY); // a world of an older version
+		assertTrue(CableChunkIndex.open(fs, DIM).copyCurrent());
+		assertArrayEquals(fs.bytes(CableChunkIndex.FILE), fs.bytes(CableChunkIndex.COPY));
+		byte[] before = fs.bytes(CableChunkIndex.FILE);
+		assertEquals(State.DEGRADED, CableChunkIndex.open(fs, "minecraft:the_nether").state());
+		assertArrayEquals(before, fs.bytes(CableChunkIndex.FILE));
 	}
 
 	@Test

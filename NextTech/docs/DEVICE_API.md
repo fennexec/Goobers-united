@@ -33,7 +33,7 @@ libraries (jar-in-jar), so players install a single file.
 `fabric.mod.json` of your addon:
 ```json
 "entrypoints": { "nextech": [ "com.example.addon.ExamplePlugin" ] },
-"depends": { "nextech": ">=0.1.0" }
+"depends": { "nextech": ">=1.0.0" }
 ```
 ```java
 public final class ExamplePlugin implements NexTechPlugin {
@@ -126,13 +126,12 @@ immediately.
 
 Every build compares the API with `api/nextech.txt` (ADDON_GUIDE.md §8).
 
-- `ApiVersion.MAJOR.MINOR` (currently 0.6: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
+- `ApiVersion.MAJOR.MINOR` (currently 1.0: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
   `NetworkDevice` interface and the `NexTechCapabilities.NETWORK_DEVICE` key in M5.1; 0.4 added `MessageReceiver`,
   `NetworkSender`, `NetworkEndpoint`, the read-only `NetworkService`, the `MESSAGE_RECEIVER` and `NETWORK_SENDER` keys
   and `NexTechServices.network()` in M5.2; 0.5 added `Machine`, `RedstoneMode` and the `MACHINE` key in M13;
-  0.6 adds, in M14, device features, §8.3, laptop apps, §8.4, item charging, §8.5, and energy cables, §8.6; `buildCapabilities` now takes the public `CapabilityContainer.Builder`, so a device written for 0.5 needs that one change). While MAJOR is 0, breaking changes are possible
-  between minor versions and are listed in the changelog. From 1.0 on: MINOR only adds,
-  MAJOR may break.
+  0.6 adds, in M14, device features, §8.3, laptop apps, §8.4, item charging, §8.5, and energy cables, §8.6; `buildCapabilities` now takes the public `CapabilityContainer.Builder`, so a device written for 0.5 needs that one change;
+  1.0, with NexTech 1.0.0, is 0.6 unchanged, now stable). MINOR only adds, MAJOR may break: an addon for 1.0 runs with every later 1.x.
 - Sealed event hierarchies may gain new subtypes in a MINOR release. Switch statements over
   them must have a default branch.
 - Persisted ids (`NamespacedId` of types and capabilities) are permanent. Renaming one needs a

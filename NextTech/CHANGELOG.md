@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0 (2026-12-23)
+
+The core is complete. For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.
+
+### New
+- **The addon API is stable (1.0):** an addon built for 1.0 works with every 1.x. It is the beta's API, unchanged.
+- **Safer cables:** the list of chunks with cables has a second copy that takes over by itself if the first is damaged.
+
+### Changed
+- **Much faster laptops on large servers and in large bases.** The Energy app walked the whole power grid again for every device short of power, and
+  every app looked through all devices of the server. In a base with 1,600 devices and 4,096 cables the Energy app went from 344 ms to 2.5 ms.
+- **A client that floods the server** with laptop requests is ignored beyond a limit normal play never reaches.
+- The diagnostic device, a test block for developers, is no longer in the game. If you placed one, it disappears.
+- The README is short now; the player's guide is docs/PLAYING.md.
+
 ## 0.1.0-beta (2026-12-23)
 
 The core is complete; from here on it is about bugs and what addons need. For Minecraft 1.21.9 with Fabric. Back up your world before

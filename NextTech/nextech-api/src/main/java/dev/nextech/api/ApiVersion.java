@@ -7,9 +7,9 @@ package dev.nextech.api;
  */
 public final class ApiVersion {
 	/** Major version: breaking changes. */
-	public static final int MAJOR = 0;
+	public static final int MAJOR = 1;
 	/** Minor version: backwards-compatible additions. */
-	public static final int MINOR = 6;
+	public static final int MINOR = 0;
 
 	private ApiVersion() {
 	}

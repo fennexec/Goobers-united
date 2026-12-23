@@ -18,7 +18,7 @@ import java.util.UUID;
  * The laptop's "site": the devices around it that belong to the same player. Apps use it to decide
  * what they show and what they may be asked about. A server (M11) has a site too, the same way:
  * every method takes any device host, the laptop being the usual one. It reads only the device registry (records,
- * not blocks), so it loads nothing, and costs one pass over the registry.
+ * not blocks), and only those of the chunks around it, so it loads nothing and does not cost more on a large server.
  */
 public final class Site {
 	/** How far the site reaches from the laptop, blocks. */
@@ -75,30 +75,28 @@ public final class Site {
 		if (devices.isEmpty() || laptop.deviceId().isEmpty() || laptop.getLevel() == null) {
 			return List.of();
 		}
-		String dimension = laptop.getLevel().dimension().location().toString();
 		BlockPos here = laptop.getBlockPos();
 		long r2 = (long) RADIUS * RADIUS;
+		dev.nextech.api.id.NamespacedId dimension = dev.nextech.api.id.NamespacedId.parse(laptop.getLevel().dimension().location().toString());
+		dev.nextech.core.device.DeviceRegistry registry = devices.get().registry();
 		List<DeviceInfo> out = new ArrayList<>();
-		for (DeviceInfo info : devices.get().all()) {
-			DeviceLocation l = info.location();
-			if (info.status() == dev.nextech.api.device.DeviceStatus.STOWED || !l.dimension().toString().equals(dimension) || !filter.test(info)) {
-				continue;
-			}
-			long dx = l.x() - here.getX();
-			long dy = l.y() - here.getY();
-			long dz = l.z() - here.getZ();
-			if (dx * dx + dy * dy + dz * dz <= r2) {
-				out.add(info);
+		for (int cx = (here.getX() - RADIUS) >> 4; cx <= (here.getX() + RADIUS) >> 4; cx++) {
+			for (int cz = (here.getZ() - RADIUS) >> 4; cz <= (here.getZ() + RADIUS) >> 4; cz++) {
+				for (DeviceInfo info : registry.recordsIn(new dev.nextech.core.device.ChunkKey(dimension, cx, cz))) {
+					if (info.status() != dev.nextech.api.device.DeviceStatus.STOWED && distanceSq(info.location(), here) <= r2 && filter.test(info)) {
+						out.add(info);
+					}
+				}
 			}
 		}
-		out.sort(Comparator.comparingLong(i -> distanceSq(i.location(), here)));
+		out.sort(Comparator.<DeviceInfo>comparingLong(i -> distanceSq(i.location(), here)).thenComparing(DeviceInfo::id));
 		return out;
 	}
 
 	private static long distanceSq(DeviceLocation l, BlockPos p) {
-		long dx = l.x() - p.getX();
-		long dy = l.y() - p.getY();
-		long dz = l.z() - p.getZ();
+		long dx = (long) l.x() - p.getX();
+		long dy = (long) l.y() - p.getY();
+		long dz = (long) l.z() - p.getZ();
 		return dx * dx + dy * dy + dz * dz;
 	}
 

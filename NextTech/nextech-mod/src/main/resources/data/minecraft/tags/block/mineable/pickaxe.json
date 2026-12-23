@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "nextech:diagnostic_device",
+    {"id": "nextech:diagnostic_device", "required": false},
     "nextech:copper_cable",
     "nextech:reinforced_cable",
     "nextech:generator",

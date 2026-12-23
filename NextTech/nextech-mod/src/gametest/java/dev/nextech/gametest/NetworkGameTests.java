@@ -403,7 +403,7 @@ public final class NetworkGameTests {
 						"delivered " + results))
 				.thenExecute(() -> {
 					check(helper, TestNetworkContent.received(absB).getFirst().source().equals(a.get()), "sent as a");
-					check(helper, ApiVersion.string().equals("0.6"), "API 0.6");
+					check(helper, ApiVersion.string().equals("1.0"), "API 1.0");
 					NetworkService service = NexTechApi.get().network().orElseThrow();
 					check(helper, service.isOnline(a.get()), "service reads the engine");
 					check(helper, service.route(a.get(), b.get()).equals(engine().route(a.get(), b.get())), "same route");

@@ -26,8 +26,11 @@ public final class NexTechContent {
 	private static final ResourceKey<net.minecraft.world.level.block.Block> DIAGNOSTIC_BLOCK_KEY = ResourceKey.create(Registries.BLOCK, DIAGNOSTIC_ID);
 	private static final ResourceKey<Item> DIAGNOSTIC_ITEM_KEY = ResourceKey.create(Registries.ITEM, DIAGNOSTIC_ID);
 
-	/** Development-only diagnostic device block. */
-	public static final DiagnosticDeviceBlock DIAGNOSTIC_DEVICE = Registry.register(BuiltInRegistries.BLOCK, DIAGNOSTIC_BLOCK_KEY,
+	/** Whether the development-only diagnostic device exists: in a development environment, never in a player's game. */
+	public static final boolean DIAGNOSTICS = net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment();
+
+	/** Development-only diagnostic device block; null without {@link #DIAGNOSTICS}. */
+	public static final DiagnosticDeviceBlock DIAGNOSTIC_DEVICE = !DIAGNOSTICS ? null : Registry.register(BuiltInRegistries.BLOCK, DIAGNOSTIC_BLOCK_KEY,
 			new DiagnosticDeviceBlock(BlockBehaviour.Properties.of()
 					.setId(DIAGNOSTIC_BLOCK_KEY)
 					.mapColor(MapColor.COLOR_GRAY)
@@ -35,12 +38,12 @@ public final class NexTechContent {
 					.sound(SoundType.METAL)
 					.pushReaction(PushReaction.BLOCK)));
 
-	/** Item form of the diagnostic device. */
-	public static final Item DIAGNOSTIC_DEVICE_ITEM = Registry.register(BuiltInRegistries.ITEM, DIAGNOSTIC_ITEM_KEY,
+	/** Item form of the diagnostic device; null without {@link #DIAGNOSTICS}. */
+	public static final Item DIAGNOSTIC_DEVICE_ITEM = !DIAGNOSTICS ? null : Registry.register(BuiltInRegistries.ITEM, DIAGNOSTIC_ITEM_KEY,
 			new BlockItem(DIAGNOSTIC_DEVICE, new Item.Properties().setId(DIAGNOSTIC_ITEM_KEY).useBlockDescriptionPrefix()));
 
-	/** Block entity type of the diagnostic device. */
-	public static final BlockEntityType<DiagnosticDeviceBlockEntity> DIAGNOSTIC_DEVICE_BLOCK_ENTITY = Registry.register(
+	/** Block entity type of the diagnostic device; null without {@link #DIAGNOSTICS}. */
+	public static final BlockEntityType<DiagnosticDeviceBlockEntity> DIAGNOSTIC_DEVICE_BLOCK_ENTITY = !DIAGNOSTICS ? null : Registry.register(
 			BuiltInRegistries.BLOCK_ENTITY_TYPE, DIAGNOSTIC_ID,
 			FabricBlockEntityTypeBuilder.create(DiagnosticDeviceBlockEntity::new, DIAGNOSTIC_DEVICE).build());
 
@@ -82,7 +85,9 @@ public final class NexTechContent {
 	/** Forces class initialisation (registration) and adds the items to the creative tab. */
 	public static void register() {
 		// Development-only block: listed in the operator utilities tab only.
-		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register(entries -> entries.accept(DIAGNOSTIC_DEVICE_ITEM));
+		if (DIAGNOSTICS) {
+			ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register(entries -> entries.accept(DIAGNOSTIC_DEVICE_ITEM));
+		}
 		dev.nextech.mod.content.energy.EnergyContent.register();
 		dev.nextech.mod.content.machine.MachineContent.register();
 		dev.nextech.mod.cable.CableAttachment.register();

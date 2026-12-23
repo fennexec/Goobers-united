@@ -1712,7 +1712,11 @@ built, where it departs from §17.2–17.5, and what is known not to work.
   until an operator runs `/nextech cable reset-index confirm` (the bare command only explains the
   consequences; `confirm` first copies the index file to `nextech_cable_chunks.idx.bak-<time>`); FAILED (a write failed): no additions.
   Removals are always allowed.
-- **Limitations, accepted for this build**: no second copy of the index; after a reset, a listed
+- **Second copy** (1.0): `nextech_cable_chunks.idx.copy`, written after every change of the first file. If the first is missing or
+  corrupt at start, a valid copy replaces it (READY, problem RESTORED, a warning in the log; the corrupt file is kept as `.damaged`).
+  A server death between the two writes can leave the copy one chunk short; that chunk re-lists itself from its own data. A copy that
+  cannot be written stops nothing. An unknown version, another dimension's file or a read error is never replaced.
+- **Limitations, accepted for this build**: after a reset, a listed
   chunk whose cable data was lost reads known empty, so its devices' cable links can be removed
   (the log/anchor design existed to prevent exactly this); the index only grows (chunks whose
   cells were all removed stay listed).

@@ -143,6 +143,16 @@ public final class EnergySurvey {
 	 * @return the walk, empty if it is not loaded or not in the grid
 	 */
 	public Optional<EnergyDiagnostics.Trace> trace(Entry e) {
+		return trace(e, true);
+	}
+
+	/**
+	 * As {@link #trace(Entry)}.
+	 *
+	 * @param ownPath whether the path to the source must be this device's own, which costs a walk per device; the cause and
+	 *                everything else about the walk are the network's
+	 */
+	private Optional<EnergyDiagnostics.Trace> trace(Entry e, boolean ownPath) {
 		EnergyWorld.Node node = nodes.get(e.info().id());
 		Optional<EnergyWorld> world = NexTechRuntime.energy();
 		if (node == null || world.isEmpty()) {
@@ -153,7 +163,7 @@ public final class EnergySurvey {
 		}
 		EnergyDiagnostics.Trace t = traces.computeIfAbsent(e.network(), k -> EnergyDiagnostics.trace(world.get(), node));
 		// the network's walk serves every member, but the path to the source is the start's own
-		return Optional.of(t.start() == node ? t : withStart(world.get(), t, node));
+		return Optional.of(!ownPath || t.start() == node ? t : withStart(world.get(), t, node));
 	}
 
 	private EnergyDiagnostics.Trace withStart(EnergyWorld world, EnergyDiagnostics.Trace network, EnergyWorld.Node node) {
@@ -258,15 +268,21 @@ public final class EnergySurvey {
 
 	/** ": <cause>" for a device without enough power, from its grid's walk, or "". */
 	private String because(Entry e) {
-		String c = trace(e).map(this::cause).orElse("");
+		String c = trace(e, false).map(this::cause).orElse("");
 		return c.isEmpty() ? "" : ": " + c;
 	}
 
 	private List<Problem> diagnose(List<Entry> entries, Map<Integer, NetworkReport> networks) {
 		List<Problem> out = new ArrayList<>();
+		Map<Integer, Long> unmetByNetwork = new HashMap<>();
+		for (Entry e : entries) {
+			if (needs(e)) {
+				unmetByNetwork.merge(e.network(), e.requested() - e.received(), Long::sum);
+			}
+		}
 		for (NetworkReport r : networks.values()) {
 			// unmet demand of real consumers: a laptop that would like to charge runs on its own battery, so it is not short
-			long unmet = entries.stream().filter(e -> e.network() == r.networkId() && needs(e)).mapToLong(e -> e.requested() - e.received()).sum();
+			long unmet = unmetByNetwork.getOrDefault(r.networkId(), 0L);
 			if (unmet > 0 && r.offered() <= r.produced()) {
 				out.add(new Problem(Optional.empty(), "Grid #" + r.networkId() + " is short by " + unmet + " FE/t (all its supply is used"
 						+ (r.offered() == 0 ? "; it has none" : "") + ")"));

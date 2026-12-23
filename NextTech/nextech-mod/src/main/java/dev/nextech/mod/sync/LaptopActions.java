@@ -29,7 +29,9 @@ import java.util.UUID;
  * the laptop's dimension, within {@link #REACH} blocks of it, and its chunk is loaded (nothing is
  * ever loaded for it). Everything but a refresh needs the laptop to be on; renaming needs its
  * owner or an operator. Each player may act every {@link #ACTION_TICKS} ticks and refresh every
- * {@link #REFRESH_TICKS} ticks.
+ * {@link #REFRESH_TICKS} ticks. On top of that every request, of any kind, costs one from the
+ * player's budget: {@link #BURST} at most, {@link #PER_TICK} more each tick. A normal screen never gets
+ * near it; what a flooding client sends beyond it is dropped unread.
  */
 public final class LaptopActions {
 	/** How far a player may be from the laptop, blocks. */
@@ -38,6 +40,20 @@ public final class LaptopActions {
 	public static final int ACTION_TICKS = 5;
 	/** Least ticks between two refreshes of one player. */
 	public static final int REFRESH_TICKS = 5;
+	/** Most requests of one player handled at once. */
+	public static final int BURST = 100;
+	/** Requests a player's budget regains per tick. */
+	public static final int PER_TICK = 5;
+	private static final int WARN_TICKS = 1200;
+
+	/** What is left of a player's request budget. */
+	private static final class Budget {
+		private long left = BURST;
+		private long tick;
+		private long warned = Long.MIN_VALUE / 2;
+	}
+
+	private static final Map<UUID, Budget> BUDGETS = new HashMap<>();
 
 	/** Each player's last tick of: a refresh, an action, a window opened or focused, an answer to a read mark or view. */
 	private static final Map<UUID, long[]> LAST = new HashMap<>();
@@ -65,6 +81,7 @@ public final class LaptopActions {
 		ServerPlayNetworking.registerGlobalReceiver(LaptopAppActionPayload.TYPE, (payload, context) -> handleApp(context.player(), payload));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			LAST.remove(handler.getPlayer().getUUID());
+			BUDGETS.remove(handler.getPlayer().getUUID());
 			SESSIONS.remove(handler.getPlayer().getUUID());
 			CHATS.remove(handler.getPlayer().getUUID());
 			FILES.remove(handler.getPlayer().getUUID());
@@ -72,6 +89,7 @@ public final class LaptopActions {
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			SESSIONS.clear(); // an integrated server can start again in the same JVM
 			LAST.clear();
+			BUDGETS.clear();
 			CHATS.clear();
 			FILES.clear();
 		});
@@ -101,6 +119,23 @@ public final class LaptopActions {
 		return before - SESSIONS.size();
 	}
 
+	/** Takes one request from the player's budget. The server's own tick counts, so a frozen world does not lock anyone out. */
+	private static boolean affordable(ServerPlayer player) {
+		long tick = player.level().getServer().getTickCount();
+		Budget b = BUDGETS.computeIfAbsent(player.getUUID(), u -> new Budget());
+		b.left = Math.min(BURST, b.left + (tick - b.tick) * PER_TICK);
+		b.tick = tick;
+		if (b.left > 0) {
+			b.left--;
+			return true;
+		}
+		if (tick - b.warned >= WARN_TICKS) {
+			b.warned = tick;
+			NexTechLog.MAIN.warn("{} sends laptop requests far faster than a screen does; the excess is ignored", player.getName().getString());
+		}
+		return false;
+	}
+
 	private static boolean valid(ServerPlayer player, LaptopBlockEntity laptop) {
 		return player.isAlive() && !laptop.isRemoved() && laptop.isOn() && laptop.getLevel() == player.level()
 				&& player.distanceToSqr(Vec3.atCenterOf(laptop.getBlockPos())) <= (REACH + 2) * (REACH + 2);
@@ -113,6 +148,9 @@ public final class LaptopActions {
 	 * @param payload the request
 	 */
 	public static void handle(ServerPlayer player, LaptopActionPayload payload) {
+		if (!affordable(player)) {
+			return;
+		}
 		LaptopBlockEntity laptop = reachable(player, payload.pos());
 		if (laptop == null) {
 			return;
@@ -176,6 +214,9 @@ public final class LaptopActions {
 	 * @param payload the request
 	 */
 	public static void handleApp(ServerPlayer player, LaptopAppActionPayload payload) {
+		if (!affordable(player)) {
+			return;
+		}
 		LaptopBlockEntity laptop = reachable(player, payload.pos());
 		if (laptop == null) {
 			return;

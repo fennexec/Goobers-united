@@ -15,6 +15,6 @@
 		"minecraft": "~1.21.9",
 		"java": ">=21",
 		"fabric-api": "*",
-		"nextech": ">=0.1.0-beta"
+		"nextech": ">=1.0.0"
 	}
 }

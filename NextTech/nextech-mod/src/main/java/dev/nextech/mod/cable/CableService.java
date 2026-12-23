@@ -76,6 +76,10 @@ public final class CableService {
 			NexTechLog.MAIN.error("Cable chunk index of {} is {} ({}): cables cannot be added there until it is reset "
 					+ "(/nextech cable reset-index explains how)", level.dimension().location(), index.state(), index.problem());
 		}
+		if (index.problem() == CableChunkIndex.Problem.RESTORED) {
+			NexTechLog.MAIN.warn("Cable chunk index of {} was missing or damaged and has been restored from its second copy ({} chunks)",
+					level.dimension().location(), index.anchoredCount());
+		}
 		for (DeviceId id : engine.deviceIds()) {
 			deviceOnline(id);
 		}

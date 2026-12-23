@@ -205,6 +205,7 @@ public final class TestNetworkContent implements ModInitializer, NexTechPlugin {
 		OwnershipCrashCommands.register(); // only with -Dnextech.ownershipcrash=true (scripts/ownership-crash-test.sh)
 		ClaimCrashCommands.register(); // only with -Dnextech.claimcrash=true (scripts/claims-crash-test.sh)
 		BankWorldCommands.register(); // only with -Dnextech.claimcrash=true (scripts/bank-world-test.sh)
+		LargeBaseCommands.register(); // the same flag (scripts/large-base-test.sh)
 		BankMultiplayerCommands.register(); // operators only; scripts/bank-multiplayer-test.sh
 	}
 

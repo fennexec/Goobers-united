@@ -97,7 +97,7 @@ They are called every tick on the server: be quick, load no chunks. What you sto
 - **Ask before changing** a device for a player: `AppContext.mayChange`. For features NexTech asks for you.
 - **Limits:** 8 features per device type; all addons together 20 laptop apps and 5 kinds of cable per world.
 - **An error in your code** is logged and counts as "unknown" or "failed". Look into the log when something does nothing.
-- **NexTech is a beta.** Until 1.0 a new version may change the API; the changelog says so (§7).
+- **The API is stable since 1.0:** an addon built for 1.0 works with every 1.x. Something that breaks addons needs a 2.0.
 
 ## 6. For testing in the game
 
@@ -122,7 +122,7 @@ Blocks set by command have no owner, so laptop apps do not list them: place them
 
 - `api/nextech.txt` lists everything of §2. `./gradlew apiCheck`, part of `build`, fails when the code differs and says whether the
   change breaks addons or only adds something.
-- **If the change is meant:** raise `ApiVersion` (a new MINOR for each release that changes the API), describe it in DEVICE_API.md §7 and the
+- **If the change is meant:** raise `ApiVersion` (a new MINOR for each release that adds to the API; a new MAJOR if addons break), describe it in DEVICE_API.md §7 and the
   changelog, run `./gradlew apiDump` and commit the file with the change.
 - `scripts/addon-check.sh` also builds the example against the present NexTech and runs its tests, in half a minute. Run it after changes to
   devices, energy, cables, features, laptop apps or charging. It does not touch `~/.m2`.
