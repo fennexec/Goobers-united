@@ -553,6 +553,23 @@ class EnergyGridTest {
 	}
 
 	@Test
+	void breakerSettingsCanBeReplacedAndTakeEffect() {
+		Producer gen = new Producer(100);
+		Consumer load = new Consumer(60);
+		long br = grid.addBreaker(Cable.of(1000), new BreakerSettings(500, 2, true));
+		grid.connect(device(gen), br);
+		grid.connect(br, device(load));
+		for (int t = 0; t < 5; t++) {
+			assertTrue(grid.tick().breakers().isEmpty(), "60 FE/t is below 500: no trip");
+		}
+		assertTrue(grid.setBreakerSettings(br, new BreakerSettings(50, 2, true)), "a breaker");
+		assertTrue(grid.tick().breakers().isEmpty(), "first overloaded tick at the new threshold");
+		EnergyTickReport r = grid.tick();
+		assertEquals(BreakerEvent.Kind.TRIPPED, r.breakers().get(0).kind(), "trips at the lower threshold");
+		assertEquals(false, grid.setBreakerSettings(device(gen), new BreakerSettings(50, 2, true)), "not a breaker");
+	}
+
+	@Test
 	void manuallyTrippedBreakerBlocks() {
 		Producer gen = new Producer(100);
 		Consumer load = new Consumer(100);

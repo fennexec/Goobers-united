@@ -36,8 +36,8 @@ import java.util.UUID;
 public final class DeviceStateSavedData extends SavedData {
 	/** Data name. */
 	public static final String NAME = "nextech_device_state";
-	/** Store schema version. */
-	public static final int SCHEMA_VERSION = 1;
+	/** Store schema version (2: ownership sections {@code provenance}, {@code removed}, {@code ownership_conflicts}). */
+	public static final int SCHEMA_VERSION = 2;
 
 	/** The saved data type. */
 	public static final SavedDataType<DeviceStateSavedData> TYPE = new SavedDataType<>(NAME,
@@ -47,10 +47,36 @@ public final class DeviceStateSavedData extends SavedData {
 
 	private final Map<DeviceId, Entry> entries;
 	private final Quarantine quarantine;
+	private final OwnershipStore ownership;
+	private final BatteryClaims claims;
 
 	private DeviceStateSavedData(Map<DeviceId, Entry> entries, Quarantine quarantine) {
+		this(entries, quarantine, new Quarantine(NAME + " claims", new ListTag()));
+	}
+
+	private DeviceStateSavedData(Map<DeviceId, Entry> entries, Quarantine quarantine, Quarantine claimsQuarantine) {
 		this.entries = entries;
 		this.quarantine = quarantine;
+		this.ownership = new OwnershipStore(quarantine, this::setDirty);
+		this.claims = new BatteryClaims(claimsQuarantine, this::setDirty);
+	}
+
+	/**
+	 * Returns the charged-battery claims kept in this file (docs/BATTERY_BANKS.md §3.2).
+	 *
+	 * @return the claims
+	 */
+	public BatteryClaims claims() {
+		return claims;
+	}
+
+	/**
+	 * Returns the ownership provenance kept in this file (docs/BATTERY_BANKS.md §8).
+	 *
+	 * @return the store
+	 */
+	public OwnershipStore ownership() {
+		return ownership;
 	}
 
 	/** One stored state: raw form plus a decoded cache. */
@@ -92,8 +118,10 @@ public final class DeviceStateSavedData extends SavedData {
 	public static DeviceStateSavedData parse(CompoundTag raw) {
 		Quarantine quarantine = new Quarantine(NAME, raw.getListOrEmpty("quarantine"));
 		int version = raw.getIntOr("schema_version", SCHEMA_VERSION);
-		if (version != SCHEMA_VERSION) {
+		if (version > SCHEMA_VERSION) {
 			NexTechLog.DATA.error("{} has store schema {} (this build: {}); loading best-effort", NAME, version, SCHEMA_VERSION);
+		} else if (version < SCHEMA_VERSION) {
+			NexTechLog.DATA.info("{} has store schema {}; ownership sections start empty and are filled from the registry", NAME, version);
 		}
 		Map<DeviceId, Entry> entries = new HashMap<>();
 		for (Tag element : raw.getListOrEmpty("states")) {
@@ -113,7 +141,11 @@ public final class DeviceStateSavedData extends SavedData {
 				quarantine.add("invalid state entry: " + e.getMessage(), element);
 			}
 		}
-		return new DeviceStateSavedData(entries, quarantine);
+		DeviceStateSavedData data = new DeviceStateSavedData(entries, quarantine,
+				new Quarantine(NAME + " claims", raw.getListOrEmpty("claims_quarantine")));
+		data.ownership.read(raw);
+		data.claims.read(raw);
+		return data;
 	}
 
 	/**
@@ -136,6 +168,8 @@ public final class DeviceStateSavedData extends SavedData {
 			states.add(entry);
 		}
 		tag.put("states", states);
+		ownership.write(tag);
+		claims.write(tag);
 		tag.put("quarantine", quarantine.toTag());
 		return tag;
 	}
@@ -204,14 +238,36 @@ public final class DeviceStateSavedData extends SavedData {
 	}
 
 	/**
+	 * Whether anything was ever stored for a device.
+	 *
+	 * @param id the device
+	 * @return whether it has a stored state
+	 */
+	public boolean has(DeviceId id) {
+		return entries.containsKey(id);
+	}
+
+	/**
 	 * Deletes a device's state (the device was removed).
 	 *
 	 * @param id the device
 	 */
 	public void remove(DeviceId id) {
+		claims.forgetReclaim(id);
 		if (entries.remove(id) != null) {
 			setDirty();
 		}
+	}
+
+	/**
+	 * The devices of a type that have a stored state, whether or not they are loaded or registered
+	 * (operator listings).
+	 *
+	 * @param type the device type
+	 * @return their ids, ordered
+	 */
+	public List<DeviceId> idsOfType(NamespacedId type) {
+		return entries.entrySet().stream().filter(e -> e.getValue().type.equals(type)).map(Map.Entry::getKey).sorted().toList();
 	}
 
 	/**

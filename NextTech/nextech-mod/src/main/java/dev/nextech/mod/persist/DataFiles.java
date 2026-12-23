@@ -127,6 +127,89 @@ public final class DataFiles {
 	}
 
 	/**
+	 * Path of a NexTech file's main copy ({@code <name>.dat}). Server thread: it reads the server's
+	 * world folder.
+	 *
+	 * @param server the server
+	 * @param name   the data name
+	 * @return the path
+	 */
+	public static Path mainPath(MinecraftServer server, String name) {
+		return globalDataFolder(server).resolve(name + ".dat");
+	}
+
+	/**
+	 * Reads a file once, verifies it, and refreshes its last-known-good copy from the very bytes that
+	 * were verified; returns the decoded {@code data} compound. Pure file I/O on the given paths: safe
+	 * on an IO thread. A missing, unreadable, truncated (for example still being written) or
+	 * data-less file returns empty and leaves the known-good copy unchanged. The copy is written to a
+	 * unique temporary file and moved into place atomically, so overlapping calls never mix bytes.
+	 *
+	 * @param main the main file
+	 * @param name the data name (for logs and the copy's name)
+	 * @return the data compound, or empty
+	 */
+	public static Optional<CompoundTag> readVerifyAndRefresh(Path main, String name) {
+		if (!Files.exists(main)) {
+			return Optional.empty();
+		}
+		try {
+			byte[] bytes = Files.readAllBytes(main);
+			CompoundTag verified = NbtIo.readCompressed(new java.io.ByteArrayInputStream(bytes), NbtAccounter.unlimitedHeap());
+			Optional<CompoundTag> data = verified.getCompound("data");
+			if (data.isEmpty()) {
+				NexTechLog.DATA.warn("{} has no data compound; keeping the previous known-good copy; nothing confirmed", main);
+				return Optional.empty();
+			}
+			Path tmp = Files.createTempFile(main.getParent(), name + BAK_SUFFIX, ".tmp");
+			Files.write(tmp, bytes);
+			Files.move(tmp, main.resolveSibling(name + BAK_SUFFIX), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			return data;
+		} catch (IOException | RuntimeException e) {
+			NexTechLog.DATA.debug("{} could not be read back ({}); nothing confirmed by this attempt", main, e.getMessage());
+			return Optional.empty();
+		}
+	}
+
+	/** Delays between read-back attempts: an attempt can meet vanilla's in-place write of the same file. */
+	private static final long[] RETRY_DELAYS_MS = {1_000, 3_000};
+
+	/**
+	 * {@link #readVerifyAndRefresh} on an executor, retried after short delays (never blocking a
+	 * thread while waiting) when the file cannot be read: vanilla writes saved data in place on the
+	 * IO pool, so a read can meet a write in progress. A file that is still unreadable after the last
+	 * attempt keeps its known-good copy and is logged as an ERROR, as {@link #refreshKnownGood} does.
+	 *
+	 * @param main     the main file
+	 * @param name     the data name
+	 * @param executor where to read (the IO pool)
+	 * @return the data compound, or empty
+	 */
+	public static java.util.concurrent.CompletableFuture<Optional<CompoundTag>> readVerifyAndRefreshAsync(Path main, String name,
+			java.util.concurrent.Executor executor) {
+		return attempt(main, name, executor, 0);
+	}
+
+	private static java.util.concurrent.CompletableFuture<Optional<CompoundTag>> attempt(Path main, String name,
+			java.util.concurrent.Executor executor, int n) {
+		java.util.concurrent.Executor run = n == 0 ? executor
+				: java.util.concurrent.CompletableFuture.delayedExecutor(RETRY_DELAYS_MS[n - 1], java.util.concurrent.TimeUnit.MILLISECONDS, executor);
+		return java.util.concurrent.CompletableFuture.supplyAsync(() -> Files.exists(main) ? readVerifyAndRefresh(main, name) : null, run)
+				.thenCompose(data -> {
+					if (data == null) {
+						return java.util.concurrent.CompletableFuture.completedFuture(Optional.<CompoundTag>empty()); // no file: nothing to confirm
+					}
+					if (data.isPresent() || n == RETRY_DELAYS_MS.length) {
+						if (data.isEmpty()) {
+							NexTechLog.DATA.error("{} failed verification; the previous known-good copy is kept (nothing confirmed)", main);
+						}
+						return java.util.concurrent.CompletableFuture.completedFuture(data);
+					}
+					return attempt(main, name, executor, n + 1);
+				});
+	}
+
+	/**
 	 * Refreshes the last-known-good copy from the current file, but only if the current file
 	 * reads back correctly. Call before vanilla saves.
 	 *

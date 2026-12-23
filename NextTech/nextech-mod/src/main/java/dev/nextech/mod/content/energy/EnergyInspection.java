@@ -56,6 +56,29 @@ public final class EnergyInspection {
 		List<String> lines = energy.get().nodeAt(serverLevel, pos)
 				.map(node -> EnergyDescriber.node(energy.get(), node))
 				.orElseGet(() -> List.of("energy: not in the grid (not active yet)"));
+		if (host instanceof BatteryBlockEntity battery) {
+			lines = new ArrayList<>(lines);
+			lines.add("mode: " + BatteryBlockEntity.label(battery.mode()) + " (sneak-use to change)");
+		}
+		if (host.getBlockState().getBlock() instanceof GeneratorBlock || host.getBlockState().getBlock() instanceof PowerSwitchBlock) {
+			boolean on = host.getBlockState().getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
+			lines = new ArrayList<>(lines);
+			lines.add("redstone: " + host.getBlockState().getValue(RedstoneControl.PROPERTY).label() + ", input " + (on ? "on" : "off")
+					+ " (sneak-use with an empty hand to change)");
+		}
+		if (host instanceof PresenceSensorBlockEntity sensor) {
+			lines.add("presence: " + (!sensor.powered() ? "off (no power), not detecting" : sensor.present() ? "someone here (" + sensor.count()
+					+ "), redstone on" : "nobody, redstone off") + "; radius " + sensor.radius() + " blocks");
+		}
+		if (host instanceof SolarPanelBlockEntity panel) {
+			lines = new ArrayList<>(lines);
+			lines.add("daylight: " + Math.max(0, panel.daylight()) + "/15, offering " + panel.output() + " of " + SolarPanelBlockEntity.PEAK
+					+ " FE/t" + (panel.daylight() == 0 ? " (night, rain clouds or no open sky above it)" : ""));
+		}
+		if (host instanceof GeneratorBlockEntity generator) {
+			lines = new ArrayList<>(lines);
+			lines.add(generator.fuel() > 0 ? GeneratorBlock.describe(generator) : "fuel: none (use a furnace fuel on it, or feed it with a hopper)");
+		}
 		DeviceInfo device = info.get();
 		String owner = device.owner().map(uuid -> {
 			ServerPlayer online = serverLevel.getServer().getPlayerList().getPlayer(uuid);

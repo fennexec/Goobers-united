@@ -270,4 +270,66 @@ class DeviceRegistryTest {
 		assertEquals(fixed, first.uuid());
 		assertNotEquals(first, second);
 	}
+
+	// ------------------------------------------------------------------ stowed devices
+
+	private HostResolution present(DeviceId id, DeviceLocation location, UUID ticket) {
+		return registry.reconcileHost(new HostReport(id, TYPE, location, null, null, ticket));
+	}
+
+	@Test
+	void aStowedDeviceMovesWithItsTicketOnly() {
+		DeviceId id = place(at(0, 0, 0)).record().id();
+		UUID ticket = new UUID(7, 7);
+		assertTrue(registry.stow(id, at(0, 0, 0), ticket));
+		assertEquals(DeviceStatus.STOWED, registry.get(id).orElseThrow().status());
+		assertTrue(registry.getAt(at(0, 0, 0)).isEmpty() && registry.recordsIn(ChunkKey.of(at(0, 0, 0))).isEmpty(), "nowhere in the world");
+		assertTrue(registry.reconcileChunk(ChunkKey.of(at(0, 0, 0)), Set.of()).isEmpty(), "a chunk check does not orphan it");
+		DeviceId next = place(at(0, 0, 0)).record().id();
+		assertNotEquals(id, next, "another device takes the place");
+		assertFalse(registry.redeemable(id, TYPE, new UUID(7, 8)));
+		assertFalse(registry.redeemable(id, OTHER_TYPE, ticket));
+		assertTrue(registry.redeemable(id, TYPE, ticket));
+		assertEquals(Outcome.DUPLICATE_REASSIGNED, present(id, at(5, 0, 0), new UUID(7, 8)).outcome(), "a wrong ticket is a copy");
+
+		DeviceLocation there = new DeviceLocation(NETHER, 9, 9, 9);
+		HostResolution r = present(id, there, ticket);
+		assertEquals(Outcome.RESTORED, r.outcome());
+		assertEquals(id, r.record().id());
+		assertEquals(Optional.of(OWNER), r.record().owner());
+		assertEquals(there, registry.getAt(there).orElseThrow().location());
+		assertFalse(registry.redeemable(id, TYPE, ticket), "used");
+		assertEquals(Outcome.DUPLICATE_REASSIGNED, present(id, at(6, 0, 0), ticket).outcome(), "once");
+		assertEquals(DeviceStatus.ACTIVE, registry.get(next).orElseThrow().status());
+	}
+
+	@Test
+	void aPickupLostInACrashLeavesOneDevice() {
+		DeviceId id = place(at(0, 0, 0)).record().id();
+		UUID ticket = new UUID(7, 7);
+		registry.stow(id, at(0, 0, 0), ticket);
+		// the block is back (its chunk was not saved): it is the device, the item is void
+		assertEquals(Outcome.ACTIVATED, load(id, at(0, 0, 0)).outcome());
+		assertFalse(registry.redeemable(id, TYPE, ticket));
+		assertEquals(1, registry.recordsIn(ChunkKey.of(at(0, 0, 0))).size());
+	}
+
+	@Test
+	void aLostItemIsReissuedAndStowedDevicesSurviveARestart() {
+		DeviceId id = place(at(0, 0, 0)).record().id();
+		registry.stow(id, at(0, 0, 0), new UUID(7, 7));
+		assertFalse(registry.stow(id, at(0, 0, 0), new UUID(7, 9)), "stowed once");
+		assertFalse(registry.markOrphaned(id, OrphanReason.HOST_LOST));
+		assertTrue(registry.reissue(id, new UUID(7, 8)).isPresent());
+		DeviceId other = place(at(0, 0, 0)).record().id();
+		List<DeviceRecord> saved = registry.snapshot();
+		registry = new DeviceRegistry(() -> new UUID(2, ++nextUuid), () -> time, events::add);
+		assertTrue(registry.restore(saved).conflicted().isEmpty(), "no conflict with what stands there now");
+		assertFalse(registry.redeemable(id, TYPE, new UUID(7, 7)));
+		assertTrue(registry.redeemable(id, TYPE, new UUID(7, 8)));
+		assertTrue(registry.reissue(other, new UUID(7, 1)).isEmpty(), "a placed device is not handed out");
+		assertTrue(registry.discardStowed(id));
+		assertTrue(registry.get(id).isEmpty());
+		assertFalse(registry.discardStowed(other));
+	}
 }

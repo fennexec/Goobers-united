@@ -326,6 +326,30 @@ public final class EnergyGrid {
 	}
 
 	/**
+	 * Replaces a breaker's trip settings (its threshold changed). The overload count starts again,
+	 * and its network is recompiled, because the threshold is one of the limits the fast path uses.
+	 *
+	 * @param id       the breaker
+	 * @param settings the new settings
+	 * @return {@code false} if the node is not a breaker
+	 */
+	public boolean setBreakerSettings(long id, BreakerSettings settings) {
+		Objects.requireNonNull(settings, "settings");
+		GridNode node = nodes.get(id);
+		if (node == null || node.kind != NodeKind.BREAKER) {
+			return false;
+		}
+		if (!settings.equals(node.breaker)) {
+			node.breaker = settings;
+			node.overloadTicks = 0;
+			if (node.network != null) {
+				node.network.recompile = true;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Resets (closes) a tripped breaker.
 	 *
 	 * @param id the breaker

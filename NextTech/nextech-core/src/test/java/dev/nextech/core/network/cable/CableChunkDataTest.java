@@ -86,8 +86,8 @@ final class CableChunkDataTest {
 		int reserved = entry(CableChunkData.localKey(2, 2, 2), 3) | 1 << 27;
 		int tooHigh = entry(CableChunkData.localKey(3, 3, 400), 3);
 		int[] cells = {good, reserved, tooHigh};
-		Fields f = new Fields(CableChunkData.VERSION, 1, LOG.getMostSignificantBits(), LOG.getLeastSignificantBits(), 0,
-				CableChunkData.crc(1, LOG.getMostSignificantBits(), LOG.getLeastSignificantBits(), 0, cells), cells,
+		Fields f = new Fields(CableChunkData.V1, 1, LOG.getMostSignificantBits(), LOG.getLeastSignificantBits(), 0,
+				CableChunkData.crc(CableChunkData.V1, 1, LOG.getMostSignificantBits(), LOG.getLeastSignificantBits(), 0, cells), cells,
 				new int[0], List.of());
 		CableChunkData data = CableChunkData.decode(f, HEIGHT);
 		assertFalse(data.crcMismatch());
@@ -109,8 +109,8 @@ final class CableChunkDataTest {
 		int key = CableChunkData.localKey(5, 5, 10);
 		int other = CableChunkData.localKey(6, 6, 10);
 		int[] cells = {entry(key, 1), entry(key, 2), entry(other, 3)};
-		Fields f = new Fields(CableChunkData.VERSION, 1, LOG.getMostSignificantBits(), LOG.getLeastSignificantBits(), 0,
-				CableChunkData.crc(1, LOG.getMostSignificantBits(), LOG.getLeastSignificantBits(), 0, cells), cells,
+		Fields f = new Fields(CableChunkData.V1, 1, LOG.getMostSignificantBits(), LOG.getLeastSignificantBits(), 0,
+				CableChunkData.crc(CableChunkData.V1, 1, LOG.getMostSignificantBits(), LOG.getLeastSignificantBits(), 0, cells), cells,
 				new int[0], List.of());
 		CableChunkData data = CableChunkData.decode(f, HEIGHT);
 		assertFalse(data.chunkDamaged());
@@ -134,7 +134,7 @@ final class CableChunkDataTest {
 		assertThrows(IllegalStateException.class, data::encode);
 		assertThrows(IllegalStateException.class, data::repairChunk);
 		assertThrows(IllegalArgumentException.class, () -> CableChunkData.decode(
-				new Fields(2, 0, 0, 0, 0, 0, new int[0], new int[0], List.of()), HEIGHT));
+				new Fields(3, 0, 0, 0, 0, 0, new int[0], new int[0], List.of()), HEIGHT));
 	}
 
 	@Test

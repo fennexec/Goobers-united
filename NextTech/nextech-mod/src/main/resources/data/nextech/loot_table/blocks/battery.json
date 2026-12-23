@@ -6,7 +6,12 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "nextech:battery"
+          "name": "nextech:battery",
+          "functions": [
+            {
+              "function": "nextech:battery_claim"
+            }
+          ]
         }
       ],
       "conditions": [

@@ -207,6 +207,8 @@ Inside `SimpleEnergyStorage` the conversion loss is separate from network accoun
     the trip takes effect from the next tick (reported as `BreakerEvent.TRIPPED`);
   - a load below the threshold resets the counter;
   - `tripBreaker` trips by hand, and only `resetBreaker` closes it again (manual reset);
+  - `setBreakerSettings` replaces its settings (a new threshold): the overload count restarts and its
+    network is recompiled, since the threshold is one of the limits the fast path uses;
   - a tripped breaker carries nothing.
 - The breaker's load is measured from the routed flow. On the shared-pool path the load is certainly
   below every limit (that is the condition for using it), so no trip can be due.
@@ -231,9 +233,15 @@ four capabilities through the device API (DEVICE_API.md §9). No mixins or NexTe
     logged. The undecodable entry is quarantined when it is next overwritten;
   - an amount above capacity is clamped when applied, and the removed energy is logged.
 - **Breaker state** (`BreakerState`: tripped, reason `none`/`overload`/`manual`, trip game time, trip
-  load) is saved in the same store under `BreakerState.spec(deviceType)` (schema 1). Inconsistent
+  load) is saved in the same store under `BreakerState.spec(deviceType)` (schema 2). Inconsistent
   values (for example "closed" with a reason, a negative load) fail to decode: the breaker starts
-  closed, the raw entry is kept and the error is logged.
+  closed, the raw entry is kept and the error is logged. Schema 2 adds, all optional (schema 1 entries
+  read unchanged and are written back as 2 by an identity migration): `config` (the owner's
+  `BreakerConfig`: `threshold`, `auto_reset`, `delay`, `retries`; absent = the server default), and the
+  automatic reset's progress `reset_at`, `attempts`, `last_auto_reset`, `locked_out` (a pending attempt
+  or a lockout only for an overload trip; anything else fails to decode). A `config` that does not decode
+  (out of bounds) is ignored by itself (`lenientOptionalFieldOf`): the breaker keeps its trip state and
+  uses the server default, which protects.
 - **Switch state** is the switch block's `closed` block state, which is world data saved with the chunk.
   It is the only copy.
 - **Topology** is not saved. It is rebuilt from loaded device hosts (§13.4).
@@ -311,8 +319,7 @@ Full figures, including p50, p95 and max, are in docs/TESTING.md §7.
   - every node's host is the live host of an ACTIVE device in a loaded chunk;
   - links are symmetric and only between adjacent nodes. Every allowed adjacent pair is linked;
   - every live storage device's node uses the one cached storage object of its id.
-- Cable connection block states (`north`, `east`, ...) are **visual only**, computed from
-  neighbouring blocks like a fence. They never decide grid connections.
+- **Hidden cables** (§13.9) are `CONNECTOR` nodes without a device; they connect only on the sides their cell links.
 
 ### 13.3 Tick ordering
 All NexTech work runs in `END_SERVER_TICK`, in the fixed `TickPhase` order (ARCHITECTURE.md §11):
@@ -347,6 +354,28 @@ switch opened or a chunk unloaded during tick *t* stops energy in tick *t*'s POW
     returns the same object;
   - a copy (`/clone`) gets a new UUID (M1) and therefore an empty storage.
 
+#### Battery banks
+2 to 64 touching, loaded batteries with the same known owner (or all known to be unowned) are **one DEVICE
+node** over a `StorageBank` (core): the members' storages keep the energy, the bank only sums and allocates.
+The details are in docs/BATTERY_BANKS.md; what the grid sees:
+- **One charge or discharge call per bank per tick**, already netted. Limits are the sums over the members that
+  their modes allow (at most 64 × 512 = 32,768 FE/t); the bank splits the amount over its cells exactly (§6 there).
+- **One edge per neighbour node,** however many faces touch it. A cable on any cell serves the whole bank.
+- **Two banks never exchange energy** (storage never charges from storage), so touching banks of two owners stay
+  apart even when cables join them.
+- **`BatteryBanks` groups cells in TOPOLOGY.** Group walks stop at 65 cells and share a budget of 4,096 visits per
+  tick; a cell that leaves or changes owner leaves its bank at once, a merge waits for its walk. Nothing about
+  membership is saved, and no chunk is loaded for it.
+
+| Group status | When | Grid |
+|---|---|---|
+| SINGLE | one cell | its own node |
+| PENDING | waiting for its walk | as before the change |
+| COMPLETE | 2–64 cells, every neighbour known | one bank node |
+| PARTIAL | a member faces an unloaded chunk or an unbound battery | one bank node over the loaded members |
+| OVERSIZED | more than 64 loaded cells | every cell its own node (red rings) |
+| OWNERSHIP_UNKNOWN | the owner was lost (DATA_SYSTEM.md §7.4) | its own node, never grouped |
+
 ### 13.5 Persistence ownership
 | State | Authoritative while the device is live | While it is not live | Written |
 |---|---|---|---|
@@ -356,9 +385,10 @@ switch opened or a chunk unloaded during tick *t* stops energy in tick *t*'s POW
 | Topology, flows, overload counters | `EnergyGrid` (memory) | — | never (rebuilt; an overload counter restarts at 0 after a rebuild) |
 | Client-visible mirrors (`lit`, `charge`, `active`, `tripped`) | derived from the above in SYNC | saved with the chunk, rewritten on the next SYNC | — |
 
-Block-entity NBT holds only `nextech:device_id` and `nextech:host_version` (tested). A crash
+Block-entity NBT holds no energy: `nextech:device_id`, `nextech:host_version` and the claims named below. A crash
 between two saves loses the battery charge changes since the last save, as vanilla loses block
-changes since the last save.
+changes since the last save. A battery placed from a charged item also keeps the item's claim id in its
+block entity (`BatteryClaims` holds the energy, DATA_SYSTEM.md §7.3), and every host its placement claim.
 
 ### 13.6 Breakers
 - **Limit:** the breaker's connector capacity (`energy.breakerCapacity`, default 1024 FE/t) is a hard
@@ -375,14 +405,34 @@ changes since the last save.
 - **Manual reset:** use a tripped breaker, or `/nextech energy breaker <pos> reset`.
 - **Applying changes:** trips and resets are persisted at once and applied to the grid in the next
   TOPOLOGY phase.
-- **Automatic reset:** `energy.breakerAutoResetTicks`, default **0 = disabled**. When > 0, a breaker
-  tripped by **overload** closes in the TOPOLOGY phase once `gameTime − trippedAt ≥ autoResetTicks`.
-  This depends only on game time, so it is deterministic and also counts while the chunk is unloaded
-  (it is applied when the breaker is next loaded). Manual trips never reset by themselves.
+- **Per-breaker settings** (`BreakerConfig`, set in the Devices app by the owner or an operator, through
+  `EnergyWorld.configureBreaker`, the only setter): trip threshold 16 FE/t up to the breaker's capacity
+  (stored up to 10⁹; the threshold applied is never above the capacity, so a breaker always protects);
+  reset policy manual or automatic; automatic delay 20–72,000 ticks; attempts 1–10. A breaker nobody
+  configured uses `BreakerConfig.serverDefault()`: `energy.breakerTripThreshold` (512), automatic only if
+  `energy.breakerAutoResetTicks` > 0 (with that delay; else 200 ticks), 3 attempts. A new threshold
+  reaches the grid at once (`EnergyGrid.setBreakerSettings`).
+- **Automatic reset** (TOPOLOGY phase, loaded breakers only; game time): an overload trip under the
+  automatic policy plans an attempt at `trippedAt + delay` (`reset_at`). When it is due, the load the
+  breaker would carry is estimated from last tick's reports of the networks on its sides
+  (`EnergyWorld.estimateBreakerLoad`: for each pair of sides, the generation one offered but did not use
+  against the other's unmet consumer requests plus its storages' remaining charge room; the largest).
+  If that is still ≥ the threshold the attempt is **deferred** (counted, the next one a delay later; no
+  transition, no event); otherwise the breaker **closes** (counted; one reset event). A trip within
+  `STABLE_TICKS` (1,200 ticks) of the last automatic reset continues the episode; one later starts a new
+  count. When the attempts are used up the breaker is **locked out**: tripped, nothing planned, until a
+  reset by hand (player, command, Devices app, automation), which also clears the count. A battery's
+  possible output is not in the estimate, so an overload fed by batteries closes the breaker and trips
+  again; the attempts bound that. Manual trips never reset by themselves. An unloaded breaker is not
+  in the grid, so nothing is attempted while it is dormant; a due attempt runs (with the load re-check)
+  when it is loaded again. Game time is saved with the world, so a restart neither advances nor
+  repeats an attempt. (Before per-breaker settings, `energy.breakerAutoResetTicks` closed every
+  overload-tripped breaker after the delay without a load check or limit; such servers now get the
+  checked, bounded behaviour with the same delay.)
 - **Client view:** the `tripped` block state only mirrors the store. Editing it does not trip or
   reset the breaker. It is restored in the next SYNC phase (tested).
-- **Settings changes:** settings are read when the breaker joins the grid. A config change applies to
-  breakers that join afterwards (placed, loaded or after a restart).
+- **Settings changes:** a breaker's own settings apply at once. A change of the server config applies
+  to breakers without their own settings when they join the grid (placed, loaded or after a restart).
 
 ### 13.7 Switches
 - The `closed` block state is the switch state. An open switch is removed from the topology. It splits
@@ -400,8 +450,9 @@ changes since the last save.
 | `/nextech energy stats` | node, network, pending and cached-storage counts; last-tick totals; rebuilt and degraded network counts; phase timing (mean/max over 200 ticks, max since start); topology changes, automatic trips, endpoint faults | no |
 | `/nextech energy networks [page]` | every network simulated last tick: nodes, solver path (pool, reused, routed, constrained, degraded), produced, consumed/requested, storage in/out, losses | no |
 | `/nextech energy network <pos>` | membership by kind, smallest connector limit, stored/capacity, solver path and degraded status, full accounting (offered, produced, requested, consumed, unmet, storage in/out, losses, balanced) | no |
-| `/nextech energy node <pos>` | device id and type, kind, network, connections per face, transfer limit and channel, switch state, breaker state, trip reason, tick and load, last-tick breaker load and trip rule, producer/consumer flows, battery charge/capacity and last exchange | no |
-| `/nextech energy verify` | the invariants of §13.2 | no |
+| `/nextech energy node <pos>` | device id and type, kind, network, connections per face, transfer limit and channel, switch state, breaker state, trip reason, tick and load, last-tick breaker load and trip rule, producer/consumer flows, battery charge/capacity (this cell) and last exchange (whole bank), and the battery's bank | no |
+| `/nextech energy claims …`, `/nextech energy strand …` | charged-item claims and energy without a live battery (docs/BATTERY_BANKS.md §10) | `give`, `restore`, `purge` and `reclaim`; logged |
+| `/nextech energy verify` | the invariants of §13.2 and of battery banks | no |
 | `/nextech energy switch <pos> open\|close` | — | yes, through the switch's own code path. Logged to operators |
 | `/nextech energy breaker <pos> trip\|reset` | — | yes, through `EnergyWorld.tripBreaker/resetBreaker` (the same path as a player). Logged to operators |
 
@@ -409,46 +460,67 @@ The inspection commands only read state (tested: no topology change, no energy c
 tick). Using an energy block with an empty hand sends the same node view to that player
 (`DeviceSnapshotPayload`).
 
+### 13.9 Hidden energy cables (H4, 2026-12-23)
+An energy cable is a cell in the chunk's `nextech:cables` attachment (NETWORK_SYSTEM.md §17.12): a tier (layer copper or
+reinforced) and a mask of linked sides. It is not a block and not a device: no UUID, no registry record, no owner.
+- **One node per cell**, at most one energy cell per position, up to six links (branches are allowed). Two cells connect
+  when both link each other; a cell and a device when the cell links the device and the device accepts that face.
+- **Laying** (NETWORK_SYSTEM.md §17.15): a single cell links every energy cell and device it touches; a route links only its ends.
+- **A newly placed device** links to the cells it touches. Loading or repairing a device never adds a link. A device
+  placed where a cell lies takes its place: the cell drops as an item and its neighbours lead to the device, so
+  a switch or breaker set on a cable interrupts it.
+- **Chunks:** cells enter the grid with their chunk and leave with it; a link into an unloaded chunk stays saved.
+- **Old cable blocks** become cells in the TOPOLOGY phase, at most 256 per tick: the tier, the sides saved in the block
+  state and those of present neighbours are kept; nothing drops. **This cannot be undone, and an older build treats
+  these chunks' cable data as damaged.** Where the cell cannot be written (damaged data, a full chunk), the block stays and works.
+- **Consequence for the laptop apps:** cables have no owner, so the Energy app and Device Manager no longer count or list
+  them (*Isolated cable run* included). A device's grid page still counts the cables of its grid; the analyzer reads any cable.
+
 ## 14. First content (M3)
 | Block | Device type | Role | Values |
 |---|---|---|---|
-| Generator | `nextech:generator` | producer | 128 FE/t, constant, no fuel. `active` mirrors "energy taken last tick" |
-| Battery | `nextech:battery` | storage (`SimpleEnergyStorage`) | 100 000 FE, 512 FE/t in and out, lossless. `charge` 0–4 mirrors the level |
+| Generator | `nextech:generator` | producer | up to 128 FE/t while fuelled. Burns vanilla furnace fuel: burn ticks × 80 FE (coal 128,000 FE), store up to 2,560,000 FE in its device state (`GeneratorState`). Only the energy the grid takes is burned. Fuel by use (sneak: as many as fit; a lava bucket gives the bucket back), by hopper (Fabric item transfer, insert only), or `/nextech energy fuel <pos> [FE]`. `active` mirrors "energy taken last tick" |
+| Battery modes | `nextech:battery` | storage | `StorageMode` BOTH / INPUT_ONLY (charge only) / OUTPUT_ONLY (discharge only) / DISABLED; the grid's charge and discharge limits are 0 where the mode forbids; saved as `mode` in the battery's `EnergyStorageState` (absent in older data: BOTH); sneak-use cycles it, the Device Manager sets it, both for one cell; the Device Manager's "Set whole bank" and the `BATTERY_BANK` action set every cell (`BankModes`) |
+| Comparator output | `nextech:battery`, `nextech:generator` | redstone | `EnergyDeviceBlock.comparatorSignal(have, max)`: 0 only when empty, 15 only when full, `1 + 14·have/max` (at most 14) between; battery: charge/capacity of its bank (its own when single, OVERSIZED or of unknown ownership; the loaded cells' when PARTIAL), generator: fuel/`MAX_FUEL`; an unbound device reads 0; the device's `mirror` (SYNC phase) notifies comparators once per change of the value (`ComparatorOutput`, loaded chunks only) |
+| Connectivity diagnostics | all energy nodes | read only | `EnergyDiagnostics.trace(world, node)`: bounded walk (4,096 nodes) over `Node.link` and `networkOf`; power sources are generators, solar panels and batteries; edges where a face points into an unloaded chunk or a dormant device; used by the Energy app and the Network Analyzer, never by the simulation |
+| Redstone control | `nextech:power_switch`, `nextech:generator` | redstone | block state `redstone` = `RedstoneControl` (`ignore` default, also for older chunks; `on_when_powered`; `off_when_powered`) and `powered` (the last input, `hasNeighborSignal`); `neighborChanged` and a tick after placement update `powered`; unless ignored, a change sets the switch (`PowerSwitchBlock.setClosed`) or generator (`GeneratorBlockEntity.setEnabled`, stored at once); `setRedstone` applies the current input at once; sneak-use with an empty hand cycles it; the Device Manager sets it (owner or operator); an automation's REDSTONE action sets it through the same `setRedstone` (owner or operator, re-checked at each run); a switch's transitions (and a breaker's trips and resets) can start automations (ON_SWITCH, ON_BREAKER; COMPUTER_SYSTEM.md) |
+| Solar Panel | `nextech:solar_panel` | producer | up to 32 FE/t: `32 × daylight / 15`, where daylight is what a vanilla daylight detector would read above the panel (sky light minus rain/thunder darkening, shaped by the sun angle; 0 in dimensions without sky). Read on the server once a second; nothing stored. `active` mirrors "has daylight" |
+| Router / Switch / Access Point / Terminal | `nextech:router` … | consumer | 8 / 2 / 6 / 1 FE/t (rebalanced 2026-12-10 from 16 / 4 / 12 / 0), **priority 10, all-or-nothing**. Not fully supplied: offline on the network (`NetworkEngine.setOnline(false)`, as for an unloaded chunk: configuration, cables, wireless settings and address reservations kept) and `powered=false` (dark lights); back online when supplied |
+| Server (M11) | `nextech:server` | consumer | 12 FE/t, priority 10, all-or-nothing like the network devices above; without it the server is offline and answers nothing (settings kept) and its front lights are dark. M11.3: it can expose its owner's switches (on/off, redstone mode), generators (enable/disable, redstone mode), batteries (mode) and breakers (reset/trip) to laptops with CONTROL access; each operation is the device's own (COMPUTER_SYSTEM.md §2.12) |
+| Battery | `nextech:battery` | storage (`SimpleEnergyStorage`) | 100 000 FE, 512 FE/t in and out, lossless. The block state mirrors what it shows: `charge` 0–8 (its part of the gauge over its bank's height, or its own when it works singly), a flag per face joined to its bank, and `fault` in a group over 64 cells (docs/BATTERY_BANKS.md §5.2) |
 | Copper Cable | `nextech:copper_cable` | connector | 256 FE/t |
 | Reinforced Cable | `nextech:reinforced_cable` | connector | 4 096 FE/t |
 | Electric Lamp | `nextech:electric_lamp` | consumer | 32 FE/t, priority 0, partial delivery allowed. `lit` (light 15) when fully served |
 | Power Switch | `nextech:power_switch` | switch | 4 096 FE/t while closed |
 | Circuit Breaker | `nextech:circuit_breaker` | breaker | 1 024 FE/t limit, trips at ≥ 512 FE/t for 20 ticks (config) |
+| Automation actions on energy devices | switches, generators, batteries, breakers | automation | immediate or after a delay (COMPUTER_SYSTEM.md): the same setters at the moment the action runs, the target checked then; a delayed switch or breaker change is still the automation's own change |
+| Automation conditions | power switches, batteries, presence sensors, circuit breakers, generators | read only | an automation's conditions (one or two, both must hold) read a switch's closed state, a battery's stored/capacity, a sensor's reading, a breaker's saved trip state or a generator's stored fuel against `MAX_FUEL` (not its output) when the action is about to run; nothing is written, no event is sent |
+| Presence Sensor | `nextech:presence_sensor` | consumer | 2 FE/t, priority 0. Powered = fully served by the grid in the last 2 ticks (its `onReceived`); only then does it read, every 10 ticks, the players of its own level within its radius (`PresenceSensorState`, 1–32, default 8, device state; a sphere around the block centre, boundary included; spectators skipped; mobs and other entities never looked at; no chunk read or loaded). Block state `active` (powered, reading) and `present` (redstone 15 on every side, weak); written only when they change, with neighbour updates only when `present` changes. Unpowered: both false, no event; the first reading after placement, load, power restored or a radius change is a baseline. Nothing about players is stored |
 
 - **Extensibility:** a new cable tier is a `CableTier` constant plus a block registration. A new
   machine is a `DeviceHostBlockEntity` that declares and exposes energy capabilities, optionally with
   `EnergyMirrorHost`. Addons do the same through the `nextech` plugin entrypoint. No change to
   `EnergyWorld` is needed.
 - **Not included:** recipes (creative tab "Redstone Blocks" and commands only).
-- **Placeholder art:** models and textures are generated placeholders, not final. The cable geometry
-  has Blockbench sources in `design/blockbench/block/`.
 
 ## 15. Performance in the world
 See TESTING.md §7.2 for the measured figures (dedicated server, large grid of about 4 300 energy
 blocks) and the method.
 
 ## 16. Known limitations
-- **Every cable is a device** with a registry record and UUID (the M1 identity model). This costs
-  about 100–200 bytes of saved data per cable, and one reconciliation per cable when its chunk loads
-  (512 per tick by default). Lightweight identity-free connectors would need a decision (proposed
-  for later).
 - **Unloaded chunks are open circuits.** A grid spanning unloaded chunks splits, and devices in
   unloaded chunks neither produce nor consume (by design, no force-loading).
-- **Battery charge is lost when a battery is broken** (its state is deleted with the device, M1
-  rule). Keeping charge in the item is not implemented.
+- **A battery removed without a drop loses its charge** (creative break, a failed explosion roll, `/setblock`,
+  `/fill`); the log names the amount. Otherwise the drop carries it (docs/BATTERY_BANKS.md §3).
+- **A charged item gives its energy at most once.** A crash can strand the energy in the device state file until
+  an operator reclaims it (docs/BATTERY_BANKS.md §4.3, §10).
 - Battery charge changes since the last save are lost on a crash (like vanilla block changes).
 - Breaker settings are read when the breaker joins the grid. Config changes do not affect breakers
   already in the grid.
 - An overload counter restarts when a breaker's node is rebuilt (for example after a chunk reload).
 - `/nextech energy network` and `verify` walk all nodes (debug only).
-- Mirrors are block states: a battery's displayed level has 5 steps, and exact values need
+- Mirrors are block states: a battery's gauge has 8 steps per layer of its bank, and exact values need
   inspection or commands.
-- No recipes yet, and the art is placeholder.
 - Pistons cannot move energy blocks (`PushReaction.BLOCK`), because a moved host would get a new identity.
 - The two-client multiplayer check is a manual procedure (TESTING.md §6). See TESTING.md §8 for
   whether it has been run.

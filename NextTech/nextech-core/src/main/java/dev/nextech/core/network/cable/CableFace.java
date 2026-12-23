@@ -31,6 +31,23 @@ public enum CableFace {
 		this.dz = dz;
 	}
 
+	/**
+	 * The face of one position that touches a neighbouring one.
+	 *
+	 * @param from the position
+	 * @param to   its neighbour
+	 * @return the face of {@code from} toward {@code to}
+	 * @throws IllegalArgumentException if they do not touch
+	 */
+	public static CableFace between(CablePos from, CablePos to) {
+		for (CableFace face : VALUES) {
+			if (from.offset(face).equals(to)) {
+				return face;
+			}
+		}
+		throw new IllegalArgumentException(from + " and " + to + " do not touch");
+	}
+
 	/** @return the x offset */
 	public int dx() {
 		return dx;

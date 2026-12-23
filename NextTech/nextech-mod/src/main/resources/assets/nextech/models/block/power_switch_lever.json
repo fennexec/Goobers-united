@@ -1,0 +1,337 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "nextech:block/device_parts",
+    "device_parts": "nextech:block/device_parts"
+  },
+  "elements": [
+    {
+      "name": "arm_left",
+      "from": [
+        4,
+        5.5,
+        7
+      ],
+      "to": [
+        5,
+        10,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "arm_right",
+      "from": [
+        11,
+        5.5,
+        7
+      ],
+      "to": [
+        12,
+        10,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "grip",
+      "from": [
+        5,
+        9.5,
+        6.5
+      ],
+      "to": [
+        11,
+        11,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            9,
+            7,
+            11
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            5,
+            9,
+            7,
+            11
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            5,
+            9,
+            7,
+            11
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            5,
+            9,
+            7,
+            11
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            5,
+            9,
+            7,
+            11
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            5,
+            9,
+            7,
+            11
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "grip_end_left",
+      "from": [
+        4,
+        9.25,
+        6.5
+      ],
+      "to": [
+        5,
+        11.25,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "grip_end_right",
+      "from": [
+        11,
+        9.25,
+        6.5
+      ],
+      "to": [
+        12,
+        11.25,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    }
+  ]
+}

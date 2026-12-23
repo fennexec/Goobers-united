@@ -75,9 +75,9 @@ public final class NetworkBlockGameTests {
 		AtomicReference<DeviceId> t2 = new AtomicReference<>();
 		AtomicReference<DeviceId> router = new AtomicReference<>();
 		List<BlockPos> cells = List.of(new BlockPos(2, 1, 1), new BlockPos(4, 1, 1));
-		helper.setBlock(T1, NetworkContent.TERMINAL);
-		helper.setBlock(ROUTER, NetworkContent.ROUTER);
-		helper.setBlock(T2, NetworkContent.TERMINAL);
+		TestPower.powered(helper, T1, NetworkContent.TERMINAL, T1.below());
+		TestPower.powered(helper, ROUTER, NetworkContent.ROUTER, ROUTER.below());
+		TestPower.powered(helper, T2, NetworkContent.TERMINAL, T2.below());
 		helper.startSequence()
 				.thenWaitUntil(bound(helper, T1, t1))
 				.thenWaitUntil(bound(helper, T2, t2))
@@ -108,10 +108,10 @@ public final class NetworkBlockGameTests {
 		BlockPos apPos = new BlockPos(3, 3, 1);
 		BlockPos remote = new BlockPos(6, 1, 6);
 		List<BlockPos> cells = List.of(new BlockPos(2, 1, 1), new BlockPos(3, 2, 1));
-		helper.setBlock(T1, NetworkContent.TERMINAL);
-		helper.setBlock(ROUTER, NetworkContent.ROUTER);
-		helper.setBlock(apPos, NetworkContent.ACCESS_POINT);
-		helper.setBlock(remote, NetworkContent.TERMINAL);
+		TestPower.powered(helper, T1, NetworkContent.TERMINAL, T1.below());
+		TestPower.powered(helper, ROUTER, NetworkContent.ROUTER, ROUTER.below());
+		TestPower.powered(helper, apPos, NetworkContent.ACCESS_POINT, apPos.above());
+		TestPower.powered(helper, remote, NetworkContent.TERMINAL, remote.below());
 		helper.startSequence()
 				.thenWaitUntil(bound(helper, T1, t1))
 				.thenWaitUntil(bound(helper, apPos, ap))
@@ -139,10 +139,10 @@ public final class NetworkBlockGameTests {
 		BlockPos router2 = new BlockPos(6, 1, 1);
 		BlockPos t2Pos = new BlockPos(8, 1, 1);
 		List<BlockPos> cells = List.of(new BlockPos(2, 1, 1), new BlockPos(4, 1, 1), new BlockPos(5, 1, 1), new BlockPos(7, 1, 1));
-		helper.setBlock(T1, NetworkContent.TERMINAL);
-		helper.setBlock(ROUTER, NetworkContent.ROUTER);
-		helper.setBlock(router2, NetworkContent.ROUTER);
-		helper.setBlock(t2Pos, NetworkContent.TERMINAL);
+		TestPower.powered(helper, T1, NetworkContent.TERMINAL, T1.below());
+		TestPower.powered(helper, ROUTER, NetworkContent.ROUTER, ROUTER.below());
+		TestPower.powered(helper, router2, NetworkContent.ROUTER, router2.below());
+		TestPower.powered(helper, t2Pos, NetworkContent.TERMINAL, t2Pos.below());
 		helper.startSequence()
 				.thenWaitUntil(bound(helper, T1, t1))
 				.thenWaitUntil(bound(helper, t2Pos, t2))
@@ -169,10 +169,10 @@ public final class NetworkBlockGameTests {
 		List<BlockPos> cells = List.of(new BlockPos(3, 2, 1));
 		net.minecraft.server.level.ServerPlayer owner = helper.makeMockServerPlayerInLevel();
 		net.minecraft.server.level.ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
-		helper.setBlock(ROUTER, NetworkContent.ROUTER);
-		helper.setBlock(apPos, NetworkContent.ACCESS_POINT);
+		TestPower.powered(helper, ROUTER, NetworkContent.ROUTER, ROUTER.below());
+		TestPower.powered(helper, apPos, NetworkContent.ACCESS_POINT, apPos.above());
 		helper.getBlockEntity(apPos, DeviceHostBlockEntity.class).setPendingOwner(owner.getUUID());
-		helper.setBlock(remote, NetworkContent.TERMINAL);
+		TestPower.powered(helper, remote, NetworkContent.TERMINAL, remote.below());
 		helper.getBlockEntity(remote, DeviceHostBlockEntity.class).setPendingOwner(owner.getUUID());
 		helper.startSequence()
 				.thenWaitUntil(bound(helper, apPos, ap))
@@ -193,16 +193,18 @@ public final class NetworkBlockGameTests {
 							"disassociated");
 				})
 				.thenIdle(45)
-				.thenExecute(() -> check(helper, engine().interfaceInfo(new InterfaceRef(terminal.get(), 1)).orElseThrow().activeLinks().isEmpty(),
-						"without the key the terminal does not join: " + engine().interfaceInfo(new InterfaceRef(terminal.get(), 1))
+				// Access points left by earlier batches may be in range with open networks: check this one only.
+				.thenExecute(() -> check(helper, !engine().interfaceInfo(new InterfaceRef(terminal.get(), 1)).orElseThrow().activeLinks()
+						.contains(new InterfaceRef(ap.get(), 1)), "without the key the terminal does not join: " + engine().interfaceInfo(new InterfaceRef(terminal.get(), 1))
 						+ " AP " + engine().interfaceInfo(new InterfaceRef(ap.get(), 1))))
 				.thenExecute(() -> {
 					String result = helper.getBlockEntity(remote, dev.nextech.mod.content.network.NetworkBlockEntity.class)
 							.configure(owner, false, "secret");
 					check(helper, result.contains("key set"), "terminal key: " + result);
+					engine().disassociate(new InterfaceRef(terminal.get(), 1)); // in case it sits on another (open) network
 				})
-				.thenWaitUntil(() -> check(helper, !engine().interfaceInfo(new InterfaceRef(terminal.get(), 1)).orElseThrow().activeLinks().isEmpty(),
-						"with the key it joins"))
+				.thenWaitUntil(() -> check(helper, engine().interfaceInfo(new InterfaceRef(terminal.get(), 1)).orElseThrow().activeLinks()
+						.contains(new InterfaceRef(ap.get(), 1)), "with the key it joins"))
 				.thenExecute(() -> cells.forEach(c -> uncell(helper, c)))
 				.thenSucceed();
 	}

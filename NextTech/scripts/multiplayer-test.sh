@@ -90,6 +90,9 @@ if [ -f "$SYNC/restart-request" ]; then
 	stop_server
 	start_server
 	touch "$SYNC/server-up-2"
+else
+	echo "no restart request: player A's client ended or took over 25 minutes; stopping"
+	kill "$A_PID" "$B_PID" 2>/dev/null
 fi
 
 deadline=$((SECONDS + 1200))

@@ -1,0 +1,38 @@
+# Changelog
+
+## 0.1.0-alpha.2 (2026-12-23)
+
+Still an alpha: expect bugs. For Minecraft 1.21.9 with Fabric.
+
+**Before updating a world from alpha.1, make a backup.** Old energy cable blocks turn into hidden cables when their area
+loads. This cannot be undone, and alpha.1 cannot use these cables. Everyone on a server needs the new version.
+
+### New
+- **Laptop:** a computer with a screen, windows and its own battery. Messages and groups, contacts, files, apps for power, energy,
+  devices, network settings, services, automation and settings. Its lid shows what is open.
+- **Portable laptop:** break it to take it along with everything on it, or use it in your hand. Others see you carry and open it.
+- **Automation:** rules with triggers (timer, signal, battery, switch, breaker, presence), up to two conditions, a delay, and
+  actions on switches, generators, batteries, breakers and laptops.
+- **Server:** offers status and controls to the laptops you allow.
+- **Solar Panel** and **Presence Sensor.**
+- **Battery banks:** up to 64 touching batteries of one owner work, and look, like one big battery. Broken batteries keep their charge.
+- **Cable Tool:** use it on one device, then on another; the cable finds its way. All cables run hidden inside blocks and show
+  through walls while you hold the tool or a cable. Energy cables can branch anywhere.
+- **Generator screen** with fuel slot, output, on/off and redstone setting.
+- Redstone control for generators and switches, comparator output for batteries and generators, battery modes, and automatic
+  reset for circuit breakers.
+- Network devices mount on walls and ceilings. New models for every device, moving lids and levers, new icons.
+- Crafting recipes for the energy blocks.
+
+### Changed
+- **Generators burn fuel.** Generators from alpha.1 are empty after updating.
+- **Routers, switches, access points and terminals need power** (1 to 8 FE/t) and are offline without it.
+- Copper and reinforced cables are no longer blocks (see above) and have no owner, so the laptop's apps do not list them.
+- Wireless reaches laptops too, not only terminals.
+
+### Fixed
+- Laying a network cable between three others left an unconnected cable behind. Network cables do not branch: use a Network Switch.
+
+## 0.1.0-alpha.1 (2026-12-10)
+
+First public alpha: devices with permanent identities, FE energy, hidden network cables, router, switch, access point, terminal.

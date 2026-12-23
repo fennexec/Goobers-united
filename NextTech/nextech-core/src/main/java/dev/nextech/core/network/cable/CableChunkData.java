@@ -10,32 +10,55 @@ import java.util.UUID;
 import java.util.zip.CRC32;
 
 /**
- * The cable cells of one chunk, as stored in the chunk attachment (docs/NETWORK_SYSTEM.md §17.9 B
- * and F). Immutable. The mod converts between the stored tag and {@link Fields}; anything it cannot
- * even shape into fields (an unknown version, wrong tag types) it keeps whole with {@link #opaque}.
+ * The cable cells of one chunk, as stored in the chunk attachment (docs/NETWORK_SYSTEM.md §17.9 B,
+ * F and §17.12). Immutable. The mod converts between the stored tag and {@link Fields}; anything it
+ * cannot even shape into fields (an unknown version, wrong tag types) it keeps whole with
+ * {@link #opaque}.
  *
  * <p>Nothing read is ever thrown away: entries that cannot be trusted are kept verbatim as
  * <em>damaged</em> and written back unchanged. A damaged entry whose position can be read makes
- * that position unknown; one whose position cannot be read, a CRC mismatch, an opaque value or an
- * opaque damaged entry makes the whole chunk unknown. Only explicit repairs remove damaged data,
- * and they never touch valid cells.
+ * that position unknown for every layer; one whose position cannot be read, a CRC mismatch, an
+ * opaque value or an opaque damaged entry makes the whole chunk unknown. Only explicit repairs
+ * remove damaged data, and they never touch valid cells.
  *
  * <p>Entry layout (int): local x (bits 0–3), local z (4–7), y offset from the world bottom (8–19),
- * link mask (20–25); bits 26–31 must be zero. The CRC32 covers version, generation, log id,
- * {@code logSeq} and the stored cell entries in order.
+ * link mask (20–25), {@link CableLayer} id (26–28, version 2 only), bits 29–31 zero. A cell is
+ * identified by its position and layer; a second entry for the same pair makes both damaged.
+ *
+ * <ul>
+ * <li><b>Version 1</b> holds network cells only: bits 26–31 must be zero, and an entry with any of
+ * them set is damage without a position (the chunk reads unknown), exactly as before layers.</li>
+ * <li><b>Version 2</b> is written only when the data needs it: a cell of another layer, or damage
+ * that only version 2 can place. Layer ids 3–7 are damage at their position; bits 29–31 are damage
+ * without a position. Older builds read version 2 as opaque and keep it whole.</li>
+ * </ul>
+ *
+ * <p>The CRC32 covers the stored version, generation, log id, {@code logSeq} and the stored cell
+ * entries in order. Each layer may hold at most {@link #CAP} cells when cells are added; data over
+ * the cap is read, kept and used, never cut ({@link #overCap()}).
  */
 public final class CableChunkData {
-	/** The format version this build writes. */
-	public static final int VERSION = 1;
+	/** Format version 1: network cells only (the format before layers). */
+	public static final int V1 = 1;
+	/** Format version 2: typed cells. */
+	public static final int V2 = 2;
 	/** {@link #logSeq()} of data whose chunk has no cable chunk log record yet. */
 	public static final long NO_SEQ = -1;
 	/** {@link #lookup} result: no cell at the position. */
 	public static final int NO_CELL = -1;
 	/** {@link #lookup} result: damaged data at the position. */
 	public static final int DAMAGED = -3;
+	/** Most cells a layer may hold in one chunk when a cell is added (a storage limit only). */
+	public static final int CAP = 4096;
 
-	private static final int RESERVED = 0xFC00_0000;
+	/** Bits a version 1 entry must not use. */
+	private static final int RESERVED_V1 = 0xFC00_0000;
+	/** Bits a version 2 entry must not use. */
+	private static final int RESERVED_V2 = 0xE000_0000;
+	private static final int LAYER_BITS = 0x1C00_0000;
+	private static final int LAYER_SHIFT = 26;
 	private static final int KEY_MASK = 0xF_FFFF;
+	private static final int MASK_SHIFT = 20;
 
 	/**
 	 * The stored form, independent of NBT.
@@ -89,10 +112,12 @@ public final class CableChunkData {
 		}
 	}
 
+	private final int version;
 	private final long gen;
 	private final long logIdMsb;
 	private final long logIdLsb;
 	private final long logSeq;
+	/** Cell ids ({@code key | layer << 20}), sorted: network cells first, by position. */
 	private final int[] keys;
 	private final int[] masks;
 	private final int[] damaged;
@@ -104,8 +129,9 @@ public final class CableChunkData {
 	private final int[] storedCells;
 	private final Object opaque;
 
-	private CableChunkData(long gen, long logIdMsb, long logIdLsb, long logSeq, int[] keys, int[] masks, int[] damaged,
-			List<Object> opaqueDamaged, boolean crcMismatch, int storedCrc, int[] storedCells, Object opaque) {
+	private CableChunkData(int version, long gen, long logIdMsb, long logIdLsb, long logSeq, int[] keys, int[] masks,
+			int[] damaged, List<Object> opaqueDamaged, boolean crcMismatch, int storedCrc, int[] storedCells, Object opaque) {
+		this.version = version;
 		this.gen = gen;
 		this.logIdMsb = logIdMsb;
 		this.logIdLsb = logIdLsb;
@@ -122,14 +148,23 @@ public final class CableChunkData {
 		int[] positions = new int[damaged.length];
 		int n = 0;
 		for (int entry : damaged) {
-			if ((entry & RESERVED) != 0) {
-				anyUnpositioned = true;
-			} else {
+			if (positioned(entry, version)) {
 				positions[n++] = entry & KEY_MASK;
+			} else {
+				anyUnpositioned = true;
 			}
 		}
 		this.unpositioned = anyUnpositioned;
 		this.damagedKeys = Arrays.stream(positions, 0, n).sorted().distinct().toArray();
+	}
+
+	/** Whether a damaged entry names a position, read with the rules of the version it came from. */
+	private static boolean positioned(int entry, int version) {
+		return (entry & (version == V1 ? RESERVED_V1 : RESERVED_V2)) == 0;
+	}
+
+	private static int id(int key, CableLayer layer) {
+		return key | (layer.id() << MASK_SHIFT);
 	}
 
 	// ------------------------------------------------------------------ construction
@@ -141,7 +176,7 @@ public final class CableChunkData {
 	 * @return the data
 	 */
 	public static CableChunkData explicitEmpty(UUID logId) {
-		return new CableChunkData(0, logId.getMostSignificantBits(), logId.getLeastSignificantBits(), NO_SEQ, new int[0],
+		return new CableChunkData(V1, 0, logId.getMostSignificantBits(), logId.getLeastSignificantBits(), NO_SEQ, new int[0],
 				new int[0], new int[0], List.of(), false, 0, null, null);
 	}
 
@@ -153,55 +188,70 @@ public final class CableChunkData {
 	 * @return the data
 	 */
 	public static CableChunkData opaque(Object raw) {
-		return new CableChunkData(0, 0, 0, NO_SEQ, new int[0], new int[0], new int[0], List.of(), false, 0, null,
+		return new CableChunkData(V1, 0, 0, 0, NO_SEQ, new int[0], new int[0], new int[0], List.of(), false, 0, null,
 				Objects.requireNonNull(raw, "raw"));
+	}
+
+	/**
+	 * Whether this build reads a format version (others are kept {@link #opaque}).
+	 *
+	 * @param version the stored version
+	 * @return whether it is {@link #V1} or {@link #V2}
+	 */
+	public static boolean readable(int version) {
+		return version == V1 || version == V2;
 	}
 
 	/**
 	 * Decodes stored fields. Never fails: what cannot be trusted is kept as damaged.
 	 *
-	 * @param fields the fields (version {@link #VERSION}; other versions go through {@link #opaque})
+	 * @param fields the fields ({@link #readable} version; other versions go through {@link #opaque})
 	 * @param height the world height (y offsets at or above it are damaged)
 	 * @return the data
 	 */
 	public static CableChunkData decode(Fields fields, int height) {
-		if (fields.version() != VERSION) {
-			throw new IllegalArgumentException("version " + fields.version() + ": keep it with opaque()");
+		int version = fields.version();
+		if (!readable(version)) {
+			throw new IllegalArgumentException("version " + version + ": keep it with opaque()");
 		}
 		int[] stored = fields.cells();
-		boolean crcOk = crc(fields.gen(), fields.logIdMsb(), fields.logIdLsb(), fields.logSeq(), stored) == fields.crc();
+		boolean crcOk = crc(version, fields.gen(), fields.logIdMsb(), fields.logIdLsb(), fields.logSeq(), stored) == fields.crc();
 		List<Integer> bad = new ArrayList<>();
 		for (int entry : fields.damaged()) {
 			bad.add(entry);
 		}
-		TreeMap<Integer, List<Integer>> byKey = new TreeMap<>();
+		TreeMap<Integer, List<Integer>> byId = new TreeMap<>();
 		for (int entry : stored) {
-			if ((entry & RESERVED) != 0 || ((entry & KEY_MASK) >>> 8) >= height) {
-				bad.add(entry);
+			CableLayer layer = version == V1 ? CableLayer.NETWORK : CableLayer.byId((entry & LAYER_BITS) >>> LAYER_SHIFT);
+			if (!positioned(entry, version) || ((entry & KEY_MASK) >>> 8) >= height || layer == null) {
+				bad.add(entry); // a reserved layer id keeps its position: unknown there for every layer
 			} else {
-				byKey.computeIfAbsent(entry & KEY_MASK, k -> new ArrayList<>()).add(entry);
+				byId.computeIfAbsent(id(entry & KEY_MASK, layer), k -> new ArrayList<>()).add(entry);
 			}
 		}
-		int[] keys = new int[byKey.size()];
-		int[] masks = new int[byKey.size()];
+		int[] keys = new int[byId.size()];
+		int[] masks = new int[byId.size()];
 		int n = 0;
-		for (var entry : byKey.entrySet()) {
+		for (var entry : byId.entrySet()) {
 			if (entry.getValue().size() > 1) {
-				bad.addAll(entry.getValue()); // the same position twice: both untrusted
+				bad.addAll(entry.getValue()); // the same position and layer twice: both untrusted
 				continue;
 			}
 			keys[n] = entry.getKey();
-			masks[n] = entry.getValue().get(0) >>> 20;
+			masks[n] = (entry.getValue().get(0) >>> MASK_SHIFT) & CableCell.ALL;
 			n++;
 		}
 		int[] damaged = bad.stream().mapToInt(Integer::intValue).toArray();
-		return new CableChunkData(fields.gen(), fields.logIdMsb(), fields.logIdLsb(), fields.logSeq(), Arrays.copyOf(keys, n),
-				Arrays.copyOf(masks, n), damaged, fields.opaqueDamaged(), !crcOk, fields.crc(), crcOk ? null : stored, null);
+		return new CableChunkData(version, fields.gen(), fields.logIdMsb(), fields.logIdLsb(), fields.logSeq(),
+				Arrays.copyOf(keys, n), Arrays.copyOf(masks, n), damaged, fields.opaqueDamaged(), !crcOk, fields.crc(),
+				crcOk ? null : stored, null);
 	}
 
 	/**
 	 * Encodes for storage. Damaged data is written back verbatim; a CRC mismatch is written back with
-	 * its stored entries and CRC, so a save never turns damaged data into clean data.
+	 * its stored version, entries and CRC, so a save never turns damaged data into clean data.
+	 * Otherwise the lowest version that holds the data is written: {@link #V1} unless a cell of
+	 * another layer, or damage only version 2 can place, needs {@link #V2}.
 	 *
 	 * @return the fields
 	 * @throws IllegalStateException for opaque data (write {@link #opaqueValue()} back instead)
@@ -211,19 +261,36 @@ public final class CableChunkData {
 			throw new IllegalStateException("opaque data is written back as it was read");
 		}
 		if (crcMismatch) {
-			return new Fields(VERSION, gen, logIdMsb, logIdLsb, logSeq, storedCrc, storedCells, damaged, opaqueDamaged);
+			return new Fields(version, gen, logIdMsb, logIdLsb, logSeq, storedCrc, storedCells, damaged, opaqueDamaged);
 		}
+		int write = writeVersion();
 		int[] cells = new int[keys.length];
 		for (int i = 0; i < keys.length; i++) {
-			cells[i] = keys[i] | (masks[i] << 20);
+			int layer = keys[i] >>> MASK_SHIFT;
+			cells[i] = (keys[i] & KEY_MASK) | (masks[i] << MASK_SHIFT) | (layer << LAYER_SHIFT);
 		}
-		return new Fields(VERSION, gen, logIdMsb, logIdLsb, logSeq, crc(gen, logIdMsb, logIdLsb, logSeq, cells), cells,
+		return new Fields(write, gen, logIdMsb, logIdLsb, logSeq, crc(write, gen, logIdMsb, logIdLsb, logSeq, cells), cells,
 				damaged, opaqueDamaged);
 	}
 
-	static int crc(long gen, long msb, long lsb, long logSeq, int[] cells) {
+	/** @return the version {@link #encode} writes */
+	public int writeVersion() {
+		if (keys.length > 0 && keys[keys.length - 1] >>> MASK_SHIFT != CableLayer.NETWORK.id()) {
+			return V2; // keys are sorted by layer: the last one is network only if all are
+		}
+		if (version == V2) {
+			for (int entry : damaged) {
+				if (positioned(entry, V2) && !positioned(entry, V1)) {
+					return V2; // version 1 would read it as damage without a position
+				}
+			}
+		}
+		return V1;
+	}
+
+	static int crc(int version, long gen, long msb, long lsb, long logSeq, int[] cells) {
 		ByteBuffer buffer = ByteBuffer.allocate(4 + 8 * 4 + 4 + 4 * cells.length);
-		buffer.putInt(VERSION).putLong(gen).putLong(msb).putLong(lsb).putLong(logSeq).putInt(cells.length);
+		buffer.putInt(version).putLong(gen).putLong(msb).putLong(lsb).putLong(logSeq).putInt(cells.length);
 		for (int cell : cells) {
 			buffer.putInt(cell);
 		}
@@ -250,16 +317,28 @@ public final class CableChunkData {
 	// ------------------------------------------------------------------ queries
 
 	/**
-	 * Looks up a position (binary search, at most 17 comparisons).
+	 * Looks up the network cell at a position (binary search, at most 17 comparisons).
 	 *
 	 * @param key the local key
 	 * @return the mask, {@link #NO_CELL} or {@link #DAMAGED}
 	 */
 	public int lookup(int key) {
+		return lookup(key, CableLayer.NETWORK);
+	}
+
+	/**
+	 * Looks up a layer's cell at a position. Damage at the position answers {@link #DAMAGED} for
+	 * every layer.
+	 *
+	 * @param key   the local key
+	 * @param layer the layer
+	 * @return the mask, {@link #NO_CELL} or {@link #DAMAGED}
+	 */
+	public int lookup(int key, CableLayer layer) {
 		if (Arrays.binarySearch(damagedKeys, key) >= 0) {
 			return DAMAGED;
 		}
-		int i = Arrays.binarySearch(keys, key);
+		int i = Arrays.binarySearch(keys, id(key, layer));
 		return i >= 0 ? masks[i] : NO_CELL;
 	}
 
@@ -283,14 +362,86 @@ public final class CableChunkData {
 		return opaque;
 	}
 
-	/** @return the number of clean cells */
-	public int cellCount() {
-		return keys.length;
+	/** @return the version the data was read as ({@link #V1} for new data) */
+	public int version() {
+		return version;
 	}
 
-	/** @return the clean cells' keys, sorted */
+	/** @return the number of clean network cells */
+	public int cellCount() {
+		return cellCount(CableLayer.NETWORK);
+	}
+
+	/**
+	 * Counts a layer's clean cells.
+	 *
+	 * @param layer the layer
+	 * @return the number of cells
+	 */
+	public int cellCount(CableLayer layer) {
+		return lowerBound(id(0, layer) + KEY_MASK + 1) - lowerBound(id(0, layer));
+	}
+
+	/** The index of the first cell id at or above {@code id}. */
+	private int lowerBound(int id) {
+		int lo = 0;
+		int hi = keys.length;
+		while (lo < hi) {
+			int mid = (lo + hi) >>> 1;
+			if (keys[mid] < id) {
+				lo = mid + 1;
+			} else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
+	/** @return the clean network cells' keys, sorted */
 	public int[] cellKeys() {
-		return keys.clone();
+		return cellKeys(CableLayer.NETWORK);
+	}
+
+	/**
+	 * Returns a layer's clean cells' keys.
+	 *
+	 * @param layer the layer
+	 * @return the keys, sorted
+	 */
+	public int[] cellKeys(CableLayer layer) {
+		return Arrays.stream(keys).filter(k -> k >>> MASK_SHIFT == layer.id()).map(k -> k & KEY_MASK).toArray();
+	}
+
+	/**
+	 * Whether a layer holds more cells than {@link #CAP} (data read that way is kept and used; only
+	 * additions to that layer are refused).
+	 *
+	 * @param layer the layer
+	 * @return whether it is over the cap
+	 */
+	public boolean overCap(CableLayer layer) {
+		return cellCount(layer) > CAP;
+	}
+
+	/** @return whether any layer is over {@link #CAP} */
+	public boolean overCap() {
+		for (CableLayer layer : CableLayer.values()) {
+			if (overCap(layer)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether {@code added} new cells fit in a layer under {@link #CAP}.
+	 *
+	 * @param layer the layer
+	 * @param added new cells (not replacements of existing ones)
+	 * @return whether they fit
+	 */
+	public boolean fits(CableLayer layer, int added) {
+		return added <= 0 || cellCount(layer) + added <= CAP;
 	}
 
 	/** @return the damaged int entries, verbatim */
@@ -321,30 +472,59 @@ public final class CableChunkData {
 	// ------------------------------------------------------------------ edits
 
 	/**
-	 * Sets a clean cell.
+	 * Sets a clean network cell.
 	 *
 	 * @param key  the local key
 	 * @param mask the mask
 	 * @return the new data
-	 * @throws IllegalStateException if the chunk or the position is damaged (repair first)
+	 * @throws IllegalStateException if the chunk or the position is damaged (repair first), or a new
+	 *                               cell would put the layer over {@link #CAP}
 	 */
 	public CableChunkData withCell(int key, int mask) {
+		return withCell(key, CableLayer.NETWORK, mask);
+	}
+
+	/**
+	 * Sets a clean cell of a layer.
+	 *
+	 * @param key   the local key
+	 * @param layer the layer
+	 * @param mask  the mask
+	 * @return the new data
+	 * @throws IllegalStateException if the chunk or the position is damaged (repair first), or a new
+	 *                               cell would put the layer over {@link #CAP}
+	 */
+	public CableChunkData withCell(int key, CableLayer layer, int mask) {
 		requireClean(key);
 		if (!CableCell.isMask(mask)) {
 			throw new IllegalArgumentException("bad mask " + mask);
 		}
-		return withCells(put(key, mask), damaged, opaqueDamaged, logSeq);
+		if (Arrays.binarySearch(keys, id(key, layer)) < 0 && !fits(layer, 1)) {
+			throw new IllegalStateException(layer.label() + " cells are at the cap of " + CAP + " in this chunk");
+		}
+		return withCells(put(id(key, layer), mask), damaged, opaqueDamaged, logSeq);
 	}
 
 	/**
-	 * Removes a clean cell.
+	 * Removes a clean network cell.
 	 *
 	 * @param key the local key
 	 * @return the new data
 	 */
 	public CableChunkData withoutCell(int key) {
+		return withoutCell(key, CableLayer.NETWORK);
+	}
+
+	/**
+	 * Removes a clean cell of a layer.
+	 *
+	 * @param key   the local key
+	 * @param layer the layer
+	 * @return the new data
+	 */
+	public CableChunkData withoutCell(int key, CableLayer layer) {
 		requireClean(key);
-		return withCells(remove(key), damaged, opaqueDamaged, logSeq);
+		return withCells(remove(id(key, layer)), damaged, opaqueDamaged, logSeq);
 	}
 
 	/**
@@ -358,13 +538,14 @@ public final class CableChunkData {
 		if (chunkDamaged()) {
 			throw new IllegalStateException("chunk-level damage: repair first");
 		}
-		return new CableChunkData(gen + 1, logId.getMostSignificantBits(), logId.getLeastSignificantBits(), seq, keys, masks,
-				damaged, opaqueDamaged, false, 0, null, null);
+		return new CableChunkData(version, gen + 1, logId.getMostSignificantBits(), logId.getLeastSignificantBits(), seq, keys,
+				masks, damaged, opaqueDamaged, false, 0, null, null);
 	}
 
 	/**
-	 * Position repair: removes the damaged entries at one position and sets or clears the cell there.
-	 * Other cells and other damaged positions are untouched.
+	 * Position repair: removes the damaged entries at one position and sets or clears the network
+	 * cell there. Other cells (other positions, and other layers at this position) and other damaged
+	 * positions are untouched.
 	 *
 	 * @param key  the local key
 	 * @param mask the new mask, or {@link #NO_CELL} to leave no cell
@@ -375,8 +556,9 @@ public final class CableChunkData {
 		if (opaque != null || crcMismatch) {
 			throw new IllegalStateException("chunk-level damage: repair the chunk first");
 		}
-		int[] kept = Arrays.stream(damaged).filter(e -> (e & RESERVED) != 0 || (e & KEY_MASK) != key).toArray();
-		int[][] cells = mask == NO_CELL ? remove(key) : put(key, mask);
+		int[] kept = Arrays.stream(damaged).filter(e -> !positioned(e, version) || (e & KEY_MASK) != key).toArray();
+		int id = id(key, CableLayer.NETWORK);
+		int[][] cells = mask == NO_CELL ? remove(id) : put(id, mask);
 		return withCells(cells, kept, opaqueDamaged, logSeq);
 	}
 
@@ -391,7 +573,7 @@ public final class CableChunkData {
 		if (opaque != null) {
 			throw new IllegalStateException("opaque data is acknowledged, not repaired");
 		}
-		int[] kept = Arrays.stream(damaged).filter(e -> (e & RESERVED) == 0).toArray();
+		int[] kept = Arrays.stream(damaged).filter(e -> positioned(e, version)).toArray();
 		return withCells(new int[][] {keys, masks}, kept, List.of(), logSeq);
 	}
 
@@ -405,8 +587,8 @@ public final class CableChunkData {
 	}
 
 	private CableChunkData withCells(int[][] cells, int[] damaged, List<Object> opaqueDamaged, long seq) {
-		return new CableChunkData(gen + 1, logIdMsb, logIdLsb, seq, cells[0], cells[1], damaged, opaqueDamaged, false, 0,
-				null, null);
+		return new CableChunkData(version, gen + 1, logIdMsb, logIdLsb, seq, cells[0], cells[1], damaged, opaqueDamaged, false,
+				0, null, null);
 	}
 
 	private int[][] put(int key, int mask) {

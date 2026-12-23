@@ -1,6 +1,6 @@
 {
-	"model": {
-		"type": "minecraft:model",
-		"model": "nextech:item/network_cable"
-	}
+  "model": {
+    "type": "minecraft:model",
+    "model": "nextech:item/network_cable"
+  }
 }

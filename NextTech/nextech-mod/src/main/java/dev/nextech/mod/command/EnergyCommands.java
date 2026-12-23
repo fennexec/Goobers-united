@@ -8,6 +8,8 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import dev.nextech.core.energy.EnergyTickReport;
 import dev.nextech.core.energy.NetworkReport;
 import dev.nextech.mod.NexTechRuntime;
+import dev.nextech.mod.content.energy.GeneratorBlock;
+import dev.nextech.mod.content.energy.GeneratorBlockEntity;
 import dev.nextech.mod.content.energy.PowerSwitchBlock;
 import dev.nextech.mod.energy.EnergyDescriber;
 import dev.nextech.mod.energy.EnergyWorld;
@@ -51,6 +53,11 @@ final class EnergyCommands {
 						.then(Commands.argument("pos", BlockPosArgument.blockPos())
 								.then(Commands.literal("open").executes(ctx -> setSwitch(ctx, false)))
 								.then(Commands.literal("close").executes(ctx -> setSwitch(ctx, true)))))
+				.then(Commands.literal("fuel")
+						.then(Commands.argument("pos", BlockPosArgument.blockPos())
+								.executes(ctx -> fuel(ctx, 0))
+								.then(Commands.argument("fe", com.mojang.brigadier.arguments.LongArgumentType.longArg(1))
+										.executes(ctx -> fuel(ctx, com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "fe"))))))
 				.then(Commands.literal("breaker")
 						.then(Commands.argument("pos", BlockPosArgument.blockPos())
 								.then(Commands.literal("trip").executes(ctx -> breaker(ctx, true)))
@@ -126,7 +133,7 @@ final class EnergyCommands {
 		if (node.isEmpty()) {
 			return 0;
 		}
-		send(ctx, "Energy node " + node.get().id() + " (" + node.get().host().deviceType().id() + ") at " + node.get().pos().toShortString());
+		send(ctx, "Energy node " + (node.get().hiddenCable() ? "(hidden cable)" : node.get().id() + " (" + node.get().host().deviceType().id() + ")") + " at " + node.get().pos().toShortString());
 		EnergyDescriber.node(w, node.get()).forEach(line -> send(ctx, " " + line));
 		return 1;
 	}
@@ -142,6 +149,20 @@ final class EnergyCommands {
 			problems.stream().limit(20).forEach(p -> ctx.getSource().sendFailure(Component.literal(" " + p)));
 		}
 		return problems.size();
+	}
+
+	/** Shows a generator's fuel, or adds fuel (FE). Never loads the chunk. */
+	private static int fuel(CommandContext<CommandSourceStack> ctx, long fe) {
+		BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
+		ServerLevel level = ctx.getSource().getLevel();
+		if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator)) {
+			ctx.getSource().sendFailure(Component.literal("No loaded generator at " + pos.toShortString()));
+			return 0;
+		}
+		long added = generator.addFuel(fe);
+		ctx.getSource().sendSuccess(() -> Component.literal("Generator at " + pos.toShortString() + ": "
+				+ (fe > 0 ? "added " + added + " FE, " : "") + GeneratorBlock.describe(generator)), fe > 0);
+		return (int) Math.min(Integer.MAX_VALUE, generator.fuel());
 	}
 
 	private static int setSwitch(CommandContext<CommandSourceStack> ctx, boolean closed) {

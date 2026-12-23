@@ -1736,3 +1736,369 @@ built, where it departs from §17.2–17.5, and what is known not to work.
   links, terminal addresses (identical), access point name, terminal channel and the wireless
   client survive. Screenshots: `docs/screenshots/`.
 - Dedicated server: `scripts/server-integration-test.sh` 80/80 with the new content loaded.
+
+### 17.11 Service channels (M11.1, 2026-12-12)
+Servers use the existing engine like every other endpoint: `nextech:service` (laptop → server) and
+`nextech:service_reply` (server → laptop), at most 128-byte requests and 3,072-byte replies, under
+the 4,096-byte message limit. The server takes the requester from `Message.source()` (authenticated,
+generation-bound); no identity is ever read from a payload. Routing, power, access lists, dormancy and
+dimensions apply as for any message. This is not an Internet or TCP/IP model: one request, one reply,
+no sessions. Protocol, access and limits: COMPUTER_SYSTEM.md §2.10.
+
+**M11.2 additions**: the `info` operation (the server's name, services and the asking laptop's own
+access, no side effect), and discovery on the laptop: online servers the engine tracks, in the
+laptop's level, with `route(laptop, server).reachable()`, discoverable, at most 32, computed only
+while the Services Browse view is open and reused for 20 ticks. Discovery reads the network's own
+state; it sends no messages and loads nothing.
+
+**M11.3 additions**: operations `controls` (the exposed control points and their state) and `control
+<point> <value>` (one operation), and the replies `not_exposed`, `target_unavailable`, `target_invalid`,
+`unsupported`, `rate_limited`. A control request names a point the server exposes and a value, never a
+sender, player, level or owner. Control operations are limited to one per laptop per 20 ticks and two
+per server per tick, after the M11.1 limits; a repeated request id from the same laptop gets the same
+reply without running again. Details: COMPUTER_SYSTEM.md §2.12.
+
+**M11.4 audit**: no path submits an old control request after a restart (pending messages are dropped
+at shutdown, §9.0.1; the laptop never resends a control request and saves nothing about requests).
+A message reaches a server's handler only for that server (the handler also checks the destination);
+the laptop's reachability walk (one route per online server) is reused for 20 ticks.
+
+### 17.12 Typed hidden cable layers (H1, 2026-12-13)
+H1 is a data-model milestone only. It changes how cable cells are stored, not how they behave: nothing
+places, traces or powers anything but network cells yet. The cable tool (H2), the overlay (H3) and hidden
+energy (H4) come later.
+
+H1 adds no new attachment, index or registry. It extends the existing `nextech:cables` chunk attachment
+(`CableAttachment`, `CableChunkData`), and `CableChunkIndex` stays `NXCI` version 1. The three-state
+reconciliation and every network behaviour are unchanged.
+
+#### A. Entry layout
+One `int` per cell:
+
+| Bits | Content |
+|---|---|
+| 0–3 | local x |
+| 4–7 | local z |
+| 8–19 | y offset from the world bottom |
+| 20–25 | link mask |
+| 26–28 | layer (`CableLayer`): 0 `NETWORK`, 1 `ENERGY_COPPER`, 2 `ENERGY_REINFORCED`; 3–7 reserved |
+| 29–31 | reserved, must be zero |
+
+- A cell is identified by its position and layer. A position may hold one cell per layer, so a network
+  cell and an energy cell can share a block.
+- Entries are stored sorted by layer, then by position.
+
+#### B. The eight stored fields (frozen)
+The attachment keeps exactly the v0.1.0-alpha.1 fields and NBT tag types:
+
+| Field | Tag type |
+|---|---|
+| `version` | int |
+| `gen` | long |
+| `log_msb` | long |
+| `log_lsb` | long |
+| `log_seq` | long |
+| `crc` | int |
+| `cells` | int array |
+| `damaged` | int array (optional) |
+
+- **Never add, rename or retype a field.**
+  - Fabric skips an attachment whose codec fails ("Skipping invalid attachments"), so the chunk is saved
+    without it.
+  - The record codec drops keys it does not know.
+  - Minecraft's `NbtOps` silently cuts a long array down to ints.
+
+  All three were reproduced against the frozen alpha.1 codec (`CableAttachmentCompatTest`).
+- New information goes into the entry bits or a new format version, never a new field.
+
+#### C. Versions and CRC
+- **Version 1** holds network cells only. Bits 26–31 must be zero. An entry with any of them set is
+  damage without a position: the whole chunk reads unknown, as before layers. Version 1 decoding is
+  unchanged.
+- **Version 2** is written **only when the data needs it**:
+  - a cell of another layer, or
+  - damage that only version 2 can place (an entry with a reserved layer id and clean bits 29–31).
+
+  Otherwise version 1 is written, so network-only chunks stay readable by older builds. Removing a chunk's
+  last energy cell writes version 1 again.
+- **Damage in version 2:**
+  - layer ids 3–7 are damage *at their position*;
+  - bits 29–31 are damage without a position.
+- **CRC:** the CRC32 covers the **stored** version, generation, log id, `log_seq` and the cell entries in
+  stored order. Alpha.1 hashed the constant 1. That is identical for every version 1 chunk, so existing
+  CRCs still match.
+- A CRC mismatch is written back verbatim: stored version, entries and CRC.
+- Versions other than 1 and 2 stay opaque and are kept whole (unchanged rule).
+
+#### D. Damage and unknown layers (nothing is dropped)
+- **Positioned damage** (an unknown layer, a duplicate (position, layer), a y offset outside the world)
+  makes **that position unknown for every layer**, and never positively empty. The rest of the chunk
+  stays usable.
+- **Unpositioned damage**, a CRC mismatch or an opaque value makes the whole chunk unknown.
+- Damaged entries are kept in `damaged` and written back. On a re-encode, a damaged entry moves from
+  `cells` to `damaged` (alpha.1 did the same). An untouched attachment is written back exactly as read.
+- Only the explicit repairs remove damage. `repairPosition` now keeps other layers' cells at the
+  repaired position.
+
+#### E. Storage cap
+- A layer may hold at most **4,096 cells per chunk** (`CableChunkData.CAP`) when cells are **added**.
+- This is a storage limit for attachment size only, **not a performance guarantee**. Hidden energy limits
+  are decided by H4's benchmarks.
+- `CableService` checks the cap for a whole edit before writing anything (index or attachment), so an
+  edit is applied whole or not at all. The refusal message is "This chunk already holds N network cables,
+  the most a chunk can take (4096)".
+- Changing an existing cell's links and removing cells are always allowed.
+- **Data already over the cap** (an older build, a hand edit) is read, kept, used and written back
+  whole. It is never cut and never read as empty. It is not damage.
+- **Diagnostics:** `/nextech cable info` and the Network Analyzer show a `chunk layers` line for chunks
+  that hold another layer, were read as version 2, or are over the cap. Example:
+  `chunk layers: format v2, network 4, energy copper 1, energy reinforced 1`, with
+  `(over the cap of 4096: no more can be added)` after an over-cap layer. Network-only chunks under the
+  cap show nothing new.
+
+#### F. Downgrade (verified against the real v0.1.0-alpha.1 build)
+`scripts/cable-compat-test.sh` runs the tagged release, extracted with `git archive`, on a world written
+by this build.
+
+**What alpha.1 does with version 2:** it parses the eight fields without error, keeps the chunk
+**opaque**, and treats it as unknown.
+- Network cables in a version 2 chunk do not trace in alpha.1.
+- Their saved links are **kept**: an unknown observation never removes a link (S1).
+- Cable placement and removal in that chunk are refused.
+- Alpha.1 writes the identical attachment back when it saves the chunk, whether after an unrelated
+  block change or after a plain load and unload.
+
+**Version 1 chunks** keep working in alpha.1 unchanged.
+
+**Back in the new build:** every field, value, tag type and saved link is identical. The energy cells
+are back and the network cables connect again.
+
+**Limitation:** while an older build runs, version 2 chunks are frozen (unknown, no cable edits). No
+version 2 data exists until a later milestone writes a non-network layer; H1 itself writes only
+version 1.
+
+#### G. Tests
+- `CableLayerFormatTest` (core, 13): layout, versions, CRC, unknown layers, reserved bits, duplicates,
+  CRC mismatch, the cap.
+- `CableAttachmentCompatTest` (mod, 9): the frozen alpha.1 codec reading and writing every case, both
+  directions, and the hazards.
+- GameTests `typedCellsLiveBesideNetworkCables` and `theStorageCapRefusesNewCellsAndKeepsExistingOnes`.
+- `scripts/cable-compat-test.sh`: the real alpha.1 server.
+
+Results: TESTING.md.
+
+### 17.13 Cable tool and layer selection (H2, 2026-12-13)
+H2 adds the **cable tool** (`nextech:cable_tool`, one per stack, crafted from a network cable, two iron ingots
+and two sticks). It works on the typed layers of §17.12, but changes nothing in their storage, the chunk index,
+the CRC rules, reconciliation, tracing or saved topology. It lays and removes **network cells only**: the energy
+layers can be selected, and their cells are recognised, but laying or removing them is refused until H4
+(**since H4 all layers are laid and removed, see §17.15**). The
+**network cable item is unchanged**: same placement, removal, off-hand use and order relative to the block's own
+use. It stays for at least one compatibility release.
+
+#### A. Interaction (main hand only)
+
+| Action | Result |
+|---|---|
+| Use on a block | Lays a cell of the selected layer in the clicked block. If that block is a network device or already holds a network cell, the cell goes in the block beside the clicked face (as with the cable item). This runs **before the block's own use**, so a chest is not opened and a lever is not pulled. |
+| Sneak-use on a block | Removes the selected layer's cell in the clicked block, otherwise the one beside the clicked face (for example next to a device). |
+| Sneak-use in air | Walks the look ray (`CableRay`, within the player's block reach) and removes the first selected-layer cell it meets. |
+| Use in air | Shows the selected layer. |
+
+**Sneak-use in air, in detail:**
+- **Another layer met first:** the tool reports it and removes nothing ("That cable is on the energy copper
+  layer; the tool is set to network. Nothing was removed").
+- **A solid block met without a cell:** stops with "A block is in the way".
+- **Unknown or damaged data met:** stops with a message.
+- **Nothing met:** selects the next layer (network → copper energy → reinforced energy → network).
+
+**Supplies (survival):**
+- Laying uses one network cable from the off hand, else from the inventory. Without one: "You need a
+  network cable in your inventory".
+- Removing gives one back.
+- Creative mode uses and returns nothing.
+- Adventure mode and protected areas are refused.
+
+**Feedback:** every outcome is an action-bar message. That covers laid, removed, layer changed, layer shown,
+wrong layer, block in the way, no cable here, no supply, energy layer not yet available, unknown setting and
+service refusals (taken from `CableService`, for example the storage cap of §17.12 E).
+
+The tool shows hidden cables as particles, like the cable item does.
+
+#### B. Layer selection and validation
+1. **A cable item in the off hand selects its layer:**
+   - network cable → network;
+   - copper cable → copper energy;
+   - reinforced cable → reinforced energy.
+
+   While it does, sneak-use in air meeting nothing does not cycle and says the off hand selects the layer.
+2. **Otherwise, the tool's item component `nextech:cable_layer`** holds a layer name (`network`,
+   `energy_copper`, `energy_reinforced`). A new tool has none, which means network.
+3. **Server authority:**
+   - The layer is resolved only on the server, from the server's copy of the items. No packet carries a layer,
+     and there is no key binding or custom packet.
+   - The client only sends vanilla's use packets (hand, hit, look direction) and shows the name the server's
+     item data gives ("Cable Tool (Copper Energy)").
+   - A creative client can hand the server a tool with any setting; that setting is then validated like any
+     other.
+4. **Validation:**
+   - An unknown name (a later build's layer, a typo, anything over 32 characters) is kept unchanged, works as
+     network, and every message starts with "Unknown layer setting "…", using network.".
+   - Only an explicit layer change replaces it, with `network`.
+   - A value that is not text (an int, a compound) is read as `invalid`, with a log line. It is not rejected,
+     so the item is never lost on load. It then works as an unknown name.
+
+`CableLayerSetting` (codec), `CableToolSelection` (rules, core).
+
+#### C. No fallthrough, no off-hand use, no accidental cycling
+Minecraft 1.21.9 tries the main hand, then the off hand, and within a hand, the block before use in air.
+It stops at the first result that is a success or a failure; only a *pass* goes on. So:
+- **Fabric's `UseBlockCallback`** (runs before the block's own use, on both sides):
+  - On the client, with the tool in the main hand, it always returns **success**, which sends the click to the
+    server and ends the client's search (the client has no cable data to decide with).
+  - On the server it returns **success** or **failure** for every outcome, never pass.
+  - For an **off-hand** use while the tool is in the main hand it returns **failure** (a modified client could
+    send one). A `UseItemCallback` does the same in air.
+- **The tool's own methods:**
+  - `useOn` returns failure from the main hand (it is reached only if the hook did not run) and pass from the
+    off hand.
+  - `use` returns pass from the off hand, so the tool held there does nothing and the main hand's item works
+    as usual.
+- **Holding the use button** repeats a use every 4 ticks. A use within 5 ticks of the player's previous tool
+  use is a repeat: it still lays or removes, but never changes the layer. Only a new click does.
+
+#### D. Tests
+- `CableRayTest` (core, 5) and `CableToolSelectionTest` (core, 4): the ray walk and the selection rules.
+- `CableLayerSettingTest` (mod, 2): the codec.
+- `CableToolGameTests` (8): the server's real interaction pipeline (Fabric hook, block use, item use), with
+  a test player recording its messages.
+- The client GameTest's cable-tool step: real key presses on a chest with a network cable in the off hand.
+
+Results: TESTING.md.
+
+### 17.14 Device mounting and orientation (H3, 2026-12-13)
+Seven devices can be mounted on a floor, a wall or a ceiling and face one of four directions. Their ports turn
+with them. Code: `dev.nextech.core.device.DeviceOrientation` (the pure orientation maths) and
+`dev.nextech.mod.device.DeviceMounting` (block state properties, placement, support, shapes, rotate and mirror).
+
+#### A. Devices and mounts
+| Device | Floor | Wall | Ceiling | Floor shape (px) | Wall depth (px) |
+|---|---|---|---|---|---|
+| Router | ✓ | ✓ | ✓ | 12 × 12 × 8 | 8 |
+| Network switch | ✓ | ✓ | ✓ | 12 × 12 × 6 | 6 |
+| Wireless access point | ✓ | ✓ | ✓ | 12 × 12 × 4 (+ antennas) | 4 |
+| Terminal | ✓ | ✓ | — | 12 × 12 × 6 | 6 |
+| Circuit breaker | ✓ | ✓ | — | 12 × 12 × 4 | 4 |
+| Power switch | ✓ | ✓ | — | 12 × 12 × 4 | 4 |
+| Presence sensor | ✓ | ✓ | ✓ | 8 × 7 × 8 (its existing model) | 7 |
+
+Not mounted: laptop, server, generator, battery, solar panel, electric lamp, energy cable blocks and the
+diagnostic blocks. The laptop and server keep their own `facing` rule.
+
+**Block state:** `face` (vanilla `attach_face`: `floor`, `wall`, `ceiling`) and `facing` (horizontal). The
+floor-and-wall devices use a `face` property with only `floor` and `wall`, so a ceiling terminal is not a valid
+state at all: commands, structures and saved data cannot produce one. The default state is `face=floor,
+facing=north`.
+
+#### B. Placement and support
+The clicked face decides the mount, with no fallback:
+- the top of a block → floor, front toward the player;
+- the bottom of a block → ceiling, front toward the player;
+- the side of a block → wall, front facing away from the wall, whichever way the player looks.
+
+Support is checked once, at placement, on the block clicked:
+- **floor**: the block below must support something at its centre (`Block.canSupportCenter`: a full block, a
+  fence or wall post, a top slab; not a bottom slab);
+- **ceiling**: the same for the block above (a bottom slab, a fence post; not a top slab);
+- **wall**: the clicked face must be fully sturdy (`SupportType.FULL`: not a fence, a slab's side or glass pane).
+
+A refused placement places nothing, keeps the item, and tells the player why in the action bar: *This device
+cannot be mounted on a ceiling* / *needs a solid surface below it* / *above it* / *needs a full solid wall face*.
+Commands (`setblock`), structures and other code may set any valid state without support.
+
+A placed device never checks its support again and never pops off (no `canSurvive`, no neighbour check).
+
+#### C. Orientation and ports
+A device is described in its own frame: front = north, top = up. `DeviceOrientation(mount, facing)` maps that
+frame to the world:
+- **floor**: turn about the vertical axis so the front points at `facing`;
+- **wall**: the same: the back (south) is against the wall, the top stays up;
+- **ceiling**: first turn upside down about the front-back axis (up ↔ down, east ↔ west), then turn as on the
+  floor. The front still points at `facing`.
+
+Floor / north is the identity. `toWorld` and `toLocal` are inverse proper rotations (unit-tested on every
+orientation, including the cross product).
+
+**Ports.** Before H3 a wired port was chosen by the world face: `wiredIndex(face) = face.ordinal() % wired
+count`. Now `LevelCableWorld.wiredInterfaceAt` first turns the world face into the device frame
+(`orientation.toLocal(face)`), then applies the same rule. So:
+- a device's port N is always on the same face of the device, however it is mounted;
+- floor / north gives exactly the old mapping: every device saved before H3 keeps its links;
+- only the router (six distinct ports) and the switch (six wired ports) see a difference. Devices with one
+  wired port have it on every face.
+
+A turned device is the same device: changing its state in place keeps the block entity and identity; the cable
+link is traced again by the existing reconciliation.
+
+**Energy and redstone are unchanged.** No device closes an energy face (`energyFace` is never overridden), so a
+mounted breaker or switch joins the grid from any side. Redstone output is omnidirectional and the power switch
+reads `hasNeighborSignal`.
+
+**Visual = functional.** Blockstate rotations are written from the same maths (floor: `y = yaw`; wall: the
+`_wall` model with `y = yaw`; ceiling: the floor model with `x = 180, y = yaw + 180`). `MountedModelRotationTest`
+checks every variant against `DeviceOrientation.toWorld`, so the drawn front is always the functional front.
+
+#### D. Structures
+- **Rotate**: `facing` turns with the structure; the mount stays. Every port's world face turns exactly as the
+  structure does.
+- **Mirror**: as vanilla does for facing blocks: `state.rotate(mirror.getRotation(facing))`. A device is never
+  made mirror-image; the front goes where the mirror puts it and the ports follow that orientation.
+
+#### E. Shapes and models
+Outline and collision shapes are the compact unit in each orientation, precomputed per state. The devices are
+no longer full cubes: they use `noOcclusion`, do not conduct redstone through themselves and cannot be stood on as
+a full block. The six placeholder cubes became compact units generated by `generate_mounted_devices.py` on
+`nextech_style` (front art unchanged, casing with port marks; docs/ASSET_PIPELINE.md). The presence sensor gained
+`_wall` models. Item models show the floor unit.
+
+#### F. Compatibility
+- **Saved before H3**: a device block saved without `face` and `facing` loads as `floor, north` (vanilla fills
+  missing properties with their defaults), which is the identity port mapping. Device identity, network, cable
+  and energy data are untouched; no persistence format changed.
+- **Invalid saved values** (an unknown or unsupported `face`, a vertical `facing`): the default value, the block
+  kept.
+- **Downgrade to v0.1.0-alpha.1** (verified with the real build in `scripts/cable-compat-test.sh`): alpha.1
+  ignores the unknown properties and sees a plain router; when it saves the chunk again they are gone. Back on
+  this build the device is the same device, at `floor, north`. Its ports are then the old world mapping.
+- **Visible change for existing worlds**: saved devices now render as compact floor units facing north.
+
+#### G. Tests
+- `DeviceOrientationTest` (core, 6), `MountedModelRotationTest` (mod, 2).
+- `MountingGameTests` (9): placement through the server's item pipeline for every device and mount,
+  refusals, support, support removal, explicit, saved, legacy and invalid states, shapes, port mapping for all
+  12 orientations, a real cable trace to a mounted router, structure rotation and mirror (also a real
+  template), energy through a wall breaker.
+- `MountedDeviceClientTest`: rendering of every device and mount, all router orientations, day and night, and
+  a wall mount by real key presses.
+- `scripts/cable-compat-test.sh`: a ceiling router through alpha.1 and back.
+
+Results: TESTING.md.
+### 17.15 Routes, client view and energy layers (H4, 2026-12-23)
+This changes §17.13: the tool edits **all three layers**, and the particles are gone.
+
+- **Routes** (`CableRoutes`, core `CableRouter`): use the tool on a device that takes the selected cable to start, then on
+  another device, a block or an existing cable to lay the run. A start lasts 120 s; using the start again or sneak-use in
+  air stops it. After a plain block the route goes on from there.
+- **Existing cables** are ends too: a route may start or end at one (an energy cable branches there; a network cable only at an
+  open end, otherwise the tool says to use a switch). Two adjacent cells that are not linked are linked by picking both.
+- **The way** is a best-first search over loaded blocks only: a hiding block costs 10, one that hides partly 14, open
+  air 20, a bend 1; device blocks and foreign cables are closed. It gives up after 60,000 positions. The result is the same
+  for the same world.
+- **All or nothing:** the run is checked as one edit (`CableEditor.route` for network cable, `EnergyCablePlan` for
+  energy). Too few items, a protected block or a full chunk lays nothing. The cells link to each other and
+  the two ends only.
+- **Client view:** the attachment is synchronised with its chunk (`CableAttachment.VIEW`: packed cells, at most 30,000
+  bytes; a chunk above that is not shown, but works). `CableRenderer` shows all cells within 24
+  blocks through walls while the tool or a cable is in hand, and otherwise draws nothing, in open air neither (user decision). **Every client
+  is therefore sent where cables run**, whether or not the player holds the tool.
+- `/nextech cable place|remove` still edit network cells only.

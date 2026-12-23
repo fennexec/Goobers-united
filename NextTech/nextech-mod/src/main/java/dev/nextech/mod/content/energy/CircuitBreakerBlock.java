@@ -1,5 +1,12 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.mod.device.DeviceMounting;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import com.mojang.serialization.MapCodec;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.mod.NexTechRuntime;
@@ -27,20 +34,27 @@ import java.util.Optional;
  * hand: trips it by hand. {@link #TRIPPED} only <b>mirrors</b> the persisted trip state (device
  * state store) for clients; editing the block state does not trip or reset the breaker.
  */
-public final class CircuitBreakerBlock extends EnergyDeviceBlock {
+public final class CircuitBreakerBlock extends EnergyDeviceBlock implements DeviceMounting.MountedDevice {
 	/** Codec required by vanilla block serialization. */
 	public static final MapCodec<CircuitBreakerBlock> CODEC = simpleCodec(CircuitBreakerBlock::new);
 	/** Client-visible mirror of the trip state. */
 	public static final BooleanProperty TRIPPED = BooleanProperty.create("tripped");
 
+	/** Floor, wall mounting (H3); shapes in pixels, facing north. */
+	static final DeviceMounting MOUNTING = new DeviceMounting(DeviceMounting.FLOOR_OR_WALL,
+			new double[][] {{2, 0, 6, 14, 12, 10}}, new double[][] {{2, 2, 12, 14, 14, 16}});
+
 	public CircuitBreakerBlock(Properties properties) {
 		super(properties);
-		registerDefaultState(stateDefinition.any().setValue(TRIPPED, false));
+		registerDefaultState(MOUNTING.defaults(stateDefinition.any().setValue(TRIPPED, false)));
 	}
 
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 		if (level.isClientSide()) {
+			if (state.getValue(TRIPPED) || player.isShiftKeyDown()) {
+				dev.nextech.mod.device.DeviceTouch.listener.touched(pos);
+			}
 			return InteractionResult.SUCCESS;
 		}
 		Optional<EnergyWorld> world = NexTechRuntime.energy();
@@ -80,10 +94,36 @@ public final class CircuitBreakerBlock extends EnergyDeviceBlock {
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 		builder.add(TRIPPED);
+		MOUNTING.addProperties(builder);
 	}
 
 	@Override
 	public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
 		return new CircuitBreakerBlockEntity(pos, state);
+	}
+
+	@Override
+	public DeviceMounting mounting() {
+		return MOUNTING;
+	}
+
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
+		return MOUNTING.placement(defaultBlockState(), context);
+	}
+
+	@Override
+	protected BlockState rotate(BlockState state, Rotation rotation) {
+		return MOUNTING.rotate(state, rotation);
+	}
+
+	@Override
+	protected BlockState mirror(BlockState state, Mirror mirror) {
+		return MOUNTING.mirror(state, mirror);
+	}
+
+	@Override
+	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+		return MOUNTING.shape(state);
 	}
 }

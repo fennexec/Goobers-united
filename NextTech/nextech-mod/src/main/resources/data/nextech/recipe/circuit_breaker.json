@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IQI",
+    "CRC",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "Q": "minecraft:comparator",
+    "C": "nextech:copper_cable",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "nextech:circuit_breaker",
+    "count": 1
+  }
+}

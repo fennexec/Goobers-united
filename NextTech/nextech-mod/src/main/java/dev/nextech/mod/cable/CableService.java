@@ -11,12 +11,15 @@ import dev.nextech.core.network.cable.CableChunkIndex;
 import dev.nextech.core.network.cable.CableEdit;
 import dev.nextech.core.network.cable.CableEditor;
 import dev.nextech.core.network.cable.CableFace;
+import dev.nextech.core.network.cable.CableLayer;
+import dev.nextech.core.network.cable.CableLimits;
 import dev.nextech.core.network.cable.CableObservation;
 import dev.nextech.core.network.cable.CablePos;
 import dev.nextech.core.network.cable.CableReconciler;
 import dev.nextech.core.network.cable.CableReport;
 import dev.nextech.core.network.cable.CableTracer;
 import dev.nextech.core.network.cable.CableView;
+import dev.nextech.core.network.cable.CableWalk;
 import dev.nextech.core.network.cable.CableWorld;
 import dev.nextech.core.network.cable.EngineCableLinks;
 import dev.nextech.core.network.cable.HostRead;
@@ -24,7 +27,9 @@ import dev.nextech.core.network.cable.MeteredLinks;
 import dev.nextech.core.network.cable.NioCableLogFiles;
 import dev.nextech.core.network.cable.WorkMeter;
 import dev.nextech.mod.NexTechLog;
+import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.device.DeviceManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -37,9 +42,11 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 
 /**
@@ -176,7 +183,7 @@ public final class CableService {
 		int mask = maskOf(edit, pos);
 		reconciler.cellsChanged(pos, mask);
 		String links = describeLinks(pos, mask);
-		String note = edit.notes().isEmpty() ? "" : " (not linked: " + edit.notes().get(0).reason().name().toLowerCase().replace('_', ' ') + ")";
+		String note = edit.notes().isEmpty() ? "" : ". " + unlinked(edit.notes().get(0));
 		return new Result(true, "Cable placed" + links + note);
 	}
 
@@ -223,6 +230,16 @@ public final class CableService {
 		return new Result(true, "Linked " + face.name().toLowerCase());
 	}
 
+	/** Why a new network cell was not linked to something beside it. */
+	private static String unlinked(CableEdit.Note note) {
+		return switch (note.rule()) {
+			case TOO_MANY_CANDIDATES -> NO_BRANCH;
+			case SAME_DEVICE -> "Not linked: both ends would be at the same device";
+			case TOO_LONG -> "Not linked: a network cable reaches " + CableLimits.MAX_RUN + " blocks";
+			case WALK_NOT_PROVEN -> "Not linked" + (note.reason() == null ? "" : ": " + note.reason().name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '));
+		};
+	}
+
 	private static int maskOf(CableEdit edit, CablePos pos) {
 		for (CableEdit.Change change : edit.changes()) {
 			if (change.pos().equals(pos)) {
@@ -246,6 +263,45 @@ public final class CableService {
 		return ", linked " + String.join(" and ", faces);
 	}
 
+	/**
+	 * The chunk's cells per layer, for chunks that hold another layer than network or are over the
+	 * storage cap (network-only chunks under the cap show nothing new).
+	 *
+	 * @param pos a position in the chunk
+	 * @return the line, if there is anything to say
+	 */
+	public Optional<String> layers(CablePos pos) {
+		LevelChunk chunk = world.chunk(pos.chunkX(), pos.chunkZ());
+		CableAttachment attachment = chunk == null ? null : chunk.getAttached(CableAttachment.TYPE);
+		if (attachment == null) {
+			return Optional.empty();
+		}
+		CableChunkData data = attachment.data(world.level().getHeight());
+		if (data.opaqueValue() != null) {
+			return Optional.empty(); // the chunk line already says unknown
+		}
+		if (data.writeVersion() == CableChunkData.V1 && data.version() == CableChunkData.V1 && !data.overCap()) {
+			return Optional.empty();
+		}
+		List<String> parts = new ArrayList<>();
+		for (CableLayer layer : CableLayer.values()) {
+			int n = data.cellCount(layer);
+			if (n > 0) {
+				parts.add(layer.label() + " " + n + (data.overCap(layer) ? " (over the cap of " + CableChunkData.CAP + ": no more can be added)" : ""));
+			}
+		}
+		if (data.hasDamage()) {
+			parts.add(data.damagedEntries().length + " damaged entries kept");
+		}
+		return Optional.of("format v" + data.version() + (parts.isEmpty() ? ", no cells" : ", " + String.join(", ", parts)));
+	}
+
+	/** The outcome of {@link #placeEnergy} where a cable lay already: linked, no cable used. */
+	public static final String CONNECTED = "Cables connected";
+
+	/** Said where a network cable would need a third link. */
+	public static final String NO_BRANCH = "Network cables cannot branch: put a Network Switch where they should split";
+
 	private static String refusal(CableEdit.Refusal refusal) {
 		return switch (refusal) {
 			case UNKNOWN_POSITION -> "That position is not loaded or its cable data is damaged";
@@ -254,61 +310,27 @@ public final class CableService {
 			case DEVICE_HOST -> "Cables cannot go inside a network device";
 			case ALREADY_LINKED -> "Already linked";
 			case NOT_PROVEN -> "The link could not be proven safe (loop, too long, taken port or unknown area)";
-			case TOO_MANY_LINKS -> "A cable can link in at most two directions";
+			case TOO_MANY_LINKS -> NO_BRANCH;
 			case NO_PORT -> "That face has no wired port";
 		};
 	}
 
+	/** A cell to write: its new mask, or {@link CableEdit.Change#REMOVE}. */
+	private record Write(CablePos pos, CableLayer layer, int mask) {
+		boolean removes() {
+			return mask == CableEdit.Change.REMOVE;
+		}
+	}
+
 	/**
-	 * Writes an accepted edit to the chunk attachments. Chunks that gain their first cell are listed
-	 * in the index first; if that fails nothing is written.
+	 * Writes an accepted network edit, then hands the devices beside it to the reconciler.
 	 *
 	 * @return {@code null}, or why nothing was written
 	 */
 	private String apply(CableEdit edit) {
-		Map<Long, List<CableEdit.Change>> byChunk = new LinkedHashMap<>();
-		for (CableEdit.Change change : edit.changes()) {
-			byChunk.computeIfAbsent(change.pos().chunkKey(), k -> new ArrayList<>()).add(change);
-		}
-		ServerLevel level = world.level();
-		for (Map.Entry<Long, List<CableEdit.Change>> entry : byChunk.entrySet()) {
-			int cx = CablePos.chunkX(entry.getKey());
-			int cz = CablePos.chunkZ(entry.getKey());
-			boolean adds = entry.getValue().stream().anyMatch(c -> c.mask() != CableEdit.Change.REMOVE);
-			if (adds && !index.contains(cx, cz)) {
-				try {
-					index.add(cx, cz);
-				} catch (IOException e) {
-					NexTechLog.MAIN.error("Cable chunk index write failed; cables can no longer be added in {}", level.dimension().location(), e);
-					return "The cable index could not be written; cables cannot be added (see the server log)";
-				}
-			}
-		}
-		for (Map.Entry<Long, List<CableEdit.Change>> entry : byChunk.entrySet()) {
-			int cx = CablePos.chunkX(entry.getKey());
-			int cz = CablePos.chunkZ(entry.getKey());
-			LevelChunk chunk = world.chunk(cx, cz);
-			if (chunk == null) {
-				throw new IllegalStateException("edited chunk " + cx + "," + cz + " is not loaded"); // the editor proved it known
-			}
-			CableAttachment attachment = chunk.getAttached(CableAttachment.TYPE);
-			CableChunkData data = attachment == null ? CableChunkData.explicitEmpty(index.logId()) : attachment.data(level.getHeight());
-			for (CableEdit.Change change : entry.getValue()) {
-				int key = world.localKey(change.pos());
-				if (change.mask() == CableEdit.Change.REMOVE) {
-					if (data.lookup(key) != CableChunkData.NO_CELL) {
-						data = data.withoutCell(key);
-					}
-				} else {
-					data = data.withCell(key, change.mask());
-				}
-			}
-			long seq = index.seqOf(cx, cz);
-			if (seq != CableChunkData.NO_SEQ && (data.logSeq() != seq || !index.logId().equals(data.logId()))) {
-				data = data.withLog(seq, index.logId());
-			}
-			chunk.setAttached(CableAttachment.TYPE, CableAttachment.of(data));
-			chunk.markUnsaved();
+		String failure = write(edit.changes().stream().map(c -> new Write(c.pos(), CableLayer.NETWORK, c.mask())).toList());
+		if (failure != null) {
+			return failure;
 		}
 		for (CableEdit.Change change : edit.changes()) {
 			for (CableFace face : CableFace.values()) {
@@ -319,6 +341,255 @@ public final class CableService {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Writes cells to the chunk attachments, all or none. Chunks that gain their first cell are listed
+	 * in the index first; if that fails nothing is written.
+	 *
+	 * @return {@code null}, or why nothing was written
+	 */
+	private String write(List<Write> writes) {
+		Map<Long, List<Write>> byChunk = new LinkedHashMap<>();
+		for (Write w : writes) {
+			byChunk.computeIfAbsent(w.pos().chunkKey(), k -> new ArrayList<>()).add(w);
+		}
+		ServerLevel level = world.level();
+		String refusal = refusal(byChunk);
+		if (refusal != null) {
+			return refusal; // checked before anything is written: an edit is applied whole or not at all
+		}
+		for (Map.Entry<Long, List<Write>> entry : byChunk.entrySet()) {
+			int cx = CablePos.chunkX(entry.getKey());
+			int cz = CablePos.chunkZ(entry.getKey());
+			if (!index.contains(cx, cz) && entry.getValue().stream().anyMatch(w -> !w.removes())) {
+				try {
+					index.add(cx, cz);
+				} catch (IOException e) {
+					NexTechLog.MAIN.error("Cable chunk index write failed; cables can no longer be added in {}", level.dimension().location(), e);
+					return "The cable index could not be written; cables cannot be added (see the server log)";
+				}
+			}
+		}
+		for (Map.Entry<Long, List<Write>> entry : byChunk.entrySet()) {
+			int cx = CablePos.chunkX(entry.getKey());
+			int cz = CablePos.chunkZ(entry.getKey());
+			LevelChunk chunk = world.chunk(cx, cz);
+			CableChunkData data = dataOf(chunk);
+			if (data == null) {
+				data = CableChunkData.explicitEmpty(index.logId());
+			}
+			for (Write w : entry.getValue()) {
+				int key = world.localKey(w.pos());
+				if (!w.removes()) {
+					data = data.withCell(key, w.layer(), w.mask());
+				} else if (data.lookup(key, w.layer()) != CableChunkData.NO_CELL) {
+					data = data.withoutCell(key, w.layer());
+				}
+			}
+			long seq = index.seqOf(cx, cz);
+			if (seq != CableChunkData.NO_SEQ && (data.logSeq() != seq || !index.logId().equals(data.logId()))) {
+				data = data.withLog(seq, index.logId());
+			}
+			chunk.setAttached(CableAttachment.TYPE, CableAttachment.of(data));
+			chunk.markUnsaved();
+		}
+		NexTechRuntime.energy().ifPresent(energy -> {
+			for (Write w : writes) {
+				if (w.layer().energy()) {
+					energy.cableChanged(level, new BlockPos(w.pos().x(), w.pos().y(), w.pos().z()));
+				}
+			}
+		});
+		return null;
+	}
+
+	private CableChunkData dataOf(LevelChunk chunk) {
+		CableAttachment attachment = chunk == null ? null : chunk.getAttached(CableAttachment.TYPE);
+		return attachment == null ? null : attachment.data(world.level().getHeight());
+	}
+
+	/**
+	 * Why these cells cannot be written: an unknown or damaged place, a dimension whose index takes no
+	 * new cells, or the storage cap ({@link CableChunkData#CAP} cells per layer and chunk). Only new
+	 * cells count for the cap: link changes and removals are always allowed, and a chunk already over it
+	 * keeps all of its cells.
+	 *
+	 * @return {@code null}, or why the edit is refused
+	 */
+	private String refusal(Map<Long, List<Write>> byChunk) {
+		for (Map.Entry<Long, List<Write>> entry : byChunk.entrySet()) {
+			int cx = CablePos.chunkX(entry.getKey());
+			int cz = CablePos.chunkZ(entry.getKey());
+			if (world.classify(cx, cz).status() == CableChunkClassifier.Status.UNKNOWN) {
+				return refusal(CableEdit.Refusal.UNKNOWN_POSITION);
+			}
+			CableChunkData data = dataOf(world.chunk(cx, cz));
+			Map<CableLayer, Integer> added = new EnumMap<>(CableLayer.class);
+			for (Write w : entry.getValue()) {
+				int old = data == null ? CableChunkData.NO_CELL : data.lookup(world.localKey(w.pos()), w.layer());
+				if (old == CableChunkData.DAMAGED) {
+					return refusal(CableEdit.Refusal.UNKNOWN_POSITION);
+				}
+				if (!w.removes() && old == CableChunkData.NO_CELL) {
+					added.merge(w.layer(), 1, Integer::sum);
+				}
+			}
+			if (!added.isEmpty() && !index.additionsAllowed()) {
+				return "Cables cannot be added in this dimension: the cable index is " + index.state();
+			}
+			for (Map.Entry<CableLayer, Integer> layer : added.entrySet()) {
+				if (data != null && !data.fits(layer.getKey(), layer.getValue())) {
+					return "This chunk already holds " + data.cellCount(layer.getKey()) + " " + layer.getKey().label()
+							+ " cables, the most a chunk can take (" + CableChunkData.CAP + ")";
+				}
+			}
+		}
+		return null;
+	}
+
+	// ------------------------------------------------------------------ energy cells
+
+	/**
+	 * A hidden energy cable cell.
+	 *
+	 * @param layer its tier
+	 * @param mask  the faces it links through (any number)
+	 */
+	public record EnergyCell(CableLayer layer, int mask) {
+	}
+
+	/**
+	 * The energy cell at a position (at most one: the copper one if damaged data holds both).
+	 *
+	 * @param pos the position
+	 * @return the cell, or {@code null} if there is none or the position is unknown
+	 */
+	public EnergyCell energyCell(CablePos pos) {
+		for (CableLayer layer : CableLayer.values()) {
+			int mask = layer.energy() ? world.cellAt(pos, layer) : CableWorld.NO_CELL;
+			if (mask >= 0) {
+				return new EnergyCell(layer, mask);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The energy cells of a chunk, in storage order.
+	 *
+	 * @param chunkX chunk x
+	 * @param chunkZ chunk z
+	 * @return their positions; empty if the chunk is not loaded or its data cannot be used
+	 */
+	public List<BlockPos> energyCells(int chunkX, int chunkZ) {
+		CableChunkData data = world.classify(chunkX, chunkZ).data();
+		if (data == null) {
+			return List.of();
+		}
+		List<BlockPos> out = new ArrayList<>();
+		for (CableLayer layer : CableLayer.values()) {
+			for (int key : layer.energy() ? data.cellKeys(layer) : new int[0]) {
+				out.add(new BlockPos((chunkX << 4) + (key & 15), (key >>> 8) + world.level().getMinY(), (chunkZ << 4) + (key >> 4 & 15)));
+			}
+		}
+		return out;
+	}
+
+	/** @return a new plan for energy cells of this dimension */
+	public EnergyCablePlan energyPlan() {
+		return new EnergyCablePlan(this);
+	}
+
+	/** Writes a plan's cells ({@code null}: removed), all or none; returns {@code null} or why not. */
+	String writeEnergy(Map<CablePos, EnergyCell> cells) {
+		List<Write> writes = new ArrayList<>();
+		cells.forEach((pos, cell) -> {
+			EnergyCell old = energyCell(pos);
+			if (old != null && (cell == null || cell.layer() != old.layer())) {
+				writes.add(new Write(pos, old.layer(), CableEdit.Change.REMOVE));
+			}
+			if (cell != null) {
+				writes.add(new Write(pos, cell.layer(), cell.mask()));
+			}
+		});
+		return write(writes);
+	}
+
+	/**
+	 * Lays one energy cell and links it to every energy cable and energy device it touches.
+	 *
+	 * @param pos   the position
+	 * @param layer the tier
+	 * @return the outcome
+	 */
+	public Result placeEnergy(CablePos pos, CableLayer layer) {
+		if (world.cellAt(pos, layer) == CableWorld.UNKNOWN || !world.inHeight(pos)) {
+			return new Result(false, refusal(CableEdit.Refusal.UNKNOWN_POSITION));
+		}
+		if (energyCell(pos) != null) {
+			// a cable that lies here already: connect it with what it touches (a route links only its ends)
+			CableLayer own = energyCell(pos).layer();
+			EnergyCablePlan plan = energyPlan();
+			int before = energyCell(pos).mask();
+			if (plan.join(pos, own, before) == before) {
+				return new Result(false, "There is already an energy cable here, connected to all it touches");
+			}
+			String failure = plan.commit();
+			return failure != null ? new Result(false, failure) : new Result(true, CONNECTED);
+		}
+		if (world.hostAt(pos).kind() != HostRead.Kind.NONE) {
+			return new Result(false, "Cables cannot go inside a device");
+		}
+		EnergyCablePlan plan = energyPlan();
+		int links = CableCell.links(plan.join(pos, layer, 0));
+		String failure = plan.commit();
+		return failure != null ? new Result(false, failure)
+				: new Result(true, "Cable placed" + (links == 0 ? ", not linked" : ", " + links + (links == 1 ? " link" : " links")));
+	}
+
+	/**
+	 * Removes an energy cell.
+	 *
+	 * @param pos the position
+	 * @return the outcome
+	 */
+	public Result removeEnergy(CablePos pos) {
+		if (energyCell(pos) == null) {
+			return new Result(false, refusal(CableEdit.Refusal.NO_CELL));
+		}
+		EnergyCablePlan plan = energyPlan();
+		plan.remove(pos);
+		String failure = plan.commit();
+		return failure != null ? new Result(false, failure) : new Result(true, "Cable removed");
+	}
+
+	/**
+	 * Lays a whole network run (see {@link CableEditor#route}).
+	 *
+	 * @param run  the new cells in order
+	 * @param from the cell or device before them, or {@code null}
+	 * @param to   the cell or device after them, or {@code null}
+	 * @return the outcome
+	 */
+	public Result route(List<CablePos> run, CablePos from, CablePos to) {
+		editMeter.beginOperation();
+		CableEdit edit = new CableEditor(new CableView(world, editMeter)).route(run, from, to);
+		editMeter.endOperation();
+		if (!edit.accepted()) {
+			boolean longer = edit.notes().stream().anyMatch(n -> n.rule() == CableEdit.Rule.TOO_LONG);
+			return new Result(false, longer ? "Too long: a network cable reaches " + CableLimits.MAX_RUN + " blocks"
+					: edit.refusal() == CableEdit.Refusal.NOT_PROVEN && edit.notes().stream().anyMatch(n -> n.reason() == CableWalk.AbortReason.PORT_TAKEN)
+					? "That connection already has a cable" : refusal(edit.refusal()));
+		}
+		String failure = apply(edit);
+		if (failure != null) {
+			return new Result(false, failure);
+		}
+		for (CableEdit.Change change : edit.changes()) {
+			reconciler.cellsChanged(change.pos(), change.mask());
+		}
+		return new Result(true, "Cable laid");
 	}
 
 	// ------------------------------------------------------------------ chunks and ticks
@@ -347,6 +618,7 @@ public final class CableService {
 			}
 		}
 		reconciler.chunkAccessible(cx, cz);
+		NexTechRuntime.energy().ifPresent(energy -> energy.cablesLoaded(world.level(), chunk.getPos()));
 	}
 
 	/**
@@ -372,6 +644,7 @@ public final class CableService {
 		int mask = world.cellAt(pos);
 		CableChunkClassifier.Result chunk = world.classify(pos.chunkX(), pos.chunkZ());
 		sink.accept("chunk", chunk.status() + (chunk.reason() == null ? "" : " (" + chunk.reason() + ")"));
+		layers(pos).ifPresent(line -> sink.accept("chunk layers", line));
 		if (mask == CableWorld.UNKNOWN) {
 			sink.accept("cable", "unknown");
 		} else if (mask == CableWorld.NO_CELL) {
@@ -384,6 +657,12 @@ public final class CableService {
 				}
 			}
 			sink.accept("cable", faces.isEmpty() ? "not linked" : "linked " + String.join(", ", faces));
+		}
+		EnergyCell energy = energyCell(pos);
+		if (energy != null) {
+			List<String> faces = java.util.Arrays.stream(CableFace.values()).filter(f -> CableCell.has(energy.mask(), f))
+					.map(f -> f.name().toLowerCase()).toList();
+			sink.accept(energy.layer().label() + " cable", faces.isEmpty() ? "not linked" : "linked " + String.join(", ", faces));
 		}
 		HostRead host = world.hostAt(pos);
 		if (host.kind() == HostRead.Kind.BOUND) {

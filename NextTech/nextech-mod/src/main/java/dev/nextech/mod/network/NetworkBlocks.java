@@ -12,6 +12,7 @@ import dev.nextech.api.network.WirelessNetworkConfig;
 import dev.nextech.core.network.NetworkEngine;
 import dev.nextech.mod.NexTechLog;
 import dev.nextech.mod.content.network.AccessPointState;
+import dev.nextech.mod.content.network.LaptopState;
 import dev.nextech.mod.content.network.NetworkKind;
 import dev.nextech.mod.content.network.RouterState;
 import dev.nextech.mod.content.network.TerminalState;
@@ -28,7 +29,7 @@ import java.util.Set;
  * Upkeep of the network blocks: a new router gives every face an automatic subnet once; wireless
  * coverage and joining (M5.4). An access point covers a sphere of its range (64 blocks by
  * default, 8–256, kept in its device state) in its own dimension; loaded hosts only, nothing is
- * loaded. A new access point gets an open network named after it. Terminals with no cable join the
+ * loaded. A new access point gets an open network named after it. Terminals and laptops with no cable join the
  * nearest access point in range whose network is open or uses the terminal's key; a terminal that
  * gets a cable leaves its wireless network.
  */
@@ -40,6 +41,9 @@ public final class NetworkBlocks {
 	private final NetworkEngine engine;
 	private final Set<DeviceId> accessPoints = new LinkedHashSet<>();
 	private final Set<DeviceId> terminals = new LinkedHashSet<>();
+	private final Set<DeviceId> laptops = new LinkedHashSet<>();
+	/** Servers (M11.2 discovery). */
+	private final Set<DeviceId> servers = new LinkedHashSet<>();
 	private final Set<DeviceId> fresh = new LinkedHashSet<>();
 	private final Set<DeviceId> routers = new LinkedHashSet<>();
 	private final EventBus.Subscription availability;
@@ -61,6 +65,8 @@ public final class NetworkBlocks {
 		unregistered = bus.subscribe(NetworkEvent.DeviceUnregistered.class, e -> {
 			accessPoints.remove(e.device());
 			terminals.remove(e.device());
+			laptops.remove(e.device());
+			servers.remove(e.device());
 			fresh.remove(e.device());
 			routers.remove(e.device());
 		});
@@ -76,6 +82,10 @@ public final class NetworkBlocks {
 			fresh.add(id);
 		} else if (kind.get() == NetworkKind.TERMINAL) {
 			terminals.add(id);
+		} else if (kind.get() == NetworkKind.LAPTOP) {
+			laptops.add(id);
+		} else if (kind.get() == NetworkKind.SERVER) {
+			servers.add(id);
 		} else if (kind.get() == NetworkKind.ROUTER) {
 			routers.add(id);
 		}
@@ -100,8 +110,29 @@ public final class NetworkBlocks {
 	 * @return a snapshot, in the order they were first seen
 	 */
 	public List<DeviceId> onlineTerminals() {
-		List<DeviceId> out = new ArrayList<>();
-		for (DeviceId id : terminals) {
+		return online(terminals, new ArrayList<>());
+	}
+
+	/**
+	 * Returns the terminals and laptops that are online now.
+	 *
+	 * @return a snapshot: terminals, then laptops, each in the order they were first seen
+	 */
+	public List<DeviceId> onlineEndpoints() {
+		return online(laptops, online(terminals, new ArrayList<>()));
+	}
+
+	/**
+	 * Returns the servers that are online now (M11.2 discovery: the laptop then keeps those it can route to).
+	 *
+	 * @return a snapshot, in the order they were first seen
+	 */
+	public List<DeviceId> onlineServers() {
+		return online(servers, new ArrayList<>());
+	}
+
+	private List<DeviceId> online(Set<DeviceId> ids, List<DeviceId> out) {
+		for (DeviceId id : ids) {
 			if (engine.info(id).map(i -> i.online()).orElse(false)) {
 				out.add(id);
 			}
@@ -149,6 +180,9 @@ public final class NetworkBlocks {
 		for (DeviceId terminal : terminals) {
 			engine.coverageChanged(terminal);
 		}
+		for (DeviceId laptop : laptops) {
+			engine.coverageChanged(laptop);
+		}
 	}
 
 	/** Names new access points' networks and lets unconnected terminals join. NETWORK phase. */
@@ -171,7 +205,10 @@ public final class NetworkBlocks {
 		}
 		fresh.clear();
 		for (DeviceId terminal : terminals) {
-			join(terminal);
+			join(terminal, devices.states().get(terminal, TerminalState.SPEC).wifiKey().orElse(null));
+		}
+		for (DeviceId laptop : laptops) {
+			join(laptop, devices.states().get(laptop, LaptopState.SPEC).wifiKey().orElse(null));
 		}
 	}
 
@@ -188,7 +225,7 @@ public final class NetworkBlocks {
 		devices.states().put(router, RouterState.SPEC, new RouterState(true));
 	}
 
-	private void join(DeviceId terminal) {
+	private void join(DeviceId terminal, String key) {
 		boolean cabled = engine.interfaceInfo(new InterfaceRef(terminal, 0)).map(i -> !i.links().isEmpty()).orElse(true);
 		InterfaceRef client = new InterfaceRef(terminal, NetworkKind.TERMINAL.wirelessClientInterface());
 		Optional<InterfaceInfo> info = engine.interfaceInfo(client);
@@ -204,7 +241,6 @@ public final class NetworkBlocks {
 		if (!info.get().activeLinks().isEmpty()) {
 			return;
 		}
-		String key = devices.states().get(terminal, TerminalState.SPEC).wifiKey().orElse(null);
 		Optional<DeviceHostBlockEntity> host = devices.liveHost(terminal);
 		if (host.isEmpty()) {
 			return;
@@ -213,7 +249,8 @@ public final class NetworkBlocks {
 		double bestDistance = Double.MAX_VALUE;
 		for (DeviceId ap : accessPoints) {
 			Optional<InterfaceInfo> apInfo = engine.interfaceInfo(new InterfaceRef(ap, NetworkKind.ACCESS_POINT.accessPointInterface()));
-			if (apInfo.isEmpty() || apInfo.get().wireless().isEmpty() || !apInfo.get().wireless().get().enabled()
+			if (apInfo.isEmpty() || !engine.info(ap).map(i -> i.online()).orElse(false) // unpowered or unloaded: not joinable
+					|| apInfo.get().wireless().isEmpty() || !apInfo.get().wireless().get().enabled()
 					|| !apInfo.get().wireless().get().key().equals(Optional.ofNullable(key)) || !inRange(terminal, ap)) {
 				continue;
 			}

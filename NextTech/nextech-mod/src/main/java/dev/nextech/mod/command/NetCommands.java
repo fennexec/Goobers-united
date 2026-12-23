@@ -14,6 +14,8 @@ import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.content.network.AccessPointState;
 import dev.nextech.mod.content.network.NetworkBlockEntity;
 import dev.nextech.mod.content.network.NetworkKind;
+import dev.nextech.mod.content.network.ServerBlockEntity;
+import dev.nextech.mod.content.network.ServerState;
 import dev.nextech.mod.content.network.TerminalBlockEntity;
 import dev.nextech.mod.content.network.TerminalState;
 import dev.nextech.mod.network.NetworkWorld;
@@ -36,6 +38,7 @@ import java.util.Optional;
  * /nextech net wifi &lt;pos&gt; range &lt;8-256&gt;            an access point's range
  * /nextech net terminal &lt;pos&gt; key &lt;key&gt;|clear       the key a terminal presents
  * /nextech net router &lt;pos&gt; &lt;face&gt; auto|transit     a router face's LAN group: own subnet, or a link to another router
+ * /nextech net server &lt;pos&gt; name &lt;name&gt;|show|hide    a server's name, and whether laptops may list it (M11)
  * </pre>
  */
 final class NetCommands {
@@ -66,7 +69,11 @@ final class NetCommands {
 						.then(Commands.literal("key")
 								.then(Commands.literal("clear").executes(ctx -> key(ctx, Optional.empty())))
 								.then(Commands.argument("key", StringArgumentType.string())
-										.executes(ctx -> key(ctx, Optional.of(StringArgumentType.getString(ctx, "key"))))))));
+										.executes(ctx -> key(ctx, Optional.of(StringArgumentType.getString(ctx, "key"))))))))
+				.then(Commands.literal("server").then(Commands.argument("pos", BlockPosArgument.blockPos())
+						.then(Commands.literal("name").then(Commands.argument("name", StringArgumentType.string()).executes(NetCommands::serverName)))
+						.then(Commands.literal("show").executes(ctx -> serverListed(ctx, true)))
+						.then(Commands.literal("hide").executes(ctx -> serverListed(ctx, false)))));
 	}
 
 	private static NetworkWorld network() throws CommandSyntaxException {
@@ -136,15 +143,40 @@ final class NetCommands {
 		return 1;
 	}
 
+	private static ServerBlockEntity server(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+		if (!(block(ctx) instanceof ServerBlockEntity server)) {
+			throw NOT_A_DEVICE.create();
+		}
+		return server;
+	}
+
+	/** Names a server (M11; the operator's form of the Devices app's Rename). */
+	private static int serverName(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+		ServerBlockEntity server = server(ctx);
+		String name = ServerState.cleanName(StringArgumentType.getString(ctx, "name"));
+		server.setState(server.state().withName(name));
+		ctx.getSource().sendSuccess(() -> Component.literal(name.isEmpty() ? "Server name cleared" : "Server named " + name), true);
+		return 1;
+	}
+
+	/** Lists or hides a server (M11). */
+	private static int serverListed(CommandContext<CommandSourceStack> ctx, boolean listed) throws CommandSyntaxException {
+		ServerBlockEntity server = server(ctx);
+		server.setState(server.state().withDiscoverable(listed));
+		ctx.getSource().sendSuccess(() -> Component.literal(listed ? "Server shown to laptops" : "Server hidden from laptop lists"), true);
+		return 1;
+	}
+
 	private static int key(CommandContext<CommandSourceStack> ctx, Optional<String> key) throws CommandSyntaxException {
 		if (!(block(ctx) instanceof TerminalBlockEntity terminal)) {
 			throw NOT_A_DEVICE.create();
 		}
-		if (key.isPresent() && (key.get().isEmpty() || key.get().length() > WirelessNetworkConfig.MAX_KEY_LENGTH)) {
+		Optional<String> valid = key.flatMap(TerminalBlockEntity::validKey);
+		if (key.isPresent() && valid.isEmpty()) {
 			ctx.getSource().sendFailure(Component.literal("A key has 1-" + WirelessNetworkConfig.MAX_KEY_LENGTH + " characters"));
 			return 0;
 		}
-		terminal.setSettings(new TerminalState(terminal.settings().channel(), key));
+		terminal.setKey(valid);
 		ctx.getSource().sendSuccess(() -> Component.literal(key.isPresent() ? "Terminal wireless key set" : "Terminal wireless key cleared"), true);
 		return 1;
 	}

@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,on=false": {
+      "model": "nextech:block/laptop"
+    },
+    "facing=north,on=true": {
+      "model": "nextech:block/laptop_on"
+    },
+    "facing=east,on=false": {
+      "model": "nextech:block/laptop",
+      "y": 90
+    },
+    "facing=east,on=true": {
+      "model": "nextech:block/laptop_on",
+      "y": 90
+    },
+    "facing=south,on=false": {
+      "model": "nextech:block/laptop",
+      "y": 180
+    },
+    "facing=south,on=true": {
+      "model": "nextech:block/laptop_on",
+      "y": 180
+    },
+    "facing=west,on=false": {
+      "model": "nextech:block/laptop",
+      "y": 270
+    },
+    "facing=west,on=true": {
+      "model": "nextech:block/laptop_on",
+      "y": 270
+    }
+  }
+}

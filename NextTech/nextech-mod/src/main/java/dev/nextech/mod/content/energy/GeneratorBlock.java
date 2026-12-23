@@ -8,17 +8,129 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 
-/** Generator block. {@link #ACTIVE} mirrors whether the grid took energy from it last tick. */
+import java.util.Locale;
+
+/**
+ * Generator block. {@link #ACTIVE} mirrors whether the grid took energy from it last tick. Use it
+ * with a furnace fuel to put one in (sneak: as many as fit); otherwise its screen opens ({@link GeneratorMenu}).
+ * {@link #FUEL} is the gauge on its front.
+ */
 public final class GeneratorBlock extends EnergyDeviceBlock {
 	/** Codec required by vanilla block serialization. */
 	public static final MapCodec<GeneratorBlock> CODEC = simpleCodec(GeneratorBlock::new);
 	/** Client-visible mirror: energy was taken last tick. */
 	public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
+	/** Where its front faces (towards the player who placed it). */
+	public static final net.minecraft.world.level.block.state.properties.EnumProperty<net.minecraft.core.Direction> FACING =
+			net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+	/** Client-visible mirror: lit segments of the fuel gauge; 0 only when empty. */
+	public static final net.minecraft.world.level.block.state.properties.IntegerProperty FUEL =
+			net.minecraft.world.level.block.state.properties.IntegerProperty.create("fuel", 0, 4);
+	/** Whether its redstone input was on at the last check. */
+	public static final BooleanProperty POWERED = net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED;
+
+	/**
+	 * A change of the redstone input: remembered; unless redstone is ignored ({@link RedstoneControl},
+	 * the default), it enables or disables the generator (stored at once, like the Device Manager's
+	 * switch). Only a change acts, so the last change, by hand, app, automation or redstone, wins.
+	 */
+	private static void follow(BlockState state, Level level, BlockPos pos) {
+		if (!(state.getBlock() instanceof GeneratorBlock)) {
+			return;
+		}
+		boolean powered = level.hasNeighborSignal(pos);
+		if (powered == state.getValue(POWERED)) {
+			return;
+		}
+		level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
+		RedstoneControl mode = state.getValue(RedstoneControl.PROPERTY);
+		if (mode != RedstoneControl.IGNORE && level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
+			generator.setEnabled(mode.wants(powered));
+		}
+	}
+
+	/**
+	 * Sets how it follows redstone; the current input applies at once.
+	 *
+	 * @param level the level (server)
+	 * @param pos   the generator
+	 * @param mode  the mode
+	 * @return whether it changed
+	 */
+	public static boolean setRedstone(Level level, BlockPos pos, RedstoneControl mode) {
+		BlockState state = level.getBlockState(pos);
+		if (!(state.getBlock() instanceof GeneratorBlock) || state.getValue(RedstoneControl.PROPERTY) == mode) {
+			return false;
+		}
+		boolean powered = level.hasNeighborSignal(pos);
+		level.setBlock(pos, state.setValue(RedstoneControl.PROPERTY, mode).setValue(POWERED, powered), Block.UPDATE_ALL);
+		if (mode != RedstoneControl.IGNORE && level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
+			generator.setEnabled(mode.wants(powered));
+		}
+		return true;
+	}
+
+	/** Sneak-use with an empty hand: how it follows redstone; a plain use opens its screen. */
+	@Override
+	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+		if (!player.isShiftKeyDown()) {
+			if (level.isClientSide()) {
+				return InteractionResult.SUCCESS;
+			}
+			if (level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
+				player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new GeneratorMenu(id, inventory, generator), getName()));
+			}
+			return InteractionResult.SUCCESS_SERVER;
+		}
+		if (level.isClientSide()) {
+			return InteractionResult.SUCCESS;
+		}
+		RedstoneControl next = state.getValue(RedstoneControl.PROPERTY).next();
+		setRedstone(level, pos, next);
+		level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.3f, 0.7f);
+		player.displayClientMessage(Component.literal("Generator: redstone " + next.label()), true);
+		return InteractionResult.SUCCESS_SERVER;
+	}
+
+	/** Called when a neighbour changes: follows a change of the redstone input. */
+	@Override
+	protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable net.minecraft.world.level.redstone.Orientation orientation,
+			boolean movedByPiston) {
+		if (!level.isClientSide()) {
+			follow(state, level, pos);
+		}
+	}
+
+	/** Placed (by hand, command or structure): checks its input next tick, when it may change its state. */
+	@Override
+	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean movedByPiston) {
+		super.onPlace(state, level, pos, old, movedByPiston);
+		if (!level.isClientSide() && !old.is(this)) {
+			level.scheduleTick(pos, this, 1);
+		}
+	}
+
+	@Override
+	protected void tick(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+		follow(state, level, pos);
+	}
+
 
 	public GeneratorBlock(Properties properties) {
 		super(properties);
-		registerDefaultState(stateDefinition.any().setValue(ACTIVE, false));
+		registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(FUEL, 0).setValue(ACTIVE, false).setValue(POWERED, false).setValue(RedstoneControl.PROPERTY, RedstoneControl.IGNORE));
 	}
 
 	@Override
@@ -26,9 +138,86 @@ public final class GeneratorBlock extends EnergyDeviceBlock {
 		return CODEC;
 	}
 
+	/** A comparator reads its fuel: 0 empty, 15 full ({@link EnergyDeviceBlock#comparatorSignal}). */
+	@Override
+	protected boolean hasAnalogOutputSignal(BlockState state) {
+		return true;
+	}
+
+	@Override
+	protected int getAnalogOutputSignal(BlockState state, net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.core.Direction direction) {
+		return level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator ? generator.signal() : 0;
+	}
+
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(ACTIVE);
+		builder.add(FACING, FUEL, ACTIVE, POWERED, RedstoneControl.PROPERTY);
+	}
+
+	@Override
+	public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+	}
+
+	@Override
+	protected BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+		return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+	}
+
+	@Override
+	protected BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+		return state.rotate(mirror.getRotation(state.getValue(FACING)));
+	}
+
+	@Override
+	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+			BlockHitResult hit) {
+		if (!level.fuelValues().isFuel(stack) || !(level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator)) {
+			return super.useItemOn(stack, state, level, pos, player, hand, hit);
+		}
+		if (level.isClientSide()) {
+			return InteractionResult.SUCCESS;
+		}
+		int fit = Math.min(generator.room(stack), player.isShiftKeyDown() ? stack.getCount() : 1);
+		if (fit <= 0) {
+			player.displayClientMessage(Component.literal(generator.ready() ? "The generator is full: " + describe(generator)
+					: "The generator is starting; try again").withStyle(ChatFormatting.YELLOW), true);
+			return InteractionResult.SUCCESS_SERVER;
+		}
+		long added = generator.addFuel(fit * generator.fuelValue(stack));
+		ItemStack remainder = stack.getItem().getCraftingRemainder();
+		if (!player.hasInfiniteMaterials()) {
+			stack.shrink(fit);
+			if (!remainder.isEmpty()) {
+				ItemStack back = remainder.copyWithCount(fit);
+				if (stack.isEmpty()) {
+					player.setItemInHand(hand, back);
+				} else if (!player.getInventory().add(back)) {
+					player.drop(back, false);
+				}
+			}
+		}
+		level.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.4f, 1.2f);
+		if (player instanceof ServerPlayer serverPlayer) {
+			serverPlayer.displayClientMessage(Component.literal("+" + String.format(Locale.ROOT, "%,d", added) + " FE of fuel: "
+					+ describe(generator)).withStyle(ChatFormatting.GOLD), true);
+		}
+		return InteractionResult.SUCCESS_SERVER;
+	}
+
+	/**
+	 * A short fuel summary.
+	 *
+	 * @param generator the generator
+	 * @return for example "fuel 128,000 FE (50 s at full output)"
+	 */
+	public static String describe(GeneratorBlockEntity generator) {
+		if (!generator.isEnabled()) {
+			return String.format(Locale.ROOT, "DISABLED, fuel %,d FE kept", generator.fuel());
+		}
+		long seconds = generator.fuel() / GeneratorBlockEntity.OUTPUT / 20;
+		String time = seconds >= 120 ? seconds / 60 + " min" : seconds + " s";
+		return String.format(Locale.ROOT, "fuel %,d FE (%s at full output)", generator.fuel(), time);
 	}
 
 	@Override

@@ -60,12 +60,17 @@ import java.util.function.Consumer;
  * Never loads chunks: every world access goes through {@code getChunkNow}.
  */
 public final class DeviceManager implements DeviceDirectory {
+	/** Stowed devices in use in a player's hand: live, although at no position (docs/COMPUTER_SYSTEM.md §2.14). */
+	private final Set<DeviceId> held = new HashSet<>();
+	/** Devices stowed in this tick, until it is known whether an item for them dropped. */
+	private final Map<DeviceId, DeviceHostBlockEntity> awaitingItem = new HashMap<>();
 	private final MinecraftServer server;
 	private final Registry<DeviceType> types;
 	private final EventBus bus;
 	private final DeviceRegistry registry;
 	private final DeviceRegistrySavedData registryData;
 	private final DeviceStateSavedData stateData;
+	private final OwnershipService ownership;
 
 	private final Map<DeviceId, DeviceHostBlockEntity> live = new HashMap<>();
 	private final Set<DeviceHostBlockEntity> pendingHosts = new LinkedHashSet<>();
@@ -89,12 +94,41 @@ public final class DeviceManager implements DeviceDirectory {
 		this.types = types;
 		this.bus = bus;
 		ServerLevel overworld = server.overworld();
-		this.registry = new DeviceRegistry(UUID::randomUUID, () -> overworld.getGameTime(), this::onRegistryEvent);
 		this.registryData = overworld.getDataStorage().computeIfAbsent(DeviceRegistrySavedData.TYPE);
 		this.stateData = overworld.getDataStorage().computeIfAbsent(DeviceStateSavedData.TYPE);
+		this.ownership = new OwnershipService(() -> overworld.getGameTime(), stateData.ownership(), registryData);
+		this.registry = new DeviceRegistry(UUID::randomUUID, () -> overworld.getGameTime(), this::onRegistryEvent, ownership);
+		ownership.attach(registry);
 		DeviceRegistry.LoadReport report = registryData.attach(registry);
-		NexTechLog.DEVICES.info("Device registry ready: {} records ({} orphaned, {} load conflicts, {} rejected)",
-				report.loaded(), registry.count(DeviceStatus.ORPHANED), report.conflicted().size(), report.rejected().size());
+		int unknown = ownership.consistencyPass();
+		NexTechLog.DEVICES.info("Device registry ready: {} records ({} orphaned, {} load conflicts, {} rejected; {} ownership unknown, {} made unknown at load, {} with ownership conflicts)",
+				report.loaded(), registry.count(DeviceStatus.ORPHANED), report.conflicted().size(), report.rejected().size(),
+				registry.snapshot().stream().filter(r -> r.ownership() == dev.nextech.core.device.OwnershipState.OWNERSHIP_UNKNOWN).count(),
+				unknown, stateData.ownership().conflictDevices().size());
+		logBatteryEnergy();
+	}
+
+	/** The counts an operator starts recovery from (docs/BATTERY_BANKS.md §10.5): nothing is loaded yet, so only what is certain. */
+	private void logBatteryEnergy() {
+		long issued = 0;
+		long issuedFe = 0;
+		for (dev.nextech.mod.device.state.BatteryClaims.Claim c : stateData.claims().all()) {
+			if (c.state() == dev.nextech.mod.device.state.BatteryClaims.State.ISSUED) {
+				issued++;
+				issuedFe += c.stored();
+			}
+		}
+		long lost = 0;
+		long lostFe = 0;
+		for (DeviceId id : stateData.idsOfType(dev.nextech.mod.content.energy.EnergyDeviceTypes.BATTERY.id())) {
+			long stored = stateData.get(id, dev.nextech.mod.content.energy.BatteryBlockEntity.STATE).stored();
+			if (stored > 0 && registry.get(id).filter(r -> r.status() != DeviceStatus.ORPHANED).isEmpty()) {
+				lost++;
+				lostFe += stored;
+			}
+		}
+		NexTechLog.ENERGY.info("Battery energy: {} issued claims ({} FE), {} quarantined claims, {} charged records orphaned or without a registry record ({} FE)",
+				issued, issuedFe, stateData.claims().quarantineSize(), lost, lostFe);
 	}
 
 	// ------------------------------------------------------------------ inputs from the world
@@ -121,6 +155,12 @@ public final class DeviceManager implements DeviceDirectory {
 			return;
 		}
 		DeviceLocation location = Ids.location(level.dimension(), host.getBlockPos());
+		UUID ticket = host.stowOnRemoval();
+		if (ticket != null && registry.stow(id.get(), location, ticket)) {
+			untrack(id.get(), host);
+			awaitingItem.put(id.get(), host); // deleted at the end of the tick if nothing dropped
+			return;
+		}
 		if (registry.remove(id.get(), location)) {
 			untrack(id.get(), host);
 		}
@@ -148,15 +188,26 @@ public final class DeviceManager implements DeviceDirectory {
 	public void chunkUnloaded(ServerLevel level, LevelChunk chunk) {
 		for (BlockEntity be : chunk.getBlockEntities().values()) {
 			if (be instanceof DeviceHostBlockEntity host) {
-				pendingHosts.remove(host);
-				host.unbind();
-				host.deviceId().ifPresent(id -> {
-					if (registry.markDormant(id, Ids.location(level.dimension(), host.getBlockPos()))) {
-						untrack(id, host);
-					}
-				});
+				hostUnloaded(level, host);
 			}
 		}
+	}
+
+	/**
+	 * One host leaves the loaded world (its chunk unloads; {@link #chunkUnloaded} calls this for each): it
+	 * is unbound and its record becomes dormant. {@link #queueHost} binds it again.
+	 *
+	 * @param level the level
+	 * @param host  the host
+	 */
+	public void hostUnloaded(ServerLevel level, DeviceHostBlockEntity host) {
+		pendingHosts.remove(host);
+		host.unbind();
+		host.deviceId().ifPresent(id -> {
+			if (registry.markDormant(id, Ids.location(level.dimension(), host.getBlockPos()))) {
+				untrack(id, host);
+			}
+		});
 	}
 
 	/**
@@ -195,6 +246,20 @@ public final class DeviceManager implements DeviceDirectory {
 
 	/** Runs the lifecycle phase: pending hosts, pending chunk validations, liveness sweep. */
 	public void tick() {
+		if (!awaitingItem.isEmpty()) {
+			awaitingItem.forEach((id, host) -> {
+				if (!host.stowItemMade()) {
+					registry.discardStowed(id); // removed without a drop (/setblock, no block drops): gone, as any device
+				}
+			});
+			boolean kept = awaitingItem.keySet().stream().anyMatch(id -> registry.get(id).isPresent());
+			awaitingItem.clear();
+			if (kept) {
+				// The game saves a changed chunk within seconds, this registry only with the world: written now, a crash
+				// finds the device carried (or its block back, which then is the device), never a hole it stood in.
+				server.overworld().getDataStorage().scheduleSave();
+			}
+		}
 		int budget = NexTechConfig.get(NexTechConfig.RECONCILE_BUDGET);
 		Iterator<DeviceHostBlockEntity> it = pendingHosts.iterator();
 		while (it.hasNext() && budget-- > 0) {
@@ -225,15 +290,37 @@ public final class DeviceManager implements DeviceDirectory {
 			return Optional.empty();
 		}
 		DeviceLocation location = Ids.location(level.dimension(), pos);
-		HostResolution resolution = registry.reconcileHost(
-				new HostReport(host.deviceId().orElse(null), type.id(), location, host.pendingOwner()));
+		dev.nextech.core.device.PlacementClaim claim = host.placementClaim().orElse(null);
+		UUID owner = host.pendingOwner();
+		if (owner == null && host.deviceId().isEmpty() && claim != null && claim.id() == null && claim.location().equals(location)
+				&& claim.withinWindow(server.overworld().getGameTime())) {
+			owner = claim.owner(); // placed by a player, unloaded before its first bind
+		}
+		DeviceId wanted = host.requestedDevice();
+		boolean restore = wanted != null && registry.redeemable(wanted, type.id(), host.stowTicket());
+		if (restore) {
+			dev.nextech.mod.content.network.HeldLaptops.end(wanted);
+			host.claimDevice(wanted);
+		}
+		HostResolution resolution = registry.reconcileHost(new HostReport(host.deviceId().orElse(null), type.id(), location, owner, claim, host.stowTicket()));
+		if (wanted != null) {
+			host.requestAnswered(restore);
+		}
 		DeviceId id = resolution.record().id();
 		DeviceHostBlockEntity previous = live.put(id, host);
-		if (previous != host || resolution.outcome() != HostResolution.Outcome.UNCHANGED) {
+		boolean bound = previous != host || resolution.outcome() != HostResolution.Outcome.UNCHANGED;
+		if (bound) {
 			host.bind(id, resolution.idChanged(), ++bindingSerial);
 			if (previous == null) {
 				sweepQueue.add(id);
 			}
+		}
+		ownership.afterReconcile(host, resolution);
+		if (resolution.outcome() == HostResolution.Outcome.RESTORED) {
+			host.setChanged(); // the id is new to this block
+			dev.nextech.mod.NexTechRuntime.energy().ifPresent(e -> e.devicePlaced(id)); // joins the cables beside it, as any placed device
+		}
+		if (bound) {
 			notifyLive(id); // new host, or the same host bound again (fresh capability objects)
 		}
 		return Optional.of(id);
@@ -262,6 +349,9 @@ public final class DeviceManager implements DeviceDirectory {
 	private void sweep(int checks) {
 		for (int i = 0; i < checks && !sweepQueue.isEmpty(); i++) {
 			DeviceId id = sweepQueue.poll();
+			if (held.contains(id)) {
+				continue; // queued while it was a block; in the hand it has none to check (HeldLaptops watches it)
+			}
 			DeviceHostBlockEntity host = live.get(id);
 			Optional<DeviceRecord> record = registry.get(id);
 			if (host == null || record.isEmpty() || record.get().status() != DeviceStatus.ACTIVE) {
@@ -291,6 +381,50 @@ public final class DeviceManager implements DeviceDirectory {
 	}
 
 	// ------------------------------------------------------------------ live hosts
+
+	/**
+	 * Makes a stowed device live through a host that is in no chunk (a laptop used in the hand). Its record
+	 * stays STOWED.
+	 *
+	 * @param id   the stowed device
+	 * @param host its host
+	 */
+	public void hold(DeviceId id, DeviceHostBlockEntity host) {
+		if (registry.get(id).filter(r -> r.status() == DeviceStatus.STOWED).isEmpty() || live.containsKey(id)) {
+			throw new IllegalStateException("not a stowed device out of use: " + id);
+		}
+		held.add(id);
+		live.put(id, host);
+		host.claimDevice(id);
+		host.bind(id, false, ++bindingSerial);
+		notifyLive(id);
+	}
+
+	/**
+	 * Ends {@link #hold}.
+	 *
+	 * @param id   the device
+	 * @param host the host it was held by
+	 */
+	public void release(DeviceId id, DeviceHostBlockEntity host) {
+		host.unbind();
+		held.remove(id);
+		untrack(id, host);
+	}
+
+	/**
+	 * Whether a device is live in a player's hand: it has a host, but no block, cables or position of its own.
+	 *
+	 * @param id the device
+	 * @return whether it is
+	 */
+	public boolean isHeld(DeviceId id) {
+		return held.contains(id);
+	}
+
+	private boolean usable(DeviceId id, Optional<DeviceRecord> record) {
+		return record.isPresent() && (record.get().status() == DeviceStatus.ACTIVE || held.contains(id));
+	}
 
 	private void untrack(DeviceId id) {
 		if (live.remove(id) != null) {
@@ -335,7 +469,7 @@ public final class DeviceManager implements DeviceDirectory {
 	public HostBinding binding(DeviceId id) {
 		Optional<DeviceRecord> record = registry.get(id);
 		DeviceHostBlockEntity host = live.get(id);
-		if (record.isEmpty() || record.get().status() != DeviceStatus.ACTIVE || host == null) {
+		if (!usable(id, record) || host == null) {
 			return null;
 		}
 		return host.binding();
@@ -350,7 +484,7 @@ public final class DeviceManager implements DeviceDirectory {
 	public Optional<DeviceHostBlockEntity> liveHost(DeviceId id) {
 		Optional<DeviceRecord> record = registry.get(id);
 		DeviceHostBlockEntity host = live.get(id);
-		if (record.isEmpty() || record.get().status() != DeviceStatus.ACTIVE || host == null) {
+		if (!usable(id, record) || host == null) {
 			return Optional.empty();
 		}
 		return Optional.of(host);
@@ -378,7 +512,9 @@ public final class DeviceManager implements DeviceDirectory {
 			}
 			case DeviceLifecycleEvent.Removed e -> {
 				untrack(e.device().id());
+				held.remove(e.device().id());
 				stateData.remove(e.device().id());
+				ownership.removed(e.device().id());
 				registryData.forget(e.device().id());
 				logLifecycle("Device {} removed from {}", e.device().id(), e.device().location());
 			}
@@ -414,7 +550,7 @@ public final class DeviceManager implements DeviceDirectory {
 	public <T> Optional<T> capability(DeviceId id, CapabilityKey<T> key) {
 		Optional<DeviceRecord> record = registry.get(id);
 		DeviceHostBlockEntity host = live.get(id);
-		if (record.isEmpty() || record.get().status() != DeviceStatus.ACTIVE || host == null) {
+		if (!usable(id, record) || host == null) {
 			return Optional.empty();
 		}
 		return host.capabilities().get(key);
@@ -453,6 +589,77 @@ public final class DeviceManager implements DeviceDirectory {
 	 */
 	public DeviceStateSavedData states() {
 		return stateData;
+	}
+
+	/**
+	 * Returns the ownership provenance service (commands and tests).
+	 *
+	 * @return the service
+	 */
+	public OwnershipService ownership() {
+		return ownership;
+	}
+
+	/** Serializes read-back tasks on the IO pool, so two never run at once. */
+	private java.util.concurrent.CompletableFuture<Void> readBackChain = java.util.concurrent.CompletableFuture.completedFuture(null);
+
+	/**
+	 * {@code BEFORE_SAVE} (docs/BATTERY_BANKS.md §16.4): builds the read-back request on the server
+	 * thread (pending work only), then reads R and F once each on the IO pool (the same read that
+	 * verifies them and refreshes their known-good copies), computes the result there, and hands it
+	 * back to the server thread, which validates and applies it. Never blocks the server thread on
+	 * I/O; never loads chunks.
+	 */
+	public void beforeSave() {
+		dev.nextech.mod.device.state.OwnershipReadBack.Request request = ownership.prepareReadBack(liveClaims());
+		java.nio.file.Path f = dev.nextech.mod.persist.DataFiles.mainPath(server, DeviceStateSavedData.NAME);
+		java.nio.file.Path r = dev.nextech.mod.persist.DataFiles.mainPath(server, DeviceRegistrySavedData.NAME);
+		java.util.concurrent.Executor io = net.minecraft.Util.ioPool();
+		// F first, then R (a claim is confirmed from F; R only ends pending unknown states), each read once
+		readBackChain = readBackChain
+				.thenCompose(v -> dev.nextech.mod.persist.DataFiles.readVerifyAndRefreshAsync(f, DeviceStateSavedData.NAME, io))
+				.thenCompose(fData -> dev.nextech.mod.persist.DataFiles.readVerifyAndRefreshAsync(r, DeviceRegistrySavedData.NAME, io)
+						.thenApplyAsync(rData -> dev.nextech.mod.device.state.OwnershipReadBack.compute(request, fData, rData), io))
+				.exceptionally(e -> {
+					NexTechLog.DATA.error("Ownership read-back failed; nothing confirmed", e);
+					return dev.nextech.mod.device.state.OwnershipReadBack.Result.nothing(request.generation());
+				})
+				.thenAccept(result -> server.execute(() -> ownership.applyReadBack(result, this::claimHost)));
+	}
+
+	/**
+	 * The same read-back, done synchronously on the calling thread (tests and the crash harness).
+	 */
+	public void readBackNow() {
+		Optional<net.minecraft.nbt.CompoundTag> f = dev.nextech.mod.persist.DataFiles.readVerifyAndRefresh(
+				dev.nextech.mod.persist.DataFiles.mainPath(server, DeviceStateSavedData.NAME), DeviceStateSavedData.NAME);
+		Optional<net.minecraft.nbt.CompoundTag> r = dev.nextech.mod.persist.DataFiles.readVerifyAndRefresh(
+				dev.nextech.mod.persist.DataFiles.mainPath(server, DeviceRegistrySavedData.NAME), DeviceRegistrySavedData.NAME);
+		ownership.readBackNow(f, r, liveClaims(), this::claimHost);
+	}
+
+	private Map<DeviceId, dev.nextech.core.device.PlacementClaim> liveClaims() {
+		Map<DeviceId, dev.nextech.core.device.PlacementClaim> claims = new HashMap<>();
+		live.forEach((id, host) -> host.placementClaim().ifPresent(c -> claims.put(id, c)));
+		return claims;
+	}
+
+	private OwnershipService.ClaimHost claimHost(DeviceId id) {
+		DeviceHostBlockEntity host = live.get(id);
+		if (host == null || host.isRemoved() || !host.deviceId().equals(Optional.of(id))) {
+			return null;
+		}
+		return new OwnershipService.ClaimHost() {
+			@Override
+			public Optional<dev.nextech.core.device.PlacementClaim> claim() {
+				return host.placementClaim();
+			}
+
+			@Override
+			public void dropClaim() {
+				host.dropPlacementClaim();
+			}
+		};
 	}
 
 	/**

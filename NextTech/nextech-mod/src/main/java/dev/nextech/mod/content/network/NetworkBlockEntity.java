@@ -30,10 +30,12 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 
 /** The block entity of every network block: hosts the device and describes its network status. */
-public class NetworkBlockEntity extends DeviceHostBlockEntity {
+public class NetworkBlockEntity extends DeviceHostBlockEntity implements dev.nextech.mod.energy.EnergyMirrorHost {
 	private static final String[] FACES = {"down", "up", "north", "south", "west", "east"};
 
 	private final NetworkKind kind;
+	/** Fully supplied last tick (only meaningful when the kind needs power). */
+	private boolean powered;
 
 	public NetworkBlockEntity(BlockPos pos, BlockState state) {
 		this(NetworkContent.typeFor(state), pos, state);
@@ -58,6 +60,68 @@ public class NetworkBlockEntity extends DeviceHostBlockEntity {
 	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
 		builder.add(NexTechCapabilities.NETWORK_DEVICE, kind.device());
 		builder.add(NexTechCapabilities.DIAGNOSTICS, (DeviceDiagnostics) this::describe);
+		long need = kind.consumption();
+		if (need > 0) {
+			builder.add(NexTechCapabilities.ENERGY_CONSUMER, new dev.nextech.api.energy.EnergyConsumer() {
+				@Override
+				public long maxConsumption() {
+					return need;
+				}
+
+				@Override
+				public long request() {
+					return need;
+				}
+
+				@Override
+				public int priority() {
+					return POWER_PRIORITY;
+				}
+
+				@Override
+				public boolean acceptsPartial() {
+					return false; // works fully or not at all
+				}
+
+				@Override
+				public void onReceived(long received, long requested) {
+				}
+			});
+		}
+	}
+
+	/** Energy priority of network devices: served before lamps and laptops (priority 0). */
+	public static final int POWER_PRIORITY = 10;
+
+	/**
+	 * Whether the device has the power it needs to work: always for kinds that need none.
+	 *
+	 * @return whether it may be online
+	 */
+	public final boolean hasPower() { // final: a subclass must not change what keeps a device on the network
+		return kind.consumption() == 0 || powered;
+	}
+
+	/**
+	 * SYNC phase: records whether the grid fully supplied the device this tick. A change takes the
+	 * device offline or back online in the next NETWORK phase (its configuration, cables and
+	 * address reservation are kept, as for an unloaded chunk), and shows on the block.
+	 */
+	@Override
+	public BlockState mirror(BlockState current, dev.nextech.core.energy.NodeStatus status, dev.nextech.mod.energy.EnergyWorld world) {
+		if (kind.consumption() == 0) {
+			return current;
+		}
+		boolean now = status.requested() > 0 && status.received() >= status.requested();
+		if (now != powered) {
+			powered = now;
+			boolean endpoint = kind.device().role() == dev.nextech.api.network.NetworkRole.ENDPOINT;
+			deviceId().ifPresent(id -> NexTechRuntime.network().ifPresent(n -> n.powerChanged(id, now, endpoint)));
+		}
+		if (current.getProperties().stream().anyMatch(p -> p == NetworkBlock.POWERED)) {
+			return current.setValue(NetworkBlock.POWERED, now);
+		}
+		return current.hasProperty(TerminalBlock.ONLINE) ? current.setValue(TerminalBlock.ONLINE, now) : current;
 	}
 
 	/** @return this device's network information, if it is a network device now */
@@ -82,7 +146,12 @@ public class NetworkBlockEntity extends DeviceHostBlockEntity {
 			return;
 		}
 		NetworkDeviceInfo info = found.get();
-		sink.accept("status", info.online() ? "online" : "offline");
+		long need = kind.consumption();
+		sink.accept("status", info.online() ? "online" : hasPower() ? "offline" : "offline: no power");
+		if (need > 0) {
+			sink.accept("power", powered ? "on, using " + need + " FE/t"
+					: "NONE: needs " + need + " FE/t from a fuelled generator, battery or energy cable touching it");
+		}
 		if (kind == NetworkKind.ROUTER) {
 			for (LanGroupInfo group : info.lanGroups()) {
 				String face = group.ref().group() < FACES.length ? FACES[group.ref().group()] : "group " + group.ref().group();
@@ -148,11 +217,19 @@ public class NetworkBlockEntity extends DeviceHostBlockEntity {
 		if (id.isEmpty() || engine.isEmpty()) {
 			return "Not on the network yet";
 		}
-		if (kind == NetworkKind.TERMINAL && this instanceof TerminalBlockEntity terminal) {
+		if (kind == NetworkKind.LAPTOP && this instanceof LaptopBlockEntity laptop) {
 			if (text.length() > WirelessNetworkConfig.MAX_KEY_LENGTH) {
 				return "A key has at most " + WirelessNetworkConfig.MAX_KEY_LENGTH + " characters";
 			}
-			terminal.setSettings(new TerminalState(terminal.settings().channel(), Optional.of(text)));
+			laptop.setState(laptop.state().withWifiKey(Optional.of(text)));
+			return "Laptop wireless key set";
+		}
+		if (kind == NetworkKind.TERMINAL && this instanceof TerminalBlockEntity terminal) {
+			Optional<String> key = TerminalBlockEntity.validKey(text);
+			if (key.isEmpty()) {
+				return "A key has 1-" + WirelessNetworkConfig.MAX_KEY_LENGTH + " characters";
+			}
+			terminal.setKey(key);
 			return "Terminal wireless key set";
 		}
 		InterfaceRef ap = new InterfaceRef(id.get(), NetworkKind.ACCESS_POINT.accessPointInterface());

@@ -1,0 +1,114 @@
+package dev.nextech.mod.content.energy;
+
+import dev.nextech.api.capability.NexTechCapabilities;
+import dev.nextech.api.device.DeviceType;
+import dev.nextech.api.energy.EnergyProducer;
+import dev.nextech.core.capability.SimpleCapabilityContainer;
+import dev.nextech.core.energy.NodeStatus;
+import dev.nextech.mod.energy.EnergyMirrorHost;
+import dev.nextech.mod.energy.EnergyWorld;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Host of the solar panel: up to {@link #PEAK} FE/t in full sun, scaled by daylight.
+ *
+ * <p>Daylight is what a vanilla daylight detector on the panel would read (0–15): the sky light
+ * above the panel, minus the weather's darkening (rain, thunder), shaped by the sun's angle. So a
+ * roof, night, dusk, rain and dimensions without a sky all lower it, with no physics of our own.
+ * The output is {@code PEAK × daylight / 15}, worked out on the server once a second. Nothing is
+ * stored: a reloaded panel works it out again, and nothing outside the panel's own column (in its
+ * own, loaded chunk) is read.
+ */
+public final class SolarPanelBlockEntity extends EnergyDeviceBlockEntity implements EnergyMirrorHost {
+	/** Output in full sun, FE/t (a quarter of a fuelled generator). */
+	public static final long PEAK = 32;
+	/** Daylight is re-read this often, ticks. */
+	public static final int INTERVAL = 20;
+
+	private int daylight = -1;
+	private long output;
+
+	public SolarPanelBlockEntity(BlockPos pos, BlockState state) {
+		super(EnergyContent.SOLAR_PANEL_BLOCK_ENTITY, pos, state);
+	}
+
+	@Override
+	public DeviceType deviceType() {
+		return EnergyDeviceTypes.SOLAR_PANEL;
+	}
+
+	@Override
+	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+		builder.add(NexTechCapabilities.ENERGY_PRODUCER, new EnergyProducer() {
+			@Override
+			public long maxProduction() {
+				return PEAK;
+			}
+
+			@Override
+			public long offer() {
+				return output;
+			}
+
+			@Override
+			public void onProduced(long accepted) {
+			}
+		});
+	}
+
+	/** Server tick: re-reads the daylight once a second (and at once the first time). */
+	void serverTick(ServerLevel level) {
+		if (daylight >= 0 && (level.getGameTime() + getBlockPos().asLong()) % INTERVAL != 0) {
+			return;
+		}
+		if (daylight < 0) { // just loaded: a panel from an older world does not know its neighbours yet
+			BlockState joined = SolarPanelBlock.joined(getBlockState(), level, getBlockPos());
+			if (joined != getBlockState()) {
+				level.setBlock(getBlockPos(), joined, net.minecraft.world.level.block.Block.UPDATE_CLIENTS
+						| net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+			}
+		}
+		daylight = daylight(level, getBlockPos());
+		output = PEAK * daylight / 15;
+	}
+
+	/**
+	 * The daylight a vanilla daylight detector would read at a panel: 0–15.
+	 *
+	 * @param level the level
+	 * @param pos   the panel
+	 * @return the daylight
+	 */
+	public static int daylight(ServerLevel level, BlockPos pos) {
+		if (!level.dimensionType().hasSkyLight()) {
+			return 0;
+		}
+		int light = level.getBrightness(LightLayer.SKY, pos.above()) - level.getSkyDarken();
+		if (light <= 0) {
+			return 0;
+		}
+		float angle = level.getSunAngle(1.0F);
+		float towards = angle < (float) Math.PI ? 0.0F : (float) (Math.PI * 2);
+		angle += (towards - angle) * 0.2F;
+		return Mth.clamp(Math.round(light * Mth.cos(angle)), 0, 15);
+	}
+
+	/** @return the daylight last read, 0–15 (-1 before the first reading) */
+	public int daylight() {
+		return daylight;
+	}
+
+	/** @return what it offers the grid now, FE/t */
+	public long output() {
+		return output;
+	}
+
+	@Override
+	public BlockState mirror(BlockState current, NodeStatus status, EnergyWorld world) {
+		return current.setValue(SolarPanelBlock.ACTIVE, output > 0);
+	}
+}

@@ -2,6 +2,7 @@ package dev.nextech.mod.device.persist;
 
 import com.mojang.serialization.Codec;
 import dev.nextech.api.device.DeviceId;
+import dev.nextech.core.data.Migration;
 import dev.nextech.core.data.MigrationChain;
 import dev.nextech.core.data.MigrationException;
 import dev.nextech.core.device.DeviceRecord;
@@ -34,10 +35,15 @@ import java.util.function.Supplier;
 public final class DeviceRegistrySavedData extends SavedData {
 	/** Data name and file name (without {@code .dat}). */
 	public static final String NAME = "nextech_devices";
-	/** Schema version written by this build. */
-	public static final int SCHEMA_VERSION = 1;
-	/** Migration steps. None yet: version 1 is the first schema. */
-	static final MigrationChain<CompoundTag> MIGRATIONS = MigrationChain.<CompoundTag>builder(NAME, SCHEMA_VERSION).build();
+	/** Schema version written by this build (2: ownership state, docs/BATTERY_BANKS.md §8.3). */
+	public static final int SCHEMA_VERSION = 2;
+	/**
+	 * Migration steps. 1 → 2 changes nothing in the file: entries without {@code owner_state} are
+	 * read as {@code KNOWN_OWNER} (owner present) or {@code OWNERSHIP_UNKNOWN} (§8.9) and written
+	 * with it at the next save.
+	 */
+	static final MigrationChain<CompoundTag> MIGRATIONS = MigrationChain.<CompoundTag>builder(NAME, SCHEMA_VERSION)
+			.add(new Migration<>(1, "ownership state (BATTERY_BANKS §8.9): derived when read", tag -> tag)).build();
 
 	/** The saved data type. The constructor branch also handles files vanilla could not decode. */
 	public static final SavedDataType<DeviceRegistrySavedData> TYPE = new SavedDataType<>(NAME,
@@ -193,6 +199,54 @@ public final class DeviceRegistrySavedData extends SavedData {
 		loaded.clear();
 		source = registry::snapshot;
 		return report;
+	}
+
+	/**
+	 * Returns a copy of the preserved extra keys of a record (the ownership fallback fields live there).
+	 *
+	 * @param id the device
+	 * @return a copy, empty if none
+	 */
+	public CompoundTag extra(DeviceId id) {
+		CompoundTag extra = extras.get(id);
+		return extra == null ? new CompoundTag() : extra.copy();
+	}
+
+	/**
+	 * Replaces the preserved extra keys of a record and marks the file dirty.
+	 *
+	 * @param id    the device
+	 * @param extra the keys; empty removes them
+	 */
+	public void putExtra(DeviceId id, CompoundTag extra) {
+		if (extra.isEmpty()) {
+			extras.remove(id);
+		} else {
+			extras.put(id, extra.copy());
+		}
+		setDirty();
+	}
+
+	/**
+	 * Reads the ownership state of every well-formed entry of a registry {@code data} compound (a
+	 * read-back from disk). Malformed entries are skipped.
+	 *
+	 * @param data the compound
+	 * @return the state per device
+	 */
+	public static Map<DeviceId, dev.nextech.core.device.OwnershipState> ownershipOnDisk(CompoundTag data) {
+		Map<DeviceId, dev.nextech.core.device.OwnershipState> result = new HashMap<>();
+		for (Tag element : data.getListOrEmpty("devices")) {
+			if (element instanceof CompoundTag entry) {
+				try {
+					DeviceRecord record = DeviceRecordNbt.decode(entry).record();
+					result.put(record.id(), record.ownership());
+				} catch (RuntimeException ignored) {
+					// malformed: confirms nothing
+				}
+			}
+		}
+		return result;
 	}
 
 	/**

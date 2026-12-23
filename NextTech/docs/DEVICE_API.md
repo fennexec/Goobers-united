@@ -58,10 +58,11 @@ in `buildCapabilities(builder)`. The builder rejects keys the type did not decla
 
 1. A host block entity stores **only** its `DeviceId` (plus a small client render cache).
    Identity, type, location, owner and status are kept by the world-level registry.
+   For ownership checks it also stores a placement claim; it is evidence for the registry, never the owner itself.
 2. **Location is authoritative.** A host at location L claiming id X is bound to X only if
    X's record is at L, or X's record is ORPHANED, or X has no record at all (repair).
 3. **Copies.** If X's record is at another location and is ACTIVE or DORMANT, the host is a
-   copy (`/clone`, structure blocks, creative pick-block with NBT, external tools) and gets a
+   copy (`/clone`, structure blocks, external tools) and gets a
    **new id**. `Registered(cause = DUPLICATE_REASSIGNED, claimedId = X)` is posted.
    - *When both copies are not loaded at the same time:* the decision does not need the
      original's chunk. The registry already knows the original's location, so a copy
@@ -83,6 +84,12 @@ in `buildCapabilities(builder)`. The builder rejects keys the type did not decla
 9. **Liveness sweep:** a small number of ACTIVE devices is checked each tick. If a host vanished
    without a removal callback (for example a tool that skips block side effects), the record
    becomes ORPHANED (`HOST_LOST`).
+10. **Placing an item always creates a new device.** An id or placement claim copied into the item (creative
+    pick-block with NBT) is dropped; the new device belongs to the player who placed it.
+11. **Identity is not ownership.** `DeviceInfo.owner()` is present only when the owner is known. It is empty for a
+    device placed without a player (commands, fake players), and after a repair, copy or reclaim that could not prove
+    the owner; only an operator assigns one then. Treat empty as "operators only", never as "anyone". Which of the
+    two it is stays internal (docs/DATA_SYSTEM.md §7.4).
 
 ## 5. Lifecycle
 
@@ -196,6 +203,8 @@ in `buildCapabilities` and declaring them in its `DeviceType`. Contracts (full r
 docs/POWER_SYSTEM.md):
 
 - **Units:** FE and FE/t, as `long`. One engine step is one game tick.
+- **Battery banks are internal:** only `nextech:battery` cells join. An addon's `EnergyStorage` is always a device of
+  its own, and a battery's own `ENERGY_STORAGE` capability is that one cell, also in a bank.
 - **Called on the server thread**, once per tick each, in this order: `offer` / `request` / limits
   are read, then exactly one result callback (`onProduced`, `onReceived`, `charge` or `discharge`).
 - **Never trusted blindly:** negative values, values above the endpoint's own maximum or above

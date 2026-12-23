@@ -78,11 +78,13 @@ public final class NexTechCommands {
 						.then(Commands.literal("at")
 								.then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(NexTechCommands::at)))
 						.then(Commands.literal("orphans").executes(NexTechCommands::orphans))
-						.then(Commands.literal("purge-orphans").executes(NexTechCommands::purgeOrphans)))
+						.then(Commands.literal("purge-orphans").executes(NexTechCommands::purgeOrphans))
+						.then(OwnershipCommands.node()))
 				.then(Commands.literal("data")
 						.then(Commands.literal("quarantine").executes(NexTechCommands::quarantine)))
-				.then(EnergyCommands.build())
+				.then(EnergyCommands.build().then(ClaimCommands.build()).then(StrandCommands.build()))
 				.then(CableCommands.build())
+				.then(LaptopCommands.build())
 				.then(NetCommands.build())
 				.then(ChunkCommands.build()));
 	}
@@ -103,8 +105,9 @@ public final class NexTechCommands {
 
 	private static int stats(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		DeviceManager m = manager();
-		send(ctx, String.format("Devices: %d total, %d active, %d dormant, %d orphaned; %d live hosts, %d pending; %d states; quarantine: %d registry, %d state",
+		send(ctx, String.format("Devices: %d total, %d active, %d dormant, %d carried, %d orphaned; %d live hosts, %d pending; %d states; quarantine: %d registry, %d state",
 				m.registry().size(), m.registry().count(DeviceStatus.ACTIVE), m.registry().count(DeviceStatus.DORMANT),
+				m.registry().count(DeviceStatus.STOWED),
 				m.registry().count(DeviceStatus.ORPHANED), m.liveHostCount(), m.pendingHostCount(), m.states().size(),
 				m.registryData().quarantineSize(), m.states().quarantineSize()));
 		return m.registry().size();
@@ -168,8 +171,20 @@ public final class NexTechCommands {
 	}
 
 	private static int purgeOrphans(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-		int purged = manager().registry().purgeOrphans(r -> true).size();
-		ctx.getSource().sendSuccess(() -> Component.literal("Purged " + purged + " orphaned device record(s)"), true);
+		DeviceManager m = manager();
+		// a purged record takes its state with it: say how much battery energy that destroys (BATTERY_BANKS §10)
+		java.util.Map<DeviceId, Long> energy = new java.util.HashMap<>();
+		for (DeviceId id : m.states().idsOfType(dev.nextech.mod.content.energy.EnergyDeviceTypes.BATTERY.id())) {
+			energy.put(id, m.states().get(id, dev.nextech.mod.content.energy.BatteryBlockEntity.STATE).stored());
+		}
+		var gone = m.registry().purgeOrphans(r -> true);
+		int purged = gone.size();
+		long fe = gone.stream().mapToLong(r -> energy.getOrDefault(r.id(), 0L)).sum();
+		if (fe > 0) {
+			dev.nextech.mod.NexTechLog.ENERGY.warn("Operator {} purged orphaned devices: {} FE of battery energy destroyed", ctx.getSource().getTextName(), fe);
+		}
+		ctx.getSource().sendSuccess(() -> Component.literal("Purged " + purged + " orphaned device record(s)"
+				+ (fe > 0 ? "; " + fe + " FE of battery energy destroyed" : "")), true);
 		return purged;
 	}
 

@@ -1,0 +1,200 @@
+{
+  "variants": {
+    "active=false,face=floor,facing=north,present=false": {
+      "model": "nextech:block/presence_sensor"
+    },
+    "active=false,face=floor,facing=east,present=false": {
+      "model": "nextech:block/presence_sensor",
+      "y": 90
+    },
+    "active=false,face=floor,facing=south,present=false": {
+      "model": "nextech:block/presence_sensor",
+      "y": 180
+    },
+    "active=false,face=floor,facing=west,present=false": {
+      "model": "nextech:block/presence_sensor",
+      "y": 270
+    },
+    "active=false,face=wall,facing=north,present=false": {
+      "model": "nextech:block/presence_sensor_wall"
+    },
+    "active=false,face=wall,facing=east,present=false": {
+      "model": "nextech:block/presence_sensor_wall",
+      "y": 90
+    },
+    "active=false,face=wall,facing=south,present=false": {
+      "model": "nextech:block/presence_sensor_wall",
+      "y": 180
+    },
+    "active=false,face=wall,facing=west,present=false": {
+      "model": "nextech:block/presence_sensor_wall",
+      "y": 270
+    },
+    "active=false,face=ceiling,facing=north,present=false": {
+      "model": "nextech:block/presence_sensor",
+      "x": 180,
+      "y": 180
+    },
+    "active=false,face=ceiling,facing=east,present=false": {
+      "model": "nextech:block/presence_sensor",
+      "x": 180,
+      "y": 270
+    },
+    "active=false,face=ceiling,facing=south,present=false": {
+      "model": "nextech:block/presence_sensor",
+      "x": 180
+    },
+    "active=false,face=ceiling,facing=west,present=false": {
+      "model": "nextech:block/presence_sensor",
+      "x": 180,
+      "y": 90
+    },
+    "active=false,face=floor,facing=north,present=true": {
+      "model": "nextech:block/presence_sensor"
+    },
+    "active=false,face=floor,facing=east,present=true": {
+      "model": "nextech:block/presence_sensor",
+      "y": 90
+    },
+    "active=false,face=floor,facing=south,present=true": {
+      "model": "nextech:block/presence_sensor",
+      "y": 180
+    },
+    "active=false,face=floor,facing=west,present=true": {
+      "model": "nextech:block/presence_sensor",
+      "y": 270
+    },
+    "active=false,face=wall,facing=north,present=true": {
+      "model": "nextech:block/presence_sensor_wall"
+    },
+    "active=false,face=wall,facing=east,present=true": {
+      "model": "nextech:block/presence_sensor_wall",
+      "y": 90
+    },
+    "active=false,face=wall,facing=south,present=true": {
+      "model": "nextech:block/presence_sensor_wall",
+      "y": 180
+    },
+    "active=false,face=wall,facing=west,present=true": {
+      "model": "nextech:block/presence_sensor_wall",
+      "y": 270
+    },
+    "active=false,face=ceiling,facing=north,present=true": {
+      "model": "nextech:block/presence_sensor",
+      "x": 180,
+      "y": 180
+    },
+    "active=false,face=ceiling,facing=east,present=true": {
+      "model": "nextech:block/presence_sensor",
+      "x": 180,
+      "y": 270
+    },
+    "active=false,face=ceiling,facing=south,present=true": {
+      "model": "nextech:block/presence_sensor",
+      "x": 180
+    },
+    "active=false,face=ceiling,facing=west,present=true": {
+      "model": "nextech:block/presence_sensor",
+      "x": 180,
+      "y": 90
+    },
+    "active=true,face=floor,facing=north,present=false": {
+      "model": "nextech:block/presence_sensor_active"
+    },
+    "active=true,face=floor,facing=east,present=false": {
+      "model": "nextech:block/presence_sensor_active",
+      "y": 90
+    },
+    "active=true,face=floor,facing=south,present=false": {
+      "model": "nextech:block/presence_sensor_active",
+      "y": 180
+    },
+    "active=true,face=floor,facing=west,present=false": {
+      "model": "nextech:block/presence_sensor_active",
+      "y": 270
+    },
+    "active=true,face=wall,facing=north,present=false": {
+      "model": "nextech:block/presence_sensor_active_wall"
+    },
+    "active=true,face=wall,facing=east,present=false": {
+      "model": "nextech:block/presence_sensor_active_wall",
+      "y": 90
+    },
+    "active=true,face=wall,facing=south,present=false": {
+      "model": "nextech:block/presence_sensor_active_wall",
+      "y": 180
+    },
+    "active=true,face=wall,facing=west,present=false": {
+      "model": "nextech:block/presence_sensor_active_wall",
+      "y": 270
+    },
+    "active=true,face=ceiling,facing=north,present=false": {
+      "model": "nextech:block/presence_sensor_active",
+      "x": 180,
+      "y": 180
+    },
+    "active=true,face=ceiling,facing=east,present=false": {
+      "model": "nextech:block/presence_sensor_active",
+      "x": 180,
+      "y": 270
+    },
+    "active=true,face=ceiling,facing=south,present=false": {
+      "model": "nextech:block/presence_sensor_active",
+      "x": 180
+    },
+    "active=true,face=ceiling,facing=west,present=false": {
+      "model": "nextech:block/presence_sensor_active",
+      "x": 180,
+      "y": 90
+    },
+    "active=true,face=floor,facing=north,present=true": {
+      "model": "nextech:block/presence_sensor_detecting"
+    },
+    "active=true,face=floor,facing=east,present=true": {
+      "model": "nextech:block/presence_sensor_detecting",
+      "y": 90
+    },
+    "active=true,face=floor,facing=south,present=true": {
+      "model": "nextech:block/presence_sensor_detecting",
+      "y": 180
+    },
+    "active=true,face=floor,facing=west,present=true": {
+      "model": "nextech:block/presence_sensor_detecting",
+      "y": 270
+    },
+    "active=true,face=wall,facing=north,present=true": {
+      "model": "nextech:block/presence_sensor_detecting_wall"
+    },
+    "active=true,face=wall,facing=east,present=true": {
+      "model": "nextech:block/presence_sensor_detecting_wall",
+      "y": 90
+    },
+    "active=true,face=wall,facing=south,present=true": {
+      "model": "nextech:block/presence_sensor_detecting_wall",
+      "y": 180
+    },
+    "active=true,face=wall,facing=west,present=true": {
+      "model": "nextech:block/presence_sensor_detecting_wall",
+      "y": 270
+    },
+    "active=true,face=ceiling,facing=north,present=true": {
+      "model": "nextech:block/presence_sensor_detecting",
+      "x": 180,
+      "y": 180
+    },
+    "active=true,face=ceiling,facing=east,present=true": {
+      "model": "nextech:block/presence_sensor_detecting",
+      "x": 180,
+      "y": 270
+    },
+    "active=true,face=ceiling,facing=south,present=true": {
+      "model": "nextech:block/presence_sensor_detecting",
+      "x": 180
+    },
+    "active=true,face=ceiling,facing=west,present=true": {
+      "model": "nextech:block/presence_sensor_detecting",
+      "x": 180,
+      "y": 90
+    }
+  }
+}

@@ -27,6 +27,10 @@ import java.util.function.Function;
  * An energy cable of one {@link CableTier}. The six connection properties are <b>visual only</b>
  * (computed from neighbouring {@link EnergyBlock}s like a fence); grid connections are decided by
  * the energy world from active devices.
+ *
+ * <p>Players no longer place this block: energy cables are hidden cells (docs/POWER_SYSTEM.md §13.9). It
+ * stays registered so that cables in older worlds and structures load; the energy world turns each one
+ * into a hidden cell when it loads.
  */
 public final class CableBlock extends EnergyDeviceBlock {
 	/** Codec required by vanilla block serialization. */
@@ -69,6 +73,20 @@ public final class CableBlock extends EnergyDeviceBlock {
 	 */
 	public CableTier tier() {
 		return tier;
+	}
+
+	/**
+	 * The connected sides of a state as a cable link mask.
+	 *
+	 * @param state a cable block's state
+	 * @return the mask (one bit per {@link Direction} ordinal, as {@link dev.nextech.core.network.cable.CableFace})
+	 */
+	public static int sides(BlockState state) {
+		int mask = 0;
+		for (Map.Entry<Direction, BooleanProperty> e : SIDES.entrySet()) {
+			mask |= state.getValue(e.getValue()) ? 1 << e.getKey().ordinal() : 0;
+		}
+		return mask;
 	}
 
 	@Override

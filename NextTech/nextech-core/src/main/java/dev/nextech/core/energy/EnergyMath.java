@@ -30,6 +30,43 @@ public final class EnergyMath {
 	}
 
 	/**
+	 * Quotient and remainder of a division.
+	 *
+	 * @param quotient  {@code floor(a * b / c)}
+	 * @param remainder {@code a * b - quotient * c}, in {@code [0, c)}
+	 */
+	public record QuotientRemainder(long quotient, long remainder) {
+	}
+
+	/**
+	 * Computes {@code floor(a * b / c)} and its remainder for non-negative arguments without overflow
+	 * (docs/BATTERY_BANKS.md §6.3): {@code a * b = quotient * c + remainder}, {@code 0 <= remainder < c}.
+	 * Unlike {@link #mulDivFloor} it never saturates: a quotient that does not fit in a {@code long}
+	 * is an error.
+	 *
+	 * @param a first factor, {@code >= 0}
+	 * @param b second factor, {@code >= 0}
+	 * @param c divisor, {@code > 0}
+	 * @return quotient and remainder
+	 * @throws ArithmeticException if the quotient does not fit in a {@code long}
+	 */
+	public static QuotientRemainder mulDivFloorRem(long a, long b, long c) {
+		if (a < 0 || b < 0 || c <= 0) {
+			throw new IllegalArgumentException("mulDivFloorRem(" + a + ", " + b + ", " + c + ")");
+		}
+		long hi = Math.multiplyHigh(a, b);
+		if (hi == 0 && a * b >= 0) {
+			long p = a * b;
+			return new QuotientRemainder(p / c, p % c);
+		}
+		BigInteger[] qr = BigInteger.valueOf(a).multiply(BigInteger.valueOf(b)).divideAndRemainder(BigInteger.valueOf(c));
+		if (qr[0].bitLength() > 63) {
+			throw new ArithmeticException("mulDivFloorRem(" + a + ", " + b + ", " + c + "): quotient overflows a long");
+		}
+		return new QuotientRemainder(qr[0].longValueExact(), qr[1].longValueExact());
+	}
+
+	/**
 	 * Computes {@code ceil(a * b / c)} for non-negative arguments without overflow.
 	 *
 	 * @param a first factor, {@code >= 0}

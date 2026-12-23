@@ -173,6 +173,84 @@ public final class CableEditor {
 	}
 
 	/**
+	 * Plans laying a whole run of new cells between two ends, linked only along the run (cells and ports
+	 * it passes are not touched). Each end is an existing cell with a free side, a device port, or
+	 * nothing (the run ends open there).
+	 *
+	 * @param run  the new cells in order, each next to the one before
+	 * @param from the existing cell or device before the first new cell, or {@code null}
+	 * @param to   the existing cell or device after the last new cell, or {@code null}
+	 * @return the edit
+	 */
+	public CableEdit route(List<CablePos> run, CablePos from, CablePos to) {
+		if (run.isEmpty()) {
+			throw new IllegalArgumentException("an empty run");
+		}
+		for (CablePos pos : run) {
+			int here = view.cell(pos);
+			HostRead host = view.host(pos);
+			if (here == CableWorld.UNKNOWN || host.kind() == HostRead.Kind.UNKNOWN) {
+				return CableEdit.refused(Refusal.UNKNOWN_POSITION);
+			}
+			if (here >= 0) {
+				return CableEdit.refused(Refusal.OCCUPIED);
+			}
+			if (host.isHost()) {
+				return CableEdit.refused(Refusal.DEVICE_HOST);
+			}
+		}
+		if (run.size() > CableLimits.MAX_RUN) {
+			return CableEdit.refused(Refusal.NOT_PROVEN, new Note(null, Rule.TOO_LONG, null));
+		}
+		CableWalk before = null;
+		List<Change> changes = new ArrayList<>();
+		for (int end = 0; end < 2; end++) {
+			CablePos other = end == 0 ? from : to;
+			if (other == null) {
+				continue;
+			}
+			CableFace face = CableFace.between(end == 0 ? run.get(0) : run.get(run.size() - 1), other);
+			int mask = view.cell(other);
+			Candidate candidate;
+			if (mask >= 0) {
+				if (CableCell.links(mask & ~face.opposite().bit()) > 1) {
+					return CableEdit.refused(Refusal.TOO_MANY_LINKS);
+				}
+				candidate = new Candidate(face, other, mask, null, -1);
+			} else {
+				HostRead there = view.host(other);
+				int iface = there.kind() == HostRead.Kind.BOUND ? view.port(there.device(), face.opposite()) : CableWorld.NO_PORT;
+				if (iface < 0) {
+					return CableEdit.refused(Refusal.NO_PORT);
+				}
+				candidate = new Candidate(face, other, -1, there.device(), iface);
+			}
+			CableWalk walk = prove(candidate, CableLimits.MAX_RUN - run.size() - (before == null ? 0 : before.cells().size()),
+					before == null ? null : before.cells());
+			if (!walk.proven()) {
+				return CableEdit.refused(Refusal.NOT_PROVEN, new Note(walk.abort(), walk.abort() == CableWalk.AbortReason.TOO_LONG
+						? Rule.TOO_LONG : Rule.WALK_NOT_PROVEN, walk.at()));
+			}
+			if (before != null && before.kind() == CableWalk.Kind.PORT && walk.kind() == CableWalk.Kind.PORT
+					&& before.device().equals(walk.device())) {
+				return CableEdit.refused(Refusal.NOT_PROVEN, new Note(null, Rule.SAME_DEVICE, walk.at()));
+			}
+			if (mask >= 0) {
+				changes.add(new Change(other, mask | face.opposite().bit()));
+			}
+			before = walk;
+		}
+		for (int i = 0; i < run.size(); i++) {
+			CablePos previous = i == 0 ? from : run.get(i - 1);
+			CablePos next = i == run.size() - 1 ? to : run.get(i + 1);
+			int mask = (previous == null ? 0 : CableFace.between(run.get(i), previous).bit())
+					| (next == null ? 0 : CableFace.between(run.get(i), next).bit());
+			changes.add(new Change(run.get(i), mask));
+		}
+		return new CableEdit(null, changes, List.of());
+	}
+
+	/**
 	 * Plans a deliberate link from a cell through one face, to a neighbouring cell or device port.
 	 *
 	 * @param pos  the cell

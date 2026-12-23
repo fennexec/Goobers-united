@@ -296,9 +296,29 @@ public final class NetworkWorld {
 	}
 
 	/** A device may be online only while admitted and live; any failure counts as not (fail closed). */
+	/**
+	 * A network device's power changed (it is re-checked in the next NETWORK phase). Losing power
+	 * takes it offline exactly like unloading its chunk: configuration, cables, wireless settings and
+	 * address reservation stay, and it comes back when the power does. Going offline removes its
+	 * message handlers (the usual offline path), so getting power back queues them again for devices
+	 * that have handlers.
+	 *
+	 * @param id       the device
+	 * @param powered  whether it has power now
+	 * @param endpoint whether it is an endpoint (has message handlers to reinstall); told by the host, so
+	 *                 receivers are still only read by the installer
+	 */
+	public void powerChanged(DeviceId id, boolean powered, boolean endpoint) {
+		lifecycle.liveChanged(id);
+		if (powered && endpoint && !installer.isClosed()) {
+			installer.needsInstallation(id);
+		}
+	}
+
 	private boolean eligible(DeviceId id) {
 		try {
-			return admission.isAdmitted(id) && devices.liveHost(id).isPresent();
+			return admission.isAdmitted(id) && devices.liveHost(id)
+					.map(host -> !(host instanceof dev.nextech.mod.content.network.NetworkBlockEntity n) || n.hasPower()).orElse(false);
 		} catch (RuntimeException e) {
 			return false;
 		}

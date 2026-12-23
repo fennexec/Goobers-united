@@ -75,7 +75,7 @@ class DeviceRegistrySavedDataTest {
 		devices.add(broken);
 		devices.add(StringTag.valueOf("not a compound"));
 		CompoundTag raw = new CompoundTag();
-		raw.putInt("schema_version", 1);
+		raw.putInt("schema_version", DeviceRegistrySavedData.SCHEMA_VERSION);
 		raw.put("devices", devices);
 
 		List<String> backups = new ArrayList<>();
@@ -138,7 +138,7 @@ class DeviceRegistrySavedDataTest {
 		CompoundTag saved = data.write();
 		ListTag devices = saved.getListOrEmpty("devices");
 		assertEquals(new UUID(5, 2).toString(), devices.getCompoundOrEmpty(0).getStringOr("id", ""));
-		assertEquals(1, saved.getIntOr("schema_version", -1));
+		assertEquals(DeviceRegistrySavedData.SCHEMA_VERSION, saved.getIntOr("schema_version", -1));
 		DeviceRegistry target = registry();
 		DeviceRegistrySavedData.parse(saved, (r, t) -> { }).attach(target);
 		assertEquals(source.snapshot(), target.snapshot());

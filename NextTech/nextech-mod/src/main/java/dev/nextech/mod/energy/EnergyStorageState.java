@@ -7,6 +7,7 @@ import dev.nextech.api.energy.EnergyUnits;
 import dev.nextech.api.id.NamespacedId;
 import dev.nextech.core.data.MigrationChain;
 import dev.nextech.core.energy.SimpleEnergyStorage;
+import dev.nextech.core.energy.StorageMode;
 import dev.nextech.mod.NexTechLog;
 import dev.nextech.mod.device.state.DeviceStateSpec;
 import net.minecraft.nbt.Tag;
@@ -23,15 +24,27 @@ import net.minecraft.nbt.Tag;
  *
  * @param stored    stored energy in FE, {@code >= 0}
  * @param remainder charge remainder in micro-FE, in {@code [0, 1_000_000)}
+ * @param mode      what it may do (charge, discharge, both, neither); absent in older data: both
  */
-public record EnergyStorageState(long stored, long remainder) {
+public record EnergyStorageState(long stored, long remainder, StorageMode mode) {
 	/** An empty storage. */
-	public static final EnergyStorageState EMPTY = new EnergyStorageState(0, 0);
+	public static final EnergyStorageState EMPTY = new EnergyStorageState(0, 0, StorageMode.BOTH);
+
+	/**
+	 * A storage that may charge and discharge.
+	 *
+	 * @param stored    stored energy
+	 * @param remainder charge remainder
+	 */
+	public EnergyStorageState(long stored, long remainder) {
+		this(stored, remainder, StorageMode.BOTH);
+	}
 
 	/** Codec (schema version 1), with validation. */
 	public static final Codec<EnergyStorageState> CODEC = RecordCodecBuilder.<EnergyStorageState>create(i -> i.group(
 			Codec.LONG.fieldOf("stored").forGetter(EnergyStorageState::stored),
-			Codec.LONG.optionalFieldOf("remainder", 0L).forGetter(EnergyStorageState::remainder)
+			Codec.LONG.optionalFieldOf("remainder", 0L).forGetter(EnergyStorageState::remainder),
+			Codec.STRING.xmap(StorageMode::valueOf, StorageMode::name).optionalFieldOf("mode", StorageMode.BOTH).forGetter(EnergyStorageState::mode)
 	).apply(i, EnergyStorageState::new)).validate(EnergyStorageState::validate);
 
 	private static DataResult<EnergyStorageState> validate(EnergyStorageState s) {
@@ -62,7 +75,7 @@ public record EnergyStorageState(long stored, long remainder) {
 	 * @return its state
 	 */
 	public static EnergyStorageState of(SimpleEnergyStorage storage) {
-		return new EnergyStorageState(storage.stored(), storage.chargeRemainder());
+		return new EnergyStorageState(storage.stored(), storage.chargeRemainder(), storage.mode());
 	}
 
 	/**
@@ -74,6 +87,7 @@ public record EnergyStorageState(long stored, long remainder) {
 	 */
 	public long applyTo(SimpleEnergyStorage storage, String what) {
 		long lost = storage.restore(stored, remainder);
+		storage.setMode(mode);
 		if (lost > 0) {
 			NexTechLog.DATA.warn("{}: stored energy {} FE exceeds capacity {} FE; {} FE were removed",
 					what, stored, storage.capacity(), lost);

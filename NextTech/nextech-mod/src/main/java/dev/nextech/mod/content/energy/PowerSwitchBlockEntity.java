@@ -9,7 +9,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Host of the power switch: a connector of {@link #CAPACITY} FE/t whose state is its block state. */
-public final class PowerSwitchBlockEntity extends EnergyDeviceBlockEntity implements EnergySwitchHost {
+public final class PowerSwitchBlockEntity extends EnergyDeviceBlockEntity implements EnergySwitchHost, dev.nextech.mod.device.MovingPartHost {
+	private final dev.nextech.mod.device.Swing swing = new dev.nextech.mod.device.Swing();
+
+	@Override
+	public dev.nextech.mod.device.Swing swing() {
+		return swing;
+	}
+
 	/** Transfer capacity in FE/t while closed. */
 	public static final long CAPACITY = 4096;
 

@@ -5,8 +5,10 @@ import dev.nextech.mod.content.diagnostic.DiagnosticDeviceBlockEntity;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -56,6 +58,24 @@ public final class NexTechContent {
 	public static final Item NETWORK_ANALYZER = Registry.register(BuiltInRegistries.ITEM, NETWORK_ANALYZER_KEY,
 			new dev.nextech.mod.content.network.NetworkAnalyzerItem(new Item.Properties().setId(NETWORK_ANALYZER_KEY).stacksTo(1)));
 
+	/**
+	 * The cable tool's selected layer (H2): a {@link dev.nextech.core.network.cable.CableLayer#key()} name.
+	 * Read and changed on the server only; a value this build does not know is kept and treated as
+	 * network (docs/NETWORK_SYSTEM.md §17.13). Stored as {@link dev.nextech.mod.content.network.CableLayerSetting}.
+	 */
+	public static final DataComponentType<String> CABLE_LAYER = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+			ResourceLocation.fromNamespaceAndPath("nextech", "cable_layer"),
+			DataComponentType.<String>builder()
+					.persistent(dev.nextech.mod.content.network.CableLayerSetting.CODEC)
+					.networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+
+	private static final ResourceKey<Item> CABLE_TOOL_KEY = ResourceKey.create(Registries.ITEM,
+			ResourceLocation.fromNamespaceAndPath("nextech", "cable_tool"));
+
+	/** Cable tool (H2): lays and removes hidden cables of a selected layer from the main hand. */
+	public static final Item CABLE_TOOL = Registry.register(BuiltInRegistries.ITEM, CABLE_TOOL_KEY,
+			new dev.nextech.mod.content.network.CableToolItem(new Item.Properties().setId(CABLE_TOOL_KEY).stacksTo(1)));
+
 	private NexTechContent() {
 	}
 
@@ -69,6 +89,8 @@ public final class NexTechContent {
 		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(entries -> {
 			entries.accept(NETWORK_CABLE);
 			entries.accept(NETWORK_ANALYZER);
+			entries.accept(CABLE_TOOL);
 		});
+		dev.nextech.mod.content.network.CableToolItem.registerHooks();
 	}
 }

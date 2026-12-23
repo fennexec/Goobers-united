@@ -3,6 +3,7 @@ package dev.nextech.client;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
 import dev.nextech.mod.sync.DeviceSnapshotPayload;
+import dev.nextech.mod.sync.LaptopScreenPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -18,7 +19,37 @@ import java.util.Optional;
 public final class NexTechClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		MovingParts.register();
+		net.minecraft.client.gui.screens.MenuScreens.register(dev.nextech.mod.content.energy.EnergyContent.GENERATOR_MENU, GeneratorScreen::new);
+		dev.nextech.mod.device.DeviceTouch.listener = Reach::touched;
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(LaptopScreens::tick);
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(CableRenderer::tick);
+		net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+				dev.nextech.mod.content.energy.EnergyContent.POWER_SWITCH_BLOCK_ENTITY, LeverRenderer::new);
+		net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+				dev.nextech.mod.content.energy.EnergyContent.CIRCUIT_BREAKER_BLOCK_ENTITY, LeverRenderer::new);
+		net.fabricmc.fabric.api.client.model.loading.v1.CustomUnbakedBlockStateModel.register(
+				net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("nextech", "battery"), BatteryModel.Unbaked.CODEC);
+		net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+				dev.nextech.mod.content.network.NetworkContent.LAPTOP_BLOCK_ENTITY, LaptopRenderer::new);
+		net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+				dev.nextech.mod.content.network.NetworkContent.TERMINAL_BLOCK_ENTITY, TerminalRenderer::new);
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(LaptopScreens::clear));
 		ClientPlayNetworking.registerGlobalReceiver(DeviceSnapshotPayload.TYPE, (payload, context) -> show(context.client(), payload));
+		ClientPlayNetworking.registerGlobalReceiver(LaptopScreenPayload.TYPE, (payload, context) -> laptop(context.client(), payload));
+		ClientPlayNetworking.registerGlobalReceiver(dev.nextech.mod.sync.LaptopAppPayload.TYPE, (payload, context) -> {
+			if (context.client().screen instanceof LaptopScreen screen && screen.pos().equals(payload.pos())) {
+				screen.showApp(payload);
+			}
+		});
+	}
+
+	private static void laptop(Minecraft client, LaptopScreenPayload payload) {
+		if (client.screen instanceof LaptopScreen screen && screen.pos().equals(payload.pos())) {
+			screen.update(payload);
+		} else if (payload.open()) {
+			LaptopScreens.used(client, payload);
+		}
 	}
 
 	private static void show(Minecraft client, DeviceSnapshotPayload payload) {

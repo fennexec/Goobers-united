@@ -182,7 +182,7 @@ public final class EnergyGameTests {
 	public void generatorPowersLampThroughCables(GameTestHelper helper) {
 		BlockPos gen = p(1, 1, 1);
 		BlockPos lamp = p(4, 1, 1);
-		helper.setBlock(gen, EnergyContent.GENERATOR);
+		TestPower.generator(helper, gen);
 		helper.setBlock(p(2, 1, 1), EnergyContent.COPPER_CABLE);
 		helper.setBlock(p(3, 1, 1), EnergyContent.COPPER_CABLE);
 		helper.setBlock(lamp, EnergyContent.ELECTRIC_LAMP);
@@ -210,7 +210,7 @@ public final class EnergyGameTests {
 		BlockPos gen = p(1, 1, 1);
 		BlockPos lamp = p(4, 1, 1);
 		BlockPos battery = p(2, 1, 2);
-		helper.setBlock(gen, EnergyContent.GENERATOR);
+		TestPower.generator(helper, gen);
 		helper.setBlock(p(2, 1, 1), EnergyContent.COPPER_CABLE);
 		helper.setBlock(p(3, 1, 1), EnergyContent.COPPER_CABLE);
 		helper.setBlock(lamp, EnergyContent.ELECTRIC_LAMP);
@@ -247,9 +247,9 @@ public final class EnergyGameTests {
 		BlockPos battery = p(4, 1, 1);
 		BlockPos[] run = {p(1, 1, 1), p(2, 1, 1), p(3, 1, 1)};
 		// Three generators (384 FE/t) on the first cable; the battery could take 512 FE/t.
-		helper.setBlock(p(0, 1, 1), EnergyContent.GENERATOR);
-		helper.setBlock(p(1, 2, 1), EnergyContent.GENERATOR);
-		helper.setBlock(p(1, 1, 0), EnergyContent.GENERATOR);
+		TestPower.generator(helper, p(0, 1, 1));
+		TestPower.generator(helper, p(1, 2, 1));
+		TestPower.generator(helper, p(1, 1, 0));
 		for (BlockPos c : run) {
 			helper.setBlock(c, EnergyContent.COPPER_CABLE);
 		}
@@ -286,14 +286,14 @@ public final class EnergyGameTests {
 		BlockPos gen = p(1, 1, 1);
 		BlockPos middle = p(3, 1, 1);
 		BlockPos lamp = p(5, 1, 1);
-		helper.setBlock(gen, EnergyContent.GENERATOR);
+		TestPower.generator(helper, gen);
 		for (int x = 2; x <= 4; x++) {
 			helper.setBlock(p(x, 1, 1), EnergyContent.COPPER_CABLE);
 		}
 		helper.setBlock(lamp, EnergyContent.ELECTRIC_LAMP);
 		helper.startSequence()
 				.thenWaitUntil(() -> check(helper, maybeNode(helper, lamp).isPresent() && status(helper, lamp).received() == 32, "not delivered"))
-				.thenExecute(() -> helper.setBlock(middle, Blocks.AIR))
+				.thenExecute(() -> HiddenCables.cut(helper, middle))
 				.thenWaitUntil(() -> {
 					check(helper, maybeNode(helper, middle).isEmpty(), "broken cable still has a node");
 					check(helper, network(helper, gen) != network(helper, lamp), "network did not split");
@@ -311,13 +311,14 @@ public final class EnergyGameTests {
 	}
 
 	@GameTest(maxTicks = 100, environment = ISOLATED_SILENT_CABLE)
-	public void silentlyRemovedCableIsDroppedFromTheGridAtOnce(GameTestHelper helper) {
+	public void silentlyRemovedConductorIsDroppedFromTheGridAtOnce(GameTestHelper helper) {
 		BlockPos middle = p(3, 1, 1);
 		BlockPos lamp = p(5, 1, 1);
-		helper.setBlock(p(1, 1, 1), EnergyContent.GENERATOR);
+		TestPower.generator(helper, p(1, 1, 1));
 		for (int x = 2; x <= 4; x++) {
 			helper.setBlock(p(x, 1, 1), EnergyContent.COPPER_CABLE);
 		}
+		helper.setBlock(middle, EnergyContent.POWER_SWITCH.defaultBlockState().setValue(PowerSwitchBlock.CLOSED, true));
 		helper.setBlock(lamp, EnergyContent.ELECTRIC_LAMP);
 		AtomicReference<DeviceId> id = new AtomicReference<>();
 		helper.startSequence()
@@ -329,8 +330,8 @@ public final class EnergyGameTests {
 							Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
 				})
 				.thenExecuteAfter(1, () -> {
-					check(helper, maybeNode(helper, middle).isEmpty(), "stale cable still in the grid");
-					check(helper, status(helper, lamp).received() == 0, "energy crossed a removed cable");
+					check(helper, maybeNode(helper, middle).isEmpty(), "stale switch still in the grid");
+					check(helper, status(helper, lamp).received() == 0, "energy crossed a removed switch");
 					noProblems(helper);
 				})
 				.thenSucceed();
@@ -343,7 +344,7 @@ public final class EnergyGameTests {
 		BlockPos gen = p(1, 1, 1);
 		BlockPos sw = p(3, 1, 1);
 		BlockPos lamp = p(5, 1, 1);
-		helper.setBlock(gen, EnergyContent.GENERATOR);
+		TestPower.generator(helper, gen);
 		helper.setBlock(p(2, 1, 1), EnergyContent.COPPER_CABLE);
 		helper.setBlock(sw, EnergyContent.POWER_SWITCH); // placed open
 		helper.setBlock(p(4, 1, 1), EnergyContent.COPPER_CABLE);
@@ -380,10 +381,10 @@ public final class EnergyGameTests {
 	private static void breakerCircuit(GameTestHelper helper) {
 		// Four generators (512 FE/t) around one reinforced cable, then breaker, cable, battery (takes 512 FE/t).
 		helper.setBlock(p(1, 1, 1), EnergyContent.REINFORCED_CABLE);
-		helper.setBlock(p(0, 1, 1), EnergyContent.GENERATOR);
-		helper.setBlock(p(1, 2, 1), EnergyContent.GENERATOR);
-		helper.setBlock(p(1, 0, 1), EnergyContent.GENERATOR);
-		helper.setBlock(p(1, 1, 0), EnergyContent.GENERATOR);
+		TestPower.generator(helper, p(0, 1, 1));
+		TestPower.generator(helper, p(1, 2, 1));
+		TestPower.generator(helper, p(1, 0, 1));
+		TestPower.generator(helper, p(1, 1, 0));
 		helper.setBlock(p(2, 1, 1), EnergyContent.CIRCUIT_BREAKER);
 		helper.setBlock(p(3, 1, 1), EnergyContent.REINFORCED_CABLE);
 		helper.setBlock(p(4, 1, 1), EnergyContent.BATTERY);
@@ -536,7 +537,8 @@ public final class EnergyGameTests {
 				.thenExecuteAfter(1, () -> {
 					check(helper, devices().find(id.get()).map(DeviceInfo::status).equals(Optional.of(DeviceStatus.DORMANT)),
 							"INACCESSIBLE chunk did not make the battery dormant");
-					check(helper, maybeNode(helper, battery).isEmpty() && maybeNode(helper, cable).isEmpty(), "nodes left in the grid");
+					check(helper, maybeNode(helper, battery).isEmpty(), "node left in the grid");
+					// the hidden cable stays: this chunk is really still there (HiddenEnergyCableGameTests unloads one)
 					EnergyStorageState saved = devices().states().get(id.get(), BatteryBlockEntity.STATE);
 					check(helper, saved.equals(new EnergyStorageState(12_345, 125_000)), "store holds " + saved);
 				})
@@ -571,7 +573,7 @@ public final class EnergyGameTests {
 		BlockPos battery = p(2, 1, 2);
 		BlockPos breaker = p(4, 1, 2);
 		BlockPos[] all = {gen, p(2, 1, 1), sw, p(4, 1, 1), lamp, battery, breaker};
-		helper.setBlock(gen, EnergyContent.GENERATOR);
+		TestPower.generator(helper, gen);
 		helper.setBlock(p(2, 1, 1), EnergyContent.COPPER_CABLE);
 		helper.setBlock(sw, EnergyContent.POWER_SWITCH.defaultBlockState().setValue(PowerSwitchBlock.CLOSED, true));
 		helper.setBlock(p(4, 1, 1), EnergyContent.COPPER_CABLE);
@@ -597,7 +599,7 @@ public final class EnergyGameTests {
 					chunks(helper, all).forEach(c -> devices().chunkUnloaded(helper.getLevel(), c));
 				})
 				.thenExecuteAfter(1, () -> {
-					for (BlockPos pos : all) {
+					for (BlockPos pos : new BlockPos[] {gen, sw, lamp, battery, breaker}) {
 						check(helper, maybeNode(helper, pos).isEmpty(), "node left behind at " + pos);
 					}
 					noProblems(helper);
@@ -680,10 +682,10 @@ public final class EnergyGameTests {
 		BlockPos genB = p(1, 1, 5);
 		BlockPos hubB = p(2, 1, 5);
 		BlockPos[] lampsB = {p(3, 1, 5), p(2, 2, 5), p(2, 0, 5), p(2, 1, 4), p(2, 1, 6)};
-		helper.setBlock(genA, EnergyContent.GENERATOR);
+		TestPower.generator(helper, genA);
 		helper.setBlock(p(2, 1, 1), EnergyContent.COPPER_CABLE);
 		helper.setBlock(lampA, EnergyContent.ELECTRIC_LAMP);
-		helper.setBlock(genB, EnergyContent.GENERATOR);
+		TestPower.generator(helper, genB);
 		helper.setBlock(hubB, EnergyContent.COPPER_CABLE);
 		for (BlockPos l : lampsB) {
 			helper.setBlock(l, EnergyContent.ELECTRIC_LAMP); // 5 x 32 = 160 FE/t > 128 FE/t
@@ -724,7 +726,7 @@ public final class EnergyGameTests {
 		BlockPos battery = p(2, 1, 2);
 		BlockPos lamp = p(3, 1, 1);
 		BlockPos breaker = p(5, 1, 5);
-		helper.setBlock(gen, EnergyContent.GENERATOR);
+		TestPower.generator(helper, gen);
 		helper.setBlock(p(2, 1, 1), EnergyContent.COPPER_CABLE);
 		helper.setBlock(lamp, EnergyContent.ELECTRIC_LAMP);
 		helper.setBlock(battery, EnergyContent.BATTERY);
@@ -733,7 +735,7 @@ public final class EnergyGameTests {
 				.thenWaitUntil(() -> {
 					allActive(helper, gen, battery, lamp, breaker).run();
 					check(helper, helper.getBlockState(lamp).getValue(ElectricLampBlock.LIT), "lamp mirror");
-					check(helper, helper.getBlockState(battery).getValue(BatteryBlock.CHARGE) == 1, "battery mirror (charging, partial)");
+					check(helper, helper.getBlockState(battery).getValue(BatteryBlock.CHARGE) == 2, "battery mirror (charging, partial)");
 				})
 				.thenExecute(() -> {
 					// What clients receive with the block entity: identity and status only.
@@ -747,7 +749,7 @@ public final class EnergyGameTests {
 				.thenExecuteAfter(2, () -> {
 					check(helper, !breaker(helper, breaker).tripped() && status(helper, breaker).active(), "block-state edit tripped the breaker");
 					check(helper, !helper.getBlockState(breaker).getValue(CircuitBreakerBlock.TRIPPED), "breaker mirror not restored");
-					check(helper, helper.getBlockState(battery).getValue(BatteryBlock.CHARGE) == 1, "battery mirror not restored");
+					check(helper, helper.getBlockState(battery).getValue(BatteryBlock.CHARGE) == 2, "battery mirror not restored");
 					check(helper, storage(helper, battery).stored() < 100_000, "forged charge level changed the charge");
 					energy().tripBreaker(node(helper, breaker).id());
 				})
@@ -761,7 +763,7 @@ public final class EnergyGameTests {
 	public void inspectionCommandsAreReadOnly(GameTestHelper helper) {
 		BlockPos gen = p(1, 1, 1);
 		BlockPos battery = p(2, 1, 1);
-		helper.setBlock(gen, EnergyContent.GENERATOR);
+		TestPower.generator(helper, gen);
 		helper.setBlock(battery, EnergyContent.BATTERY);
 		helper.startSequence()
 				.thenWaitUntil(() -> check(helper, maybeNode(helper, battery).isPresent() && status(helper, battery).storageNet() == 128, "not charging"))

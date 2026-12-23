@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "nextech:block/generator"
+    "model": "nextech:block/generator_whole"
   }
 }

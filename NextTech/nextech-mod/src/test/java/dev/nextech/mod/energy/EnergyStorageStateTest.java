@@ -37,6 +37,25 @@ class EnergyStorageStateTest {
 	}
 
 	@Test
+	void theModeSurvivesAndOlderDataIsNormal() {
+		SimpleEnergyStorage battery = new SimpleEnergyStorage(10_000, 100, 100, 1_000_000, 1_000_000, StorageMode.BOTH);
+		battery.restore(4_000, 0);
+		battery.setMode(StorageMode.INPUT_ONLY);
+		EnergyStorageState state = EnergyStorageState.of(battery);
+		net.minecraft.nbt.Tag tag = EnergyStorageState.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, state).getOrThrow();
+		EnergyStorageState back = EnergyStorageState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag).getOrThrow();
+		assertEquals(state, back);
+		SimpleEnergyStorage fresh = new SimpleEnergyStorage(10_000, 100, 100, 1_000_000, 1_000_000, StorageMode.BOTH);
+		back.applyTo(fresh, "test");
+		assertEquals(StorageMode.INPUT_ONLY, fresh.mode());
+		assertEquals(0, fresh.dischargeLimit(), "charge only: it gives nothing");
+		// data from before modes: stored and remainder only
+		net.minecraft.nbt.CompoundTag old = new net.minecraft.nbt.CompoundTag();
+		old.putLong("stored", 123);
+		assertEquals(StorageMode.BOTH, EnergyStorageState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, old).getOrThrow().mode());
+	}
+
+	@Test
 	void invalidStateFailsToDecodeAndIsNotTrusted() {
 		CompoundTag bad = new CompoundTag();
 		bad.putLong("stored", -50);

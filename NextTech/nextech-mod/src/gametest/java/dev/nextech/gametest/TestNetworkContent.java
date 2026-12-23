@@ -134,12 +134,35 @@ public final class TestNetworkContent implements ModInitializer, NexTechPlugin {
 		}
 	}
 
+	private static final Set<BlockPos> SERVICE_CLIENTS = ConcurrentHashMap.newKeySet();
+	private static final Set<BlockPos> SERVICE_IMPOSTORS = ConcurrentHashMap.newKeySet();
+
+	/** The test endpoint at an absolute position bound from now on also receives service requests (M11.2), or not. */
+	public static void setServiceImpostor(BlockPos pos, boolean impostor) {
+		if (impostor) {
+			SERVICE_IMPOSTORS.add(pos.immutable());
+		} else {
+			SERVICE_IMPOSTORS.remove(pos.immutable());
+		}
+	}
+
+	/** The test endpoint at an absolute position bound from now on also receives service replies (M11), or not. */
+	public static void setServiceClient(BlockPos pos, boolean client) {
+		if (client) {
+			SERVICE_CLIENTS.add(pos.immutable());
+		} else {
+			SERVICE_CLIENTS.remove(pos.immutable());
+		}
+	}
+
 	/** Forgets everything recorded for and set on the test endpoint at an absolute position. */
 	public static void resetEndpoint(BlockPos pos) {
 		RECEIVED.remove(pos);
 		ENDPOINTS.remove(pos);
 		SHARED_GROUP.remove(pos);
 		INVALID_HANDLERS.remove(pos);
+		SERVICE_CLIENTS.remove(pos);
+		SERVICE_IMPOSTORS.remove(pos);
 	}
 
 	/** The test endpoint's device type. */
@@ -179,6 +202,11 @@ public final class TestNetworkContent implements ModInitializer, NexTechPlugin {
 				new TestEndpointBlock(BlockBehaviour.Properties.of().setId(ENDPOINT_BLOCK_KEY)));
 		TEST_ENDPOINT_BLOCK_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ENDPOINT_ID,
 				FabricBlockEntityTypeBuilder.create(TestEndpointBlockEntity::new, TEST_ENDPOINT).build());
+		CableCompatCommands.register(); // only with -Dnextech.compat=true (scripts/cable-compat-test.sh)
+		OwnershipCrashCommands.register(); // only with -Dnextech.ownershipcrash=true (scripts/ownership-crash-test.sh)
+		ClaimCrashCommands.register(); // only with -Dnextech.claimcrash=true (scripts/claims-crash-test.sh)
+		BankWorldCommands.register(); // only with -Dnextech.claimcrash=true (scripts/bank-world-test.sh)
+		BankMultiplayerCommands.register(); // operators only; scripts/bank-multiplayer-test.sh
 	}
 
 	@Override
@@ -258,6 +286,14 @@ public final class TestNetworkContent implements ModInitializer, NexTechPlugin {
 				public Map<NamespacedId, MessageHandler> handlers() {
 					Map<NamespacedId, MessageHandler> map = new TreeMap<>();
 					map.put(PROBE, message -> received(pos).add(message));
+					if (SERVICE_IMPOSTORS.contains(pos)) {
+						// M11.2: it receives service requests as if it were a server; the test answers by hand
+						map.put(dev.nextech.mod.content.network.ServerBlockEntity.SERVICE, message -> received(pos).add(message));
+					}
+					if (SERVICE_CLIENTS.contains(pos)) {
+						// M11: it can ask a server (it is no laptop, so it is refused) and records the replies
+						map.put(dev.nextech.mod.content.network.ServerBlockEntity.SERVICE_REPLY, message -> received(pos).add(message));
+					}
 					if (invalid) {
 						for (int i = 0; i < NetworkLimits.MAX_HANDLERS_PER_DEVICE; i++) {
 							map.put(NamespacedId.of("nextech-gametest", "extra" + i), message -> {

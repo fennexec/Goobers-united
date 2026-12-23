@@ -1,0 +1,290 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "nextech:block/presence_sensor_side",
+    "bottom": "nextech:block/presence_sensor_bottom",
+    "front": "nextech:block/presence_sensor_front",
+    "indicators": "nextech:block/indicators",
+    "side": "nextech:block/presence_sensor_side",
+    "top": "nextech:block/presence_sensor_top"
+  },
+  "elements": [
+    {
+      "name": "base",
+      "from": [
+        4,
+        4,
+        15
+      ],
+      "to": [
+        12,
+        12,
+        16
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4,
+            15,
+            12,
+            16
+          ],
+          "texture": "#front"
+        },
+        "up": {
+          "uv": [
+            4,
+            15,
+            12,
+            16
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            4,
+            15,
+            12,
+            16
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            4,
+            15,
+            12,
+            16
+          ],
+          "texture": "#side"
+        },
+        "north": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#top"
+        },
+        "south": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#bottom",
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "name": "body",
+      "from": [
+        5,
+        5,
+        12
+      ],
+      "to": [
+        11,
+        11,
+        15
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            5,
+            12,
+            11,
+            15
+          ],
+          "texture": "#front"
+        },
+        "up": {
+          "uv": [
+            5,
+            12,
+            11,
+            15
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            5,
+            12,
+            11,
+            15
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            5,
+            12,
+            11,
+            15
+          ],
+          "texture": "#side"
+        },
+        "north": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "lens_lower",
+      "from": [
+        6,
+        6,
+        10
+      ],
+      "to": [
+        10,
+        10,
+        12
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            6,
+            10,
+            10,
+            12
+          ],
+          "texture": "#front"
+        },
+        "up": {
+          "uv": [
+            6,
+            10,
+            10,
+            12
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            6,
+            10,
+            10,
+            12
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            6,
+            10,
+            10,
+            12
+          ],
+          "texture": "#side"
+        },
+        "north": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "lens_upper",
+      "from": [
+        7,
+        7,
+        9
+      ],
+      "to": [
+        9,
+        9,
+        10
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            7,
+            9,
+            9,
+            10
+          ],
+          "texture": "#front"
+        },
+        "up": {
+          "uv": [
+            7,
+            9,
+            9,
+            10
+          ],
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            7,
+            9,
+            9,
+            10
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            7,
+            9,
+            9,
+            10
+          ],
+          "texture": "#side"
+        },
+        "north": {
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "led_status",
+      "from": [
+        6,
+        4.95,
+        12
+      ],
+      "to": [
+        10,
+        5,
+        14
+      ],
+      "shade": false,
+      "light_emission": 15,
+      "faces": {
+        "down": {
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ],
+          "texture": "#indicators"
+        }
+      }
+    }
+  ]
+}

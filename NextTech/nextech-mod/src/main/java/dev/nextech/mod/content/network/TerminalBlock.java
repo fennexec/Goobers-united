@@ -1,5 +1,11 @@
 package dev.nextech.mod.content.network;
 
+import dev.nextech.mod.device.DeviceMounting;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,12 +36,20 @@ public final class TerminalBlock extends NetworkBlock {
 	public static final BooleanProperty LIT = BlockStateProperties.LIT;
 	/** Receiving redstone power (for edge detection). */
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-	/** How long a received message lights the terminal, ticks. */
+	/** Fully powered and so on the network (server mirror; the screen is dark without it). */
+	public static final BooleanProperty ONLINE = BooleanProperty.create("online");
+	/** Longest pulse a signal may ask for, ticks (10 seconds). */
+	public static final int MAX_PULSE_TICKS = 200;
+	/** How long a received message lights the terminal, ticks (and the default signal pulse). */
 	public static final int PULSE_TICKS = 10;
+
+	/** Floor, wall mounting (H3); shapes in pixels, facing north. */
+	static final DeviceMounting MOUNTING = new DeviceMounting(DeviceMounting.FLOOR_OR_WALL,
+			new double[][] {{2, 0, 5, 14, 12, 11}}, new double[][] {{2, 2, 10, 14, 14, 16}});
 
 	public TerminalBlock(Properties properties) {
 		super(NetworkKind.TERMINAL, properties);
-		registerDefaultState(stateDefinition.any().setValue(LIT, false).setValue(POWERED, false));
+		registerDefaultState(MOUNTING.defaults(stateDefinition.any().setValue(LIT, false).setValue(POWERED, false).setValue(ONLINE, false)));
 	}
 
 	@Override
@@ -45,7 +59,8 @@ public final class TerminalBlock extends NetworkBlock {
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(LIT, POWERED);
+		builder.add(LIT, POWERED, ONLINE);
+		MOUNTING.addProperties(builder);
 	}
 
 	@Override
@@ -60,7 +75,12 @@ public final class TerminalBlock extends NetworkBlock {
 		}
 		if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof TerminalBlockEntity terminal) {
 			if (player.isShiftKeyDown()) {
-				terminal.cycleChannel(serverPlayer);
+				terminal.cycleChannel(serverPlayer); // settings work without power: they are kept for when it returns
+			} else if (!terminal.hasPower()) {
+				terminal.showStatus(serverPlayer);
+				serverPlayer.displayClientMessage(net.minecraft.network.chat.Component.literal("No power: this terminal needs "
+						+ NetworkKind.TERMINAL.consumption() + " FE/t from a generator, solar panel, battery or energy cable touching it")
+						.withStyle(net.minecraft.ChatFormatting.RED), true);
 			} else {
 				terminal.showStatus(serverPlayer);
 				terminal.pingAll(serverPlayer);
@@ -92,14 +112,45 @@ public final class TerminalBlock extends NetworkBlock {
 	 * @param pos   the terminal
 	 */
 	void pulse(ServerLevel level, BlockPos pos) {
+		pulse(level, pos, PULSE_TICKS);
+	}
+
+	/**
+	 * Lights the terminal and gives a redstone pulse of a number of ticks. A pulse that arrives while
+	 * the terminal is already lit is merged into the running one (not extended): the output goes off
+	 * when the first pulse ends. The end is a vanilla scheduled block tick, saved with the chunk, so
+	 * an output cannot stay on across unloads or restarts.
+	 *
+	 * @param level the level
+	 * @param pos   the terminal
+	 * @param ticks 1 to {@link #MAX_PULSE_TICKS}
+	 */
+	void pulse(ServerLevel level, BlockPos pos, int ticks) {
 		BlockState state = level.getBlockState(pos);
 		if (!state.is(this)) {
 			return;
 		}
+		if (state.getValue(LIT) && level.getBlockTicks().hasScheduledTick(pos, this)) {
+			return; // merged into the running pulse
+		}
 		if (!state.getValue(LIT)) {
 			level.setBlock(pos, state.setValue(LIT, true), Block.UPDATE_ALL);
 		}
-		level.scheduleTick(pos, this, PULSE_TICKS);
+		level.scheduleTick(pos, this, Math.max(1, Math.min(MAX_PULSE_TICKS, ticks)));
+	}
+
+	/**
+	 * Makes sure a lit terminal goes off: a terminal found lit with no end scheduled (data from an
+	 * older version, or an edited world) gets the default pulse end.
+	 *
+	 * @param level the level
+	 * @param pos   the terminal
+	 */
+	void recoverPulse(ServerLevel level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		if (state.is(this) && state.getValue(LIT) && !level.getBlockTicks().hasScheduledTick(pos, this)) {
+			level.scheduleTick(pos, this, PULSE_TICKS);
+		}
 	}
 
 	@Override
@@ -117,5 +168,10 @@ public final class TerminalBlock extends NetworkBlock {
 	@Override
 	protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
 		return state.getValue(LIT) ? 15 : 0;
+	}
+
+	@Override
+	public DeviceMounting mounting() {
+		return MOUNTING;
 	}
 }

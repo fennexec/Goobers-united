@@ -425,4 +425,41 @@ final class CableEditorTest extends CableFixture {
 		assertEquals(0, world.mask(at(2, 1)));
 		assertEquals(Refusal.NO_CELL, editor().removeCell(at(2, 0)).refusal());
 	}
+
+	// ------------------------------------------------------------------ whole runs
+
+	@Test
+	void aRunConnectsItsEndsOnly() {
+		endpoint(1, at(0, 5));
+		endpoint(2, at(5, 5));
+		endpoint(3, at(2, 6)); // beside the run
+		world.cell(at(3, 4), 0); // so is this open cell
+		CableEdit edit = editor().route(List.of(at(1, 5), at(2, 5), at(3, 5), at(4, 5)), at(0, 5), at(5, 5));
+		assertTrue(edit.accepted(), edit.toString());
+		assertEquals(4, edit.changes().size());
+		for (int x = 1; x < 5; x++) {
+			assertEquals(WEST.bit() | EAST.bit(), placedMask(edit, at(x, 5)));
+		}
+	}
+
+	@Test
+	void aRunExtendsAnOpenCellAndMayEndOpen() {
+		endpoint(1, at(0, 5));
+		world.run(at(0, 5), EAST, 2, false);
+		CableEdit edit = editor().route(List.of(at(3, 5), at(3, 6)), at(2, 5), null);
+		assertTrue(edit.accepted(), edit.toString());
+		assertEquals(WEST.bit() | EAST.bit(), placedMask(edit, at(2, 5)));
+		assertEquals(CableFace.between(at(3, 6), at(3, 5)).bit(), placedMask(edit, at(3, 6)));
+	}
+
+	@Test
+	void aRunIsRefusedWhole() {
+		endpoint(1, at(0, 5));
+		endpoint(2, at(3, 5));
+		world.cell(at(2, 5), 0);
+		assertEquals(Refusal.OCCUPIED, editor().route(List.of(at(1, 5), at(2, 5)), at(0, 5), at(3, 5)).refusal());
+		assertEquals(Refusal.NO_PORT, editor().route(List.of(at(1, 5)), at(0, 5), at(1, 6)).refusal());
+		// both ends at the same device
+		assertEquals(Refusal.NOT_PROVEN, editor().route(List.of(at(1, 5), at(1, 6), at(0, 6)), at(0, 5), at(0, 5)).refusal());
+	}
 }

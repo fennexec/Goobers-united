@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "nextech:block/reinforced_cable_inventory"
+    "model": "nextech:item/reinforced_cable"
   }
 }

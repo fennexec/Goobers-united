@@ -46,12 +46,14 @@ class BindingTokenArchitectureTest {
 	/** R13: a binding starts only as live.put → bind (sets the token) → notifyLive, so an "absent" lookup can be trusted. */
 	@Test
 	void reconcileKeepsTheBindingOrder() throws IOException {
-		String body = method(read(MOD.resolve("device/DeviceManager.java")), "Optional<DeviceId> reconcile(");
-		int put = body.indexOf("live.put(id, host)");
-		int bind = body.indexOf("host.bind(");
-		int notify = body.indexOf("notifyLive(id)");
-		assertTrue(put >= 0 && bind > put && notify > bind, "reconcile must keep live.put → host.bind → notifyLive");
-		assertEquals(1, count(read(MOD.resolve("device/DeviceManager.java")), "host.bind("), "bind is called from reconcile only");
+		for (String method : new String[] {"Optional<DeviceId> reconcile(", "void hold("}) { // a block; a laptop used in the hand
+			String body = method(read(MOD.resolve("device/DeviceManager.java")), method);
+			int put = body.indexOf("live.put(id, host)");
+			int bind = body.indexOf("host.bind(");
+			int notify = body.indexOf("notifyLive(id)");
+			assertTrue(put >= 0 && bind > put && notify > bind, method + " must keep live.put → host.bind → notifyLive");
+		}
+		assertEquals(2, count(read(MOD.resolve("device/DeviceManager.java")), "host.bind("), "bind is called from reconcile and hold only");
 	}
 
 	/** The token is created in bind and cleared in unbind; the accessor cannot be overridden. */

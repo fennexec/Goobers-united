@@ -8,6 +8,10 @@
     "nextech:battery",
     "nextech:electric_lamp",
     "nextech:power_switch",
-    "nextech:circuit_breaker"
+    "nextech:circuit_breaker",
+    "nextech:laptop",
+    "nextech:solar_panel",
+    "nextech:presence_sensor",
+    "nextech:server"
   ]
 }

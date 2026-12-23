@@ -4,10 +4,13 @@ import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.network.InterfaceRef;
 import dev.nextech.api.network.NetworkDeviceInfo;
 import dev.nextech.core.network.NetworkEngine;
+import dev.nextech.core.network.cable.CableChunkData;
+import dev.nextech.core.network.cable.CableLayer;
 import dev.nextech.core.network.cable.CablePos;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.cable.CableAttachment;
 import dev.nextech.mod.cable.CableService;
+import dev.nextech.mod.cable.CableTestAccess;
 import dev.nextech.mod.content.NexTechContent;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
 import dev.nextech.mod.network.NetworkWorld;
@@ -16,7 +19,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -151,5 +157,136 @@ public final class CableGameTests {
 					}
 				})
 				.thenSucceed();
+	}
+
+	// ------------------------------------------------------------------ typed layers (H1)
+
+	private static LevelChunk chunkOf(GameTestHelper helper, BlockPos relative) {
+		return helper.getLevel().getChunkAt(helper.absolutePos(relative));
+	}
+
+	private static int keyOf(GameTestHelper helper, BlockPos relative) {
+		BlockPos p = helper.absolutePos(relative);
+		return CableChunkData.localKey(p.getX() & 15, p.getZ() & 15, p.getY() - helper.getLevel().getMinY());
+	}
+
+	private static List<String> describe(GameTestHelper helper, BlockPos relative) {
+		List<String> lines = new ArrayList<>();
+		cables(helper).describe(cell(helper, relative), (label, value) -> lines.add(label + ": " + value));
+		return lines;
+	}
+
+	/**
+	 * Energy cells (written with the new encoder; nothing places them in H1) share a chunk and a
+	 * position with live network cables: the chunk becomes format version 2, the network cables keep
+	 * working and can still be edited, and removing the energy cells makes it version 1 again.
+	 */
+	@GameTest(maxTicks = 300)
+	public void typedCellsLiveBesideNetworkCables(GameTestHelper helper) {
+		AtomicReference<DeviceId> a = new AtomicReference<>();
+		AtomicReference<DeviceId> b = new AtomicReference<>();
+		BlockPos shared = new BlockPos(3, 1, 1);
+		BlockPos above = new BlockPos(3, 2, 1);
+		helper.setBlock(A, NexTechContent.DIAGNOSTIC_DEVICE);
+		helper.setBlock(B, NexTechContent.DIAGNOSTIC_DEVICE);
+		helper.setBlock(shared, Blocks.STONE);
+		helper.startSequence()
+				.thenWaitUntil(bound(helper, A, a))
+				.thenWaitUntil(bound(helper, B, b))
+				.thenWaitUntil(() -> check(helper, online(a.get()) && online(b.get()), "both online"))
+				.thenExecute(() -> lay(helper))
+				.thenWaitUntil(() -> check(helper, linkOf(a.get()).equals(Optional.of(new InterfaceRef(b.get(), 0))), "linked by the cable"))
+				.thenExecute(() -> {
+					LevelChunk chunk = chunkOf(helper, shared);
+					CableTestAccess.write(chunk, CableTestAccess.read(chunk).withCell(keyOf(helper, shared), CableLayer.ENERGY_COPPER, 0)
+							.withCell(keyOf(helper, above), CableLayer.ENERGY_REINFORCED, 0));
+					check(helper, CableTestAccess.raw(chunk).version() == CableChunkData.V2, "the chunk is now format version 2");
+					check(helper, describe(helper, shared).stream().anyMatch(l -> l.startsWith("chunk layers: format v2,")
+							&& l.contains("energy copper 1") && l.contains("energy reinforced 1")), "the analyzer line names the layers: " + describe(helper, shared));
+					check(helper, describe(helper, shared).contains("cable: linked west, east"), "the network cell at the shared position is unchanged: "
+							+ describe(helper, shared));
+				})
+				.thenIdle(10)
+				.thenExecute(() -> check(helper, linkOf(a.get()).equals(Optional.of(new InterfaceRef(b.get(), 0))), "still linked beside the energy cells"))
+				.thenExecute(() -> check(helper, cables(helper).remove(cell(helper, shared)).done(), "the network cell is removed"))
+				.thenWaitUntil(() -> check(helper, linkOf(a.get()).isEmpty(), "unlinked"))
+				.thenExecute(() -> {
+					CableChunkData data = CableTestAccess.read(chunkOf(helper, shared));
+					check(helper, data.lookup(keyOf(helper, shared)) == CableChunkData.NO_CELL, "no network cell there");
+					check(helper, data.lookup(keyOf(helper, shared), CableLayer.ENERGY_COPPER) == 0, "the energy cell at the same position stays");
+					check(helper, CableTestAccess.raw(chunkOf(helper, shared)).version() == CableChunkData.V2, "still version 2");
+					CableService.Result again = cables(helper).place(cell(helper, shared), null);
+					check(helper, again.done(), "a network cable can be placed again in a version 2 chunk: " + again.message());
+				})
+				.thenWaitUntil(() -> check(helper, linkOf(a.get()).equals(Optional.of(new InterfaceRef(b.get(), 0))), "linked again"))
+				.thenExecute(() -> {
+					LevelChunk chunk = chunkOf(helper, shared);
+					CableTestAccess.write(chunk, CableTestAccess.read(chunk).withoutCell(keyOf(helper, shared), CableLayer.ENERGY_COPPER)
+							.withoutCell(keyOf(helper, above), CableLayer.ENERGY_REINFORCED));
+					check(helper, CableTestAccess.raw(chunk).version() == CableChunkData.V1, "network only again: format version 1");
+					for (int x = A.getX() + 1; x < B.getX(); x++) {
+						cables(helper).remove(cell(helper, new BlockPos(x, 1, 1)));
+					}
+				})
+				.thenSucceed();
+	}
+
+	/**
+	 * The storage cap: a chunk over it (written directly, as an older or damaged world could hold)
+	 * keeps every cell and says so; a new cell is refused before anything is written; removal still
+	 * works. In a batch of its own: it rewrites its chunk's cable data as format version 1, which would
+	 * erase another test's energy cells there.
+	 */
+	@GameTest(maxTicks = 60, environment = "nextech-gametest:isolated_cable_cap")
+	public void theStorageCapRefusesNewCellsAndKeepsExistingOnes(GameTestHelper helper) {
+		BlockPos first = new BlockPos(2, 1, 1);
+		BlockPos refused = new BlockPos(2, 2, 1);
+		helper.startSequence()
+				.thenExecute(() -> {
+					check(helper, cables(helper).place(cell(helper, first), null).done(), "a first cell lists the chunk");
+					LevelChunk chunk = chunkOf(helper, first);
+					CableChunkData.Fields before = CableTestAccess.raw(chunk);
+					CableChunkData data = CableTestAccess.read(chunk);
+					List<Integer> cells = new ArrayList<>();
+					for (int c : before.cells()) {
+						cells.add(c);
+					}
+					int top = helper.getLevel().getHeight() - 1;
+					for (int y = top; cells.size() <= CableChunkData.CAP; y--) {
+						for (int i = 0; i < 256 && cells.size() <= CableChunkData.CAP; i++) {
+							int key = CableChunkData.localKey(i & 15, i >> 4, y);
+							if (data.lookup(key) == CableChunkData.NO_CELL) {
+								cells.add(key);
+							}
+						}
+					}
+					int[] stored = cells.stream().mapToInt(Integer::intValue).sorted().toArray();
+					CableTestAccess.writeRaw(chunk, new CableChunkData.Fields(1, before.gen(), before.logIdMsb(), before.logIdLsb(), before.logSeq(),
+							v1Crc(before, stored), stored, before.damaged(), List.of()));
+					CableChunkData over = CableTestAccess.read(chunk);
+					check(helper, !over.hasDamage() && over.cellCount() == CableChunkData.CAP + 1, "read whole: " + over.cellCount());
+					check(helper, describe(helper, first).stream().anyMatch(l -> l.contains("network " + (CableChunkData.CAP + 1) + " (over the cap of 4096")),
+							"the analyzer line says it is over the cap: " + describe(helper, first));
+					CableService.Result result = cables(helper).place(cell(helper, refused), null);
+					check(helper, !result.done() && result.message().contains("the most a chunk can take"), "a new cell is refused: " + result.message());
+					check(helper, CableTestAccess.read(chunk).cellCount() == CableChunkData.CAP + 1, "nothing was written or cut");
+					check(helper, cables(helper).remove(cell(helper, first)).done(), "removal is still allowed");
+					check(helper, CableTestAccess.read(chunk).cellCount() == CableChunkData.CAP, "one fewer");
+					CableTestAccess.writeRaw(chunk, before); // restore, then remove the first cell the normal way
+					cables(helper).remove(cell(helper, first));
+				})
+				.thenSucceed();
+	}
+
+	/** The version 1 CRC (docs/NETWORK_SYSTEM.md §17.12), for hand-made test data. */
+	private static int v1Crc(CableChunkData.Fields f, int[] cells) {
+		java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(4 + 32 + 4 + 4 * cells.length);
+		b.putInt(1).putLong(f.gen()).putLong(f.logIdMsb()).putLong(f.logIdLsb()).putLong(f.logSeq()).putInt(cells.length);
+		for (int c : cells) {
+			b.putInt(c);
+		}
+		java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+		crc.update(b.array());
+		return (int) crc.getValue();
 	}
 }

@@ -1,0 +1,167 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "nextech:block/laptop_casing",
+    "casing": "nextech:block/laptop_casing",
+    "deck": "nextech:block/laptop_deck",
+    "edges": "nextech:block/laptop_edges",
+    "keys_off": "nextech:block/laptop_keys_off"
+  },
+  "elements": [
+    {
+      "name": "base",
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        1,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#edges"
+        },
+        "south": {
+          "uv": [
+            2,
+            8,
+            14,
+            9
+          ],
+          "texture": "#edges"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            12,
+            3
+          ],
+          "texture": "#edges"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            12,
+            3
+          ],
+          "texture": "#edges"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            12
+          ],
+          "texture": "#deck"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            12
+          ],
+          "texture": "#casing",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "keys",
+      "from": [
+        3,
+        1,
+        6
+      ],
+      "to": [
+        13,
+        1.05,
+        11
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3,
+            6,
+            13,
+            11
+          ],
+          "texture": "#keys_off"
+        }
+      }
+    },
+    {
+      "name": "hinge",
+      "from": [
+        3.5,
+        0.5,
+        11.1
+      ],
+      "to": [
+        12.5,
+        2,
+        12.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            4,
+            12,
+            6
+          ],
+          "texture": "#edges"
+        },
+        "south": {
+          "uv": [
+            3,
+            4,
+            12,
+            6
+          ],
+          "texture": "#edges"
+        },
+        "up": {
+          "uv": [
+            3,
+            4,
+            12,
+            5
+          ],
+          "texture": "#edges"
+        },
+        "east": {
+          "uv": [
+            0,
+            4,
+            1,
+            6
+          ],
+          "texture": "#edges"
+        },
+        "west": {
+          "uv": [
+            0,
+            4,
+            1,
+            6
+          ],
+          "texture": "#edges"
+        }
+      }
+    }
+  ]
+}

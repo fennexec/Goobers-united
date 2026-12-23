@@ -10,8 +10,24 @@ import java.util.Optional;
  * @param outcome   what happened
  * @param record    the record the host is now bound to
  * @param claimedId the id the host claimed, if any
+ * @param previous  the record as it was before this reconciliation changed it (an orphan reclaimed
+ *                  elsewhere), or {@code null}
+ * @param ownershipNote why the record's ownership is what it is, when this reconciliation decided it
+ *                  (created, repaired, made unknown), or {@code null}
  */
-public record HostResolution(Outcome outcome, DeviceRecord record, Optional<DeviceId> claimedId) {
+public record HostResolution(Outcome outcome, DeviceRecord record, Optional<DeviceId> claimedId, DeviceRecord previous,
+							 String ownershipNote) {
+
+	/**
+	 * A resolution that changed no earlier record and decided no ownership.
+	 *
+	 * @param outcome   what happened
+	 * @param record    the record
+	 * @param claimedId the claimed id
+	 */
+	public HostResolution(Outcome outcome, DeviceRecord record, Optional<DeviceId> claimedId) {
+		this(outcome, record, claimedId, null, null);
+	}
 
 	/** What the registry did. */
 	public enum Outcome {
@@ -23,6 +39,8 @@ public record HostResolution(Outcome outcome, DeviceRecord record, Optional<Devi
 		CREATED,
 		/** The host's id had no record; the record was rebuilt from the host. */
 		REPAIRED,
+		/** A stowed device was placed again with its ticket, here. */
+		RESTORED,
 		/** An orphaned record was reclaimed by a host at a different location. */
 		RECLAIMED_ORPHAN,
 		/** The claimed id belongs to a device elsewhere; the host got a new id. */

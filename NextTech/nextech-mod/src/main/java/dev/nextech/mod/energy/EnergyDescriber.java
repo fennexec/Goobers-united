@@ -65,20 +65,30 @@ public final class EnergyDescriber {
 		}
 		if (node.kind() == NodeKind.BREAKER) {
 			BreakerState state = world.breakerState(node);
-			BreakerSettings settings = ((EnergyBreakerHost) node.host()).breakerSettings();
+			BreakerSettings settings = world.breakerSettings(node);
+			BreakerConfig config = state.settings();
 			lines.add("breaker: " + (state.tripped()
 					? "TRIPPED (" + state.reason().getSerializedName() + ", at tick " + state.trippedAt()
 					+ (state.reason() == BreakerState.Reason.OVERLOAD ? ", load " + state.load() + " FE/t" : "") + ")"
 					: "closed"));
-			lines.add("breaker load last tick: " + (status.load() < 0 ? "below every limit (not routed)" : status.load() + " FE/t"));
+			lines.add("breaker load last tick: " + (state.tripped() ? "none (open)"
+					: status.load() < 0 ? "not measured (certainly below every limit)" : status.load() + " FE/t"));
 			lines.add("breaker trips at: >= " + settings.tripThreshold() + " FE/t for " + settings.tripTicks() + " consecutive ticks"
-					+ (settings.autoTrip() ? "" : " (automatic trip disabled)"));
+					+ (settings.autoTrip() ? "" : " (automatic trip disabled)") + (state.config().isEmpty() ? " (server default)" : ""));
+			lines.add("breaker reset: " + (config.autoReset() ? "automatic after " + config.delay() + " ticks, up to " + config.retries() + " attempts"
+					: "manual") + (state.lockedOut() ? "; LOCKED OUT after " + state.attempts() + " attempts: reset by hand"
+					: state.resetAt() >= 0 ? "; next attempt at tick " + state.resetAt() + " (" + state.attempts() + " used)" : ""));
 		}
-		node.endpoints().ifPresent(e -> describeEndpoints(lines, e, status));
+		Optional<String> group = BankDescriber.line(world, node.id());
+		boolean banked = world.bank(node.id()).isPresent();
+		node.endpoints().ifPresent(e -> describeEndpoints(lines, e, status, banked));
+		group.ifPresent(lines::add);
+		dev.nextech.mod.NexTechRuntime.devices().flatMap(d -> d.states().claims().reclaimedInto(node.id()))
+				.ifPresent(c -> lines.add("charge reclaimed into claim " + c + " by an operator"));
 		return lines;
 	}
 
-	private static void describeEndpoints(List<String> lines, DeviceEndpoints e, NodeStatus status) {
+	private static void describeEndpoints(List<String> lines, DeviceEndpoints e, NodeStatus status, boolean banked) {
 		EnergyProducer p = e.producer();
 		EnergyConsumer c = e.consumer();
 		EnergyStorage s = e.storage();
@@ -90,8 +100,9 @@ public final class EnergyDescriber {
 					+ ", received last tick " + status.received() + "/" + status.requested() + " FE");
 		}
 		if (s != null) {
-			lines.add("battery: " + s.stored() + " / " + s.capacity() + " FE");
-			lines.add("battery exchange last tick: " + (status.storageNet() >= 0 ? "+" : "") + status.storageNet() + " FE");
+			lines.add("battery: " + s.stored() + " / " + s.capacity() + " FE" + (banked ? " (this cell)" : ""));
+			// a bank is one grid node: its exchange is the bank's, not this cell's
+			lines.add("battery exchange last tick: " + (status.storageNet() >= 0 ? "+" : "") + status.storageNet() + " FE" + (banked ? " (whole bank)" : ""));
 		}
 	}
 

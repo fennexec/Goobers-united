@@ -12,5 +12,14 @@
   "block.nextech.network_switch": "Network Switch",
   "block.nextech.access_point": "Wireless Access Point",
   "block.nextech.terminal": "Terminal",
-  "item.nextech.network_analyzer": "Network Analyzer"
+  "item.nextech.network_analyzer": "Network Analyzer",
+  "item.nextech.cable_tool": "Cable Tool",
+  "item.nextech.cable_tool.layer": "%s (%s)",
+  "nextech.cable_layer.network": "Network",
+  "nextech.cable_layer.energy_copper": "Copper Energy",
+  "nextech.cable_layer.energy_reinforced": "Reinforced Energy",
+  "block.nextech.laptop": "Laptop",
+  "block.nextech.solar_panel": "Solar Panel",
+  "block.nextech.presence_sensor": "Presence Sensor",
+  "block.nextech.server": "Server"
 }

@@ -1,10 +1,64 @@
 {
   "variants": {
-    "tripped=false": {
+    "face=floor,facing=north,tripped=false": {
       "model": "nextech:block/circuit_breaker"
     },
-    "tripped=true": {
+    "face=floor,facing=east,tripped=false": {
+      "model": "nextech:block/circuit_breaker",
+      "y": 90
+    },
+    "face=floor,facing=south,tripped=false": {
+      "model": "nextech:block/circuit_breaker",
+      "y": 180
+    },
+    "face=floor,facing=west,tripped=false": {
+      "model": "nextech:block/circuit_breaker",
+      "y": 270
+    },
+    "face=wall,facing=north,tripped=false": {
+      "model": "nextech:block/circuit_breaker_wall"
+    },
+    "face=wall,facing=east,tripped=false": {
+      "model": "nextech:block/circuit_breaker_wall",
+      "y": 90
+    },
+    "face=wall,facing=south,tripped=false": {
+      "model": "nextech:block/circuit_breaker_wall",
+      "y": 180
+    },
+    "face=wall,facing=west,tripped=false": {
+      "model": "nextech:block/circuit_breaker_wall",
+      "y": 270
+    },
+    "face=floor,facing=north,tripped=true": {
       "model": "nextech:block/circuit_breaker_tripped"
+    },
+    "face=floor,facing=east,tripped=true": {
+      "model": "nextech:block/circuit_breaker_tripped",
+      "y": 90
+    },
+    "face=floor,facing=south,tripped=true": {
+      "model": "nextech:block/circuit_breaker_tripped",
+      "y": 180
+    },
+    "face=floor,facing=west,tripped=true": {
+      "model": "nextech:block/circuit_breaker_tripped",
+      "y": 270
+    },
+    "face=wall,facing=north,tripped=true": {
+      "model": "nextech:block/circuit_breaker_tripped_wall"
+    },
+    "face=wall,facing=east,tripped=true": {
+      "model": "nextech:block/circuit_breaker_tripped_wall",
+      "y": 90
+    },
+    "face=wall,facing=south,tripped=true": {
+      "model": "nextech:block/circuit_breaker_tripped_wall",
+      "y": 180
+    },
+    "face=wall,facing=west,tripped=true": {
+      "model": "nextech:block/circuit_breaker_tripped_wall",
+      "y": 270
     }
   }
 }

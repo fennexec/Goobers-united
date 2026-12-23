@@ -27,6 +27,10 @@
 #  13. API 0.4 at startup; the diagnostic device, its clone and the reloaded device each get an
 #      installation (no handlers, as the diagnostic device declares none) once online, and again
 #      after a restart
+#   M11.1 servers (sessions 6 and 7):
+#  14. a server placed by a command is a powered network device online without a laptop (12 FE/t),
+#      has no owner (serves nothing), and keeps its UUID, name and listing across a restart; removed by
+#      /setblock its record is orphaned
 #
 # Usage: scripts/server-integration-test.sh            (from the repository root)
 #        NEXTECH_GRADLE_FLAGS=--offline scripts/server-integration-test.sh   (no network access)
@@ -248,6 +252,7 @@ send "forceload add $CHUNK_A2_X $CHUNK_A2_Z"   # chunk 628; chunk 627 is loaded 
 check "chunks 627 and 628 (both halves of circuit A) are loaded" \
 	"$(wait_until 20 chunk_is_loaded $GEN_A $Y $ZA && wait_until 20 chunk_is_loaded $BAT_A $Y $ZA; echo $?)"
 send "setblock $GEN_A $Y $ZA nextech:generator"
+send "nextech energy fuel $GEN_A $Y $ZA 2560000" # generators burn fuel
 send "setblock $LAMP_A_X $Y $ZA nextech:copper_cable"
 send "setblock $LAMP_A_X $LAMP_A_Y $ZA nextech:electric_lamp"
 send "setblock $SW_A $Y $ZA nextech:power_switch[closed=true]"
@@ -256,9 +261,13 @@ send "setblock $RC_A $Y $ZA nextech:reinforced_cable"
 send "setblock $BAT_A $Y $ZA nextech:battery"
 send "setblock 10002 $Y $ZB nextech:reinforced_cable"
 send "setblock 10001 $Y $ZB nextech:generator"
+send "nextech energy fuel 10001 $Y $ZB 2560000" # generators burn fuel
 send "setblock 10002 $((Y + 1)) $ZB nextech:generator"
+send "nextech energy fuel 10002 $((Y + 1)) $ZB 2560000" # generators burn fuel
 send "setblock 10002 $((Y - 1)) $ZB nextech:generator"
+send "nextech energy fuel 10002 $((Y - 1)) $ZB 2560000" # generators burn fuel
 send "setblock 10002 $Y $((ZB - 1)) nextech:generator"
+send "nextech energy fuel 10002 $Y $((ZB - 1)) 2560000" # generators burn fuel
 send "setblock $BRK_B $Y $ZB nextech:circuit_breaker"
 send "setblock 10004 $Y $ZB nextech:reinforced_cable"
 send "setblock $BAT_B $Y $ZB nextech:battery"
@@ -344,13 +353,34 @@ stop_server
 check "last-known-good copy exists" "$([ -f "$WORLD/data/nextech_devices.dat.nextech-bak" ]; echo $?)"
 
 echo "== Session 3: corrupted registry file"
-head -c 300 /dev/urandom > "$WORLD/data/nextech_devices.dat"
+# Persistence invariant (BATTERY_BANKS §16.4, §16.7): a source file that does not decode is never promoted to
+# the known-good copy, by any read-back attempt (retries included), and the copy keeps the expected data.
+MAIN="$WORLD/data/nextech_devices.dat"
+BAK="$WORLD/data/nextech_devices.dat.nextech-bak"
+kg_holds() { # kg_holds <file> <device id>: the file is complete gzip (CRC checked) and names the device
+	python3 -I -c 'import gzip,sys; d=gzip.open(sys.argv[1]).read(); sys.exit(0 if sys.argv[2].encode() in d else 1)' "$1" "$2"; }
+sha_of() { sha256sum "$1" | cut -d' ' -f1; }
+check "session 3: a known-good copy exists before the corruption, decodes and holds the device" "$(kg_holds "$BAK" "$ID1"; echo $?)"
+KG_BEFORE=$(sha_of "$BAK")
+head -c 300 /dev/urandom > "$MAIN"
+CORRUPT_SUM=$(sha_of "$MAIN")
 start_server
+# Pin the failure at once (vanilla has read the corrupt file and recovered from the copy): vanilla cannot
+# rewrite the source, so every read-back attempt (and both retries, 1 s and 3 s) meets the corrupt bytes.
+chmod 444 "$MAIN"
 check "corruption detected and original preserved" "$(ls "$WORLD/nextech/backups/" 2>/dev/null | grep -q 'nextech_devices-unreadable-'; echo $?)"
 check "registry recovered from last-known-good copy" "$(grep -q 'Recovered nextech_devices from its last-known-good copy' "$LOG"; echo $?)"
 check "UUID intact after recovery" "$([ "$(device_at $X $Y $Z)" == "$ID1" ]; echo $?)"
 energy_persisted "registry recovered"
+send "save-all flush"; sleep 9   # BEFORE_SAVE read-back with its retries; nothing may be promoted meanwhile
+check "session 3: the source stayed corrupt through the read-back and its retries" "$([ "$(sha_of "$MAIN")" == "$CORRUPT_SUM" ]; echo $?)"
+check "session 3: corrupt source bytes were not promoted: the known-good copy is byte-identical to before" \
+	"$([ "$(sha_of "$BAK")" == "$KG_BEFORE" ]; echo $?)"
+check "session 3: the known-good copy still decodes and holds the device" "$(kg_holds "$BAK" "$ID1"; echo $?)"
+chmod 644 "$MAIN"
 stop_server
+check "session 3: after vanilla rewrote the source, the known-good copy is valid, holds the device and is never the corrupt bytes" \
+	"$(kg_holds "$BAK" "$ID1" && [ "$(sha_of "$BAK")" != "$CORRUPT_SUM" ]; echo $?)"
 
 echo "== Session 4: registry files deleted"
 rm -f "$WORLD/data/nextech_devices.dat" "$WORLD/data/nextech_devices.dat.nextech-bak"
@@ -368,6 +398,8 @@ echo "== Session 5: performance with a large grid"
 start_server
 send "forceload add 10000 10000 10063 10063"; sleep 3
 # 64 x 64 copper cable plane (4096 cables), with 64 generators (8192 FE/t), 64 batteries and 64 lamps on top.
+# The 64 touching batteries are one bank, so one grid node (docs/BATTERY_BANKS.md §2): 4240 nodes: 4096 cables,
+# 64 generators, 64 lamps, 15 older ones and the bank. Cable blocks become hidden cables, so 202 device hosts remain.
 send "fill 10000 110 10000 10063 110 10063 nextech:copper_cable"
 send "fill 10000 111 10000 10063 111 10000 nextech:generator"
 send "fill 10000 111 10031 10063 111 10031 nextech:battery"
@@ -376,23 +408,59 @@ sleep 15
 mark; send "nextech energy stats"; wait_for "Since start:" 20 >/dev/null; sleep 0.5
 after_marker | grep -E "Energy: |Last tick|Timing|Since start" | sed -E 's/^.*\(Minecraft\) /  stats /'
 STATS="$(after_marker | grep -oE 'Energy: [0-9]+ nodes' | head -1)"
-check "large grid built ($STATS)" "$([[ "$STATS" == "Energy: 4303 nodes" ]]; echo $?)"
+check "large grid built ($STATS)" "$([[ "$STATS" == "Energy: 4240 nodes" ]]; echo $?)"
 V="$(energy_verify)"
-check "large grid invariants hold ($V)" "$([[ "$V" == "Energy verify: OK (4303 nodes"* ]]; echo $?)"
+check "large grid invariants hold ($V)" "$([[ "$V" == "Energy verify: OK (4240 nodes, 202 live energy hosts,"* ]]; echo $?)"
 mark; send "tick query"; sleep 2
 after_marker | grep -iE "tick|ms" | sed -E 's/^.*\(Minecraft\) /  tick /' | head -6
 mark; send "nextech energy networks"; wait_for "Networks simulated" 20 >/dev/null; sleep 0.5
 after_marker | grep -E " #[0-9]+:" | sed -E 's/^.*\(Minecraft\) /  net /' | head -5
 stop_server
 
+echo "== Session 6: a server (M11.1)"
+SRV_X=10020; SRV_Z=10016
+server_line() { # server_line <regex> ; first match in /nextech net status of the server
+	mark; send "nextech net status $SRV_X $Y $SRV_Z"
+	wait_for "access: |No loaded NexTech" 20 >/dev/null
+	after_marker | grep -oE "$1" | head -1
+}
+server_online() { [ "$(server_line 'status: [a-z: ]+')" == "status: online" ]; }
+start_server
+send "setblock $SRV_X $((Y + 1)) $SRV_Z nextech:generator"
+send "nextech energy fuel $SRV_X $((Y + 1)) $SRV_Z 2560000"
+send "setblock $SRV_X $Y $SRV_Z nextech:server[facing=north]"; sleep 2
+SRV_ID="$(device_at $SRV_X $Y $SRV_Z)"
+check "server placed with its own UUID ($SRV_ID)" "$([ -n "$SRV_ID" ]; echo $?)"
+check "the server is a powered network device, online without a laptop" "$(wait_until 15 server_online; echo $?)"
+check "it uses 12 FE/t" "$([ "$(server_line 'power: on, using [0-9]+ FE/t')" == "power: on, using 12 FE/t" ]; echo $?)"
+send "nextech net server $SRV_X $Y $SRV_Z name \"Plant control\""
+send "nextech net server $SRV_X $Y $SRV_Z hide"; sleep 1
+check "named" "$([ "$(server_line 'name: [A-Za-z ]+')" == "name: Plant control" ]; echo $?)"
+check "hidden" "$([ "$(server_line 'listed: [a-z ()]+')" == "listed: no (hidden)" ]; echo $?)"
+check "a server placed by a command has no owner and serves nothing" "$(server_line 'access: .*' | grep -q 'no owner: serves nothing'; echo $?)"
+stop_server
+
+echo "== Session 7: the server's settings after a restart"
+start_server
+check "server keeps its UUID across the restart" "$([ "$(device_at $SRV_X $Y $SRV_Z)" == "$SRV_ID" ]; echo $?)"
+check "server online again after the restart" "$(wait_until 15 server_online; echo $?)"
+check "its name persisted" "$([ "$(server_line 'name: [A-Za-z ]+')" == "name: Plant control" ]; echo $?)"
+check "its listing persisted" "$([ "$(server_line 'listed: [a-z ()]+')" == "listed: no (hidden)" ]; echo $?)"
+send "setblock $SRV_X $Y $SRV_Z minecraft:air"; sleep 1
+# a console /setblock bypasses the block's removal callback: as for every device, the record is kept as
+# ORPHANED (HOST_LOST), never left active (a player breaking it deletes it: ServerGameTests)
+srv_orphaned() { [[ "$(status_of "$SRV_ID")" == "status: ORPHANED"* ]]; }
+check "a server removed by /setblock is no longer active (orphaned)" "$(wait_until 10 srv_orphaned; echo $?)"
+stop_server
+check "no errors or exceptions in sessions 6, 7" "$(! grep -hE 'Exception|ERROR' "$RUN/it-6.log" "$RUN/it-7.log" \
+	| grep -vE 'Failed to request yggdrasil public key|api\.minecraftservices\.com' | grep -q .; echo $?)"
+
 # Sessions 1, 2, 4 and 5 must be error-free. Vanilla's Yggdrasil public-key fetch is ignored: it fails
 # without internet access (not needed with online-mode=false) and is unrelated to NexTech. Session 3 corrupts a file on purpose, so vanilla's read
-# error and NexTech's refusal to overwrite the known-good copy are expected there.
+# error, vanilla's failed write to the read-only source and NexTech's refusal to promote it are expected there.
 check "no errors or exceptions in sessions 1, 2, 4, 5" "$(! grep -hE 'Exception|ERROR' "$RUN/it-1.log" "$RUN/it-2.log" "$RUN/it-4.log" "$RUN/it-5.log" \
 	| grep -vE 'NoSuchFileException: server.properties|Failed to load properties from file' \
 	| grep -vE 'Failed to request yggdrasil public key|api\.minecraftservices\.com' | grep -q .; echo $?)"
-check "session 3: corrupt main file was never copied over the known-good copy" \
-	"$(grep -q 'failed verification; the previous known-good copy is kept' "$RUN/it-3.log"; echo $?)"
 
 echo
 echo "Integration test: $PASS passed, $FAIL failed"

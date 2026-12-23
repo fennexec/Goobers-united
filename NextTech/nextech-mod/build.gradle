@@ -71,6 +71,35 @@ loom {
 			source sourceSets.gametest
 			ideConfigGenerated false
 		}
+		// Cable format compatibility harness (scripts/cable-compat-test.sh): a dedicated server with the
+		// gametest source set, whose /nextechtest commands write typed cells (only with -Dnextech.compat).
+		cableCompatServer {
+			server()
+			name 'Cable Compatibility Test Server'
+			runDir 'run/cable-compat/server'
+			source sourceSets.gametest
+			vmArg '-Dnextech.compat=true'
+			ideConfigGenerated false
+		}
+		// Ownership crash harness (scripts/ownership-crash-test.sh): a dedicated server with the gametest
+		// source set, whose /nextechcrash commands control which file reaches disk (only with -Dnextech.ownershipcrash).
+		ownershipCrashServer {
+			server()
+			name 'Ownership Crash Test Server'
+			runDir 'run/ownership-crash/server'
+			source sourceSets.gametest
+			vmArg '-Dnextech.ownershipcrash=true'
+			ideConfigGenerated false
+		}
+		// Battery-claims crash and save-order harness (scripts/claims-crash-test.sh, docs/BATTERY_BANKS.md §12 C).
+		claimCrashServer {
+			server()
+			name 'Claims Crash Test Server'
+			runDir 'run/claim-crash/server'
+			source sourceSets.gametest
+			vmArg '-Dnextech.claimcrash=true'
+			ideConfigGenerated false
+		}
 		mpClientA {
 			client()
 			name 'Multiplayer Test Client A'
@@ -127,7 +156,7 @@ processResources {
 }
 
 // Let scripted sessions (scripts/server-integration-test.sh) and developers type console commands.
-tasks.matching { it.name in ['runServer', 'runIntegrationServer'] }.configureEach {
+tasks.matching { it.name in ['runServer', 'runIntegrationServer', 'runCableCompatServer', 'runOwnershipCrashServer'] }.configureEach {
 	standardInput = System.in
 }
 
@@ -163,4 +192,15 @@ tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask
 	mods.from(configurations.productionMods)
 	runDir = layout.buildDirectory.dir('run/prodClient')
 	programArgs.addAll(providers.gradleProperty('prodClientArgs').map { it.split(' ').toList() }.orElse([]))
+}
+
+// Ownership persistence benchmark (BATTERY_BANKS §12 I 6): ./gradlew :nextech-mod:ownershipBenchmark [-Pquick | -PbenchSizes=10000,100000 | -PbenchSizes=1000000 -PbenchHeap=9g] (not part of `build`).
+tasks.register('ownershipBenchmark', JavaExec) {
+	group = 'verification'
+	description = 'Runs the ownership persistence benchmark (10,000 / 100,000 / 1,000,000 device records).'
+	dependsOn 'testClasses'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'dev.nextech.mod.device.OwnershipBenchmark'
+	maxHeapSize = project.findProperty('benchHeap') ?: '6g'
+	args = project.hasProperty('quick') ? ['quick'] : project.hasProperty('benchSizes') ? [project.property('benchSizes')] : []
 }

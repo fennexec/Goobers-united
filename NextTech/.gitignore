@@ -28,3 +28,4 @@ Thumbs.db
 # Local / secrets
 local.properties
 *.env
+__pycache__/

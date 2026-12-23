@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "nextech:block/generator_frame",
+    "indicators": "nextech:block/indicators"
+  },
+  "elements": [
+    {
+      "name": "fuel_2",
+      "from": [
+        2,
+        7,
+        0.95
+      ],
+      "to": [
+        5,
+        8,
+        1
+      ],
+      "shade": false,
+      "light_emission": 10,
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            5,
+            7,
+            7
+          ],
+          "texture": "#indicators"
+        }
+      }
+    }
+  ]
+}

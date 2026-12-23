@@ -10,7 +10,8 @@ final class GridNode {
 	final long id;
 	final NodeKind kind;
 	final EnergyConnector connector;
-	final BreakerSettings breaker;
+	/** BREAKER: its trip settings (replaced by {@link EnergyGrid#setBreakerSettings}). */
+	BreakerSettings breaker;
 	final DeviceEndpoints endpoints;
 	final ArrayList<GridLink> links = new ArrayList<>(2);
 

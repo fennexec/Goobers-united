@@ -1,0 +1,63 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "nextech:block/laptop_casing",
+    "mark": "nextech:block/laptop_mark",
+    "screen": "nextech:block/laptop_screen"
+  },
+  "elements": [
+    {
+      "name": "display",
+      "from": [
+        2.5,
+        3,
+        10.95
+      ],
+      "to": [
+        13.5,
+        9.5,
+        11
+      ],
+      "shade": false,
+      "light_emission": 13,
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#screen"
+        }
+      }
+    },
+    {
+      "name": "mark",
+      "from": [
+        2,
+        1,
+        12
+      ],
+      "to": [
+        14,
+        11,
+        12.03
+      ],
+      "shade": false,
+      "light_emission": 15,
+      "faces": {
+        "south": {
+          "uv": [
+            2,
+            2,
+            14,
+            12
+          ],
+          "texture": "#mark"
+        }
+      }
+    }
+  ]
+}

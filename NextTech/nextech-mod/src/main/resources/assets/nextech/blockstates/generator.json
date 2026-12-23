@@ -1,10 +1,238 @@
 {
-  "variants": {
-    "active=false": {
-      "model": "nextech:block/generator"
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator"
+      }
     },
-    "active=true": {
-      "model": "nextech:block/generator_on"
+    {
+      "when": {
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_on"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_3"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_4"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_fuel_4",
+        "y": 270
+      }
     }
-  }
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "nextech:block/power_switch"
+    "model": "nextech:item/power_switch"
   }
 }

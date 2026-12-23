@@ -9,11 +9,13 @@ import dev.nextech.core.network.cable.CableChunkClassifier;
 import dev.nextech.core.network.cable.CableChunkData;
 import dev.nextech.core.network.cable.CableChunkIndex;
 import dev.nextech.core.network.cable.CableFace;
+import dev.nextech.core.network.cable.CableLayer;
 import dev.nextech.core.network.cable.CablePos;
 import dev.nextech.core.network.cable.CableWorld;
 import dev.nextech.core.network.cable.HostRead;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
 import dev.nextech.mod.device.DeviceManager;
+import dev.nextech.mod.device.DeviceMounting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -95,6 +97,28 @@ public final class LevelCableWorld implements CableWorld {
 		};
 	}
 
+	/**
+	 * The cell of one layer at a position (read only; the cable tool uses it to tell layers apart).
+	 *
+	 * @param pos   the position
+	 * @param layer the layer
+	 * @return the link mask, {@link #NO_CELL} or {@link #UNKNOWN}
+	 */
+	public int cellAt(CablePos pos, CableLayer layer) {
+		if (!inHeight(pos)) {
+			return NO_CELL;
+		}
+		CableChunkClassifier.Result result = classify(pos.chunkX(), pos.chunkZ());
+		return switch (result.status()) {
+			case UNKNOWN -> UNKNOWN;
+			case KNOWN_EMPTY -> NO_CELL;
+			case KNOWN -> {
+				int mask = result.data().lookup(localKey(pos), layer);
+				yield mask == CableChunkData.DAMAGED ? UNKNOWN : mask;
+			}
+		};
+	}
+
 	@Override
 	public HostRead hostAt(CablePos pos) {
 		if (!inHeight(pos)) {
@@ -117,7 +141,7 @@ public final class LevelCableWorld implements CableWorld {
 
 	@Override
 	public CablePos hostOf(DeviceId device) {
-		return devices.liveHost(device).filter(host -> host.getLevel() == level).map(host -> {
+		return devices.liveHost(device).filter(host -> host.getLevel() == level && !devices.isHeld(device)).map(host -> {
 			BlockPos p = host.getBlockPos();
 			return new CablePos(p.getX(), p.getY(), p.getZ());
 		}).orElse(null);
@@ -135,7 +159,12 @@ public final class LevelCableWorld implements CableWorld {
 		} catch (RuntimeException e) {
 			return UNKNOWN;
 		}
-		return wiredIndex(specs, face);
+		// The face rule is defined in the device's own frame (H3): a mounted device turns its ports with
+		// it. Devices without mounting, and mounted ones in the default orientation (floor, north, as
+		// every device saved before H3 loads), map faces one to one, as before.
+		CableFace local = devices.liveHost(device).filter(host -> host.getLevel() == level)
+				.map(host -> DeviceMounting.orientation(host.getBlockState()).toLocal(face)).orElse(face);
+		return wiredIndex(specs, local);
 	}
 
 	/**

@@ -9,16 +9,30 @@ import dev.nextech.api.energy.EnergyConnector;
 import dev.nextech.api.energy.EnergyConsumer;
 import dev.nextech.api.energy.EnergyProducer;
 import dev.nextech.api.energy.EnergyStorage;
+import dev.nextech.core.network.cable.CableCell;
+import dev.nextech.core.network.cable.CableFace;
+import dev.nextech.core.network.cable.CableLayer;
+import dev.nextech.core.network.cable.CablePos;
 import dev.nextech.core.energy.BreakerEvent;
 import dev.nextech.core.energy.ConnectResult;
 import dev.nextech.core.energy.DeviceEndpoints;
 import dev.nextech.core.energy.EnergyGrid;
 import dev.nextech.core.energy.EnergyTickReport;
+import dev.nextech.core.energy.BreakerSettings;
 import dev.nextech.core.energy.NetworkReport;
 import dev.nextech.core.energy.NodeKind;
 import dev.nextech.core.energy.NodeStatus;
 import dev.nextech.core.energy.SimpleEnergyStorage;
+import dev.nextech.core.energy.StorageBank;
+import dev.nextech.core.energy.StorageBankFamily;
 import dev.nextech.mod.NexTechLog;
+import dev.nextech.mod.NexTechRuntime;
+import dev.nextech.mod.cable.CableService;
+import dev.nextech.mod.content.energy.CableBlock;
+import dev.nextech.mod.content.energy.CableBlockEntity;
+import dev.nextech.mod.content.energy.CableTier;
+import dev.nextech.mod.content.energy.EnergyContent;
+import dev.nextech.mod.network.NetworkWorld;
 import dev.nextech.mod.config.NexTechConfig;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
 import dev.nextech.mod.device.DeviceManager;
@@ -28,6 +42,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -59,11 +74,14 @@ import java.util.function.Supplier;
  *   <li>An ACTIVE device exposing a producer, consumer and/or storage becomes one DEVICE node with
  *       those roles. A host exposing both a connector and endpoints is treated as a device
  *       (devices never relay energy) and a warning is logged.</li>
+ *   <li>A hidden energy cable cell (docs/POWER_SYSTEM.md §13.9) is a CONNECTOR node without a device.
+ *       It accepts only the faces of its link mask.</li>
  *   <li>Two nodes are connected when their blocks are face-adjacent in the same dimension and both
  *       accept that face ({@link EnergyNodeHost#energyFace}). Adjacency is looked up only in this
  *       class's own position index of <b>loaded, active</b> nodes, so the world is never read to
  *       find neighbours and no chunk is ever loaded.</li>
- *   <li>At most one node exists per device id and per block position.</li>
+ *   <li>At most one node exists per device id and per block position: a device placed where a cable
+ *       cell lies takes its place (and its connections).</li>
  * </ul>
  *
  * <h2>Tick ordering (all inside {@code END_SERVER_TICK}, see ARCHITECTURE.md §11)</h2>
@@ -113,6 +131,58 @@ public final class EnergyWorld {
 	private final Set<DeviceId> dirty = new HashSet<>();
 	private final Map<DeviceId, CachedStorage> storages = new HashMap<>();
 	private final Set<DeviceId> warnedRelay = new HashSet<>();
+	/** Battery cells (any key), for the per-tick ownership check. */
+	private final Set<Node> batteries = new LinkedHashSet<>();
+	/** Derived groups (docs/BATTERY_BANKS.md §2, §5, §7). */
+	private final BatteryBanks banks = new BatteryBanks();
+	/** Grid nodes of banks, by grid node id. */
+	private final Map<Long, BankNode> banksByGrid = new HashMap<>();
+	/** Grid nodes of banks, by bank serial. */
+	private final Map<Integer, BankNode> banksBySerial = new HashMap<>();
+	/** Member visits allowed per tick for group walks (§7.3). */
+	private int bankWorkBudget = BatteryBanks.WORK_BUDGET;
+	private int lastBankVisits;
+	private int maxBankVisits;
+	private long bankWalkTicks;
+	/** References to each grid edge: one per face link between two distinct grid nodes (§7.1 contact map). */
+	private final Map<Edge, Integer> edgeRefs = new HashMap<>();
+	private final BatteryBanks.Cells cells = new BatteryBanks.Cells() {
+		@Override
+		public BatteryBanks.Key key(DeviceId id) {
+			Node n = byId.get(id);
+			return n == null ? null : n.groupKey;
+		}
+
+		@Override
+		public Collection<DeviceId> neighbours(DeviceId id) {
+			Node n = byId.get(id);
+			return n == null ? List.of() : batteryNeighbours(n);
+		}
+	};
+
+	/** A grid edge, lower node id first. */
+	private record Edge(long a, long b) {
+		static Edge of(long x, long y) {
+			return x < y ? new Edge(x, y) : new Edge(y, x);
+		}
+	}
+
+	/** A bank's grid node and its {@link StorageBank}. */
+	private record BankNode(BatteryBanks.Bank bank, long gridId, StorageBank storage, List<Node> members) {
+	}
+
+	/** Cable blocks of older worlds turned into hidden cells per tick (§13.9); the rest work as blocks until then. */
+	private static final int CONVERSIONS_PER_TICK = 256;
+	/** Nodes of hidden cable cells, by chunk. */
+	private final Map<ChunkRef, Map<NodePos, Node>> wires = new HashMap<>();
+	private int wireCount;
+	private final Set<NodePos> dirtyWires = new LinkedHashSet<>();
+	private final Set<ChunkRef> dirtyWireChunks = new LinkedHashSet<>();
+	/** Devices registered since the last TOPOLOGY phase: they join the cables beside them. */
+	private final Set<DeviceId> placed = new HashSet<>();
+	private final Set<DeviceId> oldCables = new LinkedHashSet<>();
+	private final Set<ChunkRef> warnedConversion = new HashSet<>();
+	private long convertedCables;
 
 	private EnergyTickReport lastReport = new EnergyTickReport(0, List.of(), List.of(), List.of(), 0);
 	private final Map<Integer, NetworkReport> lastNetworks = new HashMap<>();
@@ -131,6 +201,13 @@ public final class EnergyWorld {
 		}
 	}
 
+	/** A chunk in a dimension. */
+	private record ChunkRef(ResourceKey<Level> dimension, long pos) {
+		static ChunkRef of(NodePos p) {
+			return new ChunkRef(p.dimension(), ChunkPos.asLong(BlockPos.getX(p.pos()) >> 4, BlockPos.getZ(p.pos()) >> 4));
+		}
+	}
+
 	/** What a host should be in the grid. */
 	private record Plan(NodeKind kind, @Nullable EnergyConnector connector, @Nullable DeviceEndpoints endpoints) {
 	}
@@ -140,28 +217,50 @@ public final class EnergyWorld {
 		final DeviceStateSpec<EnergyStorageState> spec;
 		final SimpleEnergyStorage storage;
 		EnergyStorageState saved;
+		/** Where the device was when its storage was created (for the removal-without-drop log), or null. */
+		final dev.nextech.api.device.DeviceLocation location;
 
-		CachedStorage(DeviceStateSpec<EnergyStorageState> spec, SimpleEnergyStorage storage, EnergyStorageState saved) {
+		CachedStorage(DeviceStateSpec<EnergyStorageState> spec, SimpleEnergyStorage storage, EnergyStorageState saved,
+					  dev.nextech.api.device.DeviceLocation location) {
 			this.spec = spec;
 			this.storage = storage;
 			this.saved = saved;
+			this.location = location;
 		}
 	}
 
-	/** One grid node backed by a loaded, active device host. Read-only outside this class. */
+	/** One grid node: a loaded, active device host, or a hidden cable cell. Read-only outside this class. */
 	public static final class Node {
 		private final DeviceId id;
 		private final ServerLevel level;
 		private final BlockPos pos;
 		private final NodePos key;
+		@Nullable
 		private final DeviceHostBlockEntity host;
-		private final long gridId;
+		/** A hidden cable cell's tier, {@code null} for devices, and the faces it links through. */
+		@Nullable
+		private final CableLayer wire;
+		private int mask;
+		/** The grid node: its own, or its bank's while it is a bank member (§2). */
+		private long gridId;
 		private final NodeKind kind;
+		/** A battery cell's grouping key; {@code null} for other devices and for cells that may not group. */
+		@Nullable
+		private BatteryBanks.Key groupKey;
+		/** Whether this node is a battery cell (whatever its key). */
+		private boolean battery;
+		/** Faces joined to a member of the same bank, one bit per {@link Direction} ordinal (display only). */
+		private int joined;
+		/** The cell's layer in its bank (0 at the bottom) and the bank's layers (display only). */
+		private int row;
+		private int height = 1;
 		@Nullable
 		private final EnergyConnector connector;
 		@Nullable
 		private final DeviceEndpoints endpoints;
 		private final Node[] links = new Node[DIRECTIONS.length];
+		/** SWITCH: the closed state last applied to the grid (a change of it is a switch transition). */
+		private boolean closed;
 
 		private Node(DeviceId id, ServerLevel level, BlockPos pos, NodePos key, DeviceHostBlockEntity host, long gridId, Plan plan) {
 			this.id = id;
@@ -169,13 +268,44 @@ public final class EnergyWorld {
 			this.pos = pos.immutable();
 			this.key = key;
 			this.host = host;
+			this.wire = null;
 			this.gridId = gridId;
 			this.kind = plan.kind();
 			this.connector = plan.connector();
 			this.endpoints = plan.endpoints();
 		}
 
-		/** @return the device id */
+		private Node(ServerLevel level, NodePos key, CableLayer wire, EnergyConnector connector, long gridId) {
+			// a name-based id: it names the cell in reports and is never a device's (those are random)
+			this.id = new DeviceId(java.util.UUID.nameUUIDFromBytes((key.dimension().location() + " " + key.pos() + " " + wire)
+					.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+			this.level = level;
+			this.pos = BlockPos.of(key.pos());
+			this.key = key;
+			this.host = null;
+			this.wire = wire;
+			this.gridId = gridId;
+			this.kind = NodeKind.CONNECTOR;
+			this.connector = connector;
+			this.endpoints = null;
+		}
+
+		/** @return whether this is a hidden cable cell (it has no device and no host) */
+		public boolean hiddenCable() {
+			return wire != null;
+		}
+
+		/**
+		 * Whether the node could connect through a face.
+		 *
+		 * @param face the face
+		 * @return {@code true} for devices; for a hidden cable cell, whether it links that way
+		 */
+		public boolean reaches(Direction face) {
+			return wire == null || CableCell.has(mask, CableFace.of(face.ordinal()));
+		}
+
+		/** @return the device id (for a hidden cable cell, an id that no device has) */
 		public DeviceId id() {
 			return id;
 		}
@@ -190,12 +320,13 @@ public final class EnergyWorld {
 			return pos;
 		}
 
-		/** @return the live host */
+		/** @return the live host, or {@code null} for a hidden cable cell */
+		@Nullable
 		public DeviceHostBlockEntity host() {
 			return host;
 		}
 
-		/** @return the node id inside the {@link EnergyGrid} */
+		/** @return the node id inside the {@link EnergyGrid}: the bank's while this cell is a bank member */
 		public long gridId() {
 			return gridId;
 		}
@@ -267,6 +398,37 @@ public final class EnergyWorld {
 	}
 
 	/**
+	 * A device was registered for the first time (placed): it joins the hidden cables beside it in the
+	 * next TOPOLOGY phase. Loading a device again never adds a connection.
+	 *
+	 * @param id the device
+	 */
+	public void devicePlaced(DeviceId id) {
+		placed.add(id);
+	}
+
+	/**
+	 * A hidden energy cable cell was laid, changed or removed.
+	 *
+	 * @param level the level
+	 * @param pos   its position
+	 */
+	public void cableChanged(ServerLevel level, BlockPos pos) {
+		dirtyWires.add(new NodePos(level.dimension(), pos.asLong()));
+	}
+
+	/**
+	 * A chunk with cable data became accessible, or a chunk left the loaded world: its hidden cables
+	 * join or leave the grid in the next TOPOLOGY phase.
+	 *
+	 * @param level the level
+	 * @param chunk the chunk
+	 */
+	public void cablesLoaded(ServerLevel level, ChunkPos chunk) {
+		dirtyWireChunks.add(new ChunkRef(level.dimension(), chunk.toLong()));
+	}
+
+	/**
 	 * Returns the persistent storage of a storage device, creating it on first use from the device
 	 * state store. Hosts call this while building their capabilities. The same object is returned
 	 * for as long as the device stays live, so rebinding never duplicates or resets its energy.
@@ -289,8 +451,106 @@ public final class EnergyWorld {
 		SimpleEnergyStorage storage = factory.get();
 		EnergyStorageState state = devices.states().get(id, spec);
 		state.applyTo(storage, "Storage " + id);
-		storages.put(id, new CachedStorage(spec, storage, EnergyStorageState.of(storage)));
+		storages.put(id, new CachedStorage(spec, storage, EnergyStorageState.of(storage), devices.find(id).map(DeviceInfo::location).orElse(null)));
 		return storage;
+	}
+
+	/**
+	 * Takes a storage device's energy and mode into a charged-battery claim (docs/BATTERY_BANKS.md §3.3):
+	 * reads the live storage (it may outlive the device's record by a tick: vanilla removes the block
+	 * before it rolls the drops) or else the stored state, and empties it; the device's stored state is
+	 * set empty too while its record exists. Nothing is taken from an empty cell in normal mode.
+	 *
+	 * @param id   the device
+	 * @param spec its storage state spec
+	 * @return what was taken, or empty if there was nothing to take
+	 */
+	public Optional<EnergyStorageState> takeForClaim(DeviceId id, DeviceStateSpec<EnergyStorageState> spec) {
+		Optional<EnergyStorageState> state = peekForClaim(id, spec);
+		if (state.isEmpty()) {
+			return state;
+		}
+		CachedStorage cached = storages.get(id);
+		if (cached != null) {
+			cached.storage.restore(0, 0);
+			cached.storage.setMode(dev.nextech.core.energy.StorageMode.BOTH);
+			cached.saved = EnergyStorageState.EMPTY;
+		}
+		if (devices.find(id).isPresent()) {
+			devices.states().put(id, spec, EnergyStorageState.EMPTY);
+		}
+		return state;
+	}
+
+	/**
+	 * What {@link #takeForClaim} would take, without changing anything (a drop rolled before the block
+	 * is removed, or a loot preview that removes nothing).
+	 *
+	 * @param id   the device
+	 * @param spec its storage state spec
+	 * @return the charge and mode, or empty if there is nothing to take
+	 */
+	public Optional<EnergyStorageState> peekForClaim(DeviceId id, DeviceStateSpec<EnergyStorageState> spec) {
+		CachedStorage cached = storages.get(id);
+		boolean recorded = devices.find(id).isPresent();
+		EnergyStorageState state;
+		if (cached != null) {
+			state = EnergyStorageState.of(cached.storage);
+		} else if (recorded) {
+			state = devices.states().get(id, spec);
+		} else {
+			return Optional.empty();
+		}
+		if (state.stored() == 0 && state.remainder() == 0 && state.mode() == dev.nextech.core.energy.StorageMode.BOTH) {
+			return Optional.empty();
+		}
+		return Optional.of(state);
+	}
+
+	/** The outcome of redeeming a claim at a bind. */
+	public enum Redemption {
+		/** The claim's energy and mode are now the device's. */
+		REDEEMED,
+		/** Already redeemed by this device (a rebind): nothing changed. */
+		ALREADY_THIS,
+		/** Redeemed by another device before: the cell stays empty. */
+		ALREADY_OTHER,
+		/** No such claim: the cell stays empty. */
+		UNKNOWN
+	}
+
+	/**
+	 * Redeems a charged-battery claim into a newly bound device (docs/BATTERY_BANKS.md §3.3), in one
+	 * change of F: the device's state becomes the claim's values (clamped to the capacity, excess
+	 * logged) and the claim a REDEEMED tombstone. Idempotent for the same device.
+	 *
+	 * @param id       the device
+	 * @param claimId  the claim its host holds
+	 * @param location where it is
+	 * @param spec     its storage state spec
+	 * @return the outcome
+	 */
+	public Redemption redeemClaim(DeviceId id, java.util.UUID claimId, dev.nextech.api.device.DeviceLocation location,
+								  DeviceStateSpec<EnergyStorageState> spec) {
+		dev.nextech.mod.device.state.BatteryClaims claims = devices.states().claims();
+		Optional<dev.nextech.mod.device.state.BatteryClaims.Claim> found = claims.get(claimId);
+		if (found.isEmpty()) {
+			return Redemption.UNKNOWN;
+		}
+		dev.nextech.mod.device.state.BatteryClaims.Claim claim = found.get();
+		if (claim.state() == dev.nextech.mod.device.state.BatteryClaims.State.REDEEMED) {
+			return id.equals(claim.redeemedBy()) ? Redemption.ALREADY_THIS : Redemption.ALREADY_OTHER;
+		}
+		EnergyStorageState state = new EnergyStorageState(claim.stored(), claim.remainder(), claim.mode());
+		CachedStorage cached = storages.get(id);
+		if (cached != null) {
+			state.applyTo(cached.storage, "Battery " + id + " (claim " + claimId + ")"); // clamps and logs any excess
+			state = EnergyStorageState.of(cached.storage);
+			cached.saved = state;
+		}
+		devices.states().put(id, spec, state);
+		claims.redeem(claimId, id, location, server.overworld().getGameTime());
+		return Redemption.REDEEMED;
 	}
 
 	/**
@@ -309,7 +569,7 @@ public final class EnergyWorld {
 		if (breakerState(node).tripped()) {
 			return ActionResult.UNCHANGED;
 		}
-		putBreakerState(node, BreakerState.manual(gameTime()));
+		putBreakerState(node, breakerState(node).trippedByHand(gameTime()));
 		NexTechLog.ENERGY.info("Breaker {} at {} tripped manually", id, node.pos.toShortString());
 		dirty.add(id);
 		return ActionResult.DONE;
@@ -330,7 +590,7 @@ public final class EnergyWorld {
 		if (!breakerState(node).tripped()) {
 			return ActionResult.UNCHANGED;
 		}
-		putBreakerState(node, BreakerState.CLOSED);
+		putBreakerState(node, breakerState(node).resetByHand()); // a hand ends any automatic episode or lockout
 		NexTechLog.ENERGY.info("Breaker {} at {} reset", id, node.pos.toShortString());
 		dirty.add(id);
 		return ActionResult.DONE;
@@ -355,20 +615,35 @@ public final class EnergyWorld {
 				dirty.add(s.id);
 			}
 		}
-		// 3. Due automatic resets (deterministic: game time since the trip).
-		int autoReset = NexTechConfig.get(NexTechConfig.BREAKER_AUTO_RESET_TICKS);
-		if (autoReset > 0 && !breakers.isEmpty()) {
+		// 3. Due automatic reset attempts (loaded breakers only; deterministic: game time). The load the
+		//    breaker would carry is estimated first: still an overload, the attempt is deferred and counted.
+		if (!breakers.isEmpty()) {
 			long now = gameTime();
-			for (Node b : breakers) {
+			for (Node b : List.copyOf(breakers)) {
 				BreakerState state = breakerState(b);
-				if (state.autoResetDue(now, autoReset)) {
-					putBreakerState(b, BreakerState.CLOSED);
-					NexTechLog.ENERGY.info("Breaker {} at {} reset automatically after {} ticks", b.id, b.pos.toShortString(), now - state.trippedAt());
+				if (!state.attemptDue(now)) {
+					continue;
+				}
+				long estimate = estimateBreakerLoad(b);
+				long threshold = state.settings().effectiveThreshold();
+				if (estimate >= threshold) {
+					BreakerState next = state.deferred(now);
+					putBreakerState(b, next); // still tripped: no transition
+					NexTechLog.ENERGY.info("Breaker {} at {}: automatic reset deferred, about {} FE/t >= {} FE/t would cross it ({})", b.id,
+							b.pos.toShortString(), estimate, threshold, next.lockedOut() ? "locked out after " + next.attempts() + " attempts"
+									: "attempt " + next.attempts() + " of " + next.settings().retries());
+				} else {
+					putBreakerState(b, state.resetAutomatically(now));
+					NexTechLog.ENERGY.info("Breaker {} at {} reset automatically (attempt {}, about {} FE/t)", b.id, b.pos.toShortString(),
+							state.attempts() + 1, estimate);
 					dirty.add(b.id);
 				}
 			}
 		}
-		// 4. Dirty devices, in id order (deterministic node ids).
+		// 4. Hidden cables: blocks of older worlds become cells, then changed chunks and cells.
+		convertOldCables();
+		refreshWires();
+		// 5. Dirty devices, in id order (deterministic node ids).
 		if (!dirty.isEmpty()) {
 			List<DeviceId> ids = new ArrayList<>(dirty);
 			dirty.clear();
@@ -379,16 +654,25 @@ public final class EnergyWorld {
 			for (DeviceId id : ids) {
 				CachedStorage cached = storages.get(id);
 				if (cached != null && liveEnergyHost(id).isEmpty()) {
+					if (devices.find(id).isEmpty() && cached.storage.stored() > 0
+							&& cached.spec.deviceType().equals(dev.nextech.mod.content.energy.EnergyDeviceTypes.BATTERY.id())) {
+						// removed and its charge never taken into a claim: no drop (creative break, /setblock, explosion)
+						NexTechLog.ENERGY.warn("Battery {} at {} removed without a drop: {} FE lost", id,
+								cached.location == null ? "?" : cached.location, cached.storage.stored());
+					}
 					flush(id, cached);
 					storages.remove(id);
 				}
 			}
 		}
+		placed.clear();
+		// 6. Battery groups: ownership changes since the last tick, then pending walks (§7.3).
+		updateBanks();
 		topologyTimer.record(System.nanoTime() - start);
 	}
 
 	private Optional<DeviceHostBlockEntity> liveEnergyHost(DeviceId id) {
-		return devices.liveHost(id).filter(h -> !h.isRemoved() && h.getLevel() instanceof ServerLevel);
+		return devices.liveHost(id).filter(h -> !devices.isHeld(id) && !h.isRemoved() && h.getLevel() instanceof ServerLevel);
 	}
 
 	private void refresh(DeviceId id) {
@@ -399,14 +683,240 @@ public final class EnergyWorld {
 			remove(node);
 			node = null;
 		}
+		boolean fresh = false;
 		if (plan != null && node == null) {
 			node = add(id, host, plan);
+			fresh = node != null;
 		}
 		if (node != null) {
+			if (node.kind == NodeKind.SWITCH) {
+				// a transition only for a node that already had a state: loading or rebuilding a node is none
+				boolean now = ((EnergySwitchHost) node.host).switchClosed();
+				boolean changed = !fresh && node.closed != now;
+				node.closed = now;
+				if (changed) {
+					Node n = node;
+					dev.nextech.mod.automation.Automations.get().ifPresent(a -> a.switchChanged(n.id, now));
+				}
+			}
 			applyState(node);
+			if (placed.contains(id) && !(node.host instanceof CableBlockEntity)) {
+				joinCables(node);
+			}
 			updateLinks(node);
 		}
 	}
+
+	// ------------------------------------------------------------------ hidden cables (§13.9)
+
+	@Nullable
+	private static CableService cables(ServerLevel level) {
+		return NexTechRuntime.network().flatMap(NetworkWorld::cables).map(c -> c.service(level)).orElse(null);
+	}
+
+	private static CablePos cablePos(NodePos p) {
+		return new CablePos(BlockPos.getX(p.pos()), BlockPos.getY(p.pos()), BlockPos.getZ(p.pos()));
+	}
+
+	/**
+	 * Whether an energy device at a position takes a cable on a face (also one not in the grid yet).
+	 * Never loads a chunk.
+	 *
+	 * @param level the level
+	 * @param pos   the position
+	 * @param face  the device's face
+	 * @return whether a cable there connects
+	 */
+	public boolean takesCable(ServerLevel level, BlockPos pos, Direction face) {
+		Node node = byPos.get(new NodePos(level.dimension(), pos.asLong()));
+		if (node != null) {
+			return node.wire == null && face(node, face);
+		}
+		net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+		if (chunk == null || !(chunk.getBlockEntity(pos) instanceof DeviceHostBlockEntity host) || host.isRemoved()) {
+			return false;
+		}
+		return host.deviceId().filter(id -> liveEnergyHost(id).orElse(null) == host && plan(id, host) != null).isPresent()
+				&& (!(host instanceof EnergyNodeHost h) || h.energyFace(face));
+	}
+
+	/** Links the hidden cables beside a newly placed device to it. */
+	private void joinCables(Node node) {
+		CableService service = cables(node.level);
+		if (service == null) {
+			return;
+		}
+		dev.nextech.mod.cable.EnergyCablePlan plan = service.energyPlan();
+		List<NodePos> beside = new ArrayList<>();
+		for (Direction d : DIRECTIONS) {
+			Node wire = byPos.get(node.key.relative(d));
+			if (wire != null && wire.wire != null && !wire.reaches(d.getOpposite()) && face(node, d)) {
+				plan.link(cablePos(wire.key), CableFace.of(d.getOpposite().ordinal()));
+				beside.add(wire.key);
+			}
+		}
+		if (!beside.isEmpty()) {
+			String failure = plan.commit();
+			if (failure != null) {
+				NexTechLog.ENERGY.warn("Cables beside the new device {} at {} were not linked: {}", node.id, node.pos.toShortString(), failure);
+			}
+			beside.forEach(this::refreshWire);
+		}
+	}
+
+	private void refreshWires() {
+		if (!dirtyWireChunks.isEmpty()) {
+			for (ChunkRef ref : List.copyOf(dirtyWireChunks)) {
+				ServerLevel level = server.getLevel(ref.dimension());
+				Map<NodePos, Node> known = wires.get(ref);
+				if (known != null) {
+					dirtyWires.addAll(known.keySet());
+				}
+				ChunkPos chunk = new ChunkPos(ref.pos());
+				if (level != null && level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null) {
+					CableService service = cables(level);
+					if (service != null) {
+						service.energyCells(chunk.x, chunk.z).forEach(p -> cableChanged(level, p));
+					}
+				}
+			}
+			dirtyWireChunks.clear();
+		}
+		if (!dirtyWires.isEmpty()) {
+			List<NodePos> positions = List.copyOf(dirtyWires);
+			dirtyWires.clear();
+			positions.forEach(this::refreshWire);
+		}
+	}
+
+	/** Makes the grid agree with the stored cell at a position. */
+	private void refreshWire(NodePos key) {
+		ServerLevel level = server.getLevel(key.dimension());
+		CableService service = level == null ? null : cables(level);
+		CableService.EnergyCell cell = service == null ? null : service.energyCell(cablePos(key));
+		Node node = byPos.get(key);
+		if (node != null && node.wire == null && node.host.isRemoved()) {
+			remove(node); // its block is gone, e.g. an old cable block that just became this cell
+			node = null;
+		}
+		if (node != null && node.wire == null) {
+			if (cell != null) {
+				absorb(node);
+			}
+			return;
+		}
+		if (node != null && (cell == null || cell.layer() != node.wire)) {
+			remove(node);
+			node = null;
+		}
+		if (cell == null) {
+			return;
+		}
+		if (node == null) {
+			EnergyConnector connector = tier(cell.layer()).connector();
+			node = new Node(level, key, cell.layer(), connector, grid.addConnector(connector));
+			byPos.put(key, node);
+			byGridId.put(node.gridId, node);
+			wires.computeIfAbsent(ChunkRef.of(key), k -> new java.util.LinkedHashMap<>()).put(key, node);
+			wireCount++;
+			topologyChanges++;
+		}
+		node.mask = cell.mask();
+		updateLinks(node);
+	}
+
+	/** The tier of an energy layer. */
+	private static CableTier tier(CableLayer layer) {
+		return layer == CableLayer.ENERGY_REINFORCED ? CableTier.REINFORCED : CableTier.COPPER;
+	}
+
+	/** A device stands where a cable cell lies: the cell is taken out and dropped; the cables that led to it now lead to the device. */
+	private void absorb(Node node) {
+		CableService service = cables(node.level);
+		if (service == null || node.host instanceof CableBlockEntity) {
+			return; // an old cable block that could not become a cell keeps working as it is
+		}
+		CableService.EnergyCell cell = service.energyCell(cablePos(node.key));
+		if (cell == null) {
+			return;
+		}
+		dev.nextech.mod.cable.EnergyCablePlan plan = service.energyPlan();
+		plan.take(cablePos(node.key));
+		if (plan.commit() == null) {
+			Block.popResource(node.level, node.pos, new net.minecraft.world.item.ItemStack(
+					cell.layer() == CableLayer.ENERGY_REINFORCED ? EnergyContent.REINFORCED_CABLE : EnergyContent.COPPER_CABLE));
+		}
+	}
+
+	/**
+	 * Cable blocks (worlds from before hidden energy cables, {@code /setblock}, structures) become hidden
+	 * cells: the block goes, the cell keeps its tier and every connection it had. Works from loaded chunks
+	 * only; a connection into an unloaded one is kept from the block's own state. A block that cannot be
+	 * converted (cable data damaged, index not writable, chunk full) stays and works as before.
+	 */
+	private void convertOldCables() {
+		for (DeviceId id : dirty) {
+			if (liveEnergyHost(id).filter(CableBlockEntity.class::isInstance).isPresent()) {
+				oldCables.add(id);
+			}
+		}
+		if (oldCables.isEmpty()) {
+			return;
+		}
+		Map<ChunkRef, List<CableBlockEntity>> batch = new java.util.LinkedHashMap<>();
+		java.util.Iterator<DeviceId> it = oldCables.iterator();
+		for (int n = 0; n < CONVERSIONS_PER_TICK && it.hasNext(); ) {
+			DeviceId id = it.next();
+			it.remove();
+			if (liveEnergyHost(id).orElse(null) instanceof CableBlockEntity cable) {
+				batch.computeIfAbsent(ChunkRef.of(new NodePos(cable.getLevel().dimension(), cable.getBlockPos().asLong())), k -> new ArrayList<>()).add(cable);
+				n++;
+			}
+		}
+		batch.forEach((ref, blocks) -> {
+			ServerLevel level = (ServerLevel) blocks.getFirst().getLevel();
+			CableService service = cables(level);
+			if (service == null) {
+				return;
+			}
+			dev.nextech.mod.cable.EnergyCablePlan plan = service.energyPlan();
+			for (CableBlockEntity cable : blocks) {
+				BlockPos p = cable.getBlockPos();
+				CablePos at = new CablePos(p.getX(), p.getY(), p.getZ());
+				CableService.EnergyCell there = plan.at(at); // a block set where a cell already lies replaces it
+				plan.join(at, cable.tier() == CableTier.REINFORCED ? CableLayer.ENERGY_REINFORCED : CableLayer.ENERGY_COPPER,
+						CableBlock.sides(cable.getBlockState()) | (there == null ? 0 : there.mask()));
+			}
+			String failure = plan.commit();
+			if (failure != null) {
+				if (warnedConversion.add(ref)) {
+					NexTechLog.ENERGY.warn("{} cable blocks in chunk {} of {} stay blocks: {}", blocks.size(), new ChunkPos(ref.pos()),
+							ref.dimension().location(), failure);
+				}
+				return;
+			}
+			for (CableBlockEntity cable : blocks) {
+				// no neighbour updates: they could load an unloaded chunk next door, and nothing depends on them
+				level.setBlock(cable.getBlockPos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+						Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+			}
+			convertedCables += blocks.size();
+			NexTechLog.ENERGY.debug("{} cable blocks in chunk {} of {} became hidden cables", blocks.size(), new ChunkPos(ref.pos()),
+					ref.dimension().location());
+		});
+	}
+
+	/** @return cable blocks turned into hidden cables since the server started */
+	public long convertedCables() {
+		return convertedCables;
+	}
+
+	/** @return hidden cable cells in the grid */
+	public int hiddenCableCount() {
+		return wireCount;
+	}
+
+	// ------------------------------------------------------------------ nodes
 
 	private Plan plan(DeviceId id, DeviceHostBlockEntity host) {
 		CapabilityContainer caps = host.capabilities();
@@ -448,7 +958,9 @@ public final class EnergyWorld {
 		BlockPos pos = host.getBlockPos();
 		NodePos key = new NodePos(level.dimension(), pos.asLong());
 		Node stale = byPos.get(key);
-		if (stale != null) {
+		if (stale != null && stale.wire != null) {
+			remove(stale); // the device takes the cell's place
+		} else if (stale != null) {
 			NexTechLog.ENERGY.warn("Replacing stale energy node of {} at {} with device {}", stale.id, pos.toShortString(), id);
 			remove(stale);
 		}
@@ -457,7 +969,7 @@ public final class EnergyWorld {
 			gridId = switch (plan.kind()) {
 				case CONNECTOR -> grid.addConnector(plan.connector());
 				case SWITCH -> grid.addSwitch(plan.connector(), ((EnergySwitchHost) host).switchClosed());
-				case BREAKER -> grid.addBreaker(plan.connector(), ((EnergyBreakerHost) host).breakerSettings());
+				case BREAKER -> grid.addBreaker(plan.connector(), breakerSettings(id, (EnergyBreakerHost) host));
 				case DEVICE -> grid.addDevice(plan.endpoints());
 			};
 		} catch (RuntimeException e) {
@@ -469,6 +981,7 @@ public final class EnergyWorld {
 		byId.put(id, node);
 		byPos.put(key, node);
 		byGridId.put(gridId, node);
+		absorb(node);
 		if (host instanceof EnergyMirrorHost) {
 			mirrors.add(node);
 		}
@@ -478,22 +991,31 @@ public final class EnergyWorld {
 		if (node.kind == NodeKind.SWITCH) {
 			switches.add(node);
 		}
+		if (host instanceof dev.nextech.mod.content.energy.BatteryBlockEntity && node.kind == NodeKind.DEVICE) {
+			node.battery = true;
+			node.groupKey = groupKey(node);
+			batteries.add(node);
+			cellChanged(node);
+		}
 		topologyChanges++;
 		return node;
 	}
 
 	private void remove(Node node) {
-		grid.removeNode(node.gridId);
-		for (Direction d : DIRECTIONS) {
-			Node other = node.links[d.ordinal()];
-			if (other != null) {
-				other.links[d.getOpposite().ordinal()] = null;
-				node.links[d.ordinal()] = null;
-			}
+		if (node.battery) {
+			node.groupKey = null; // leaving: never walked into a group again
+			cellChanged(node); // its bank (and neighbouring banks) dissolve now: this node owns its grid node again
+			batteries.remove(node);
 		}
+		unlinkAll(node);
+		grid.removeNode(node.gridId);
 		byId.remove(node.id, node);
 		byPos.remove(node.key, node);
 		byGridId.remove(node.gridId, node);
+		if (node.wire != null) {
+			wires.computeIfPresent(ChunkRef.of(node.key), (k, m) -> m.remove(node.key, node) && m.isEmpty() ? null : m);
+			wireCount--;
+		}
 		mirrors.remove(node);
 		breakers.remove(node);
 		switches.remove(node);
@@ -517,28 +1039,204 @@ public final class EnergyWorld {
 	private void updateLinks(Node node) {
 		for (Direction d : DIRECTIONS) {
 			int i = d.ordinal();
-			int o = d.getOpposite().ordinal();
 			Node neighbour = byPos.get(node.key.relative(d));
-			boolean want = neighbour != null && face(node, d) && face(neighbour, d.getOpposite());
+			// faces between members of one bank are internal: no link, no edge (§7.1)
+			boolean want = neighbour != null && neighbour.gridId != node.gridId && face(node, d) && face(neighbour, d.getOpposite());
 			Node current = node.links[i];
 			if (current != null && (current != neighbour || !want)) {
-				grid.disconnect(node.gridId, current.gridId);
-				current.links[o] = null;
-				node.links[i] = null;
-				topologyChanges++;
+				unlink(node, d);
 			}
-			if (want && node.links[i] == null) {
-				ConnectResult result = grid.connect(node.gridId, neighbour.gridId);
-				if (result == ConnectResult.CONNECTED || result == ConnectResult.ALREADY_CONNECTED) {
-					node.links[i] = neighbour;
-					neighbour.links[o] = node;
-					topologyChanges++;
-				}
+			if (want && node.links[i] == null && acquireEdge(node.gridId, neighbour.gridId)) {
+				node.links[i] = neighbour;
+				neighbour.links[d.getOpposite().ordinal()] = node;
+				topologyChanges++;
 			}
 		}
 	}
 
+	/**
+	 * One more face link between two grid nodes. The grid edge exists while at least one face link
+	 * does, so a bank touching a neighbour on several faces has exactly one edge to it (§7.2).
+	 */
+	private boolean acquireEdge(long a, long b) {
+		Edge e = Edge.of(a, b);
+		int refs = edgeRefs.getOrDefault(e, 0);
+		if (refs == 0) {
+			ConnectResult result = grid.connect(a, b);
+			if (result != ConnectResult.CONNECTED && result != ConnectResult.ALREADY_CONNECTED) {
+				return false;
+			}
+		}
+		edgeRefs.put(e, refs + 1);
+		return true;
+	}
+
+	private void releaseEdge(long a, long b) {
+		Edge e = Edge.of(a, b);
+		int refs = edgeRefs.getOrDefault(e, 0) - 1;
+		if (refs <= 0) {
+			edgeRefs.remove(e);
+			grid.disconnect(a, b);
+		} else {
+			edgeRefs.put(e, refs);
+		}
+	}
+
+	private void unlink(Node node, Direction d) {
+		Node current = node.links[d.ordinal()];
+		releaseEdge(node.gridId, current.gridId);
+		current.links[d.getOpposite().ordinal()] = null;
+		node.links[d.ordinal()] = null;
+		topologyChanges++;
+	}
+
+	private void unlinkAll(Node node) {
+		for (Direction d : DIRECTIONS) {
+			if (node.links[d.ordinal()] != null) {
+				unlink(node, d);
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ battery banks (§2, §5, §7)
+
+	/** The grouping key of a battery cell from its registry record's ownership provenance (§8.2). */
+	@Nullable
+	private BatteryBanks.Key groupKey(Node node) {
+		if (!(node.endpoints != null && node.endpoints.storage() instanceof SimpleEnergyStorage s) || !s.lossless()
+				|| s.capacity() > StorageBankFamily.BATTERY.maxCellCapacity() || s.maxCharge() > StorageBankFamily.BATTERY.cellRate()
+				|| s.maxDischarge() > StorageBankFamily.BATTERY.cellRate()) {
+			return null;
+		}
+		return devices.registry().get(node.id).map(r -> switch (r.ownership()) {
+			case KNOWN_OWNER -> new BatteryBanks.Key(r.ownerId());
+			case KNOWN_UNOWNED -> BatteryBanks.Key.UNOWNED;
+			case OWNERSHIP_UNKNOWN -> null; // never groups, not even with another unknown cell
+		}).orElse(null);
+	}
+
+	/** The loaded battery cells on a cell's faces (any key), from this class's own index: no world access. */
+	private List<DeviceId> batteryNeighbours(Node node) {
+		List<DeviceId> out = new ArrayList<>(6);
+		for (Direction d : DIRECTIONS) {
+			Node n = byPos.get(node.key.relative(d));
+			if (n != null && n.battery) {
+				out.add(n.id);
+			}
+		}
+		return out;
+	}
+
+	/** A cell was added, removed or changed its key: it leaves its bank now if it must; the rest waits for a walk (§7.3). */
+	private void cellChanged(Node node) {
+		apply(banks.changed(node.id, node.groupKey, batteryNeighbours(node)));
+	}
+
+	private void apply(BatteryBanks.Changes changes) {
+		changes.dissolved().forEach(this::dissolve);
+		for (BatteryBanks.Bank b : changes.created()) {
+			if (banks.bankOf(b.members().first()) == b) {
+				form(b);
+			}
+		}
+	}
+
+	private void updateBanks() {
+		for (Node n : List.copyOf(batteries)) {
+			BatteryBanks.Key key = groupKey(n);
+			if (!java.util.Objects.equals(key, n.groupKey)) {
+				n.groupKey = key; // ownership changed (operator resolution, conflict, read-back)
+				cellChanged(n);
+			}
+		}
+		if (banks.pendingCount() == 0) {
+			return;
+		}
+		BatteryBanks.Changes changes = banks.update(cells, bankWorkBudget);
+		apply(changes);
+		lastBankVisits = changes.visits();
+		maxBankVisits = Math.max(maxBankVisits, changes.visits());
+		bankWalkTicks++;
+	}
+
+	/** A bank's members become single batteries again: the bank node and its {@link StorageBank} are gone. */
+	private void dissolve(BatteryBanks.Bank bank) {
+		BankNode b = banksBySerial.remove(bank.serial());
+		if (b == null) {
+			return; // never formed in the grid
+		}
+		for (Node m : b.members()) {
+			unlinkAll(m);
+		}
+		grid.removeNode(b.gridId()); // the StorageBank goes with it: no stale reference can transfer energy
+		banksByGrid.remove(b.gridId());
+		for (Node m : b.members()) {
+			if (byId.get(m.id) != m) {
+				continue; // being removed: remove() takes it from here
+			}
+			m.joined = 0;
+			m.row = 0;
+			m.height = 1;
+			m.gridId = grid.addDevice(m.endpoints);
+			byGridId.put(m.gridId, m);
+		}
+		for (Node m : b.members()) {
+			if (byId.get(m.id) == m) {
+				updateLinks(m);
+			}
+		}
+		topologyChanges++;
+	}
+
+	/** The members' own nodes are replaced by one bank node over a {@link StorageBank} of their storages. */
+	private void form(BatteryBanks.Bank bank) {
+		List<Node> members = new ArrayList<>();
+		List<StorageBank.Member> storages = new ArrayList<>();
+		for (DeviceId id : bank.members()) {
+			Node m = byId.get(id);
+			members.add(m);
+			storages.add(new StorageBank.Member(id, (SimpleEnergyStorage) m.endpoints.storage()));
+		}
+		StorageBank storage;
+		try {
+			storage = new StorageBank(StorageBankFamily.BATTERY, storages);
+		} catch (IllegalArgumentException e) {
+			NexTechLog.ENERGY.error("Battery bank of {} cannot form ({}); its cells work singly", bank.members().first(), e.getMessage());
+			return;
+		}
+		for (Node m : members) {
+			unlinkAll(m);
+			grid.removeNode(m.gridId);
+			byGridId.remove(m.gridId, m);
+		}
+		long gridId = grid.addDevice(new DeviceEndpoints(null, null, storage));
+		BankNode b = new BankNode(bank, gridId, storage, List.copyOf(members));
+		banksBySerial.put(bank.serial(), b);
+		banksByGrid.put(gridId, b);
+		for (Node m : members) {
+			m.gridId = gridId;
+		}
+		int bottom = members.stream().mapToInt(m -> m.pos.getY()).min().orElseThrow();
+		int top = members.stream().mapToInt(m -> m.pos.getY()).max().orElseThrow();
+		for (Node m : members) {
+			updateLinks(m);
+			m.row = m.pos.getY() - bottom;
+			m.height = top - bottom + 1;
+			m.joined = 0;
+			for (Direction d : DIRECTIONS) {
+				Node n = byPos.get(m.key.relative(d));
+				if (n != null && n.gridId == gridId) {
+					m.joined |= 1 << d.ordinal();
+				}
+			}
+		}
+		topologyChanges++;
+	}
+
 	private static boolean face(Node node, Direction d) {
+		if (node.wire != null) {
+			return node.reaches(d);
+		}
 		if (!(node.host instanceof EnergyNodeHost h)) {
 			return true;
 		}
@@ -557,6 +1255,9 @@ public final class EnergyWorld {
 		}
 		EnergyStorageState state = EnergyStorageState.of(cached.storage);
 		if (!state.equals(cached.saved)) {
+			if (state.stored() > 0) {
+				devices.states().claims().forgetReclaim(id); // charged again: it holds energy of its own
+			}
 			devices.states().put(id, cached.spec, state);
 			cached.saved = state;
 		}
@@ -600,7 +1301,7 @@ public final class EnergyWorld {
 					continue;
 				}
 				automaticTrips++;
-				putBreakerState(node, BreakerState.overload(gameTime(), event.load()));
+				putBreakerState(node, breakerState(node).trippedByOverload(gameTime(), event.load()));
 				NexTechLog.ENERGY.info("Breaker {} at {} tripped: load {} FE/t >= {} FE/t for {} ticks", node.id, node.pos.toShortString(),
 						event.load(), ((EnergyBreakerHost) node.host).breakerSettings().tripThreshold(),
 						((EnergyBreakerHost) node.host).breakerSettings().tripTicks());
@@ -624,6 +1325,7 @@ public final class EnergyWorld {
 	/** SYNC phase: writes block-state mirrors that changed (vanilla sends them to clients). */
 	public void tickSync() {
 		long start = System.nanoTime();
+		displayTotals.clear();
 		for (Node n : mirrors) {
 			if (n.host.isRemoved()) {
 				continue;
@@ -642,10 +1344,174 @@ public final class EnergyWorld {
 			}
 			if (wanted != current && n.level.getChunkSource().getChunkNow(n.pos.getX() >> 4, n.pos.getZ() >> 4) != null
 					&& n.level.getBlockState(n.pos) == current) {
-				n.level.setBlock(n.pos, wanted, Block.UPDATE_CLIENTS);
+				// setBlock asks the six neighbours for shape updates (observers rely on it), which would load an
+				// unloaded chunk next door: at such a border the display changes without them
+				n.level.setBlock(n.pos, wanted, besideUnloadedChunk(n) ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_CLIENTS);
 			}
 		}
+		displayTotals.clear();
+		observeBatteries();
 		syncTimer.record(System.nanoTime() - start);
+	}
+
+	private static boolean besideUnloadedChunk(Node n) {
+		for (Direction d : Direction.Plane.HORIZONTAL) {
+			BlockPos p = n.pos.relative(d);
+			if (n.level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Bank totals of the running SYNC phase, by grid node: summed once per bank, not once per member. */
+	private final Map<Long, long[]> displayTotals = new HashMap<>();
+
+	/**
+	 * What a battery cell shows (docs/BATTERY_BANKS.md §5.2): its bank's totals (the loaded members' for a
+	 * PARTIAL bank), or its own values for a single, OVERSIZED or ownership-unknown cell.
+	 *
+	 * @param stored   FE
+	 * @param capacity FE
+	 * @param row      the cell's layer in its bank, 0 at the bottom
+	 * @param height   the bank's layers (1 for a cell working singly)
+	 * @param joined   faces joined to a member of the same bank, one bit per {@link Direction} ordinal
+	 * @param fault    whether the cell is in an OVERSIZED group
+	 */
+	public record BatteryDisplay(long stored, long capacity, int row, int height, int joined, boolean fault) {
+	}
+
+	/**
+	 * What a battery cell shows in this SYNC phase; for {@link EnergyMirrorHost#mirror} only (totals are
+	 * shared by the phase). Never walks a group or loads a chunk.
+	 *
+	 * @param id a battery cell
+	 * @return its display, or empty if it is not in the grid
+	 */
+	public Optional<BatteryDisplay> batteryDisplay(DeviceId id) {
+		Node n = byId.get(id);
+		if (n == null || !n.battery) {
+			return Optional.empty();
+		}
+		long[] t = displayTotals.computeIfAbsent(n.gridId, g -> shownCharge(n));
+		return Optional.of(new BatteryDisplay(t[0], t[1], n.row, n.height, n.joined, banks.oversized(id)));
+	}
+
+	/**
+	 * The charge a battery cell shows now, always freshly summed (a comparator asks at any time in a tick).
+	 *
+	 * @param id a battery cell
+	 * @return stored FE and capacity FE, of its bank if it is in one; or empty if it is not in the grid
+	 */
+	public Optional<long[]> shownCharge(DeviceId id) {
+		return Optional.ofNullable(byId.get(id)).filter(n -> n.battery).map(this::shownCharge);
+	}
+
+	private long[] shownCharge(Node n) {
+		BankNode bank = banksByGrid.get(n.gridId);
+		EnergyStorage s = bank != null ? bank.storage() : n.endpoints.storage();
+		return new long[] {s.stored(), s.capacity()};
+	}
+
+	/**
+	 * What a battery-threshold automation on a cell reads (docs/BATTERY_BANKS.md §5.2, §9): the bank's totals
+	 * for a member of a COMPLETE bank, the cell's own values for a single, OVERSIZED or ownership-unknown cell.
+	 * {@code group} names what the values describe; when it changes (merge, split, status change) the reading
+	 * is not comparable with the last one.
+	 *
+	 * @param stored   FE
+	 * @param capacity FE
+	 * @param cells    how many cells the values cover
+	 * @param group    what the values describe (an opaque, session-local token; never stored)
+	 */
+	public record BatteryReading(long stored, long capacity, int cells, String group) {
+	}
+
+	/**
+	 * The reading of a cell now. Empty for a member of a PARTIAL bank (its totals would describe only the
+	 * loaded cells, §5.2: observations are suspended and conditions unavailable) and for a cell not in the grid.
+	 * Never loads a chunk.
+	 *
+	 * @param id a battery cell
+	 * @return its reading
+	 */
+	public Optional<BatteryReading> batteryReading(DeviceId id) {
+		return batteryReading(id, new HashMap<>());
+	}
+
+	private Optional<BatteryReading> batteryReading(DeviceId id, Map<Integer, BatteryReading> totals) {
+		Node n = byId.get(id);
+		if (n == null || !n.battery || n.endpoints == null || n.endpoints.storage() == null) {
+			return Optional.empty();
+		}
+		EnergyStorage own = n.endpoints.storage();
+		if (n.groupKey == null) {
+			return Optional.of(new BatteryReading(own.stored(), own.capacity(), 1, "unknown"));
+		}
+		BatteryBanks.Bank b = banks.bankOf(id);
+		BankNode node = b == null ? null : banksBySerial.get(b.serial());
+		if (node != null) {
+			BatteryReading r = totals.get(b.serial());
+			if (r == null) {
+				// once per bank per tick, however many members are watched
+				r = partial(b) ? new BatteryReading(-1, -1, b.members().size(), "partial")
+						: new BatteryReading(node.storage().stored(), node.storage().capacity(), b.members().size(), "bank " + b.serial());
+				totals.put(b.serial(), r);
+			}
+			return r.capacity() < 0 ? Optional.empty() : Optional.of(r);
+		}
+		boolean oversized = BatteryBanks.walk(id, n.groupKey, cells, BatteryBanks.MAX_CELLS + 1).size() > BatteryBanks.MAX_CELLS;
+		return Optional.of(new BatteryReading(own.stored(), own.capacity(), 1, oversized ? "oversized" : "cell"));
+	}
+
+	/** SYNC: battery-threshold automations see each watched cell's reading; bank totals once per bank (§9). */
+	private void observeBatteries() {
+		Optional<dev.nextech.mod.automation.Automations> automations = dev.nextech.mod.automation.Automations.get();
+		if (automations.isEmpty() || batteries.isEmpty()) {
+			return;
+		}
+		Map<Integer, BatteryReading> totals = new HashMap<>();
+		for (Node n : batteries) {
+			if (n.host.isRemoved() || !automations.get().watches(n.id)) {
+				continue;
+			}
+			batteryReading(n.id, totals).ifPresent(r -> automations.get().batteryObserved(n.id, r.stored(), r.capacity(), r.group()));
+		}
+	}
+
+	/**
+	 * The cells a bank-wide action on a member would change, or why it does not apply.
+	 *
+	 * @param members the members (empty when refused)
+	 * @param refusal null, or "bank partly unloaded", "battery group too large", "battery ownership unknown",
+	 *                "bank membership is being updated", "target not in the grid"
+	 */
+	public record BankTarget(List<DeviceId> members, @Nullable String refusal) {
+	}
+
+	/**
+	 * Resolves a bank-wide action's target now (docs/BATTERY_BANKS.md §9): the member's current bank if it is
+	 * COMPLETE (a lone cell is a bank of one); never a stored membership. Never loads a chunk.
+	 *
+	 * @param id a member cell
+	 * @return the members or the refusal
+	 */
+	public BankTarget bankForAction(DeviceId id) {
+		Node n = byId.get(id);
+		if (n == null || !n.battery) {
+			return new BankTarget(List.of(), "target not in the grid");
+		}
+		return switch (groupStatus(id)) {
+			// a split check still to come: two pieces may share the bank for now, so a bank-wide change waits
+			case COMPLETE -> banks.bankOf(id).members().stream().anyMatch(banks::pending)
+					? new BankTarget(List.of(), "bank membership is being updated") : new BankTarget(List.copyOf(banks.bankOf(id).members()), null);
+			case SINGLE -> new BankTarget(List.of(id), null);
+			case PARTIAL -> new BankTarget(List.of(), "bank partly unloaded");
+			case OVERSIZED -> new BankTarget(List.of(), "battery group too large");
+			case OWNERSHIP_UNKNOWN -> new BankTarget(List.of(), "battery ownership unknown");
+			case PENDING -> new BankTarget(List.of(), "bank membership is being updated");
+			case NOT_A_BATTERY -> new BankTarget(List.of(), "target not in the grid");
+		};
 	}
 
 	// ------------------------------------------------------------------ breaker state
@@ -671,8 +1537,107 @@ public final class EnergyWorld {
 		return devices.states().get(id, spec);
 	}
 
+	/**
+	 * The trip settings a breaker gets in the grid: its host's (trip time, automatic trip) with the
+	 * threshold of its own settings, never above its capacity.
+	 */
+	private BreakerSettings breakerSettings(DeviceId id, EnergyBreakerHost host) {
+		BreakerSettings base = host.breakerSettings();
+		long threshold = devices.states().get(id, host.breakerStateSpec()).settings().effectiveThreshold();
+		return new BreakerSettings(threshold, base.tripTicks(), base.autoTrip());
+	}
+
+	/**
+	 * Returns the trip settings a breaker node has in the grid.
+	 *
+	 * @param node a breaker node
+	 * @return its settings
+	 */
+	public BreakerSettings breakerSettings(Node node) {
+		return breakerSettings(node.id, (EnergyBreakerHost) node.host);
+	}
+
+	/**
+	 * Sets a loaded breaker's protection settings (Devices app; the caller checked permission and bounds).
+	 * Stored at once with its trip state; the grid takes the threshold now; a pending automatic reset is
+	 * re-planned for the new policy. No trip or reset happens here.
+	 *
+	 * @param id     the breaker device
+	 * @param config the settings ({@link BreakerConfig#problem()} must be null)
+	 * @return DONE, UNCHANGED (the same settings) or NOT_A_BREAKER (not a loaded breaker in the grid)
+	 */
+	public ActionResult configureBreaker(DeviceId id, BreakerConfig config) {
+		if (config.problem() != null) {
+			throw new IllegalArgumentException(config.problem());
+		}
+		Node node = byId.get(id);
+		if (node == null || node.kind != NodeKind.BREAKER) {
+			return ActionResult.NOT_A_BREAKER;
+		}
+		BreakerState state = breakerState(node);
+		if (state.config().equals(Optional.of(config))) {
+			return ActionResult.UNCHANGED;
+		}
+		putBreakerState(node, state.withConfig(config, gameTime()));
+		grid.setBreakerSettings(node.gridId, breakerSettings(node));
+		NexTechLog.ENERGY.info("Breaker {} at {} configured: {}", id, node.pos.toShortString(), config);
+		return ActionResult.DONE;
+	}
+
+	/**
+	 * The load an open breaker would carry if it closed now, from last tick's reports of the networks on
+	 * its sides: for each pair of sides, the generation one side offered but did not use against the
+	 * other side's unmet consumer requests plus the room its storages have left; the largest. Energy a
+	 * battery could give is not counted (an underestimate there only means the breaker closes and, if
+	 * the overload is real, trips again, which counts as an attempt).
+	 *
+	 * @param node a breaker node
+	 * @return FE/t, 0 if it bridges nothing
+	 */
+	public long estimateBreakerLoad(Node node) {
+		List<Integer> sides = dev.nextech.mod.content.energy.EnergyDiagnostics.sides(this, node).stream().filter(n -> n >= 0).toList();
+		if (sides.size() < 2) {
+			return 0;
+		}
+		long[] spare = new long[sides.size()];
+		long[] unmet = new long[sides.size()];
+		for (int i = 0; i < sides.size(); i++) {
+			int network = sides.get(i);
+			Optional<NetworkReport> report = networkReport(network);
+			if (report.isEmpty()) {
+				continue;
+			}
+			long room = 0;
+			for (Node member : members(network)) {
+				if (member.host == null) {
+					continue; // a hidden cable
+				}
+				Optional<EnergyStorage> storage = member.host.capabilities().get(NexTechCapabilities.ENERGY_STORAGE);
+				if (storage.isPresent() && storage.get().enabled()) {
+					room += Math.max(0, storage.get().chargeLimit());
+				}
+			}
+			spare[i] = Math.max(0, report.get().offered() - report.get().produced());
+			unmet[i] = Math.max(0, report.get().requested() - report.get().consumed()) + Math.max(0, room - report.get().storageIn());
+		}
+		long best = 0;
+		for (int i = 0; i < sides.size(); i++) {
+			for (int j = 0; j < sides.size(); j++) {
+				if (i != j) {
+					best = Math.max(best, Math.min(spare[i], unmet[j]));
+				}
+			}
+		}
+		return best;
+	}
+
 	private void putBreakerState(Node node, BreakerState state) {
+		boolean was = breakerState(node).tripped();
 		devices.states().put(node.id, ((EnergyBreakerHost) node.host).breakerStateSpec(), state);
+		// every trip and reset (overload, by hand, command, automatic reset) passes here: an actual transition
+		if (was != state.tripped()) {
+			dev.nextech.mod.automation.Automations.get().ifPresent(a -> a.breakerChanged(node.id, state.tripped()));
+		}
 	}
 
 	private long gameTime() {
@@ -730,7 +1695,7 @@ public final class EnergyWorld {
 	 */
 	public List<Node> members(int networkId) {
 		List<Node> result = new ArrayList<>();
-		for (Node n : byId.values()) {
+		for (Node n : byPos.values()) {
 			if (grid.networkOf(n.gridId) == networkId) {
 				result.add(n);
 			}
@@ -749,9 +1714,207 @@ public final class EnergyWorld {
 		return grid.networkOf(node.gridId);
 	}
 
+	/** How a battery cell works with its neighbours (docs/BATTERY_BANKS.md §5). */
+	public enum GroupStatus {
+		/** Not a loaded battery cell in the grid. */
+		NOT_A_BATTERY,
+		/** Ownership unknown: never groups; works as a single battery (§8.2). */
+		OWNERSHIP_UNKNOWN,
+		/** A group of one: a single battery. */
+		SINGLE,
+		/** Waiting for its group walk: works as a single battery meanwhile. */
+		PENDING,
+		/** In a bank whose membership is fully known. */
+		COMPLETE,
+		/** In a bank next to an unloaded or not yet bound position: works over its loaded cells. */
+		PARTIAL,
+		/** In a group of more than 64 loaded cells: every cell works as a single battery. */
+		OVERSIZED
+	}
+
+	/**
+	 * A bank as it is now. Derived and momentary: nothing here is an identity (§2.3).
+	 *
+	 * @param members  the loaded member cells, ordered by device id
+	 * @param status   {@link GroupStatus#COMPLETE} or {@link GroupStatus#PARTIAL}
+	 * @param stored   FE in the members
+	 * @param capacity FE capacity of the members
+	 * @param gridId   the bank's grid node
+	 * @param storageOperations charge and discharge calls the grid made on this bank's {@link StorageBank}
+	 */
+	public record BankView(List<DeviceId> members, GroupStatus status, long stored, long capacity, long gridId, long storageOperations) {
+	}
+
+	/**
+	 * Returns how a battery cell works with its neighbours. Never loads a chunk.
+	 *
+	 * @param id a device
+	 * @return its status
+	 */
+	public GroupStatus groupStatus(DeviceId id) {
+		Node n = byId.get(id);
+		if (n == null || !n.battery) {
+			return GroupStatus.NOT_A_BATTERY;
+		}
+		if (n.groupKey == null) {
+			return GroupStatus.OWNERSHIP_UNKNOWN;
+		}
+		BatteryBanks.Bank b = banks.bankOf(id);
+		if (b != null) {
+			return partial(b) ? GroupStatus.PARTIAL : GroupStatus.COMPLETE;
+		}
+		if (banks.pending(id) || dirty.contains(id)) {
+			return GroupStatus.PENDING;
+		}
+		return BatteryBanks.walk(id, n.groupKey, cells, BatteryBanks.MAX_CELLS + 1).size() > BatteryBanks.MAX_CELLS
+				? GroupStatus.OVERSIZED : GroupStatus.SINGLE;
+	}
+
+	/**
+	 * Returns the bank of a cell.
+	 *
+	 * @param id a device
+	 * @return its bank, or empty if it works as a single battery
+	 */
+	public Optional<BankView> bank(DeviceId id) {
+		BatteryBanks.Bank b = banks.bankOf(id);
+		BankNode node = b == null ? null : banksBySerial.get(b.serial());
+		if (node == null) {
+			return Optional.empty();
+		}
+		return Optional.of(new BankView(List.copyOf(b.members()), partial(b) ? GroupStatus.PARTIAL : GroupStatus.COMPLETE,
+				node.storage().stored(), node.storage().capacity(), node.gridId(), node.storage().operations()));
+	}
+
+	/**
+	 * The nodes that share a cell's bank, the cell included (walks that must see a bank as one device).
+	 *
+	 * @param node a node
+	 * @return the bank's nodes, or just the node
+	 */
+	public List<Node> sameBank(Node node) {
+		BankNode b = banksByGrid.get(node.gridId);
+		return b == null ? List.of(node) : b.members();
+	}
+
+	/**
+	 * Whether a storage of this device is held in memory. While it is, the stored state is not authoritative
+	 * and will be overwritten by it (a device that just stopped being live, until the next TOPOLOGY phase).
+	 *
+	 * @param id the device
+	 * @return whether its stored state must not be changed now
+	 */
+	public boolean holdsStorage(DeviceId id) {
+		return storages.containsKey(id);
+	}
+
+	/** @return the number of banks in the grid */
+	public int bankCount() {
+		return banksByGrid.size();
+	}
+
+	/** @return the number of battery cells waiting for a group walk */
+	public int pendingBankWalks() {
+		return banks.pendingCount();
+	}
+
+	/**
+	 * Group-walk work (tests and diagnostics).
+	 *
+	 * @param budget       member visits allowed per tick
+	 * @param lastVisits   visits spent in the last TOPOLOGY phase that walked
+	 * @param maxVisits    most visits spent in one TOPOLOGY phase since the start (or the last reset)
+	 * @param walkingTicks TOPOLOGY phases that walked since the start
+	 */
+	public record BankWork(int budget, int lastVisits, int maxVisits, long walkingTicks) {
+	}
+
+	/** @return group-walk work so far */
+	public BankWork bankWork() {
+		return new BankWork(bankWorkBudget, lastBankVisits, maxBankVisits, bankWalkTicks);
+	}
+
+	/**
+	 * Sets the member visits allowed per tick for group walks and resets the work counters (tests;
+	 * the default is {@value BatteryBanks#WORK_BUDGET}). A walk that crosses the budget still
+	 * finishes, so one tick may spend up to 65 visits more.
+	 *
+	 * @param budget visits per tick, at least 1
+	 */
+	public void setBankWorkBudget(int budget) {
+		bankWorkBudget = Math.max(1, budget);
+		maxBankVisits = 0;
+		lastBankVisits = 0;
+		bankWalkTicks = 0;
+	}
+
+	/**
+	 * PARTIAL (§5.1): a member face looks at a position in an unloaded chunk, or at a loaded battery
+	 * block that has no node yet (not bound and ACTIVE). Uses {@code isLoaded} and this class's index
+	 * only: never loads a chunk.
+	 */
+	private boolean partial(BatteryBanks.Bank bank) {
+		for (DeviceId id : bank.members()) {
+			Node m = byId.get(id);
+			if (m == null) {
+				return true;
+			}
+			for (Direction d : DIRECTIONS) {
+				BlockPos p = m.pos.relative(d);
+				Node there = byPos.get(m.key.relative(d));
+				if (there != null && there.wire == null) {
+					continue; // a known node: a member, another key, an unknown cell, or another device
+				}
+				net.minecraft.world.level.chunk.LevelChunk chunk = m.level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
+				if (chunk == null) {
+					return true; // unloaded: membership cannot be established without loading
+				}
+				if (chunk.getBlockState(p).getBlock() instanceof dev.nextech.mod.content.energy.BatteryBlock) {
+					return true; // a battery not yet bound and ACTIVE
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Player placement check (§5.3): would a new cell of this owner at this position make a group of
+	 * more than 64 known loaded cells, or join an OVERSIZED group? Counts only face-adjacent loaded,
+	 * bound cells of the same key and their groups; never loads a chunk.
+	 *
+	 * @param level the level
+	 * @param pos   the new cell's position
+	 * @param owner the placing player
+	 * @return {@code true} if the placement must be refused
+	 */
+	public boolean bankLimitReached(ServerLevel level, BlockPos pos, java.util.UUID owner) {
+		BatteryBanks.Key key = new BatteryBanks.Key(owner);
+		NodePos at = new NodePos(level.dimension(), pos.asLong());
+		Set<DeviceId> counted = new HashSet<>();
+		int total = 1;
+		for (Direction d : DIRECTIONS) {
+			Node n = byPos.get(at.relative(d));
+			if (n == null || !key.equals(n.groupKey) || counted.contains(n.id)) {
+				continue;
+			}
+			BatteryBanks.Bank b = banks.bankOf(n.id);
+			java.util.Collection<DeviceId> group = b != null ? b.members()
+					: BatteryBanks.walk(n.id, key, cells, BatteryBanks.MAX_CELLS + 1);
+			if (group.size() > BatteryBanks.MAX_CELLS) {
+				return true; // an OVERSIZED group
+			}
+			counted.addAll(group);
+			total += group.size();
+			if (total > BatteryBanks.MAX_CELLS) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** @return all nodes (unordered, unmodifiable) */
 	public Collection<Node> nodes() {
-		return Collections.unmodifiableCollection(byId.values());
+		return Collections.unmodifiableCollection(byPos.values());
 	}
 
 	/** @return the last tick report */
@@ -769,9 +1932,9 @@ public final class EnergyWorld {
 		return grid.networkCount();
 	}
 
-	/** @return number of devices waiting for the next TOPOLOGY phase */
+	/** @return number of devices and cable cells waiting for the next TOPOLOGY phase */
 	public int pendingCount() {
-		return dirty.size();
+		return dirty.size() + dirtyWires.size() + dirtyWireChunks.size() + oldCables.size();
 	}
 
 	/** @return number of storages held in memory */
@@ -817,21 +1980,35 @@ public final class EnergyWorld {
 	 */
 	public List<String> verify() {
 		List<String> problems = new ArrayList<>();
-		if (byId.size() != byPos.size() || byId.size() != byGridId.size() || byId.size() != grid.nodeCount()) {
-			problems.add("index sizes differ: ids " + byId.size() + ", positions " + byPos.size() + ", grid ids " + byGridId.size()
-					+ ", grid nodes " + grid.nodeCount());
+		int members = 0;
+		for (BankNode b : banksByGrid.values()) {
+			members += b.members().size();
 		}
-		for (Node n : byId.values()) {
-			if (dirty.contains(n.id)) {
+		int cells = wires.values().stream().mapToInt(Map::size).sum();
+		if (byId.size() + cells != byPos.size() || cells != wireCount || byPos.size() != byGridId.size() + members
+				|| byGridId.size() + banksByGrid.size() != grid.nodeCount()) {
+			problems.add("index sizes differ: ids " + byId.size() + ", hidden cables " + cells + " (counted " + wireCount + "), positions " + byPos.size() + ", grid ids " + byGridId.size()
+					+ ", bank members " + members + ", banks " + banksByGrid.size() + ", grid nodes " + grid.nodeCount());
+		}
+		problems.addAll(verifyBanks());
+		for (Node n : byPos.values()) {
+			if (pending(n)) {
 				continue;
 			}
-			if (byPos.get(n.key) != n || byGridId.get(n.gridId) != n) {
+			BankNode bank = banksByGrid.get(n.gridId);
+			if (byPos.get(n.key) != n || (bank == null ? byGridId.get(n.gridId) != n : !bank.members().contains(n))) {
 				problems.add(n.id + ": index mismatch");
 			}
 			if (grid.status(n.gridId).isEmpty()) {
 				problems.add(n.id + ": missing from the grid");
 			}
-			if (n.host.isRemoved() || liveEnergyHost(n.id).orElse(null) != n.host) {
+			if (n.wire != null) {
+				CableService service = cables(n.level);
+				CableService.EnergyCell cell = service == null ? null : service.energyCell(cablePos(n.key));
+				if (cell == null || cell.layer() != n.wire || cell.mask() != n.mask) {
+					problems.add("hidden cable at " + n.pos.toShortString() + " differs from the stored cell " + cell);
+				}
+			} else if (n.host.isRemoved() || liveEnergyHost(n.id).orElse(null) != n.host) {
 				problems.add(n.id + ": host is not the live host of an ACTIVE device");
 			}
 			if (n.level.getChunkSource().getChunkNow(n.pos.getX() >> 4, n.pos.getZ() >> 4) == null) {
@@ -843,8 +2020,8 @@ public final class EnergyWorld {
 				if (link != null && (link != neighbour || link.links[d.getOpposite().ordinal()] != n)) {
 					problems.add(n.id + ": stale or one-sided link " + d.getSerializedName());
 				}
-				if (link == null && neighbour != null && !dirty.contains(neighbour.id) && face(n, d) && face(neighbour, d.getOpposite())
-						&& compatible(n, neighbour)) {
+				if (link == null && neighbour != null && neighbour.gridId != n.gridId && !pending(neighbour) && face(n, d)
+						&& face(neighbour, d.getOpposite()) && compatible(n, neighbour)) {
 					problems.add(n.id + ": missing link " + d.getSerializedName() + " to " + neighbour.id);
 				}
 			}
@@ -854,6 +2031,20 @@ public final class EnergyWorld {
 					problems.add(n.id + ": storage is not the cached storage of its device");
 				}
 			}
+		}
+		for (ChunkRef ref : wires.keySet()) {
+			ServerLevel level = server.getLevel(ref.dimension());
+			CableService service = level == null ? null : cables(level);
+			ChunkPos chunk = new ChunkPos(ref.pos());
+			if (service == null || dirtyWireChunks.contains(ref) || level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
+				continue;
+			}
+			service.energyCells(chunk.x, chunk.z).forEach(p -> {
+				NodePos key = new NodePos(level.dimension(), p.asLong());
+				if (!byPos.containsKey(key) && !dirtyWires.contains(key)) {
+					problems.add("stored cable at " + p.toShortString() + " is not in the grid");
+				}
+			});
 		}
 		for (DeviceId id : storages.keySet()) {
 			if (!dirty.contains(id) && liveEnergyHost(id).isEmpty()) {
@@ -866,6 +2057,62 @@ public final class EnergyWorld {
 			}
 			liveEnergyHost(info.id()).filter(h -> plan(info.id(), h) != null)
 					.ifPresent(h -> problems.add(info.id() + ": live energy host has no node"));
+		}
+		return problems;
+	}
+
+	private boolean pending(Node n) {
+		return dirty.contains(n.id) || dirtyWires.contains(n.key) || dirtyWireChunks.contains(ChunkRef.of(n.key));
+	}
+
+	/** §7.3 checks: edge references, bank membership, one key per group, no missed or oversized bank. */
+	private List<String> verifyBanks() {
+		List<String> problems = new ArrayList<>();
+		Map<Edge, Integer> counted = new HashMap<>();
+		for (Node n : byPos.values()) {
+			for (Direction d : DIRECTIONS) {
+				Node link = n.links[d.ordinal()];
+				if (link != null && d.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
+					if (link.gridId == n.gridId) {
+						problems.add(n.id + ": link inside its own bank " + d.getSerializedName());
+					}
+					counted.merge(Edge.of(n.gridId, link.gridId), 1, Integer::sum);
+				}
+			}
+		}
+		if (!counted.equals(edgeRefs)) {
+			problems.add("grid edge references differ from the face links: " + edgeRefs.size() + " edges held, " + counted.size() + " linked");
+		}
+		for (BankNode b : banksByGrid.values()) {
+			if (banksBySerial.get(b.bank().serial()) != b) {
+				problems.add("bank of " + b.bank().members().first() + ": index mismatch");
+			}
+			for (Node m : b.members()) {
+				if (byId.get(m.id) != m || m.gridId != b.gridId() || banks.bankOf(m.id) != b.bank()) {
+					problems.add(m.id + ": stale bank member");
+				}
+				if (m.groupKey == null || !m.groupKey.equals(b.bank().key())) {
+					problems.add(m.id + ": bank member with key " + m.groupKey + ", bank key " + b.bank().key());
+				}
+			}
+		}
+		for (BatteryBanks.Bank b : banks.banks()) {
+			if (banksBySerial.get(b.serial()) == null) {
+				problems.add("bank of " + b.members().first() + " has no grid node");
+			}
+		}
+		problems.addAll(banks.verify(cells));
+		for (Node n : batteries) {
+			if (n.groupKey == null || banks.bankOf(n.id) != null || banks.pending(n.id) || dirty.contains(n.id)) {
+				continue;
+			}
+			int size = BatteryBanks.walk(n.id, n.groupKey, cells, BatteryBanks.MAX_CELLS + 1).size();
+			if (size >= 2 && size <= BatteryBanks.MAX_CELLS) {
+				problems.add(n.id + ": works singly although its group of " + size + " cells is a bank");
+			}
+			if (banks.oversized(n.id) != size > BatteryBanks.MAX_CELLS) {
+				problems.add(n.id + ": oversized mark " + banks.oversized(n.id) + ", group of " + size + " cells (or more)");
+			}
 		}
 		return problems;
 	}

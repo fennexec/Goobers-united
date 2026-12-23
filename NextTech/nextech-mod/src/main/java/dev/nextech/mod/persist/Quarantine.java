@@ -56,4 +56,28 @@ public final class Quarantine {
 	public ListTag toTag() {
 		return entries.copy();
 	}
+
+	/**
+	 * Returns one entry (a copy).
+	 *
+	 * @param index the entry, from 0
+	 * @return {@code {reason, time, data}}
+	 * @throws IndexOutOfBoundsException if there is no such entry
+	 */
+	public CompoundTag entry(int index) {
+		return entries.getCompoundOrEmpty(index).copy();
+	}
+
+	/**
+	 * Adds a note to an entry, keeping the entry (for example how an operator resolved it).
+	 *
+	 * @param index the entry
+	 * @param key   the note's key
+	 * @param value its value
+	 */
+	public void annotate(int index, String key, String value) {
+		CompoundTag entry = entries.getCompoundOrEmpty(index);
+		entry.putString(key, value);
+		entries.set(index, entry);
+	}
 }

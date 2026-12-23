@@ -6,15 +6,21 @@ import dev.nextech.api.device.DeviceStatus;
 import dev.nextech.api.device.OrphanReason;
 import dev.nextech.api.id.NamespacedId;
 import dev.nextech.core.device.DeviceRecord;
+import dev.nextech.core.device.OwnershipState;
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * NBT form of a {@link DeviceRecord} (schema version 1). Strict on read: any invalid field
- * rejects the whole entry so it can be quarantined. Keys this version does not know are
- * returned separately so they can be written back unchanged.
+ * NBT form of a {@link DeviceRecord} (schema version 2: {@code owner_state}, docs/BATTERY_BANKS.md
+ * §8.3). Strict on read: any invalid field rejects the whole entry so it can be quarantined. Keys
+ * this version does not know are returned separately so they can be written back unchanged; the
+ * ownership fallback fields ({@code prior_owner_state}, {@code prior_owner}, {@code evidence_status},
+ * §8.7) are such keys and are never read as ownership.
+ *
+ * <p>An entry without {@code owner_state} (schema 1) is {@code KNOWN_OWNER} with an owner and
+ * {@code OWNERSHIP_UNKNOWN} without one, never unowned (§8.9).
  */
 public final class DeviceRecordNbt {
 	static final String ID = "id";
@@ -24,11 +30,14 @@ public final class DeviceRecordNbt {
 	static final String Y = "y";
 	static final String Z = "z";
 	static final String OWNER = "owner";
+	static final String OWNER_STATE = "owner_state";
 	static final String STATUS = "status";
 	static final String ORPHAN_REASON = "orphan_reason";
 	static final String CREATED = "created";
 	static final String LAST_SEEN = "last_seen";
-	private static final Set<String> KNOWN = Set.of(ID, TYPE, DIM, X, Y, Z, OWNER, STATUS, ORPHAN_REASON, CREATED, LAST_SEEN);
+	static final String STOW_TICKET = "stow_ticket";
+	private static final Set<String> KNOWN = Set.of(ID, TYPE, DIM, X, Y, Z, OWNER, OWNER_STATE, STATUS, ORPHAN_REASON,
+			CREATED, LAST_SEEN, STOW_TICKET);
 
 	private DeviceRecordNbt() {
 	}
@@ -59,7 +68,10 @@ public final class DeviceRecordNbt {
 		OrphanReason reason = tag.contains(ORPHAN_REASON) ? enumValue(OrphanReason.class, string(tag, ORPHAN_REASON)) : null;
 		long created = tag.getLong(CREATED).orElseThrow(() -> new IllegalArgumentException("missing or invalid '" + CREATED + "'"));
 		long lastSeen = tag.getLongOr(LAST_SEEN, created);
-		DeviceRecord record = new DeviceRecord(id, type, location, owner, status, reason, created, lastSeen);
+		UUID ticket = tag.contains(STOW_TICKET) ? uuid(tag, STOW_TICKET) : null;
+		DeviceRecord record = tag.contains(OWNER_STATE)
+				? new DeviceRecord(id, type, location, owner, enumValue(OwnershipState.class, string(tag, OWNER_STATE)), status, reason, created, lastSeen, ticket)
+				: new DeviceRecord(id, type, location, owner, status, reason, created, lastSeen);
 
 		CompoundTag extra = new CompoundTag();
 		for (String key : tag.keySet()) {
@@ -86,10 +98,14 @@ public final class DeviceRecordNbt {
 		tag.putInt(Y, record.location().y());
 		tag.putInt(Z, record.location().z());
 		record.owner().ifPresent(owner -> tag.putString(OWNER, owner.toString()));
+		tag.putString(OWNER_STATE, record.ownership().name());
 		tag.putString(STATUS, record.status().name());
 		record.orphanReason().ifPresent(reason -> tag.putString(ORPHAN_REASON, reason.name()));
 		tag.putLong(CREATED, record.createdAt());
 		tag.putLong(LAST_SEEN, record.lastSeenAt());
+		if (record.stowTicket() != null) {
+			tag.putString(STOW_TICKET, record.stowTicket().toString());
+		}
 		return tag;
 	}
 

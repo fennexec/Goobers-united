@@ -88,6 +88,31 @@ public final class SimpleEnergyStorage implements EnergyStorage {
 		return chargeRemainder;
 	}
 
+	/** @return maximum input in FE/t (network side) */
+	public long maxCharge() {
+		return maxCharge;
+	}
+
+	/** @return maximum output in FE/t (network side) */
+	public long maxDischarge() {
+		return maxDischarge;
+	}
+
+	/** @return charging efficiency in ppm ({@link EnergyUnits#PPM} = lossless) */
+	public int chargeEfficiencyPpm() {
+		return chargeEfficiencyPpm;
+	}
+
+	/** @return discharging efficiency in ppm ({@link EnergyUnits#PPM} = lossless) */
+	public int dischargeEfficiencyPpm() {
+		return dischargeEfficiencyPpm;
+	}
+
+	/** @return whether charging and discharging are both lossless */
+	public boolean lossless() {
+		return chargeEfficiencyPpm == EnergyUnits.PPM && dischargeEfficiencyPpm == EnergyUnits.PPM;
+	}
+
 	/**
 	 * Current input/output restriction.
 	 *

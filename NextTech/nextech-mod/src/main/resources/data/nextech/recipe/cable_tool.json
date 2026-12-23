@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "tools",
+  "pattern": [
+    " IC",
+    " SI",
+    "S  "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:stick",
+    "C": "nextech:network_cable"
+  },
+  "result": {
+    "id": "nextech:cable_tool",
+    "count": 1
+  }
+}

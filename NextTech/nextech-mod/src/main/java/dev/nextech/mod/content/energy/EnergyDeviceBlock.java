@@ -18,6 +18,24 @@ public abstract class EnergyDeviceBlock extends DeviceHostBlock implements Energ
 		super(properties);
 	}
 
+	/**
+	 * A comparator's reading of a fill level, as vanilla containers do: 0 only when empty, 15 only
+	 * when full, 1 to 14 in between.
+	 *
+	 * @param have what it holds
+	 * @param max  what it can hold
+	 * @return 0 to 15
+	 */
+	public static int comparatorSignal(long have, long max) {
+		if (have <= 0 || max <= 0) {
+			return 0;
+		}
+		if (have >= max) {
+			return 15;
+		}
+		return 1 + (int) Math.min(13, have * 14 / max);
+	}
+
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 		if (level.isClientSide()) {

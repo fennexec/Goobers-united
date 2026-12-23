@@ -1,0 +1,83 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "nextech:block/laptop_casing",
+    "bezel": "nextech:block/laptop_bezel",
+    "edges": "nextech:block/laptop_edges",
+    "lid": "nextech:block/laptop_lid"
+  },
+  "elements": [
+    {
+      "name": "lid",
+      "from": [
+        2,
+        1,
+        11
+      ],
+      "to": [
+        14,
+        11,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            3,
+            14,
+            13
+          ],
+          "texture": "#bezel"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            14,
+            12
+          ],
+          "texture": "#lid"
+        },
+        "east": {
+          "uv": [
+            0,
+            6,
+            10,
+            7
+          ],
+          "texture": "#edges",
+          "rotation": 90
+        },
+        "west": {
+          "uv": [
+            0,
+            6,
+            10,
+            7
+          ],
+          "texture": "#edges",
+          "rotation": 90
+        },
+        "up": {
+          "uv": [
+            2,
+            6,
+            14,
+            7
+          ],
+          "texture": "#edges"
+        },
+        "down": {
+          "uv": [
+            2,
+            6,
+            14,
+            7
+          ],
+          "texture": "#edges"
+        }
+      }
+    }
+  ]
+}

@@ -21,6 +21,12 @@
 			"dev.nextech.mod.content.NexTechBuiltinPlugin"
 		]
 	},
+	"mixins": [
+		{
+			"config": "nextech.client.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~1.21.9",
