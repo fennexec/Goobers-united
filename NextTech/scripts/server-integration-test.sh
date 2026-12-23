@@ -24,7 +24,7 @@
 #      again; nextech_network.dat restores both after a restart and after the registry is deleted
 #      (the offline state while DORMANT is not visible from the console: the GameTests check it)
 #   M5.2 handler installation (through the diagnostic device's read-only handlers line):
-#  13. API 0.5 at startup; the diagnostic device, its clone and the reloaded device each get an
+#  13. API 0.6 at startup; the diagnostic device, its clone and the reloaded device each get an
 #      installation (no handlers, as the diagnostic device declares none) once online, and again
 #      after a restart
 #   M11.1 servers (sessions 6 and 7):

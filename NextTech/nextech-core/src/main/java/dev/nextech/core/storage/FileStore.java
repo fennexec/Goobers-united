@@ -108,7 +108,7 @@ public final class FileStore {
 	}
 
 	/**
-	 * Why a new file could not be stored here (the checks of {@link #create}, without storing).
+	 * Why a new file could not be stored here (the checks of {@code create}, without storing).
 	 *
 	 * @param name   its trimmed name
 	 * @param size   its size, bytes

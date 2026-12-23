@@ -97,7 +97,7 @@ They are called every tick on the server: be quick, load no chunks. What you sto
 - **Ask before changing** a device for a player: `AppContext.mayChange`. For features NexTech asks for you.
 - **Limits:** 8 features per device type; all addons together 20 laptop apps and 5 kinds of cable per world.
 - **An error in your code** is logged and counts as "unknown" or "failed". Look into the log when something does nothing.
-- **NexTech is an alpha.** Until 1.0 a new version may change the API; the changelog says so (§7).
+- **NexTech is a beta.** Until 1.0 a new version may change the API; the changelog says so (§7).
 
 ## 6. For testing in the game
 

@@ -214,8 +214,8 @@ def check_app_icons():
         if "app/" + p.stem not in ids:
             err(f"textures/gui/sprites/app/{p.name} is not an AppIcons id")
     for p in sorted((java / "main/java/dev/nextech/mod/laptop").glob("*App.java")):
-        if p.name == "LaptopApp.java":
-            continue  # the interface's default ("" = lettered tile, for other mods' apps)
+        if p.name in ("LaptopApp.java", "AddonApp.java"):
+            continue  # the interface's default ("" = lettered tile) and other mods' apps, which bring their own icon
         m = re.search(r"String icon\(\)\s*\{\s*return ([^;]+);", p.read_text())
         if m and not m.group(1).startswith("AppIcons."):
             err(f"{p.name}: icon() returns {m.group(1)}, not an AppIcons sprite")

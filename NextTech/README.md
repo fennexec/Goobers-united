@@ -5,8 +5,12 @@ devices with persistent identities, a graph-based FE energy system, simulated co
 persistent data and automation. It is built so that other mods can add devices, capabilities
 and services without modifying NexTech.
 
-> **Status: 0.1.0-alpha.2 (2026-12-23), an alpha.** Expect bugs, and back up your worlds. What is new:
+> **Status: 0.1.0-beta.** Everything planned for the core is in it. It can still have bugs: back up your worlds. What is new:
 > [CHANGELOG.md](CHANGELOG.md). What is planned: [ROADMAP.md](ROADMAP.md).
+> **Want to build a mod on it?** [docs/ADDON_GUIDE.md](docs/ADDON_GUIDE.md).
+>
+> **Updating from 0.1.0-alpha.2:** back up the world, then replace the file, on the server and every client. Do not go back to alpha.2 with a
+> world that holds other mods' cables.
 >
 > **Updating from 0.1.0-alpha.1:** back up the world first. Old energy cable blocks become hidden cables, which cannot be
 > undone; generators start without fuel; routers, switches, access points and terminals need power now.
@@ -17,13 +21,13 @@ and services without modifying NexTech.
 
 ## Installing
 
-NexTech 0.1.0-alpha.2 was tested only on Minecraft 1.21.9 with Fabric Loader 0.20.1 and Fabric API
+NexTech 0.1.0-beta was tested only on Minecraft 1.21.9 with Fabric Loader 0.20.1 and Fabric API
 0.134.1+1.21.9, with Java 21 (client and dedicated server).
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 1.21.9, on the client and,
    for multiplayer, on the server.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.9 and
-   `nextech-0.1.0-alpha.2.jar` into the `mods` folder. NexTech is needed on both sides in
+   `nextech-0.1.0-beta.jar` into the `mods` folder. NexTech is needed on both sides in
    multiplayer.
 3. Start the game. NexTech blocks and items are in the NexTech creative tab, and all are craftable.
 
@@ -409,7 +413,7 @@ changing its radius never counts as someone arriving or leaving: it starts from 
 Example: terminal — cable — router — cable — switch — cables — two terminals, plus an access point
 cabled to the router for a terminal across the room.
 
-## Known limitations (0.1.0-alpha.2)
+## Known limitations (0.1.0-beta)
 
 - Only the laptop has a screen to use; a terminal shows its last lines on its screen and reports in full through chat.
 - Laptop notifications are not saved and only messages and automation alerts notify; Settings

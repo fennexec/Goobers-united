@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta (2026-12-23)
+
+The core is complete; from here on it is about bugs and what addons need. For Minecraft 1.21.9 with Fabric. Back up your world before
+updating. Everyone on a server needs the new version.
 
 ### New
 - **Electric Furnace:** smelts everything a furnace does, twice as fast, with power instead of fuel.
