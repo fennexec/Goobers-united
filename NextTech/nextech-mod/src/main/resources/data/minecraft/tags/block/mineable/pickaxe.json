@@ -12,6 +12,9 @@
     "nextech:laptop",
     "nextech:solar_panel",
     "nextech:presence_sensor",
-    "nextech:server"
+    "nextech:server",
+    "nextech:electric_furnace",
+    "nextech:crusher",
+    "nextech:charging_pad"
   ]
 }

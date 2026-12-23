@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * Tells comparators when a device's reading changes (once per change, from the device's SYNC-phase
  * mirror). Never loads a chunk. Memory only: after a load the first mirror updates them once.
  */
-final class ComparatorOutput {
+public final class ComparatorOutput {
 	private int last = -1;
 
 	/**
@@ -23,7 +23,7 @@ final class ComparatorOutput {
 	 * @param host   the device's block entity
 	 * @param signal the reading now, 0 to 15
 	 */
-	void update(BlockEntity host, int signal) {
+	public void update(BlockEntity host, int signal) {
 		if (signal == last || host.getLevel() == null || host.getLevel().isClientSide()) {
 			return;
 		}

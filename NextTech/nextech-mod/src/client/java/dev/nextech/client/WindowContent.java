@@ -4,24 +4,24 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * What a laptop window shows: a built-in application drawn from the screen snapshot, or a server
- * application's {@link dev.nextech.mod.laptop.AppView}. The screen calls {@link #init} only for the
- * focused window, so only it has widgets and takes input; its state (typed text, scroll position)
+ * application's {@link dev.nextech.mod.laptop.AppView}. The screen calls {@link #init} for every
+ * window it shows; only the focused one's widgets take input. Its state (typed text, scroll position)
  * lives in the content object and survives refocusing, minimizing and screen resizes, until
  * {@link #dispose} when its window closes.
  */
 interface WindowContent {
 	/**
-	 * The window got (or kept) the focus and the screen rebuilt its widgets: add this content's.
+	 * The screen rebuilt its widgets: add this content's.
 	 *
 	 * @param area the window's content area
 	 */
 	void init(Rect area);
 
-	/** The screen dropped every widget and this window is not focused: forget the widgets. */
+	/** The screen dropped every widget: forget them. */
 	default void detach() {
 	}
 
-	/** A newer snapshot arrived: update widgets (only called while focused). */
+	/** A newer snapshot arrived: update widgets (only called while shown). */
 	void refresh();
 
 	/** Draws text and shapes (widgets draw themselves). */

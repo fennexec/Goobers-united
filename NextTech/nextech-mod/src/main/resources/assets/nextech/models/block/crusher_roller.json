@@ -1,0 +1,883 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "nextech:block/generator_frame",
+    "device_parts": "nextech:block/device_parts"
+  },
+  "elements": [
+    {
+      "name": "core",
+      "from": [
+        2.6,
+        6.4,
+        6.4
+      ],
+      "to": [
+        13.4,
+        9.6,
+        9.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            13,
+            3,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            1,
+            13,
+            3,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            1,
+            13,
+            3,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            1,
+            13,
+            3,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            1,
+            13,
+            3,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            1,
+            13,
+            3,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "core_turned",
+      "from": [
+        2.6,
+        6.4,
+        6.4
+      ],
+      "to": [
+        13.4,
+        9.6,
+        9.6
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          8.0,
+          8.0
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_0_a",
+      "from": [
+        3.0,
+        5.8,
+        7.5
+      ],
+      "to": [
+        4.1,
+        10.2,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_0_b",
+      "from": [
+        3.0,
+        7.5,
+        5.8
+      ],
+      "to": [
+        4.1,
+        8.5,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_1_a",
+      "from": [
+        5.2,
+        5.8,
+        7.5
+      ],
+      "to": [
+        6.300000000000001,
+        10.2,
+        8.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          8.0,
+          8.0
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_1_b",
+      "from": [
+        5.2,
+        7.5,
+        5.8
+      ],
+      "to": [
+        6.300000000000001,
+        8.5,
+        10.2
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          8.0,
+          8.0
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_2_a",
+      "from": [
+        7.4,
+        5.8,
+        7.5
+      ],
+      "to": [
+        8.5,
+        10.2,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_2_b",
+      "from": [
+        7.4,
+        7.5,
+        5.8
+      ],
+      "to": [
+        8.5,
+        8.5,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_3_a",
+      "from": [
+        9.600000000000001,
+        5.8,
+        7.5
+      ],
+      "to": [
+        10.700000000000001,
+        10.2,
+        8.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          8.0,
+          8.0
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_3_b",
+      "from": [
+        9.600000000000001,
+        7.5,
+        5.8
+      ],
+      "to": [
+        10.700000000000001,
+        8.5,
+        10.2
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "x",
+        "origin": [
+          8,
+          8.0,
+          8.0
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_4_a",
+      "from": [
+        11.8,
+        5.8,
+        7.5
+      ],
+      "to": [
+        12.9,
+        10.2,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "tooth_4_b",
+      "from": [
+        11.8,
+        7.5,
+        5.8
+      ],
+      "to": [
+        12.9,
+        8.5,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    }
+  ]
+}

@@ -23,6 +23,37 @@ public final class WindowManager {
 	/** How many cascade positions windows cycle through. */
 	public static final int SLOTS = 3;
 
+	/** The desktop's size, GUI pixels: places are inside it. */
+	public static final int DESK_W = 408;
+	/** The desktop's size. */
+	public static final int DESK_H = 198;
+	/** Smallest window. */
+	public static final int MIN_W = 150;
+	/** Smallest window. */
+	public static final int MIN_H = 70;
+	private static final int STEP_X = 4;
+	private static final int STEP_Y = 14;
+
+	/**
+	 * Where a window is on the desktop, GUI pixels.
+	 *
+	 * @param x left
+	 * @param y top
+	 * @param w width
+	 * @param h height
+	 */
+	public record Place(int x, int y, int w, int h) {
+		/** The whole desktop. */
+		public static final Place FULL = new Place(0, 0, DESK_W, DESK_H);
+
+		/** @return this place, not too small and wholly on the desktop */
+		public Place fit() {
+			int fw = Math.clamp(w, MIN_W, DESK_W);
+			int fh = Math.clamp(h, MIN_H, DESK_H);
+			return new Place(Math.clamp(x, 0, DESK_W - fw), Math.clamp(y, 0, DESK_H - fh), fw, fh);
+		}
+	}
+
 	/** A window's state. */
 	public enum State {
 		/** Shown on the desktop. */
@@ -50,8 +81,22 @@ public final class WindowManager {
 	 * @param state shown or minimized
 	 * @param slot  its cascade position, 0 to {@link #SLOTS} - 1
 	 * @param order when it opened (taskbar order), increasing
+	 * @param moved where the player put it, or null: at its cascade position
 	 */
-	public record Window(String app, State state, int slot, long order) {
+	public record Window(String app, State state, int slot, long order, @Nullable Place moved) {
+		/** A window at its cascade position. */
+		public Window(String app, State state, int slot, long order) {
+			this(app, state, slot, order, null);
+		}
+
+		/** @return where it is */
+		public Place place() {
+			return moved != null ? moved : new Place(slot * STEP_X, slot * STEP_Y, DESK_W - (SLOTS - 1) * STEP_X, DESK_H - (SLOTS - 1) * STEP_Y);
+		}
+
+		private Window with(State next) {
+			return new Window(app, next, slot, order, moved);
+		}
 	}
 
 	private static final Listener NONE = new Listener() {
@@ -157,7 +202,7 @@ public final class WindowManager {
 			return false;
 		}
 		stack.remove(w.get());
-		stack.add(new Window(app, State.NORMAL, w.get().slot(), w.get().order()));
+		stack.add(w.get().with(State.NORMAL));
 		setFocus(app);
 		return true;
 	}
@@ -185,7 +230,7 @@ public final class WindowManager {
 			return false;
 		}
 		int at = stack.indexOf(w.get());
-		stack.set(at, new Window(app, State.MINIMIZED, w.get().slot(), w.get().order()));
+		stack.set(at, w.get().with(State.MINIMIZED));
 		if (app.equals(focused)) {
 			setFocus(topShown());
 		}
@@ -220,9 +265,23 @@ public final class WindowManager {
 		setFocus(null);
 	}
 
+	/**
+	 * Moves or resizes a window.
+	 *
+	 * @param app   the application
+	 * @param place where to (made to fit the desktop), or null for its cascade position
+	 * @return whether it changed
+	 */
+	public boolean place(String app, @Nullable Place place) {
+		Place next = place == null ? null : place.fit();
+		Optional<Window> w = window(app).filter(x -> !java.util.Objects.equals(x.moved(), next));
+		w.ifPresent(x -> stack.set(stack.indexOf(x), new Window(app, x.state(), x.slot(), x.order(), next)));
+		return w.isPresent();
+	}
+
 	/** Minimizes every window: the desktop gets the focus. */
 	public void showDesktop() {
-		stack.replaceAll(w -> new Window(w.app(), State.MINIMIZED, w.slot(), w.order()));
+		stack.replaceAll(w -> w.with(State.MINIMIZED));
 		setFocus(null);
 	}
 
@@ -279,7 +338,7 @@ public final class WindowManager {
 
 	/**
 	 * The windows as text, bottom to top: {@code app|slot|N or M (minimized)|opening rank}, separated by
-	 * {@code ;}. Application ids only, nothing of what the windows show. The focus is not written: it is
+	 * {@code ;}, a window the player moved with {@code |x|y|width|height} more. Application ids only, nothing of what the windows show. The focus is not written: it is
 	 * always the topmost window shown.
 	 *
 	 * @return the layout, "" without windows
@@ -320,12 +379,19 @@ public final class WindowManager {
 		List<Window> out = new ArrayList<>();
 		for (String part : layout.split(";")) {
 			String[] f = part.split("\\|", -1);
-			if (out.size() >= MAX_LAYOUT_WINDOWS || f.length != 4 || !APP_ID.matcher(f[0]).matches()
+			if (out.size() >= MAX_LAYOUT_WINDOWS || f.length != 4 && f.length != 8 || !APP_ID.matcher(f[0]).matches()
 					|| !f[1].matches("[0-9]") || !f[2].matches("[NM]") || !f[3].matches("[0-9]{1,3}")
 					|| Integer.parseInt(f[1]) >= SLOTS || out.stream().anyMatch(w -> w.app().equals(f[0]))) {
 				continue;
 			}
-			out.add(new Window(f[0], f[2].equals("N") ? State.NORMAL : State.MINIMIZED, Integer.parseInt(f[1]), Integer.parseInt(f[3])));
+			Place place = null;
+			if (f.length == 8) {
+				if (!java.util.Arrays.stream(f, 4, 8).allMatch(n -> n.matches("[0-9]{1,3}"))) {
+					continue;
+				}
+				place = new Place(Integer.parseInt(f[4]), Integer.parseInt(f[5]), Integer.parseInt(f[6]), Integer.parseInt(f[7])).fit();
+			}
+			out.add(new Window(f[0], f[2].equals("N") ? State.NORMAL : State.MINIMIZED, Integer.parseInt(f[1]), Integer.parseInt(f[3]), place));
 		}
 		return ranked(out);
 	}
@@ -335,13 +401,14 @@ public final class WindowManager {
 	 * @return their {@link #layout()}
 	 */
 	public static String format(List<Window> windows) {
-		return ranked(windows).stream().map(w -> w.app() + "|" + w.slot() + "|" + (w.state() == State.NORMAL ? "N" : "M") + "|" + w.order())
+		return ranked(windows).stream().map(w -> w.app() + "|" + w.slot() + "|" + (w.state() == State.NORMAL ? "N" : "M") + "|" + w.order()
+				+ (w.moved() == null ? "" : "|" + w.moved().x() + "|" + w.moved().y() + "|" + w.moved().w() + "|" + w.moved().h()))
 				.collect(java.util.stream.Collectors.joining(";"));
 	}
 
 	private static List<Window> ranked(List<Window> windows) {
 		List<Window> order = windows.stream().sorted(Comparator.comparingLong(Window::order)).toList();
-		return windows.stream().map(w -> new Window(w.app(), w.state(), w.slot(), order.indexOf(w))).toList();
+		return windows.stream().map(w -> new Window(w.app(), w.state(), w.slot(), order.indexOf(w), w.moved())).toList();
 	}
 
 	private @Nullable String topShown() {

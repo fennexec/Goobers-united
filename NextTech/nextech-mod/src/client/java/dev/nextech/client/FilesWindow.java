@@ -150,8 +150,23 @@ final class FilesWindow implements WindowContent {
 		return out;
 	}
 
-	private List<LaptopScreenPayload.Peer> laptops() {
-		return host.data().devices().stream().filter(LaptopScreenPayload.Peer::laptop).toList();
+	/** Where a file can go: a laptop reachable now, or a contact's that is not (the file waits for it). */
+	private record Place(UUID id, String name, String address) {
+		boolean now() {
+			return !address.isEmpty();
+		}
+	}
+
+	private List<Place> places() {
+		List<Place> out = new ArrayList<>();
+		host.data().devices().stream().filter(LaptopScreenPayload.Peer::laptop).forEach(p -> out.add(new Place(p.id(), p.name(), p.address())));
+		for (LaptopScreenPayload.Contact c : host.data().contacts()) {
+			if (c.state() == LaptopScreenPayload.UNAVAILABLE) {
+				dev.nextech.core.messaging.ConversationId.decode(c.key()).flatMap(dev.nextech.core.messaging.ConversationId::device)
+						.ifPresent(d -> out.add(new Place(d, "★ " + c.name(), "")));
+			}
+		}
+		return out;
 	}
 
 	@Override
@@ -292,7 +307,7 @@ final class FilesWindow implements WindowContent {
 				}
 			}
 			case SEND -> {
-				List<LaptopScreenPayload.Peer> peers = laptops();
+				List<Place> peers = places();
 				if (index - 2 >= 0 && index - 2 < peers.size()) {
 					UUID d = peers.get(index - 2).id();
 					destination = d.equals(destination) ? null : d;
@@ -303,7 +318,7 @@ final class FilesWindow implements WindowContent {
 				List<TransferEntry> ts = data().transfers();
 				if (index < ts.size()) {
 					TransferEntry t = ts.get(index);
-					if (t.outgoing() && t.state() == TransferState.SENDING.ordinal()) {
+					if (open(t)) {
 						act(Action.TRANSFER_CANCEL, Optional.empty(), t.id());
 					} else if (t.outgoing() && t.state() == TransferState.FAILED.ordinal()) {
 						act(Action.TRANSFER_RETRY, Optional.empty(), t.id());
@@ -323,7 +338,7 @@ final class FilesWindow implements WindowContent {
 			case LIST -> sorted().size();
 			case TRANSFERS -> data().transfers().size();
 			case VIEW -> contentLines(area.width()).size();
-			case SEND -> laptops().size() + 2;
+			case SEND -> places().size() + 2;
 			default -> 0;
 		};
 		int fit = view == View.VIEW ? Math.max(1, (area.height() - 28) / 10) : rowButtons.size();
@@ -366,7 +381,7 @@ final class FilesWindow implements WindowContent {
 		newFile.visible = list;
 		report.visible = list;
 		transfers.visible = list;
-		long active = data().transfers().stream().filter(t -> t.outgoing() && t.state() == TransferState.SENDING.ordinal()).count();
+		long active = data().transfers().stream().filter(FilesWindow::open).count();
 		transfers.setMessage(Component.literal(active > 0 ? "Transfers " + active : "Transfers"));
 		sortButton.visible = list;
 		sortButton.setMessage(Component.literal("By " + sort.name().toLowerCase(Locale.ROOT)));
@@ -374,7 +389,7 @@ final class FilesWindow implements WindowContent {
 		rename.visible = viewing;
 		info.visible = viewing;
 		send.visible = viewing;
-		send.active = !laptops().isEmpty();
+		send.active = !places().isEmpty();
 		delete.visible = viewing;
 		delete.setMessage(Component.literal(confirmDelete ? "Delete?" : "Delete"));
 		nameBox.visible = view == View.NEW || view == View.RENAME || view == View.SEND;
@@ -407,7 +422,7 @@ final class FilesWindow implements WindowContent {
 					}
 				}
 				case SEND -> {
-					List<LaptopScreenPayload.Peer> peers = laptops();
+					List<Place> peers = places();
 					if (index - 2 >= 0 && index - 2 < peers.size()) {
 						b.visible = true;
 						b.setMessage(Component.literal(peers.get(index - 2).id().equals(destination) ? "✔ To" : "Pick"));
@@ -418,7 +433,7 @@ final class FilesWindow implements WindowContent {
 					List<TransferEntry> ts = data().transfers();
 					if (index < ts.size()) {
 						TransferEntry t = ts.get(index);
-						if (t.outgoing() && t.state() == TransferState.SENDING.ordinal()) {
+						if (open(t)) {
 							b.visible = true;
 							b.setMessage(Component.literal("Cancel"));
 						} else if (t.outgoing() && t.state() == TransferState.FAILED.ordinal()) {
@@ -597,20 +612,20 @@ final class FilesWindow implements WindowContent {
 
 	private void renderSend(GuiGraphics g, Rect r, Font font) {
 		g.drawString(font, "Name there", r.x0(), r.y0() + 21, LaptopScreen.DIM, false);
-		List<LaptopScreenPayload.Peer> peers = laptops();
+		List<Place> peers = places();
 		int y0 = r.y0() + 17 + 2 * ROW;
-		g.drawString(font, peers.isEmpty() ? "No laptop is reachable now: a file goes only to a laptop that is on and connected."
-				: "To a laptop reachable now (" + peers.size() + "):", r.x0(), y0 - ROW + 4, peers.isEmpty() ? LaptopScreen.AMBER : LaptopScreen.DIM, false);
+		g.drawString(font, peers.isEmpty() ? "No laptop is reachable, and no contact to wait for."
+				: "To (a contact that is away gets it later):", r.x0(), y0 - ROW + 4, peers.isEmpty() ? LaptopScreen.AMBER : LaptopScreen.DIM, false);
 		for (int i = 2; i < rowButtons.size(); i++) {
 			int index = scroll + i - 2;
 			if (index < 0 || index >= peers.size()) {
 				continue;
 			}
-			LaptopScreenPayload.Peer p = peers.get(index);
+			Place p = peers.get(index);
 			int y = r.y0() + 17 + i * ROW;
 			boolean on = p.id().equals(destination);
 			g.drawString(font, (on ? "✔ " : "  ") + font.plainSubstrByWidth(p.name(), 150), r.x0(), y, on ? LaptopScreen.GREEN : LaptopScreen.TEXT, false);
-			g.drawString(font, p.address(), r.x0() + 168, y, LaptopScreen.DIM, false);
+			g.drawString(font, p.now() ? p.address() : "away: waits", r.x0() + 168, y, p.now() ? LaptopScreen.DIM : LaptopScreen.AMBER, false);
 		}
 		nameHint(g, r, font);
 		LaptopHost.drawLog(g, font, host.data().log(), r.x0(), r.y1() - 10, 1, r.width());
@@ -618,9 +633,9 @@ final class FilesWindow implements WindowContent {
 
 	private void renderTransfers(GuiGraphics g, Rect r, Font font) {
 		List<TransferEntry> ts = data().transfers();
-		g.drawString(font, ts.size() + " transfers (both laptops must be on)", r.x0() + 50, r.y0() + 2, LaptopScreen.DIM, false);
+		g.drawString(font, ts.size() + (ts.size() == 1 ? " transfer" : " transfers"), r.x0() + 50, r.y0() + 2, LaptopScreen.DIM, false);
 		if (ts.isEmpty()) {
-			g.drawString(font, "No transfers yet. Open a file and Send it to a reachable laptop.", r.x0(), r.y0() + 18, LaptopScreen.TEXT, false);
+			g.drawString(font, "No transfers yet. Open a file and Send it.", r.x0(), r.y0() + 18, LaptopScreen.TEXT, false);
 		}
 		for (int i = 0; i < rowButtons.size() && scroll + i < ts.size(); i++) {
 			TransferEntry t = ts.get(scroll + i);
@@ -632,12 +647,21 @@ final class FilesWindow implements WindowContent {
 			g.drawString(font, font.plainSubstrByWidth(state, limit), r.x0() + 166, y, color(t), false);
 		}
 		Optional<TransferEntry> failed = ts.stream().filter(t -> t.state() == TransferState.FAILED.ordinal()).findFirst();
+		Optional<TransferEntry> waiting = ts.stream().filter(t -> t.state() == TransferState.QUEUED.ordinal()).findFirst();
 		if (failed.isPresent()) {
 			g.drawString(font, font.plainSubstrByWidth("Failed: " + failed.get().name() + ": " + failed.get().reason(), r.width()), r.x0(), r.y1() - 10,
 					LaptopScreen.RED, false);
+		} else if (waiting.isPresent()) {
+			g.drawString(font, font.plainSubstrByWidth("Waiting: " + waiting.get().name() + ": " + waiting.get().reason(), r.width()), r.x0(), r.y1() - 10,
+					LaptopScreen.AMBER, false);
 		} else {
 			LaptopHost.drawLog(g, font, host.data().log(), r.x0(), r.y1() - 10, 1, r.width());
 		}
+	}
+
+	/** Whether it is being sent or waits: it can be cancelled. */
+	private static boolean open(TransferEntry t) {
+		return t.outgoing() && (t.state() == TransferState.SENDING.ordinal() || t.state() == TransferState.QUEUED.ordinal());
 	}
 
 	private static String state(TransferEntry t) {
@@ -645,6 +669,7 @@ final class FilesWindow implements WindowContent {
 		return switch (s) {
 			case SENDING -> "sending… " + (t.attempts() <= 1 ? "waiting for confirmation" : "sent " + t.attempts() + "x, no answer yet");
 			case COMPLETED -> (t.outgoing() ? "✔ delivered " : "✔ received ") + age(Math.max(0, t.done())) + " ago";
+			case QUEUED -> "» waiting";
 			case FAILED -> "✖ failed: " + t.reason();
 			case CANCELLED -> "cancelled (not delivered)";
 		};
@@ -653,7 +678,7 @@ final class FilesWindow implements WindowContent {
 	private static int color(TransferEntry t) {
 		TransferState s = TransferState.values()[Math.max(0, Math.min(TransferState.values().length - 1, t.state()))];
 		return switch (s) {
-			case SENDING -> LaptopScreen.AMBER;
+			case SENDING, QUEUED -> LaptopScreen.AMBER;
 			case COMPLETED -> LaptopScreen.GREEN;
 			case FAILED -> LaptopScreen.RED;
 			case CANCELLED -> LaptopScreen.DIM;

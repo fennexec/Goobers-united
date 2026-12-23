@@ -177,6 +177,11 @@ public final class OwnershipService implements OwnershipPolicy {
 
 	// ------------------------------------------------------------------ after a reconciliation
 
+	/** Notes the ownership of a device created without a block (carried from the start). */
+	void recordCreated(DeviceRecord record) {
+		store.putSnapshot(Snapshot.of(record.id(), record.ownership(), record.ownerId(), record.location(), null, Origin.CREATED, now()));
+	}
+
 	/**
 	 * Applies the ownership consequences of a reconciliation to F, R and the host.
 	 *

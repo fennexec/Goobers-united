@@ -89,6 +89,9 @@ public final class ServerControls {
 		if (type.equals(EnergyDeviceTypes.CIRCUIT_BREAKER.id())) {
 			return List.of(ControlCapability.BREAKER);
 		}
+		if (dev.nextech.mod.automation.Automations.machineTypes().contains(type)) {
+			return List.of(ControlCapability.MACHINE, ControlCapability.REDSTONE);
+		}
 		return List.of();
 	}
 
@@ -187,7 +190,8 @@ public final class ServerControls {
 			case SWITCH -> host.get() instanceof PowerSwitchBlockEntity;
 			case GENERATOR -> host.get() instanceof GeneratorBlockEntity;
 			case BATTERY_MODE -> host.get() instanceof BatteryBlockEntity;
-			case REDSTONE -> host.get() instanceof PowerSwitchBlockEntity || host.get() instanceof GeneratorBlockEntity;
+			case REDSTONE -> host.get() instanceof PowerSwitchBlockEntity || host.get() instanceof GeneratorBlockEntity || machine(host.get()).isPresent();
+			case MACHINE -> machine(host.get()).isPresent();
 			case BREAKER -> host.get() instanceof CircuitBreakerBlockEntity;
 		};
 		return matches ? Target.ok(host.get()) : Target.no(ServiceWire.Code.TARGET_INVALID, "the device cannot do that");
@@ -221,10 +225,16 @@ public final class ServerControls {
 			case SWITCH -> host instanceof PowerSwitchBlockEntity sw ? (sw.switchClosed() ? "on" : "off") : "";
 			case GENERATOR -> host instanceof GeneratorBlockEntity g ? (g.isEnabled() ? "enabled" : "disabled") + ", fuel " + PowerMonitorApp.fe(g.fuel()) : "";
 			case BATTERY_MODE -> host instanceof BatteryBlockEntity b ? BatteryBlockEntity.label(b.mode()) + charge(b) : "";
-			case REDSTONE -> redstone(host.getBlockState()).map(RedstoneControl::label).orElse("");
+			case REDSTONE -> machine(host).map(m -> RedstoneControl.valueOf(m.redstone().name())).or(() -> redstone(host.getBlockState()))
+					.map(RedstoneControl::label).orElse("");
+			case MACHINE -> machine(host).map(m -> m.isEnabled() ? "on, " + m.status() : "off").orElse("");
 			case BREAKER -> host.getBlockState().hasProperty(CircuitBreakerBlock.TRIPPED) && host.getBlockState().getValue(CircuitBreakerBlock.TRIPPED)
 					? "TRIPPED" : "closed";
 		};
+	}
+
+	private static Optional<dev.nextech.api.machine.Machine> machine(DeviceHostBlockEntity host) {
+		return host.capabilities().get(NexTechCapabilities.MACHINE);
 	}
 
 	private static String charge(BatteryBlockEntity b) {
@@ -302,10 +312,17 @@ public final class ServerControls {
 					changed = PowerSwitchBlock.setRedstone(level, host.getBlockPos(), mode);
 				} else if (host instanceof GeneratorBlockEntity g && g.ready()) {
 					changed = GeneratorBlock.setRedstone(level, host.getBlockPos(), mode);
+				} else if (machine(host).isPresent()) {
+					changed = machine(host).get().setRedstone(dev.nextech.api.machine.RedstoneMode.valueOf(mode.name()));
 				} else {
 					yield new Result(ServiceWire.Code.TARGET_UNAVAILABLE, "the device is not ready");
 				}
 				yield new Result(ServiceWire.Code.OK, (changed ? "redstone set to " : "redstone already ") + mode.label());
+			}
+			case MACHINE -> {
+				boolean on = value.equals("on");
+				yield machine(host).map(m -> new Result(ServiceWire.Code.OK, (m.setEnabled(on) ? "machine switched " : "machine already ") + (on ? "on" : "off")))
+						.orElse(new Result(ServiceWire.Code.TARGET_UNAVAILABLE, "the machine is not ready"));
 			}
 			case BREAKER -> {
 				Optional<EnergyWorld> world = NexTechRuntime.energy();

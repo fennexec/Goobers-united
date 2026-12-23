@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Electric Furnace:** smelts everything a furnace does, twice as fast, with power instead of fuel.
+- **Crusher:** doubles raw iron, gold and copper into dusts, which smelt into ingots. Also cobblestone to gravel to sand, and more
+  bone meal from bones. Data packs can add recipes.
+- **Charging Pad:** put a laptop on it and it charges.
+- All three show up on the laptop, where they can be switched and used in automations and server controls. They follow redstone if you want.
+- **Laptop windows** can be moved (drag the title), resized (drag an edge or corner) and maximized (the □ button, or double-click the
+  title). Windows in the background keep showing their content, and the laptop remembers where they were.
+
+### Changed
+- **Files wait for a contact's laptop** that is off or out of reach, and are sent once it is back (up to an hour), like messages.
+
 ## 0.1.0-alpha.2 (2026-12-23)
 
 Still an alpha: expect bugs. For Minecraft 1.21.9 with Fabric.

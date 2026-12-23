@@ -1,0 +1,8 @@
+{
+  "type": "nextech:crushing",
+  "ingredient": "#c:raw_materials/gold",
+  "result": {
+    "id": "nextech:gold_dust",
+    "count": 2
+  }
+}

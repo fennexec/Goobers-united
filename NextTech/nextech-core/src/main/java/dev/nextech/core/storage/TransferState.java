@@ -15,11 +15,13 @@ public enum TransferState {
 	/** Not completed, with a reason; an outgoing one may be retried. */
 	FAILED,
 	/** Cancelled here: it never becomes completed afterwards. */
-	CANCELLED;
+	CANCELLED,
+	/** Outgoing, not sent now: it goes when the destination can be reached, or fails at its deadline. */
+	QUEUED;
 
 	/**
-	 * Whether this state may become {@code next}: {@code SENDING → COMPLETED | FAILED | CANCELLED};
-	 * {@code FAILED → SENDING} (retry) {@code | COMPLETED} (a late, valid confirmation: the file is
+	 * Whether this state may become {@code next}: {@code SENDING → COMPLETED | FAILED | CANCELLED | QUEUED};
+	 * {@code QUEUED → SENDING | COMPLETED | FAILED | CANCELLED}; {@code FAILED → SENDING | QUEUED} (retry) {@code | COMPLETED} (a late, valid confirmation: the file is
 	 * stored there); {@code COMPLETED} and {@code CANCELLED} are final.
 	 *
 	 * @param next the next state
@@ -27,8 +29,9 @@ public enum TransferState {
 	 */
 	public boolean canBecome(TransferState next) {
 		Set<TransferState> allowed = switch (this) {
-			case SENDING -> EnumSet.of(COMPLETED, FAILED, CANCELLED);
-			case FAILED -> EnumSet.of(SENDING, COMPLETED);
+			case SENDING -> EnumSet.of(COMPLETED, FAILED, CANCELLED, QUEUED);
+			case QUEUED -> EnumSet.of(SENDING, COMPLETED, FAILED, CANCELLED);
+			case FAILED -> EnumSet.of(SENDING, COMPLETED, QUEUED);
 			case COMPLETED, CANCELLED -> EnumSet.noneOf(TransferState.class);
 		};
 		return allowed.contains(next);

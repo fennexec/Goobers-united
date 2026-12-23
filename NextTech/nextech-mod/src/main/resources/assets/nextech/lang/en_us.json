@@ -21,5 +21,11 @@
   "block.nextech.laptop": "Laptop",
   "block.nextech.solar_panel": "Solar Panel",
   "block.nextech.presence_sensor": "Presence Sensor",
-  "block.nextech.server": "Server"
+  "block.nextech.server": "Server",
+  "block.nextech.electric_furnace": "Electric Furnace",
+  "block.nextech.crusher": "Crusher",
+  "block.nextech.charging_pad": "Charging Pad",
+  "item.nextech.iron_dust": "Iron Dust",
+  "item.nextech.gold_dust": "Gold Dust",
+  "item.nextech.copper_dust": "Copper Dust"
 }

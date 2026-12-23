@@ -84,6 +84,7 @@ public final class NexTechContent {
 		// Development-only block: listed in the operator utilities tab only.
 		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register(entries -> entries.accept(DIAGNOSTIC_DEVICE_ITEM));
 		dev.nextech.mod.content.energy.EnergyContent.register();
+		dev.nextech.mod.content.machine.MachineContent.register();
 		dev.nextech.mod.cable.CableAttachment.register();
 		dev.nextech.mod.content.network.NetworkContent.register();
 		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(entries -> {

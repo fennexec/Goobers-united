@@ -62,6 +62,8 @@ import java.util.function.Consumer;
 public final class DeviceManager implements DeviceDirectory {
 	/** Stowed devices in use in a player's hand: live, although at no position (docs/COMPUTER_SYSTEM.md §2.14). */
 	private final Set<DeviceId> held = new HashSet<>();
+	/** A device was stowed: the registry is written at the end of this tick. */
+	private boolean saveSoon;
 	/** Devices stowed in this tick, until it is known whether an item for them dropped. */
 	private final Map<DeviceId, DeviceHostBlockEntity> awaitingItem = new HashMap<>();
 	private final MinecraftServer server;
@@ -252,13 +254,14 @@ public final class DeviceManager implements DeviceDirectory {
 					registry.discardStowed(id); // removed without a drop (/setblock, no block drops): gone, as any device
 				}
 			});
-			boolean kept = awaitingItem.keySet().stream().anyMatch(id -> registry.get(id).isPresent());
+			saveSoon |= awaitingItem.keySet().stream().anyMatch(id -> registry.get(id).isPresent());
 			awaitingItem.clear();
-			if (kept) {
-				// The game saves a changed chunk within seconds, this registry only with the world: written now, a crash
-				// finds the device carried (or its block back, which then is the device), never a hole it stood in.
-				server.overworld().getDataStorage().scheduleSave();
-			}
+		}
+		if (saveSoon) {
+			saveSoon = false;
+			// The game saves a changed chunk within seconds, this registry only with the world: written now, a crash
+			// finds the device carried (or its block back, which then is the device), never a hole it stood in.
+			server.overworld().getDataStorage().scheduleSave();
 		}
 		int budget = NexTechConfig.get(NexTechConfig.RECONCILE_BUDGET);
 		Iterator<DeviceHostBlockEntity> it = pendingHosts.iterator();
@@ -381,6 +384,22 @@ public final class DeviceManager implements DeviceDirectory {
 	}
 
 	// ------------------------------------------------------------------ live hosts
+
+	/**
+	 * Creates a device that is carried from the start, and saves the registry soon: its item is as good as one picked up.
+	 *
+	 * @param type     its type
+	 * @param location where, for the record
+	 * @param owner    its owner, or {@code null}
+	 * @param ticket   its item's ticket
+	 * @return its id
+	 */
+	public DeviceId createStowed(DeviceType type, DeviceLocation location, @org.jetbrains.annotations.Nullable UUID owner, UUID ticket) {
+		DeviceRecord record = registry.createStowed(type.id(), location, owner, ticket);
+		ownership.recordCreated(record);
+		saveSoon = true;
+		return record.id();
+	}
 
 	/**
 	 * Makes a stowed device live through a host that is in no chunk (a laptop used in the hand). Its record

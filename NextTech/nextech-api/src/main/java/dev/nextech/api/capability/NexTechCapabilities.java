@@ -43,6 +43,10 @@ public final class NexTechCapabilities {
 	public static final CapabilityKey<NetworkSender> NETWORK_SENDER =
 			CapabilityKey.of(NamespacedId.of("nextech", "network_sender"), NetworkSender.class);
 
+	/** The device can be switched on and off and managed as a machine (API 0.5). See {@link dev.nextech.api.machine.Machine}. */
+	public static final CapabilityKey<dev.nextech.api.machine.Machine> MACHINE =
+			CapabilityKey.of(NamespacedId.of("nextech", "machine"), dev.nextech.api.machine.Machine.class);
+
 	private NexTechCapabilities() {
 	}
 }

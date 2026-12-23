@@ -1,0 +1,8 @@
+{
+  "type": "nextech:crushing",
+  "ingredient": "#c:raw_materials/copper",
+  "result": {
+    "id": "nextech:copper_dust",
+    "count": 2
+  }
+}

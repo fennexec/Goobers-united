@@ -32,15 +32,16 @@ import java.util.Optional;
  * The laptop's screen: a small desktop. A desktop with application shortcuts, a taskbar (launcher
  * button, every application with a running marker, hostname, clock and battery), a launcher, and
  * application windows managed by a {@link WindowManager}: open, focus, minimize, restore, close,
- * switch (taskbar, clicking a window behind, Ctrl+Tab).
+ * switch (taskbar, clicking a window behind, Ctrl+Tab), move (drag the title), resize (drag an edge) and
+ * maximize (double-click the title). A window cuts off what does not fit into it.
  *
  * <p>Everything here is presentation and input routing. The content of the built-in applications
  * (Status, Network, Messages, Redstone) comes from the server's {@link LaptopScreenPayload}; the
  * server applications' views come from their sessions on the server, one per running window, of
- * which the server sends the focused one's. Every action is a request the server checks. Only the
- * focused window has widgets, so no other window can take input.
+ * which the server sends the focused one's. Every action is a request the server checks. Every
+ * window shows its content, but only the focused one's widgets are the screen's, so no other can take input.
  */
-public final class LaptopScreen extends Screen implements LaptopHost {
+public final class LaptopScreen extends Screen {
 	static final int W = 416; // fits a 427-wide GUI (GUI scale 2 on 854 px)
 	static final int H = 224;
 	static final int TASKBAR = 18;
@@ -50,10 +51,9 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 	 * desktop list every one): 175 since M11.2 added a seventh app (150 left the default name cut).
 	 */
 	private static final int TASKBAR_RIGHT = 175;
-	/** Cascade steps between window slots: title bars of windows behind stay readable. */
-	static final int STEP_X = 4;
-	static final int STEP_Y = 14;
 	static final int TITLE = 13;
+	/** How far inside its border a window can be grabbed to resize it. */
+	private static final int EDGE = 4;
 	private static final int TILE_W = 52;
 	private static final int TILE_H = 36;
 	private static final int ENTRY_H = 16;
@@ -80,9 +80,67 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 	private final BlockPos pos;
 	private LaptopScreenPayload data;
 	private final Map<String, WindowContent> contents = new HashMap<>();
+	private final Map<String, Pane> panes = new HashMap<>();
+	/** Where a maximized window was (empty: at its cascade position). */
+	private final Map<String, Optional<WindowManager.Place>> beforeFull = new HashMap<>();
+	private @Nullable Drag drag;
+	/** The window whose title the last click was on: a second one there maximizes it. */
+	private @Nullable String titleClicked;
+
+	/** A window being moved (no edge) or resized. */
+	private record Drag(String app, WindowManager.Place from, double x, double y, int left, int right, int bottom) {
+	}
+
+	/** What a window's content sees of the screen: its widgets are kept here, and take input only with the focus. */
+	private final class Pane implements LaptopHost {
+		private final String app;
+		private final List<AbstractWidget> widgets = new ArrayList<>();
+
+		private Pane(String app) {
+			this.app = app;
+		}
+
+		@Override
+		public Font font() {
+			return font;
+		}
+
+		@Override
+		public LaptopScreenPayload data() {
+			return data;
+		}
+
+		@Override
+		public boolean focused() {
+			return windows.accepts(app);
+		}
+
+		@Override
+		public void act(LaptopActionPayload payload) {
+			LaptopScreen.this.act(payload);
+		}
+
+		@Override
+		public void sendApp(String to, String action, Map<String, String> fields) {
+			LaptopScreen.this.sendApp(to, action, fields);
+		}
+
+		@Override
+		public <T extends AbstractWidget> T add(T widget) {
+			widgets.add(widget);
+			return focused() && !overlay() ? addWidget(widget) : widget;
+		}
+
+		@Override
+		public void remove(AbstractWidget widget) {
+			widgets.remove(widget);
+			removeWidget(widget);
+		}
+	}
 	private final WindowManager windows = new WindowManager(new WindowManager.Listener() {
 		@Override
 		public void opened(String app) {
+			panes.put(app, new Pane(app));
 			contents.put(app, create(app));
 			if (!local(app)) {
 				sendApp(app, LaptopAppActionPayload.OPEN, Map.of());
@@ -95,6 +153,8 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 			WindowContent content = contents.remove(app);
 			if (content != null) {
 				content.dispose();
+				panes.remove(app);
+				beforeFull.remove(app);
 			}
 			if (!local(app) && !closingAll) {
 				sendApp(app, LaptopAppActionPayload.CLOSE, Map.of());
@@ -243,7 +303,6 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 	// ---- state the tests read ----
 
 	/** @return the snapshot shown now */
-	@Override
 	public LaptopScreenPayload data() {
 		return data;
 	}
@@ -432,7 +491,7 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 		}
 		notes.snapshot(next);
 		if (!dirty) {
-			windows.focused().map(contents::get).ifPresent(WindowContent::refresh);
+			shown().forEach(app -> contents.get(app).refresh());
 		}
 	}
 
@@ -471,13 +530,14 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 	}
 
 	private WindowContent create(String app) {
+		Pane pane = panes.get(app);
 		return switch (app) {
-			case "local:status" -> new StatusWindow(this);
-			case "local:network" -> new NetworkWindow(this);
-			case "local:messages" -> new MessagesWindow(this);
-			case "local:files" -> new FilesWindow(this);
-			case "local:redstone" -> new RedstoneWindow(this);
-			default -> new AppWindow(this, app);
+			case "local:status" -> new StatusWindow(pane);
+			case "local:network" -> new NetworkWindow(pane);
+			case "local:messages" -> new MessagesWindow(pane);
+			case "local:files" -> new FilesWindow(pane);
+			case "local:redstone" -> new RedstoneWindow(pane);
+			default -> new AppWindow(pane, app);
 		};
 	}
 
@@ -495,35 +555,18 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 		sendApp("", LaptopAppActionPayload.CLOSE_ALL, Map.of());
 	}
 
-	// ---- LaptopHost ----
+	// ---- requests ----
 
-	@Override
-	public Font font() {
-		return font;
-	}
-
-	@Override
-	public void act(LaptopActionPayload payload) {
+	private void act(LaptopActionPayload payload) {
 		if (ClientPlayNetworking.canSend(LaptopActionPayload.TYPE)) {
 			ClientPlayNetworking.send(payload);
 		}
 	}
 
-	@Override
-	public void sendApp(String app, String action, Map<String, String> fields) {
+	private void sendApp(String app, String action, Map<String, String> fields) {
 		if (ClientPlayNetworking.canSend(LaptopAppActionPayload.TYPE)) {
 			ClientPlayNetworking.send(new LaptopAppActionPayload(pos, app, action, fields));
 		}
-	}
-
-	@Override
-	public <T extends AbstractWidget> T add(T widget) {
-		return addRenderableWidget(widget);
-	}
-
-	@Override
-	public void remove(AbstractWidget widget) {
-		removeWidget(widget);
 	}
 
 	// ---- window operations (every one rebuilds the widgets before the next frame) ----
@@ -551,13 +594,39 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 	// ---- layout ----
 
 	private Rect window(WindowManager.Window w) {
-		int x = desk.x0() + w.slot() * STEP_X;
-		int y = desk.y0() + w.slot() * STEP_Y;
-		return new Rect(x, y, x + desk.width() - (WindowManager.SLOTS - 1) * STEP_X, y + desk.height() - (WindowManager.SLOTS - 1) * STEP_Y);
+		WindowManager.Place p = w.place();
+		return new Rect(desk.x0() + p.x(), desk.y0() + p.y(), desk.x0() + p.x() + p.w(), desk.y0() + p.y() + p.h());
+	}
+
+	/** @return the applications whose window is on the desktop, the focused one first */
+	private List<String> shown() {
+		List<String> out = new ArrayList<>();
+		windows.focused().ifPresent(out::add);
+		windows.stack().stream().filter(w -> w.state() == WindowManager.State.NORMAL && !out.contains(w.app())).forEach(w -> out.add(w.app()));
+		return out;
+	}
+
+	/** Fills the desktop with a window, or puts it back where it was. */
+	private void maximize(String app) {
+		windows.window(app).ifPresent(w -> {
+			if (WindowManager.Place.FULL.equals(w.moved())) {
+				windows.place(app, beforeFull.getOrDefault(app, Optional.empty()).orElse(null));
+			} else {
+				beforeFull.put(app, Optional.ofNullable(w.moved()));
+				windows.place(app, WindowManager.Place.FULL);
+			}
+			dirty = true;
+		});
 	}
 
 	private static Rect content(Rect window) {
 		return new Rect(window.x0() + 6, window.y0() + TITLE + 3, window.x1() - 6, window.y1() - 4);
+	}
+
+	/** Where a window's content is laid out: a built-in one keeps room for its parts, and a smaller window cuts them off. */
+	private Rect layout(WindowManager.Window w) {
+		Rect r = content(window(w));
+		return local(w.app()) ? new Rect(r.x0(), r.y0(), Math.max(r.x1(), r.x0() + 270), Math.max(r.y1(), r.y0() + 112)) : r;
 	}
 
 	private boolean desktopShown() {
@@ -590,6 +659,7 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 		launcherWidgets.clear();
 		start = null;
 		contents.values().forEach(WindowContent::detach);
+		panes.values().forEach(p -> p.widgets.clear());
 		if (!data.on()) {
 			return;
 		}
@@ -598,19 +668,22 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 		if (focused.isPresent()) {
 			String app = focused.get().app();
 			Rect r = window(focused.get());
-			WindowContent content = contents.get(app);
-			if (content != null && !overlay()) {
-				content.init(content(r));
-				content.refresh();
-			}
-			addRenderableWidget(new ShellButton(r.x1() - 28, r.y0() + 1, 13, TITLE - 2, "_", b -> {
+			show(focused.get());
+			addRenderableWidget(new ShellButton(r.x1() - 42, r.y0() + 1, 13, TITLE - 2, "_", b -> {
 				windows.minimize(app);
 				dirty = true;
 			}, ShellButton.Style.CONTROL, null, () -> ShellButton.Mark.NONE));
+			addRenderableWidget(new ShellButton(r.x1() - 28, r.y0() + 1, 13, TITLE - 2, "□", b -> maximize(app),
+					ShellButton.Style.CONTROL, null, () -> ShellButton.Mark.NONE));
 			addRenderableWidget(new ShellButton(r.x1() - 14, r.y0() + 1, 13, TITLE - 2, "×", b -> {
 				windows.close(app);
 				dirty = true;
 			}, ShellButton.Style.CLOSE, null, () -> ShellButton.Mark.NONE));
+		}
+		for (WindowManager.Window w : windows.stack()) {
+			if (w.state() == WindowManager.State.NORMAL && !windows.accepts(w.app())) {
+				show(w);
+			}
 		}
 		// Desktop shortcuts, column by column, when no window covers the desktop
 		if (desktopShown() && !overlay()) {
@@ -672,10 +745,93 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 		}
 	}
 
+	private void show(WindowManager.Window w) {
+		WindowContent content = contents.get(w.app());
+		if (content != null) {
+			content.init(layout(w));
+			content.refresh();
+		}
+	}
+
 	// ---- input ----
+
+	/** A widget that its window cuts off gets no clicks there. */
+	@Override
+	public Optional<net.minecraft.client.gui.components.events.GuiEventListener> getChildAt(double x, double y) {
+		Optional<WindowManager.Window> w = windows.focused().flatMap(windows::window);
+		Pane pane = w.map(f -> panes.get(f.app())).orElse(null);
+		if (pane == null || content(window(w.get())).grow(1).contains(x, y)) {
+			return super.getChildAt(x, y);
+		}
+		for (net.minecraft.client.gui.components.events.GuiEventListener c : children()) {
+			if (c.isMouseOver(x, y) && !(c instanceof AbstractWidget a && pane.widgets.contains(a))) {
+				return Optional.of(c);
+			}
+		}
+		return Optional.empty();
+	}
+
+	/** Starts moving or resizing the window under the mouse, if it is on its title or an edge. */
+	private boolean grab(MouseButtonEvent event, boolean doubleClick) {
+		Optional<WindowManager.Window> w = windowAt(event.x(), event.y()).flatMap(windows::window);
+		if (w.isEmpty() || event.button() != 0) {
+			return false;
+		}
+		Rect r = window(w.get());
+		int left = event.x() < r.x0() + EDGE ? 1 : 0;
+		int right = event.x() >= r.x1() - EDGE ? 1 : 0;
+		int bottom = event.y() >= r.y1() - EDGE ? 1 : 0;
+		boolean title = event.y() < r.y0() + TITLE;
+		if (left + right + bottom == 0 && !title) {
+			return false;
+		}
+		if (doubleClick && title && w.get().app().equals(titleClicked)) {
+			titleClicked = null;
+			maximize(w.get().app());
+			return true;
+		}
+		titleClicked = title ? w.get().app() : null;
+		drag = new Drag(w.get().app(), w.get().place(), event.x(), event.y(), left, right, bottom);
+		return true;
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (drag == null) {
+			return super.mouseDragged(event, dx, dy);
+		}
+		int mx = (int) Math.round(event.x() - drag.x());
+		int my = (int) Math.round(event.y() - drag.y());
+		WindowManager.Place p = drag.from();
+		WindowManager.Place next;
+		if (drag.left() + drag.right() + drag.bottom() == 0) {
+			next = new WindowManager.Place(p.x() + mx, p.y() + my, p.w(), p.h());
+		} else {
+			// the edges that are not dragged stay where they are
+			int x0 = drag.left() == 0 ? p.x() : Math.clamp(p.x() + mx, 0, p.x() + p.w() - WindowManager.MIN_W);
+			int x1 = drag.right() == 0 ? p.x() + p.w() : Math.clamp(p.x() + p.w() + mx, Math.min(WindowManager.DESK_W, p.x() + WindowManager.MIN_W), WindowManager.DESK_W);
+			int y1 = drag.bottom() == 0 ? p.y() + p.h() : Math.clamp(p.y() + p.h() + my, Math.min(WindowManager.DESK_H, p.y() + WindowManager.MIN_H), WindowManager.DESK_H);
+			next = new WindowManager.Place(x0, p.y(), x1 - x0, y1 - p.y());
+		}
+		if ((mx != 0 || my != 0 || !windows.window(drag.app()).map(w -> w.place().equals(p)).orElse(true)) && windows.place(drag.app(), next)) {
+			dirty = true;
+		}
+		return true;
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (drag != null) {
+			drag = null;
+			return true;
+		}
+		return super.mouseReleased(event);
+	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		String title = titleClicked;
+		titleClicked = null;
 		if (notes.isOpen() && !notes.panel().contains(event.x(), event.y())
 				&& (notes.bell() == null || !notes.bell().isMouseOver(event.x(), event.y()))) {
 			notes.setOpen(false); // a click outside closes the notification center and does nothing else
@@ -693,12 +849,15 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 			return true;
 		}
 		if (!overlay()) {
+			titleClicked = title;
 			Optional<String> hit = windowAt(event.x(), event.y());
 			if (hit.isPresent() && !windows.accepts(hit.get())) {
 				windows.focus(hit.get()); // a click on a window behind brings it to the front
 				dirty = true;
+				grab(event, doubleClick);
 				return true;
 			}
+			return hit.isPresent() && grab(event, doubleClick);
 		}
 		return false;
 	}
@@ -815,12 +974,12 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 		for (WindowManager.Window w : windows.stack()) {
 			if (w.state() == WindowManager.State.NORMAL && !focused.equals(Optional.of(w.app()))) {
 				g.nextStratum();
-				drawWindow(g, w, false);
+				drawWindow(g, w, false, mouseX, mouseY, partial);
 			}
 		}
 		if (focused.isPresent()) {
 			g.nextStratum();
-			windows.window(focused.get()).ifPresent(w -> drawWindow(g, w, true));
+			windows.window(focused.get()).ifPresent(w -> drawWindow(g, w, true, mouseX, mouseY, partial));
 		}
 		drawTaskbar(g);
 		super.render(g, mouseX, mouseY, partial);
@@ -834,7 +993,7 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 		notes.renderPanel(g, mouseX, mouseY, partial);
 	}
 
-	private void drawWindow(GuiGraphics g, WindowManager.Window w, boolean active) {
+	private void drawWindow(GuiGraphics g, WindowManager.Window w, boolean active, int mouseX, int mouseY, float partial) {
 		Rect r = window(w);
 		DesktopEntry e = entry(w.app()).orElse(null);
 		WindowContent content = contents.get(w.app());
@@ -851,15 +1010,26 @@ public final class LaptopScreen extends Screen implements LaptopHost {
 			g.pose().popMatrix();
 			tx = r.x0() + 16;
 		}
-		g.drawString(font, font.plainSubstrByWidth(title, r.width() - 50), tx, r.y0() + 3, active ? TEXT : DIM, false);
+		g.drawString(font, font.plainSubstrByWidth(title, r.width() - 62), tx, r.y0() + 3, active ? TEXT : DIM, false);
 		if (!active) {
-			g.drawString(font, "_", r.x1() - 24, r.y0() + 3, DIM, false);
+			g.drawString(font, "_", r.x1() - 38, r.y0() + 3, DIM, false);
+			g.drawString(font, "□", r.x1() - 25, r.y0() + 3, DIM, false);
 			g.drawString(font, "×", r.x1() - 10, r.y0() + 3, DIM, false);
+		}
+		Pane pane = panes.get(w.app());
+		if (content == null || pane == null) {
 			return;
 		}
-		if (content != null && !overlay()) {
-			content.render(g, content(r));
+		Rect area = content(r).grow(1);
+		g.enableScissor(area.x0(), r.y0() + TITLE, area.x1(), area.y1());
+		content.render(g, layout(w));
+		boolean live = active && !overlay() && area.contains(mouseX, mouseY);
+		for (AbstractWidget widget : List.copyOf(pane.widgets)) {
+			widget.render(g, live ? mouseX : -1, live ? mouseY : -1, partial);
 		}
+		g.disableScissor();
+		g.fill(r.x1() - 5, r.y1() - 2, r.x1() - 1, r.y1() - 1, active ? BORDER_ON : BORDER_OFF); // the corner to drag
+		g.fill(r.x1() - 2, r.y1() - 5, r.x1() - 1, r.y1() - 1, active ? BORDER_ON : BORDER_OFF);
 	}
 
 	/**

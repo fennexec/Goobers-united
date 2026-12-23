@@ -685,7 +685,7 @@ public sealed class LaptopBlockEntity extends NetworkBlockEntity implements dev.
 	}
 
 	/**
-	 * Sends a file to a laptop reachable now.
+	 * Sends a file to a laptop reachable now, or lets it wait for a contact's.
 	 *
 	 * @param file its id (untrusted)
 	 * @param to   the destination device (untrusted: checked)
@@ -1121,7 +1121,7 @@ public sealed class LaptopBlockEntity extends NetworkBlockEntity implements dev.
 	}
 
 	/** @return whether a device no longer exists (no record, or proven missing): its messages fail */
-	private static boolean gone(UUID device) {
+	static boolean gone(UUID device) {
 		return NexTechRuntime.devices().flatMap(d -> d.find(new DeviceId(device)))
 				.filter(i -> i.status() != dev.nextech.api.device.DeviceStatus.ORPHANED).isEmpty();
 	}

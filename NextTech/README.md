@@ -107,6 +107,9 @@ redstone setting, reset or trip a breaker. Only the laptop's own owner (or an op
 your own laptops only view until you grant control, and you can remove a control or revoke access at
 any time.
 
+**Machines:** the **Electric Furnace** smelts twice as fast as a furnace (96 FE/t), the **Crusher** turns raw ore into two
+dusts that smelt into ingots (64 FE/t), and the **Charging Pad** fills a laptop you put on it (up to 256 FE/t).
+
 **Solar Panel** (3 glass panes, 2 lapis, redstone, 2 iron and a copper cable): up to 32 FE/t in
 full sun, a quarter of a fuelled generator, for free. It needs open sky right above it; output
 follows the daylight (less in the morning and evening, in rain and thunder, none at night or under
@@ -260,11 +263,11 @@ changing its radius never counts as someone arriving or leaving: it starts from 
      **Report** saves a *record* with the laptop's state (name, address, battery, reachable laptops,
      counts); the list shows each file's type, size and age, sorted by name, size or date, with the
      storage used. A file opens to **Edit** (text only), **Rename**, **Info**, **Send** and **Delete**
-     (asks once more). **Send** goes to a laptop that is **on and reachable now** (pick it, choose
-     the name there): the file is one network message, and it is *✔ delivered* only once that
-     laptop confirms it stored it. If it is refused (name taken, not enough space, invalid) or not
-     confirmed, it is *✖ failed* with the reason and **Retry** sends the same transfer again (the
-     other laptop never stores it twice); **Cancel** stops one waiting for its confirmation.
+     (asks once more). **Send** goes to a laptop that is reachable, or to a **contact** that is away
+     (pick it, choose the name there): then the file is *» waiting* on this laptop, for up to an hour, and goes once
+     the other one is back. It is *✔ delivered* only once that laptop confirms it stored it. If it is refused (name
+     taken, not enough space, invalid) or you changed the file meanwhile, it is *✖ failed* with the reason and **Retry**
+     (the other laptop never stores it twice); **Cancel** stops one that is sent or waits.
      **Transfers** lists what was sent and received (**Open** a received file); a received file
      notifies, and the notification opens it. Limits: 24 files, 16 KB per laptop, 2,048 bytes per
      file, names up to 32 characters (no `/ \ : * ? " < > |`, unique on the laptop ignoring
@@ -411,8 +414,8 @@ cabled to the router for a terminal across the room.
 - Only the laptop has a screen to use; a terminal shows its last lines on its screen and reports in full through chat.
 - Laptop notifications are not saved and only messages and automation alerts notify; Settings
   has no options beyond notifications yet.
-- Laptop windows have one fixed size (no dragging, resizing or maximizing), one window per
-  application. They stay open until the laptop is shut down; its lid shows them as they were left, not live.
+- One laptop window per application. Drag its title to move it, an edge or the lower corners to resize it; □ or a
+  double-click on the title maximizes it. A small window cuts off what does not fit. They stay open until the laptop is shut down; its lid shows them as they were left, not live.
 - Power sources: the fuel generator and the solar panel. Solar has no night storage of its own (use batteries).
 - Worlds from 0.1.0-alpha.1: generators start without fuel, and routers, switches, access points
   and terminals stay offline until they are powered. Energy cable blocks become hidden cables for good.
@@ -421,8 +424,8 @@ cabled to the router for a terminal across the room.
 - A crash between breaking and placing a charged battery can leave its charge only in the server's data; an
   operator can give it back (`/nextech energy claims`, `strand`). It is never doubled.
 - A laptop's or generator's charge/fuel may lose up to one second of change on a crash.
-- Files are text and laptop reports only (no folders, no binary files), 16 KB per laptop; a file goes
-  only to a laptop that is on and reachable now (no offline delivery of files);
+- Files are text and laptop reports only (no folders, no binary files), 16 KB per laptop; up to 8
+  files wait for contacts that are away, on the sending laptop, which must be on to send them;
 - Groups hold at most 8 laptops (3 groups per laptop), with no invitations or ownership transfer; queued messages wait at most one hour of server time; a laptop shows the last 12 events of its activity log, and only
   while it is loaded (the log is not saved).
 - Terminals get addresses only from a router; a network without one has no addresses.

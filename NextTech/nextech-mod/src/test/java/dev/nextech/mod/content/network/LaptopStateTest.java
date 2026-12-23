@@ -548,10 +548,10 @@ class LaptopStateTest {
 		files.write(F1, "edited", 7);
 		TransferLog log = TransferLog.empty();
 		StoredFile notes = files.get(F1).orElseThrow();
-		log.start(T1, PEER, "lab", notes, "notes", 8);
+		log.start(T1, PEER, "lab", notes, "notes", "", 8);
 		log.confirm(T1, PEER, 9);
-		log.start(T2, PEER, "lab", notes, "notes 2", 10); // being sent when the state is saved
-		log.start(T3, PEER, "lab", notes, "notes 3", 11);
+		log.start(T2, PEER, "lab", notes, "notes 2", "", 10); // being sent when the state is saved
+		log.start(T3, PEER, "lab", notes, "notes 3", "", 11);
 		log.cancel(T3, 12);
 		log.received(new Transfer(new UUID(13, 1), false, B, "spare", F2, 1, "report", dev.nextech.core.storage.FileFormat.RECORD, 21,
 				TransferState.COMPLETED, "", 0, 13, 13));
@@ -575,7 +575,7 @@ class LaptopStateTest {
 		assertEquals(state.fileStore().used(), back.fileStore().used(), "storage accounting is recalculated the same");
 		TransferLog log = back.transferLog();
 		assertEquals(TransferState.COMPLETED, log.outgoing(T1).orElseThrow().state(), "a completed transfer stays completed");
-		assertEquals(TransferState.FAILED, log.outgoing(T2).orElseThrow().state(), "one being sent is not active after a restart");
+		assertEquals(TransferState.QUEUED, log.outgoing(T2).orElseThrow().state(), "one being sent waits after a restart");
 		assertEquals(TransferLog.INTERRUPTED, log.outgoing(T2).orElseThrow().reason());
 		assertEquals(TransferState.CANCELLED, log.outgoing(T3).orElseThrow().state(), "a cancelled one stays cancelled");
 		assertTrue(log.incoming(B, new UUID(13, 1)).isPresent(), "the incoming record is kept, so a repeat is recognised");

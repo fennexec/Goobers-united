@@ -342,6 +342,24 @@ public final class DeviceRegistry {
 	}
 
 	/**
+	 * Creates a device that is carried from the start (its item was never placed).
+	 *
+	 * @param typeId   its type
+	 * @param location where it is created, for the record only
+	 * @param owner    its owner, or {@code null} for none
+	 * @param ticket   the ticket of its item
+	 * @return the stowed record
+	 */
+	public DeviceRecord createStowed(dev.nextech.api.id.NamespacedId typeId, DeviceLocation location, UUID owner, UUID ticket) {
+		long now = clock.getAsLong();
+		DeviceRecord record = new DeviceRecord(newId(), typeId, location, owner, owner == null ? OwnershipState.KNOWN_UNOWNED : OwnershipState.KNOWN_OWNER,
+				DeviceStatus.STOWED, null, now, now, ticket);
+		byId.put(record.id(), record);
+		events.accept(new DeviceLifecycleEvent.Deactivated(record));
+		return record;
+	}
+
+	/**
 	 * Whether a ticket places a device now.
 	 *
 	 * @param id     the device

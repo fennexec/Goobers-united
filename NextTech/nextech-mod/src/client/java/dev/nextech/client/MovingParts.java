@@ -41,6 +41,8 @@ final class MovingParts {
 	private static final Map<ResourceLocation, ExtraModelKey<BlockStateModel>> KEYS = new LinkedHashMap<>();
 	static final ExtraModelKey<BlockStateModel> LID = part("laptop_lid");
 	static final ExtraModelKey<BlockStateModel> LID_SCREEN = part("laptop_lid_screen");
+	/** A crusher's roller, about the block's middle. */
+	static final ExtraModelKey<BlockStateModel> ROLLER = part("crusher_roller");
 	/** The laptop without its lid (in the hand: placed, it is the block's own model). */
 	static final ExtraModelKey<BlockStateModel> LAPTOP_BASE = part("laptop");
 	static final ExtraModelKey<BlockStateModel> SWITCH_LEVER = part("power_switch_lever");

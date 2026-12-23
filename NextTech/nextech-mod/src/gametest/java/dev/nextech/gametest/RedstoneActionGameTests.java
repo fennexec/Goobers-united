@@ -430,7 +430,7 @@ public final class RedstoneActionGameTests {
 					app.act(session, "new", Map.of());
 					app.act(session, "action:REDSTONE", Map.of());
 					String picker = text(app.view(session));
-					check(helper, picker.contains("Pick the switch or generator") && picker.contains("Power Switch") && picker.contains("Generator")
+					check(helper, picker.contains("Pick the switch, generator or machine") && picker.contains("Power Switch") && picker.contains("Generator")
 							&& picker.contains("(now ignored)") && !picker.contains("Battery "), "the picker lists switches and generators with their mode:\n" + picker);
 					check(helper, picker.split("\\[Use]").length - 1 == 2, "only the player's own switch and generator:\n" + picker);
 					app.act(session, "target:" + bt.get().uuid(), Map.of());

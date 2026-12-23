@@ -210,6 +210,14 @@ public final class DeviceManagerApp implements LaptopApp {
 					+ " at full output. Fuel it by hand or with a hopper.", g.fuel() > 0 ? Tone.TEXT : Tone.BAD);
 			redstone(view, host, mayGen, "enabled", "disabled");
 			permission(view, mayGen);
+		} else if (host.capabilities().get(NexTechCapabilities.MACHINE).isPresent()) { // NexTech's machines and any addon's
+			dev.nextech.api.machine.Machine m = host.capabilities().get(NexTechCapabilities.MACHINE).get();
+			boolean mayMachine = mayConfigure(session, e.info());
+			view.line(List.of(new Span("Machine ", Tone.DIM), new Span(m.isEnabled() ? "on" : "OFF", m.isEnabled() ? Tone.GOOD : Tone.WARN)),
+					List.of(new Button(m.isEnabled() ? "Switch off" : "Switch on", m.isEnabled() ? "machine:off" : "machine:on", mayMachine)));
+			view.line(List.of(new Span("Now ", Tone.DIM), new Span(m.status(), Tone.TEXT)));
+			redstone(view, RedstoneControl.valueOf(m.redstone().name()), "", mayMachine, "on", "off");
+			permission(view, mayMachine);
 		} else if (host instanceof dev.nextech.mod.content.energy.PowerSwitchBlockEntity sw) {
 			boolean maySwitch = mayConfigure(session, e.info());
 			view.line(List.of(new Span("Switch ", Tone.DIM), new Span(sw.switchClosed() ? "on (closed)" : "off (open)", sw.switchClosed() ? Tone.GOOD : Tone.WARN)),
@@ -297,7 +305,7 @@ public final class DeviceManagerApp implements LaptopApp {
 				view.line(List.of(new Span(PowerMonitorApp.name(e.info()), Tone.TEXT), new Span(" " + Site.where(e.info().location()), Tone.DIM)), buttons);
 			}
 			if (eligible.isEmpty()) {
-				view.text("None: switches, generators, batteries and breakers of the server's owner", Tone.DIM);
+				view.text("None: switches, generators, machines, batteries and breakers of the server's owner", Tone.DIM);
 				view.text("within " + Site.RADIUS + " blocks can be exposed (each control once).", Tone.DIM);
 			}
 			return;
@@ -538,10 +546,13 @@ public final class DeviceManagerApp implements LaptopApp {
 		if (!state.hasProperty(RedstoneControl.PROPERTY)) {
 			return;
 		}
-		RedstoneControl mode = state.getValue(RedstoneControl.PROPERTY);
-		boolean input = state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
+		redstone(view, state.getValue(RedstoneControl.PROPERTY), ", input "
+				+ (state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED) ? "on" : "off"), may, on, off);
+	}
+
+	private static void redstone(AppView.Builder view, RedstoneControl mode, String input, boolean may, String on, String off) {
 		view.line(List.of(new Span("Redstone ", Tone.DIM), new Span(mode.label(), mode == RedstoneControl.IGNORE ? Tone.TEXT : Tone.ACCENT),
-				new Span(", input " + (input ? "on" : "off"), Tone.DIM)), List.of(
+				new Span(input, Tone.DIM)), List.of(
 				new Button("Ignore", "rs:IGNORE", may && mode != RedstoneControl.IGNORE),
 				new Button("On", "rs:ON_WHEN_POWERED", may && mode != RedstoneControl.ON_WHEN_POWERED),
 				new Button("Off", "rs:OFF_WHEN_POWERED", may && mode != RedstoneControl.OFF_WHEN_POWERED)));
@@ -744,7 +755,8 @@ public final class DeviceManagerApp implements LaptopApp {
 			session.feedback(battery.setMode(mode) ? "Battery: " + BatteryBlockEntity.label(mode) : "It already was " + BatteryBlockEntity.label(mode), true);
 		} else if (action.startsWith("bank:") && host instanceof BatteryBlockEntity) {
 			bankAction(session, entry.get().info().id(), action.substring(5));
-		} else if (action.startsWith("rs:") && (host instanceof GeneratorBlockEntity || host instanceof dev.nextech.mod.content.energy.PowerSwitchBlockEntity)) {
+		} else if (action.startsWith("rs:") && (host instanceof GeneratorBlockEntity || host instanceof dev.nextech.mod.content.energy.PowerSwitchBlockEntity
+				|| host.capabilities().get(NexTechCapabilities.MACHINE).isPresent())) {
 			if (!mayConfigure(session, entry.get().info())) {
 				session.feedback("Only the owner or an operator can change this device", false);
 				return;
@@ -756,7 +768,8 @@ public final class DeviceManagerApp implements LaptopApp {
 				session.feedback("Unknown redstone setting", false);
 				return;
 			}
-			boolean changed = host instanceof GeneratorBlockEntity
+			Optional<dev.nextech.api.machine.Machine> machine = host.capabilities().get(NexTechCapabilities.MACHINE);
+			boolean changed = machine.isPresent() ? machine.get().setRedstone(dev.nextech.api.machine.RedstoneMode.valueOf(mode.name())) : host instanceof GeneratorBlockEntity
 					? dev.nextech.mod.content.energy.GeneratorBlock.setRedstone(host.getLevel(), host.getBlockPos(), mode)
 					: dev.nextech.mod.content.energy.PowerSwitchBlock.setRedstone(host.getLevel(), host.getBlockPos(), mode);
 			session.feedback(changed ? "Redstone " + mode.label() : "It already was", true);
@@ -859,6 +872,14 @@ public final class DeviceManagerApp implements LaptopApp {
 			}
 			boolean on = action.equals("gen:enable");
 			session.feedback(generator.setEnabled(on) ? (on ? "Generator enabled" : "Generator disabled") : "It already was", true);
+		} else if ((action.equals("machine:on") || action.equals("machine:off")) && host.capabilities().get(NexTechCapabilities.MACHINE).isPresent()) {
+			if (!mayConfigure(session, entry.get().info())) {
+				session.feedback("Only the owner or an operator can change this device", false);
+				return;
+			}
+			boolean on = action.equals("machine:on");
+			session.feedback(host.capabilities().get(NexTechCapabilities.MACHINE).get().setEnabled(on) ? (on ? "Machine switched on" : "Machine switched off")
+					: "It already was", true);
 		} else if (action.startsWith("lap:") && host instanceof LaptopBlockEntity laptop) {
 			if (allowed(session, laptop)) {
 				laptop(session, laptop, action.substring(4), fields);

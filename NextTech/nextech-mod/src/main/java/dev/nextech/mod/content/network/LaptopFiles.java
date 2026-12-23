@@ -24,21 +24,25 @@ import java.util.stream.Collectors;
  * A laptop's files and file transfers on the server (M10). Every operation is checked here, against
  * the laptop's own state; the laptop keeps the result with {@link LaptopBlockEntity#setState}.
  *
- * <p>Transfers are online only: a file goes as one network message on {@link LaptopBlockEntity#FILE}
- * to a laptop that is reachable now, and is completed only by that laptop's answer on
- * {@link LaptopBlockEntity#FILE_ACK}, which it sends after storing the file. Without an answer the
- * same transfer is sent again ({@link #RESEND_TICKS}, {@link TransferLog#MAX_ATTEMPTS} times), then
- * it fails; Retry sends it again with the same id. A receiver that already stored a transfer answers
- * "stored" again without storing a second copy. Nothing is kept in memory but the time of the last
- * send: a restart fails the transfers being sent ({@link TransferLog#INTERRUPTED}); a sending laptop
- * that was only unloaded sends them again once it is loaded (or fails them if the destination is
- * gone), and one that switches off fails them.
+ * <p>A file goes as one network message on {@link LaptopBlockEntity#FILE} to a laptop that is reachable
+ * now, and is completed only by that laptop's answer on {@link LaptopBlockEntity#FILE_ACK}, which it
+ * sends after storing the file. Without an answer the same transfer is sent again ({@link #RESEND_TICKS},
+ * {@link TransferLog#MAX_ATTEMPTS} times). What cannot be sent or gets no answer waits on this laptop
+ * ({@link TransferState#QUEUED}) and goes once the destination is reachable, with the same id, for up to
+ * {@link TransferLog#LIFETIME} ticks; a saved contact's laptop may be away from the start. A receiver that
+ * already stored a transfer answers "stored" again without storing a second copy. Only send times are kept
+ * in memory; a restart or switching off lets the transfers being sent wait.
  */
 final class LaptopFiles {
 	/** Ticks between automatic sends of a transfer that got no answer. */
 	static final int RESEND_TICKS = 100;
 	/** Reason when the destination is not reachable. */
 	static final String UNREACHABLE = "the other laptop is not reachable now";
+	/** Ticks between looks for the destinations of waiting transfers. */
+	private static final int LOOK_TICKS = 40;
+	/** Wait after a laptop gave no answer, ticks: doubled each time. */
+	private static final long FIRST_WAIT = 200;
+	private static final long LONGEST_WAIT = 2_400;
 	/** Reason when the source file changed or was deleted before the transfer completed. */
 	static final String CHANGED = "the file changed or was deleted since it was sent: send it again";
 	/** Notification target that opens the transfer list. */
@@ -47,6 +51,9 @@ final class LaptopFiles {
 	private final LaptopBlockEntity laptop;
 	/** When each transfer being sent was last sent (memory only). */
 	private final Map<UUID, Long> lastSent = new HashMap<>();
+	/** Laptops that gave no answer: when to try them again, and the wait after that (memory only). */
+	private final Map<UUID, long[]> backoff = new HashMap<>();
+	private long looked;
 
 	LaptopFiles(LaptopBlockEntity laptop) {
 		this.laptop = laptop;
@@ -165,10 +172,10 @@ final class LaptopFiles {
 	// ------------------------------------------------------------------ sending
 
 	/**
-	 * Sends a file to a laptop that is reachable now.
+	 * Sends a file to a laptop that is reachable now, or lets it wait for a contact's laptop that is not.
 	 *
 	 * @param file the file (untrusted id: must be one of this laptop's)
-	 * @param to   the destination (untrusted: must be a reachable laptop, checked here)
+	 * @param to   the destination (untrusted: must be a reachable laptop or a contact whose laptop still exists, checked here)
 	 * @param name its name at the destination (untrusted)
 	 * @return the transfer, if started
 	 */
@@ -179,20 +186,26 @@ final class LaptopFiles {
 			return Optional.empty();
 		}
 		Optional<String> toName = reachableLaptop(to);
-		if (toName.isEmpty()) {
-			laptop.logLine("Not sent: that laptop is not reachable now");
-			return Optional.empty();
+		boolean now = toName.isPresent();
+		if (!now) {
+			toName = laptop.state().contactBook().get(to).filter(c -> !LaptopBlockEntity.gone(to)).map(c -> c.name());
+			if (toName.isEmpty()) {
+				laptop.logLine("Not sent: not reachable now, and not a contact to wait for");
+				return Optional.empty();
+			}
 		}
 		TransferLog log = laptop.state().transferLog();
-		TransferLog.Started started = log.start(UUID.randomUUID(), to, toName.get(), f.get(), name, now());
+		TransferLog.Started started = log.start(UUID.randomUUID(), to, toName.get(), f.get(), name, now ? "" : UNREACHABLE, now());
 		if (started.transfer().isEmpty()) {
 			laptop.logLine("Not sent: " + started.refusal());
 			return Optional.empty();
 		}
 		keep(log);
 		Transfer t = started.transfer().get();
-		laptop.logLine("Sending " + f.get().name() + " to " + toName.get());
-		transmit(t);
+		laptop.logLine(now ? "Sending " + f.get().name() + " to " + toName.get() : f.get().name() + " waits until " + toName.get() + " is reachable");
+		if (now) {
+			transmit(t);
+		}
 		return laptop.state().transferLog().outgoing(t.id());
 	}
 
@@ -204,7 +217,7 @@ final class LaptopFiles {
 		return laptop.peers().stream().filter(p -> p.laptop() && p.id().equals(device)).findFirst().map(p -> p.name());
 	}
 
-	/** Sends a transfer being sent once more (or fails it if it cannot be sent). */
+	/** Sends a transfer being sent once more; it waits if it cannot be sent now. */
 	private void transmit(Transfer t) {
 		TransferLog log = laptop.state().transferLog();
 		Optional<StoredFile> f = laptop.state().fileStore().get(t.file()).filter(x -> x.revision() == t.revision());
@@ -215,12 +228,20 @@ final class LaptopFiles {
 		Optional<NetworkEndpoint> ep = laptop.networkEndpoint();
 		if (ep.isEmpty() || !ep.get().send(new DeviceId(t.peer()), LaptopBlockEntity.FILE,
 				MessagePayload.ofUtf8(TransferWire.file(t.id(), f.get(), t.name(), laptop.hostname()))).result().accepted()) {
-			fail(log, t, UNREACHABLE);
+			hold(log, t, UNREACHABLE);
 			return;
 		}
 		log.sent(t.id());
 		keep(log);
 		lastSent.put(t.id(), now());
+	}
+
+	private void hold(TransferLog log, Transfer t, String reason) {
+		if (log.hold(t.id(), reason, now())) {
+			keep(log);
+			lastSent.remove(t.id());
+			laptop.logLine(t.name() + " waits: " + reason);
+		}
 	}
 
 	private void fail(TransferLog log, Transfer t, String reason) {
@@ -232,7 +253,7 @@ final class LaptopFiles {
 		}
 	}
 
-	/** Cancels a transfer being sent: it never completes afterwards (the other laptop may already have the file). */
+	/** Cancels a transfer being sent or waiting: it never completes afterwards (the other laptop may already have the file). */
 	boolean cancel(UUID transfer) {
 		TransferLog log = laptop.state().transferLog();
 		if (!log.cancel(transfer, now())) {
@@ -244,7 +265,7 @@ final class LaptopFiles {
 		return true;
 	}
 
-	/** Retries a failed transfer: same id, if the file is unchanged and its destination reachable now. */
+	/** Retries a failed transfer: same id, if the file is unchanged and its destination still exists; it waits if that is away. */
 	boolean retry(UUID transfer) {
 		TransferLog log = laptop.state().transferLog();
 		Optional<Transfer> t = log.outgoing(transfer).filter(x -> x.state() == TransferState.FAILED);
@@ -255,26 +276,30 @@ final class LaptopFiles {
 			laptop.logLine("Not retried: " + CHANGED);
 			return false;
 		}
-		if (reachableLaptop(t.get().peer()).isEmpty()) {
-			laptop.logLine("Not retried: " + UNREACHABLE);
+		if (LaptopBlockEntity.gone(t.get().peer())) {
+			laptop.logLine("Not retried: " + LaptopBlockEntity.GONE);
 			return false;
 		}
-		Optional<Transfer> again = log.retry(transfer, now());
+		boolean now = reachableLaptop(t.get().peer()).isPresent();
+		Optional<Transfer> again = log.retry(transfer, now ? "" : UNREACHABLE, now());
 		if (again.isEmpty()) {
-			laptop.logLine("Not retried: already sending " + TransferLog.MAX_ACTIVE + " files");
+			laptop.logLine("Not retried: too many files are being sent or waiting");
 			return false;
 		}
 		keep(log);
-		transmit(again.get());
+		if (now) {
+			transmit(again.get());
+		}
 		return true;
 	}
 
 	/**
 	 * Every second or so: a transfer without an answer is sent again after {@link #RESEND_TICKS},
-	 * up to {@link TransferLog#MAX_ATTEMPTS} times, then fails; one whose destination is no longer
-	 * reachable fails. Bounded: at most {@link TransferLog#MAX_ACTIVE} transfers.
+	 * up to {@link TransferLog#MAX_ATTEMPTS} times, then waits, as does one whose destination is no longer
+	 * reachable. Waiting ones are sent, or fail, in {@link #queue}. Bounded by the log's limits.
 	 */
 	void tick() {
+		queue();
 		List<Transfer> active = laptop.state().transferLog().active();
 		if (active.isEmpty()) {
 			lastSent.clear();
@@ -289,26 +314,76 @@ final class LaptopFiles {
 			}
 			TransferLog log = laptop.state().transferLog();
 			if (t.attempts() >= TransferLog.MAX_ATTEMPTS) {
-				fail(log, t, TransferLog.NO_CONFIRMATION);
+				long[] b = backoff.computeIfAbsent(t.peer(), p -> new long[] {0, FIRST_WAIT});
+				b[0] = now + b[1];
+				b[1] = Math.min(LONGEST_WAIT, 2 * b[1]);
+				hold(log, t, TransferLog.NO_CONFIRMATION);
 				continue;
 			}
 			if (reachable == null) {
 				reachable = laptop.peers().stream().filter(p -> p.laptop()).map(p -> p.id()).collect(Collectors.toSet());
 			}
 			if (!reachable.contains(t.peer())) {
-				fail(log, t, UNREACHABLE);
+				hold(log, t, UNREACHABLE);
 			} else {
 				transmit(t);
 			}
 		}
 	}
 
-	/** The laptop switched off: what it was sending fails (online only). */
+	/**
+	 * The waiting transfers: too old, their file changed or their laptop gone: they fail; otherwise, while this
+	 * laptop is on, they are sent once their laptop is reachable. The reachable list is built only if one could go.
+	 */
+	private void queue() {
+		long now = now();
+		if (now - looked < LOOK_TICKS && now >= looked) {
+			return;
+		}
+		looked = now;
+		TransferLog log = laptop.state().transferLog();
+		if (log.waiting().isEmpty()) {
+			return;
+		}
+		for (Transfer t : log.expire(now)) {
+			keep(log);
+			laptop.logLine("Transfer of " + t.name() + " failed: " + TransferLog.EXPIRED);
+			laptop.note(Notification.FILES, "Not sent: " + t.name(), TransferLog.EXPIRED, Notification.Severity.NORMAL, now, TRANSFERS);
+		}
+		Set<UUID> reachable = null;
+		for (Transfer t : log.waiting()) {
+			log = laptop.state().transferLog();
+			if (LaptopBlockEntity.gone(t.peer())) {
+				fail(log, t, LaptopBlockEntity.GONE);
+				continue;
+			}
+			if (laptop.state().fileStore().get(t.file()).filter(f -> f.revision() == t.revision()).isEmpty()) {
+				fail(log, t, CHANGED);
+				continue;
+			}
+			long[] b = backoff.get(t.peer());
+			if (!laptop.isOn() || b != null && b[0] > now) {
+				continue;
+			}
+			if (reachable == null) {
+				reachable = laptop.peers().stream().filter(p -> p.laptop()).map(p -> p.id()).collect(Collectors.toSet());
+			}
+			if (reachable.contains(t.peer())) {
+				Optional<Transfer> go = log.resume(t.id(), now);
+				if (go.isPresent()) {
+					keep(log);
+					transmit(go.get());
+				}
+			}
+		}
+	}
+
+	/** The laptop switched off: what it was sending waits until it is on again. */
 	void switchedOff() {
 		TransferLog log = laptop.state().transferLog();
 		boolean changed = false;
 		for (Transfer t : log.active()) {
-			changed |= log.fail(t.id(), "this laptop was switched off", now());
+			changed |= log.hold(t.id(), "this laptop was switched off", now());
 		}
 		if (changed) {
 			keep(log);
@@ -331,6 +406,7 @@ final class LaptopFiles {
 		if (t.isEmpty() || !t.get().peer().equals(from)) {
 			return; // not ours, or not from its destination: nothing changes
 		}
+		backoff.remove(from);
 		if (answer.get().stored()) {
 			if (log.confirm(t.get().id(), from, now())) {
 				keep(log);

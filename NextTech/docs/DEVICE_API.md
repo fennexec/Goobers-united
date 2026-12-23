@@ -123,10 +123,10 @@ immediately.
 
 ## 7. Compatibility policy
 
-- `ApiVersion.MAJOR.MINOR` (currently 0.4: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
+- `ApiVersion.MAJOR.MINOR` (currently 0.5: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
   `NetworkDevice` interface and the `NexTechCapabilities.NETWORK_DEVICE` key in M5.1; 0.4 added `MessageReceiver`,
   `NetworkSender`, `NetworkEndpoint`, the read-only `NetworkService`, the `MESSAGE_RECEIVER` and `NETWORK_SENDER` keys
-  and `NexTechServices.network()` in M5.2; additions only). While MAJOR is 0, breaking changes are possible
+  and `NexTechServices.network()` in M5.2; 0.5 added `Machine`, `RedstoneMode` and the `MACHINE` key in M13; additions only). While MAJOR is 0, breaking changes are possible
   between minor versions and are listed in the changelog. From 1.0 on: MINOR only adds,
   MAJOR may break.
 - Sealed event hierarchies may gain new subtypes in a MINOR release. Switch statements over
@@ -145,6 +145,7 @@ immediately.
 | `nextech:energy_consumer` | `EnergyConsumer` | takes FE from a network, with priority and all-or-nothing option (M2) |
 | `nextech:energy_storage` | `EnergyStorage` | buffers FE. Limits are network-side (M2) |
 | `nextech:energy_connector` | `EnergyConnector` | carries FE. Capacity, optional loss, compatibility channel (M2) |
+| `nextech:machine` | `Machine` | on/off, redstone mode and a status line; the laptop's apps, automations and server controls then work with the device (M13, POWER_SYSTEM.md §14.1) |
 | `nextech:network_device` | `NetworkDevice` | declares the device's network role and interfaces; a live host exposing it is admitted to the network (M5.1, NETWORK_SYSTEM.md §17.7) |
 | `nextech:message_receiver` | `MessageReceiver` | the device's message handlers by channel; installed by NexTech while the device is admitted and online (M5.2, §8.2) |
 | `nextech:network_sender` | `NetworkSender` | the device sends messages through the `NetworkEndpoint` NexTech gives it (M5.2, §8.2) |

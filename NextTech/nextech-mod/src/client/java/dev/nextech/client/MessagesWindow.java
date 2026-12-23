@@ -445,7 +445,7 @@ final class MessagesWindow implements WindowContent {
 			view = View.LIST;
 			key = "";
 		}
-		if (view == View.CHAT && chat().map(c -> c.unread() > 0).orElse(false)) {
+		if (host.focused() && view == View.CHAT && chat().map(c -> c.unread() > 0).orElse(false)) {
 			host.act(new LaptopActionPayload(host.data().pos(), Action.OPEN_CHAT, Optional.empty(), 0, key)); // read while shown
 		}
 		if (view == View.EDIT && contact(key).isEmpty()) {

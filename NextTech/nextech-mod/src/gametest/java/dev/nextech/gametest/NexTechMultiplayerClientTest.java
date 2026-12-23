@@ -1634,7 +1634,7 @@ public final class NexTechMultiplayerClientTest implements FabricClientGameTest 
 					UUID gen = ctx.computeOnClient(mc -> ((dev.nextech.mod.device.DeviceHostBlockEntity) mc.level.getBlockEntity(T1.below())).clientDeviceId()
 							.orElseThrow().uuid());
 					sendApp(ctx, L2, "automation", "action:REDSTONE");
-					results.add(result(waitUntil(ctx, 200, mc -> appText(mc).contains("Pick the switch or generator") && appText(mc).contains("None near")),
+					results.add(result(waitUntil(ctx, 200, mc -> appText(mc).contains("Pick the switch, generator or machine") && appText(mc).contains("None near")),
 							"B: no switch or generator B may configure is offered"));
 					sendApp(ctx, L2, "automation", "target:" + gen);
 					results.add(result(waitUntil(ctx, 200, mc -> mc.screen instanceof LaptopScreen l && l.appView() != null

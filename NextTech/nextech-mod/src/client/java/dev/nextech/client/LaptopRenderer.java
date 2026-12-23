@@ -126,10 +126,11 @@ final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEntity, Lap
 	}
 
 	private static void window(ScreenCanvas c, WindowManager.Window w, List<DesktopEntry> entries, boolean active, int layer) {
-		float x0 = w.slot() * LaptopScreen.STEP_X;
-		float y0 = w.slot() * LaptopScreen.STEP_Y;
-		float x1 = x0 + W - (WindowManager.SLOTS - 1) * LaptopScreen.STEP_X;
-		float y1 = y0 + BAR_Y - (WindowManager.SLOTS - 1) * LaptopScreen.STEP_Y;
+		WindowManager.Place p = w.place();
+		float x0 = p.x();
+		float y0 = p.y();
+		float x1 = x0 + p.w();
+		float y1 = y0 + p.h();
 		c.fill(x0, y0, x1, y1, layer, active ? LaptopScreen.BORDER_ON : LaptopScreen.BORDER_OFF);
 		c.fill(x0 + 1, y0 + LaptopScreen.TITLE, x1 - 1, y1 - 1, layer + 1, active ? LaptopScreen.WINDOW : LaptopScreen.WINDOW_IDLE);
 		c.fill(x0 + 1, y0 + 1, x1 - 1, y0 + LaptopScreen.TITLE, layer + 1, active ? LaptopScreen.TITLE_ON : LaptopScreen.TITLE_OFF);
@@ -144,8 +145,13 @@ final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEntity, Lap
 		if (active) { // content is private: lines in place of text
 			for (int i = 0; i < 7; i++) {
 				float y = y0 + LaptopScreen.TITLE + 10 + i * 18;
-				c.fill(x0 + 10, y, x0 + 60 + (i * 37) % 50, y + 5, layer + 2, 0xFF2E5A4A);
-				c.fill(x0 + 130, y, x0 + 230 + (i * 61) % 120, y + 5, layer + 2, 0xFF24302A);
+				if (y + 9 > y1) {
+					break;
+				}
+				c.fill(x0 + 10, y, Math.min(x1 - 6, x0 + 60 + (i * 37) % 50), y + 5, layer + 2, 0xFF2E5A4A);
+				if (x0 + 140 < x1) {
+					c.fill(x0 + 130, y, Math.min(x1 - 6, x0 + 230 + (i * 61) % 120), y + 5, layer + 2, 0xFF24302A);
+				}
 			}
 		}
 	}

@@ -18,10 +18,10 @@ import java.util.UUID;
  * @param format    the file's format
  * @param size      its size, bytes
  * @param state     its state
- * @param reason    why it failed (or how it was cancelled), "" otherwise
+ * @param reason    why it failed or waits (or how it was cancelled), "" otherwise
  * @param attempts  how many times it was sent in the current try (outgoing)
- * @param created   game time it started (or was received)
- * @param finished  game time it completed, failed or was cancelled; 0 while sending
+ * @param created   game time it started, or was retried after a failure (or was received)
+ * @param finished  game time it completed, failed or was cancelled; 0 while sending or waiting
  */
 public record Transfer(UUID id, boolean outgoing, UUID peer, String peerName, UUID file, long revision, String name, FileFormat format, int size,
 		TransferState state, String reason, int attempts, long created, long finished) {
@@ -60,9 +60,10 @@ public record Transfer(UUID id, boolean outgoing, UUID peer, String peerName, UU
 		if (!state.canBecome(next)) {
 			throw new IllegalStateException("transfer " + state + " cannot become " + next);
 		}
+		boolean open = next == TransferState.SENDING || next == TransferState.QUEUED;
 		return new Transfer(id, outgoing, peer, peerName, file, revision, name, format, size, next, next == TransferState.SENDING
-				|| next == TransferState.COMPLETED ? "" : why, next == TransferState.SENDING ? 0 : attempts, created,
-				next == TransferState.SENDING ? 0 : time);
+				|| next == TransferState.COMPLETED ? "" : why, next == TransferState.SENDING ? 0 : attempts,
+				state == TransferState.FAILED && open ? time : created, open ? 0 : time);
 	}
 
 	Transfer sentOnce() {

@@ -190,7 +190,7 @@ class ConditionTest {
 		assertEquals(Optional.empty(), migrated.find(one.id()).andCondition(), "old data: no second condition");
 		assertEquals(none, migrated.find(none.id()));
 		assertEquals(0, migrated.quarantined());
-		assertEquals(14, migrated.write().getIntOr("schema_version", 0));
+		assertEquals(15, migrated.write().getIntOr("schema_version", 0));
 	}
 
 	@Test

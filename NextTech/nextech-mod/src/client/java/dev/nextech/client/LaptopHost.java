@@ -23,7 +23,10 @@ interface LaptopHost {
 	/** Sends a request for a server app (lifecycle or a button's action). */
 	void sendApp(String app, String action, Map<String, String> fields);
 
-	/** Adds a widget to the screen (only the focused window's content does: unfocused windows have none). */
+	/** @return whether the window has the focus */
+	boolean focused();
+
+	/** Adds a widget to the window; it takes input only while the window has the focus. */
 	<T extends AbstractWidget> T add(T widget);
 
 	/** Removes a widget. */

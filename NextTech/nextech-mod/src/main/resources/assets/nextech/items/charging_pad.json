@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "nextech:block/charging_pad_on"
+  }
+}

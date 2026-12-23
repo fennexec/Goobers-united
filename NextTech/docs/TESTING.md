@@ -2689,3 +2689,9 @@ worst tick at the default budget: 0.819 ms (acceptance: at most 2.0 ms) — MET
 | 2026-12-23 | client scenes `moving`, `screens`, `mounting`, `hardware`, `main` (M12.3 animations) | **PASS** |
 | 2026-12-23 | `./gradlew --offline :nextech-mod:runGameTest` (M12.3 animations) | **PASS**: 254/254; an earlier run failed once in `partlyLoadedBankWorksOverItsLoadedCellsWithoutLoadingChunks` (3 chunk loads counted server-wide), passed unchanged on the rerun |
 | 2026-12-23 | `SwingTest`, `MountedModelRotationTest`, `validate_assets.py --regen` (M12.3 animations) | **PASS**: 74 models, 111 textures |
+| 2026-12-23 | unit tests + all GameTests (M13 machines, before the last fixes) | **FAIL**: `ConditionTest` (old schema number), the redstone picker's old text, and `the_pad_charges_laptops` (in creative the pad left a copy of the laptop in the hand); fixed |
+| 2026-12-23 | core and mod unit tests; GameTests `machine*` (7), `redstone_action*` (5), `carried_laptop*` (6); `scripts/server-integration-test.sh` (after the fixes) | **PASS**: unit tests, 18 GameTests, 96 server checks |
+| 2026-12-23 | client scene `NEXTECH_CLIENT_ONLY=machines` (before the pad fix) | **PASS**, pictures looked at |
+| 2026-12-23 | core and mod unit tests; GameTests `laptop_file*` (3), `laptop_desktop*` (3), `laptop_conversation*` (2), `laptop_offline*` (2) (windows, waiting files) | **PASS** |
+| 2026-12-23 | client scenes `windows` (new: real mouse) and `screens` (windows, waiting files) | **PASS**, pictures looked at |
+| 2026-12-23 | client scene `main` (every laptop app, 113 pictures, 12 min; windows, waiting files) | **PASS** (a first run was stopped by a 560 s limit of the calling script), pictures looked at |

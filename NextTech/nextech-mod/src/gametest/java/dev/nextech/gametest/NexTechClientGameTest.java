@@ -1750,7 +1750,7 @@ public final class NexTechClientGameTest implements FabricClientGameTest {
 		}
 		String picker = context.computeOnClient(c -> c.screen instanceof dev.nextech.client.LaptopScreen l && l.appView() != null
 				? viewText(l.appView()) : "no view");
-		check(picker.contains("Pick the switch or generator") && picker.contains("(now on while powered)"), "the switch and generator picker:\n" + picker);
+		check(picker.contains("Pick the switch, generator or machine") && picker.contains("(now on while powered)"), "the switch and generator picker:\n" + picker);
 		int row = context.computeOnClient(c -> {
 			if (!(c.screen instanceof dev.nextech.client.LaptopScreen l) || l.appView() == null) {
 				return -1;

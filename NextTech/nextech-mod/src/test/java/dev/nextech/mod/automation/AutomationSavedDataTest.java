@@ -119,7 +119,7 @@ class AutomationSavedDataTest {
 		assertEquals(1, data.quarantined(), "an unknown action kind is kept aside, never run");
 		assertEquals(gen, data.find(new UUID(4, 4)));
 		assertEquals(Automation.Action.PULSE, data.find(new UUID(9, 9)).act(), "an entry from before actions is a pulse");
-		assertEquals(14, AutomationSavedData.SCHEMA_VERSION);
+		assertEquals(15, AutomationSavedData.SCHEMA_VERSION);
 	}
 
 	@Test
@@ -464,6 +464,6 @@ class AutomationSavedDataTest {
 		assertEquals(v13, data.find(new UUID(81, 1)));
 		assertNull(data.find(new UUID(82, 1)));
 		assertEquals(1, data.quarantined());
-		assertEquals(14, AutomationSavedData.SCHEMA_VERSION);
+		assertEquals(15, AutomationSavedData.SCHEMA_VERSION);
 	}
 }

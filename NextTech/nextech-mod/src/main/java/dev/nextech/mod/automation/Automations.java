@@ -739,6 +739,13 @@ public final class Automations {
 				boolean changed = generator.setEnabled(action.on());
 				yield (changed ? "generator " : "generator already ") + (action.on() ? "enabled" : "disabled");
 			}
+			case MACHINE -> {
+				dev.nextech.api.machine.Machine machine = host.get().capabilities().get(dev.nextech.api.capability.NexTechCapabilities.MACHINE).orElse(null);
+				if (machine == null) {
+					yield "skipped: target missing";
+				}
+				yield (machine.setEnabled(action.on()) ? "machine switched " : "machine already ") + (action.on() ? "on" : "off");
+			}
 			case BATTERY -> {
 				if (!(host.get() instanceof dev.nextech.mod.content.energy.BatteryBlockEntity battery)
 						|| battery.capabilities().get(dev.nextech.api.capability.NexTechCapabilities.ENERGY_STORAGE).isEmpty()) {
@@ -776,6 +783,11 @@ public final class Automations {
 				if (host.get() instanceof dev.nextech.mod.content.energy.GeneratorBlockEntity generator && generator.ready()) {
 					boolean changed = dev.nextech.mod.content.energy.GeneratorBlock.setRedstone(level, generator.getBlockPos(), action.redstone());
 					yield (changed ? "redstone set to " : "redstone already ") + label + " (generator " + (generator.isEnabled() ? "enabled" : "disabled") + ")";
+				}
+				dev.nextech.api.machine.Machine machine = host.get().capabilities().get(dev.nextech.api.capability.NexTechCapabilities.MACHINE).orElse(null);
+				if (machine != null) {
+					boolean changed = machine.setRedstone(dev.nextech.api.machine.RedstoneMode.valueOf(action.redstone().name()));
+					yield (changed ? "redstone set to " : "redstone already ") + label + " (machine " + (machine.isEnabled() ? "on" : "off") + ")";
 				}
 				yield "skipped: target missing";
 			}
@@ -978,6 +990,13 @@ public final class Automations {
 		}
 	}
 
+	/** @return every registered device type that declares the machine capability, an addon's included */
+	public static java.util.Set<NamespacedId> machineTypes() {
+		return dev.nextech.api.NexTechApi.get().deviceTypes().entries().stream()
+				.filter(t -> t.declares(dev.nextech.api.capability.NexTechCapabilities.MACHINE)).map(dev.nextech.api.device.DeviceType::id)
+				.collect(java.util.stream.Collectors.toUnmodifiableSet());
+	}
+
 	/**
 	 * The device types an action works on.
 	 *
@@ -990,8 +1009,13 @@ public final class Automations {
 			case SWITCH -> java.util.Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.POWER_SWITCH.id());
 			case GENERATOR -> java.util.Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.GENERATOR.id());
 			case BATTERY, BATTERY_BANK -> java.util.Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.BATTERY.id());
-			case REDSTONE -> java.util.Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.POWER_SWITCH.id(),
-					dev.nextech.mod.content.energy.EnergyDeviceTypes.GENERATOR.id());
+			case MACHINE -> machineTypes();
+			case REDSTONE -> {
+				java.util.Set<NamespacedId> all = new java.util.HashSet<>(machineTypes());
+				all.add(dev.nextech.mod.content.energy.EnergyDeviceTypes.POWER_SWITCH.id());
+				all.add(dev.nextech.mod.content.energy.EnergyDeviceTypes.GENERATOR.id());
+				yield all;
+			}
 			case MESSAGE -> java.util.Set.of(NetworkKind.LAPTOP.type().id());
 			case BREAKER -> java.util.Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.CIRCUIT_BREAKER.id());
 		};

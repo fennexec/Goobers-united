@@ -1,0 +1,9 @@
+{
+  "type": "nextech:crushing",
+  "ingredient": "minecraft:bone",
+  "result": {
+    "id": "minecraft:bone_meal",
+    "count": 5
+  },
+  "energy": 3200
+}

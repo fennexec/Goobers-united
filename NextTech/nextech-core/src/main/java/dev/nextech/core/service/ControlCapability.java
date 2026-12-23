@@ -18,7 +18,9 @@ public enum ControlCapability {
 	/** A switch's or generator's redstone control: ignore, on while powered, off while powered. */
 	REDSTONE("redstone", "Redstone", List.of("ignore", "on_when_powered", "off_when_powered")),
 	/** A circuit breaker: reset or trip. */
-	BREAKER("breaker", "Breaker", List.of("reset", "trip"));
+	BREAKER("breaker", "Breaker", List.of("reset", "trip")),
+	/** A machine: on or off. */
+	MACHINE("machine", "Machine", List.of("on", "off"));
 
 	private final String wire;
 	private final String label;

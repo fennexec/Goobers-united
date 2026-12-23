@@ -501,7 +501,25 @@ reinforced) and a mask of linked sides. It is not a block and not a device: no U
   machine is a `DeviceHostBlockEntity` that declares and exposes energy capabilities, optionally with
   `EnergyMirrorHost`. Addons do the same through the `nextech` plugin entrypoint. No change to
   `EnergyWorld` is needed.
-- **Not included:** recipes (creative tab "Redstone Blocks" and commands only).
+
+### 14.1 Machines (M13)
+
+| Block | Device type | Takes | Does |
+|---|---|---|---|
+| Electric Furnace | `nextech:electric_furnace` | 96 FE/t | every smelting recipe, 48 FE per tick of its furnace time: twice as fast as a furnace at full power, 9,600 FE for a usual item (coal: about 13) |
+| Crusher | `nextech:crusher` | 64 FE/t | recipes of type `nextech:crushing`: raw iron, gold and copper to 2 dusts, cobblestone to gravel to sand, a bone to 5 bone meal |
+| Charging Pad | `nextech:charging_pad` | 256 FE/t | fills the laptop on it (120,000 FE, about 24 seconds from empty) |
+
+- **Energy, not time:** a recipe costs FE. With less power a machine is slower; without power it keeps its progress.
+- **Hoppers:** into furnace and crusher from the top and sides, out below. The pad gives a laptop to a hopper only when it is full.
+- **Saved with the block:** items, progress, experience, on/off. Breaking a machine drops its items.
+- **`Machine` capability** (`NexTechCapabilities.MACHINE`, API 0.5): on/off, redstone mode, a status line. The Devices and Energy
+  apps, the `MACHINE` and `REDSTONE` automation actions and the server controls use only this, never a class of the
+  three machines, so an addon's machine works in all of them.
+- **Crushing recipes are data:** `{"type": "nextech:crushing", "ingredient": …, "result": {"id": …, "count": 2}, "energy": 12800}`;
+  `energy` is optional (default 12,800 FE).
+- **Charging:** the pad knows no item, only registered `Charger`s (internal until M14). Energy goes into the laptop's stored
+  state once a second and whenever the laptop leaves. A laptop never used gets its own identity with the first charge; an outdated copy is refused.
 
 ## 15. Performance in the world
 See TESTING.md §7.2 for the measured figures (dedicated server, large grid of about 4 300 energy

@@ -267,6 +267,11 @@ public final class EnergyApp implements LaptopApp {
 		if (h instanceof LaptopBlockEntity l) {
 			return new State(e.received() + "/" + e.requested() + " FE/t, battery " + l.stored() * 100 / LaptopBlockEntity.CAPACITY + "%", Tone.TEXT);
 		}
+		Optional<dev.nextech.api.machine.Machine> machine = h.capabilities().get(dev.nextech.api.capability.NexTechCapabilities.MACHINE);
+		if (machine.isPresent()) {
+			return new State(e.received() + " FE/t, " + machine.get().status(), !machine.get().isEnabled() ? Tone.DIM
+					: e.received() < e.requested() ? Tone.WARN : e.received() > 0 ? Tone.GOOD : Tone.TEXT);
+		}
 		return new State(e.received() + "/" + e.requested() + " FE/t", e.received() >= e.requested() ? Tone.GOOD : Tone.BAD);
 	}
 

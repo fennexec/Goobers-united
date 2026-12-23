@@ -437,6 +437,10 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			if (h instanceof dev.nextech.mod.content.energy.GeneratorBlockEntity g) {
 				return g.isEnabled() ? " (now enabled)" : " (now disabled)";
 			}
+			Optional<dev.nextech.api.machine.Machine> machine = h.capabilities().get(dev.nextech.api.capability.NexTechCapabilities.MACHINE);
+			if (machine.isPresent()) {
+				return machine.get().isEnabled() ? " (now on)" : " (now off)";
+			}
 			if (h instanceof dev.nextech.mod.content.energy.CircuitBreakerBlockEntity) {
 				return NexTechRuntime.energy().map(w -> w.breakerState(id, dev.nextech.mod.content.energy.CircuitBreakerBlockEntity.STATE).tripped()
 						? " (now tripped)" : " (now closed)").orElse("");
@@ -457,6 +461,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case PULSE -> "pulse";
 			case SWITCH -> action.on() ? "turn on" : "turn off";
 			case GENERATOR -> action.on() ? "enable" : "disable";
+			case MACHINE -> action.on() ? "switch on" : "switch off";
 			case BATTERY -> "set " + dev.nextech.mod.content.energy.BatteryBlockEntity.label(action.battery());
 			case BATTERY_BANK -> "set whole bank " + dev.nextech.mod.content.energy.BatteryBlockEntity.label(action.battery());
 			case REDSTONE -> "redstone: " + action.redstone().label();
@@ -495,9 +500,10 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				case PULSE -> "Pick the terminal that sends";
 				case SWITCH -> "Pick the power switch";
 				case GENERATOR -> "Pick the generator";
+				case MACHINE -> "Pick the machine";
 				case BATTERY -> "Pick the battery to set";
 				case BATTERY_BANK -> "Pick a cell of the battery bank";
-				case REDSTONE -> "Pick the switch or generator";
+				case REDSTONE -> "Pick the switch, generator or machine";
 				case MESSAGE -> "Pick the laptop to alert";
 				case BREAKER -> "Pick the circuit breaker";
 			};
@@ -548,6 +554,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case PULSE -> "Pulse";
 			case SWITCH -> "Switch";
 			case GENERATOR -> "Gen";
+			case MACHINE -> "Machine";
 			case BATTERY -> "Battery";
 			case BATTERY_BANK -> "Bank";
 			case REDSTONE -> "Redstone";
@@ -568,9 +575,10 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case PULSE -> "choose a terminal";
 			case SWITCH -> "choose a power switch";
 			case GENERATOR -> "choose a generator";
+			case MACHINE -> "choose a machine";
 			case BATTERY -> "choose a battery";
 			case BATTERY_BANK -> "choose a cell of the bank";
-			case REDSTONE -> "choose a switch or generator";
+			case REDSTONE -> "choose a switch, generator or machine";
 			case MESSAGE -> "choose a laptop";
 			case BREAKER -> "choose a circuit breaker";
 		};
@@ -969,9 +977,10 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				case PULSE -> "terminal";
 				case SWITCH -> "power switch";
 				case GENERATOR -> "generator";
+				case MACHINE -> "machine";
 				case BATTERY -> "battery";
 				case BATTERY_BANK -> "battery bank cell";
-				case REDSTONE -> "power switch or generator";
+				case REDSTONE -> "power switch, generator or machine";
 				case MESSAGE -> "laptop";
 				case BREAKER -> "circuit breaker";
 			}

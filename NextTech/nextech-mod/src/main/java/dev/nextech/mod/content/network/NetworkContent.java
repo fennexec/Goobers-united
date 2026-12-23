@@ -116,6 +116,7 @@ public final class NetworkContent {
 	public static void register() {
 		CarriedLaptopFunction.register();
 		HeldLaptops.register();
+		dev.nextech.mod.content.machine.Charger.register(LAPTOP.asItem(), new LaptopCharger());
 		net.fabricmc.fabric.api.item.v1.ComponentTooltipAppenderRegistry.addLast(CARRIED_LAPTOP);
 		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(entries -> ITEMS.forEach(entries::accept));
 	}

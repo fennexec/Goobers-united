@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * with the reason; forged and malformed answers change nothing; a lost answer is repaired with the
  * same transfer id and no second copy; a destination switched off, unloaded or removed fails the
  * transfer; a sender switched off fails it; a cancelled transfer stays cancelled; a replacement
- * laptop inherits nothing; everything is in the save, and a restart fails what was being sent.
+ * laptop inherits nothing; everything is in the save, and a restart lets what was being sent wait.
  */
 public final class LaptopFileGameTests {
 	private static final BlockPos DESK = new BlockPos(1, 1, 1);
@@ -236,7 +236,7 @@ public final class LaptopFileGameTests {
 				})
 				.thenWaitUntil(reachable(helper, DESK, lab, false))
 				.thenExecute(() -> {
-					check(helper, laptop(helper, DESK).sendFile(notes.get(), lab.get().uuid(), "x").isEmpty(), "not reachable now: not sent");
+					check(helper, laptop(helper, DESK).sendFile(notes.get(), lab.get().uuid(), "x").isEmpty(), "not reachable now, no contact: not sent");
 					check(helper, laptop(helper, LAB).switchOn(), "lab back");
 				})
 				.thenWaitUntil(reachable(helper, DESK, lab, true))
@@ -253,12 +253,13 @@ public final class LaptopFileGameTests {
 					check(helper, transfer(helper, DESK, first).orElseThrow().state() == TransferState.SENDING, "forged answers change nothing");
 					check(helper, named(helper, LAB, "pending") == 0, "a laptop that is off stores nothing");
 				})
-				.thenWaitUntil(state(helper, first, TransferState.FAILED))
+				.thenWaitUntil(state(helper, first, TransferState.QUEUED))
 				.thenExecute(() -> {
 					check(helper, transfer(helper, DESK, first).orElseThrow().reason().equals("the other laptop is not reachable now"),
 							"the destination switched off: " + transfer(helper, DESK, first).orElseThrow().reason());
 					check(helper, laptop(helper, LAB).switchOn(), "lab back");
 				})
+				.thenWaitUntil(state(helper, first, TransferState.COMPLETED))
 				.thenWaitUntil(reachable(helper, DESK, lab, true))
 				.thenExecute(() -> {
 					// cancelled while waiting: a late answer does not complete it
@@ -270,11 +271,6 @@ public final class LaptopFileGameTests {
 					check(helper, transfer(helper, DESK, again).orElseThrow().state() == TransferState.CANCELLED,
 							"a cancelled transfer never completes, even if the file arrived");
 					check(helper, !laptop(helper, DESK).retryTransfer(again.get()), "and is not retried");
-					// the source changed: a retry of an older transfer is refused
-					check(helper, laptop(helper, DESK).retryTransfer(first.get()), "the destination is back: retried");
-				})
-				.thenWaitUntil(state(helper, first, TransferState.COMPLETED))
-				.thenExecute(() -> {
 					check(helper, named(helper, LAB, "pending") == 1, "stored once");
 					laptop(helper, DESK).writeFile(notes.get(), "changed text");
 					laptop(helper, DESK).state().transferLog();
@@ -282,9 +278,9 @@ public final class LaptopFileGameTests {
 					big.set(laptop(helper, DESK).sendFile(notes.get(), lab.get().uuid(), "sender off").orElseThrow());
 					laptop(helper, LAB).switchOff("test");
 					laptop(helper, DESK).switchOff("test");
-					check(helper, transfer(helper, DESK, big).orElseThrow().state() == TransferState.FAILED
-							&& transfer(helper, DESK, big).orElseThrow().reason().contains("switched off"), "the sender switched off: failed");
-					// everything is in the save; a restart fails what was being sent, never what completed
+					check(helper, transfer(helper, DESK, big).orElseThrow().state() == TransferState.QUEUED
+							&& transfer(helper, DESK, big).orElseThrow().reason().contains("switched off"), "the sender switched off: it waits");
+					// everything is in the save; a restart lets what was being sent wait, never what completed
 					DeviceStateSavedData data = helper.getLevel().getServer().overworld().getDataStorage().computeIfAbsent(DeviceStateSavedData.TYPE);
 					LaptopState saved = DeviceStateSavedData.parse(data.write()).get(desk.get(), LaptopState.SPEC);
 					check(helper, saved.fileStore().get(notes.get()).orElseThrow().text().equals("changed text"), "the saved file");
@@ -326,14 +322,11 @@ public final class LaptopFileGameTests {
 					t.set(laptop(helper, DESK).sendFile(file.get(), lab.get().uuid(), "plan").orElseThrow());
 					NexTechRuntime.devices().orElseThrow().hostUnloaded(helper.getLevel(), laptop(helper, LAB)); // unloaded before it arrives
 				})
-				.thenWaitUntil(state(helper, t, TransferState.FAILED))
+				.thenWaitUntil(state(helper, t, TransferState.QUEUED))
 				.thenExecute(() -> {
 					check(helper, transfer(helper, DESK, t).orElseThrow().reason().equals("the other laptop is not reachable now"), "an unloaded destination");
-					check(helper, !laptop(helper, DESK).retryTransfer(t.get()), "not retried while it is unloaded");
-					NexTechRuntime.devices().orElseThrow().queueHost(laptop(helper, LAB));
+					NexTechRuntime.devices().orElseThrow().queueHost(laptop(helper, LAB)); // loaded again: it goes by itself
 				})
-				.thenWaitUntil(reachable(helper, DESK, lab, true))
-				.thenExecute(() -> check(helper, laptop(helper, DESK).retryTransfer(t.get()), "loaded again: retried"))
 				.thenWaitUntil(state(helper, t, TransferState.COMPLETED))
 				.thenExecute(() -> {
 					check(helper, named(helper, LAB, "plan") == 1, "stored once");
@@ -354,6 +347,64 @@ public final class LaptopFileGameTests {
 					check(helper, laptop(helper, LAB).state().files().isEmpty() && laptop(helper, LAB).state().transfers().isEmpty(),
 							"the replacement inherits no files and no transfers");
 					check(helper, FileStore.CAPACITY == laptop(helper, LAB).state().fileStore().free(), "its storage is empty");
+					CELLS.forEach(c -> cell(helper, c, false));
+				})
+				.thenSucceed();
+	}
+
+	/** A file for a contact whose laptop is off waits, survives a restart, and arrives once; edited or cancelled, it does not. */
+	@GameTest(maxTicks = 2000, environment = "nextech-gametest:isolated_files")
+	public void filesWaitForAContactsLaptop(GameTestHelper helper) {
+		AtomicReference<DeviceId> desk = new AtomicReference<>();
+		AtomicReference<DeviceId> lab = new AtomicReference<>();
+		AtomicReference<DeviceId> spare = new AtomicReference<>();
+		AtomicReference<UUID> file = new AtomicReference<>();
+		AtomicReference<UUID> t = new AtomicReference<>();
+		AtomicReference<UUID> cancelled = new AtomicReference<>();
+		AtomicReference<UUID> edited = new AtomicReference<>();
+		start(helper, desk, lab, spare);
+		helper.startSequence()
+				.thenWaitUntil(bound(helper, DESK, desk))
+				.thenWaitUntil(bound(helper, LAB, lab))
+				.thenWaitUntil(() -> check(helper, engine().isRegistered(desk.get()) && engine().isRegistered(lab.get()), "admitted"))
+				.thenExecute(() -> CELLS.forEach(c -> cell(helper, c, true)))
+				.thenWaitUntil(() -> check(helper, addressed(desk.get()) && addressed(lab.get()), "addressed"))
+				.thenExecute(() -> {
+					for (BlockPos p : List.of(DESK, LAB)) {
+						laptop(helper, p).setCharge(LaptopBlockEntity.CAPACITY);
+						laptop(helper, p).switchOn();
+					}
+				})
+				.thenWaitUntil(reachable(helper, DESK, lab, true))
+				.thenExecute(() -> {
+					laptop(helper, DESK).addContact(lab.get().uuid());
+					laptop(helper, LAB).switchOff("test");
+				})
+				.thenWaitUntil(reachable(helper, DESK, lab, false))
+				.thenExecute(() -> {
+					LaptopBlockEntity d = laptop(helper, DESK);
+					file.set(d.createFile("list", "bread").orElseThrow());
+					UUID other = d.createFile("other", "a").orElseThrow();
+					t.set(d.sendFile(file.get(), lab.get().uuid(), "list").orElseThrow());
+					cancelled.set(d.sendFile(file.get(), lab.get().uuid(), "cancelled").orElseThrow());
+					edited.set(d.sendFile(other, lab.get().uuid(), "edited").orElseThrow());
+					check(helper, transfer(helper, DESK, t).orElseThrow().state() == TransferState.QUEUED, "it waits");
+					check(helper, d.cancelTransfer(cancelled.get()), "a waiting one can be cancelled");
+					d.writeFile(other, "b");
+					DeviceStateSavedData data = helper.getLevel().getServer().overworld().getDataStorage().computeIfAbsent(DeviceStateSavedData.TYPE);
+					check(helper, DeviceStateSavedData.parse(data.write()).get(desk.get(), LaptopState.SPEC).transferLog().outgoing(t.get()).orElseThrow().state()
+							== TransferState.QUEUED, "saved");
+				})
+				.thenWaitUntil(state(helper, edited, TransferState.FAILED))
+				.thenIdle(60)
+				.thenExecute(() -> {
+					check(helper, transfer(helper, DESK, t).orElseThrow().state() == TransferState.QUEUED, "still waiting");
+					laptop(helper, LAB).switchOn();
+				})
+				.thenWaitUntil(state(helper, t, TransferState.COMPLETED))
+				.thenIdle(60)
+				.thenExecute(() -> {
+					check(helper, named(helper, LAB, "list") == 1 && laptop(helper, LAB).state().files().size() == 1, "one file arrived, once");
 					CELLS.forEach(c -> cell(helper, c, false));
 				})
 				.thenSucceed();

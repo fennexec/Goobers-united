@@ -269,4 +269,28 @@ class WindowManagerTest {
 		assertTrue(log.events.contains("close:gone"));
 		assertEquals(Optional.of("a"), wm.focused());
 	}
+
+	@Test
+	void windowsMoveAndResizeWithinTheDesktop() {
+		WindowManager wm = new WindowManager();
+		wm.open("a");
+		wm.open("b");
+		WindowManager.Place cascade = wm.window("a").orElseThrow().place();
+		assertTrue(wm.place("a", new WindowManager.Place(20, 30, 200, 100)));
+		assertFalse(wm.place("a", new WindowManager.Place(20, 30, 200, 100)), "no change");
+		assertFalse(wm.place("nobody", WindowManager.Place.FULL));
+		wm.place("b", new WindowManager.Place(900, -50, 1, 5000));
+		assertEquals(new WindowManager.Place(WindowManager.DESK_W - WindowManager.MIN_W, 0, WindowManager.MIN_W, WindowManager.DESK_H),
+				wm.window("b").orElseThrow().place(), "made to fit");
+		wm.minimize("a");
+		wm.focus("a");
+		assertEquals("b|1|N|1|258|0|150|198;a|0|N|0|20|30|200|100", wm.layout(), "it keeps its place");
+		WindowManager back = new WindowManager();
+		back.restore(wm.layout(), a -> true);
+		assertEquals(wm.layout(), back.layout());
+		wm.place("a", null);
+		assertEquals(cascade, wm.window("a").orElseThrow().place());
+		assertEquals(0, WindowManager.parse("a|0|N|0|1|2|3;a|0|N|0|x|2|3|4;a|0|N|0|1|2|3|-4").size(), "malformed places");
+		assertEquals(new WindowManager.Place(0, 0, WindowManager.MIN_W, WindowManager.MIN_H), WindowManager.parse("a|0|N|0|0|0|1|1").getFirst().place());
+	}
 }

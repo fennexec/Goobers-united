@@ -386,7 +386,8 @@ SERVER  LaptopActions ── AppSessions (per player: one AppSession per running
   focused instead), *focus* (raise; restores a minimized one), *minimize* (the topmost shown
   window gets the focus, else the desktop), *restore*, *close* (ends the session, focus as for
   minimize), *taskbar* (not running: open; running, unfocused: focus; focused: minimize),
-  *cycle* (next in taskbar order, Ctrl+Tab), *show desktop* (minimize all), *close all*.
+  *cycle* (next in taskbar order, Ctrl+Tab), *show desktop* (minimize all), *close all*, *place* (move or resize: a `Place`
+  made to fit the 408×198 desktop, at least 150×70; null: back to the cascade).
 - **Shell** (`LaptopScreen`, client source set): 416×224 GUI pixels. The desktop (gradient,
   shortcuts in columns: icon over name) shows when no window is shown. The taskbar holds the
   **Apps** launcher button, one icon per application (focused: highlighted with a green bar;
@@ -394,13 +395,15 @@ SERVER  LaptopActions ── AppSessions (per player: one AppSession per running
   time and the battery. The launcher lists every application (icon, name, a dot when running)
   with *Show desktop* and *Shut down*; Esc or a click outside closes it. Windows cascade (4 px
   right, 14 px down per slot) so the title bars of windows behind stay visible; the focused one
-  has a green frame and title bar with minimize (`_`) and close (`×`); the others are drawn dimmed
-  with their title only. Clicking a window behind focuses it.
-- **Input routing**: only the focused window's content creates widgets (rebuilt on every window
-  change), so clicks, keys and the mouse wheel cannot reach another window; the wheel scrolls the
+  has a green frame and title bar with minimize (`_`), maximize (`□`) and close (`×`); the others are drawn
+  dimmed, with their content as last known. Clicking a window behind focuses it. Dragging a title moves
+  the window, dragging the left, right or lower edge (4 px) resizes it, a double-click on the title maximizes it
+  or puts it back. Content that does not fit is cut off, and what is cut off takes no clicks.
+- **Input routing**: every shown window's content has its widgets in its own `Pane`, but only the focused
+  one's are the screen's (rebuilt on every window change), so clicks, keys and the mouse wheel cannot reach another window; the wheel scrolls the
   focused window only when the pointer is over it. While the launcher is open, no window content
-  has widgets.
-- **`WindowContent`**: `init(area)` (add widgets, focused only), `detach()`, `refresh()` (new
+  takes input. Messages are marked read only in the focused window.
+- **`WindowContent`**: `init(area)` (add widgets), `detach()`, `refresh()` (new
   snapshot), `render`, `scroll`, `dispose()` (window closed: drop transient state such as the
   Messages draft and recipient, the Network scroll position, the Redstone channel, the typed
   hostname). State survives unfocusing, minimizing and resizing. `AppWindow` serves every
@@ -418,7 +421,7 @@ SERVER  LaptopActions ── AppSessions (per player: one AppSession per running
   server stops. A closed or vanished screen therefore never keeps a session or
   a laptop reference alive for long.
 - **Left open** (built 2026-12-22): closing the screen is not shutting down. While the laptop is on it keeps the
-  window layout: `WindowManager.layout()` (application ids, order, minimized; never content), sent by the client with
+  window layout: `WindowManager.layout()` (application ids, order, minimized, moved places; never content), sent by the client with
   the `DESK` action when it changed, checked by `LaptopBlockEntity.setDesk` (unknown apps and malformed parts
   dropped), saved in the block entity (`nextech:desk`) and sent to clients in its update tag. Going off clears it.
   Opening the laptop again: the same client shows the same screen object (typed texts, pages, scroll positions), as
@@ -433,9 +436,8 @@ SERVER  LaptopActions ── AppSessions (per player: one AppSession per running
 - **Not public**: `WindowManager`, `AppSessions` and the shell are internal; nothing was added to
   `nextech-api`. `LaptopApp.icon()` is a default method (existing apps need no change).
 
-**Limitations**: no dragging, resizing or maximizing (one fixed window size, three cascade
-positions); one window per application; built-in applications are client-drawn views of the
-laptop snapshot rather than server apps; windows are not remembered between openings; several
+**Limitations**: one window per application; an unfocused server application's view is not refreshed; built-in applications are client-drawn views of the
+laptop snapshot rather than server apps; several
 players at one laptop each have their own desktop (no shared view); a launcher with more than
 nine applications grows a second column, and the taskbar has room for about thirteen.
 
@@ -790,7 +792,8 @@ shows them.
 - **Transfers** (`Transfer`): id (random, made by the sending server), direction, the other
   laptop's device (the destination, or the authenticated sender), its name (display), the source
   or stored file, the source revision, the name at the destination, format, size, state, reason,
-  attempts, times. States: `SENDING → COMPLETED | FAILED | CANCELLED`; `FAILED → SENDING` (Retry)
+  attempts, times. States: `SENDING → COMPLETED | FAILED | CANCELLED | QUEUED`;
+  `QUEUED → SENDING | COMPLETED | FAILED | CANCELLED`; `FAILED → SENDING | QUEUED` (Retry)
   `| COMPLETED` (a late, valid confirmation); `COMPLETED` and `CANCELLED` are final. An incoming
   transfer is recorded only once its file is stored (`COMPLETED`). There is no separate
   "preparing" state or progress percentage: a file goes as one message, so *sending* means "sent,
@@ -800,14 +803,15 @@ shows them.
   `key TAB value` lines), at most 3,072 bytes, under the network engine's 4,096-byte message
   limit, so no chunking; answers `f1\n<transfer>\nok` or `f1\n<transfer>\nno\n<reason>`. The
   sender is never a field: the receiver uses the engine's authenticated source.
-- **Sending**: only to a laptop that is on and reachable now (the server's peer list; never this
-  laptop, never a made-up id). At most 4 in flight. Without an answer the same transfer is sent
-  again every 100 ticks, 3 times, then it fails ("no confirmation"); if the destination stops being
-  reachable it fails ("not reachable now"). Retry (only `FAILED`, only if the destination is
-  reachable and the source file unchanged: same revision) sends the same transfer id. Cancel
-  (only `SENDING`) is final: a delayed confirmation never completes it (the other laptop may
-  already have stored the file). A file changed or deleted since it was sent is never resent
-  ("the file changed or was deleted").
+- **Sending**: to a laptop that is on and reachable now it goes at once (at most 4 in flight). To a saved
+  **contact** whose laptop is away but still exists it is queued: state `QUEUED`, at most 8 waiting, never
+  this laptop, a made-up id or an unknown device. Without an answer the same transfer is sent again every
+  100 ticks, 3 times, then it waits ("no confirmation"; the next try after 10 s, doubling to 2 min); one whose
+  destination stops being reachable waits too. While this laptop is on, it looks every 40 ticks for the
+  destinations of waiting transfers and sends them with the same id. A transfer fails after 72,000 ticks
+  ("not delivered in time"), when the destination no longer exists, when the source file was changed or
+  deleted, or when the destination refuses it. Retry (only `FAILED`) starts a new hour. Cancel (sending or
+  waiting) is final: a delayed confirmation never completes it (the other laptop may already have stored the file).
 - **Receiving** (only a laptop that is on): the file is parsed and checked (format, name, content,
   size), then the storage (count, space, name). A refusal is answered with its reason and stores
   nothing. An accepted file gets a new id, is stored in the laptop's saved state together with its
@@ -820,21 +824,20 @@ shows them.
 - **Authorization**: a remote laptop can only offer a new file; no message reads, lists, changes or
   deletes files. Local file management is the laptop's shared access (no owners, no operator
   rights). Receiving a file grants the sender nothing.
-- **Lifecycle**: a sender that switches off fails its transfers ("this laptop was switched off");
-  a destination that is off, unloaded, removed or replaced (a new device id) fails them
-  ("not reachable now"), and Retry refuses until it is reachable. An unloaded sender keeps its
-  transfers and resends once loaded. Nothing is force-loaded. Online only: no offline delivery of
-  files.
+- **Lifecycle**: a sender that switches off lets its transfers wait ("this laptop was switched off"); a
+  destination that is off or unloaded makes them wait ("not reachable now"), one that was removed or
+  replaced (a new device id) fails them. An unloaded sender keeps its transfers and resends once
+  loaded. Nothing is force-loaded; the queue is on the sending laptop, which must be on to send.
 - **Persistence**: laptop state schema 6 (5 → 6 adds none). Files and records are decoded one by
   one: a malformed file (a bad name, too large, unknown format, a record with text) or record is
   dropped on its own and the laptop's other state is kept; files left out by the limits are
   logged with the count. The limits are
-  enforced on load (the first files kept). A transfer that was `SENDING` loads as `FAILED`
-  ("interrupted by a restart: Retry sends it again"); completed and cancelled stay so.
+  enforced on load (the first files kept). A transfer that was `SENDING` loads as `QUEUED`
+  ("interrupted by a restart: will try again"); completed and cancelled stay so.
 - **Crash consistency**: every laptop's state is in one world file, so a save holds both laptops
   together. The receiver answers only after storing the file in its state; the sender records
   `COMPLETED` only on that answer. So a save with `COMPLETED` also holds the stored file. A crash
-  earlier leaves the transfer `FAILED` (interrupted) on the sender; Retry is idempotent (answered
+  earlier leaves the transfer `QUEUED` (interrupted) on the sender; sending it again is idempotent (answered
   `ok` if the file was stored, stored once otherwise).
 - **UI** (Files, desktop icon: a chest, the existing item-icon fallback): the list (name, type,
   size, age; by name, size or date; storage bar and count; New, Report, Transfers), a file (text
@@ -843,8 +846,7 @@ shows them.
   Transfers (↑/↓, name, other laptop, state or reason; Cancel, Retry, Open). Notifications come
   from the "Files" source (on/off in Settings) and open the file or the transfers.
 
-**Limitations**: no folders, no binary files, 16 KB per laptop; transfers are online only and
-one file per message; a cancelled file may already be stored at the destination; the destination
+**Limitations**: no folders, no binary files, 16 KB per laptop; one file per message; a cancelled file may already be stored at the destination; the destination
 names a received file as sent (a conflict is refused, not renamed); laptop reports are the only
 records.
 

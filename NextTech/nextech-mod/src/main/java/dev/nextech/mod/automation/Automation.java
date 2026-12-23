@@ -190,7 +190,9 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 		 * is one member cell; the bank is resolved when the action runs (never stored), and the action runs only
 		 * on a COMPLETE bank whose every member the automation's owner may configure.
 		 */
-		BATTERY_BANK
+		BATTERY_BANK,
+		/** The target {@link dev.nextech.api.machine.Machine}, NexTech's own or an addon's, is switched on or off. */
+		MACHINE
 	}
 
 	/** Longest alert text of a MESSAGE action. */
