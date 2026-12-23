@@ -119,6 +119,30 @@ public final class LevelCableWorld implements CableWorld {
 		};
 	}
 
+	/**
+	 * The energy cell at a position, of any kind (the first layer's if damaged data holds two).
+	 *
+	 * @param pos the position
+	 * @return the layer id times 64 plus the link mask, {@link #NO_CELL} or {@link #UNKNOWN}
+	 */
+	public int energyAt(CablePos pos) {
+		if (!inHeight(pos)) {
+			return NO_CELL;
+		}
+		CableChunkClassifier.Result result = classify(pos.chunkX(), pos.chunkZ());
+		if (result.status() != CableChunkClassifier.Status.KNOWN) {
+			return result.status() == CableChunkClassifier.Status.UNKNOWN ? UNKNOWN : NO_CELL;
+		}
+		int key = localKey(pos);
+		for (int id = CableLayer.ENERGY_COPPER.id(); id < CableLayer.ID_SPACE; id++) {
+			int mask = result.data().lookup(key, CableLayer.byId(id));
+			if (mask != CableChunkData.NO_CELL) {
+				return mask == CableChunkData.DAMAGED ? UNKNOWN : id << 6 | mask;
+			}
+		}
+		return NO_CELL;
+	}
+
 	@Override
 	public HostRead hostAt(CablePos pos) {
 		if (!inHeight(pos)) {

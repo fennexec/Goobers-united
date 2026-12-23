@@ -239,7 +239,7 @@ safety:
 
 - **Typed entries.**
   - Each cell is one int: position, link mask and a 3-bit layer.
-  - Layers: 0 network, 1 copper energy, 2 reinforced energy; 3–7 reserved.
+  - Layers: 0 network, 1 copper energy, 2 reinforced energy; 3–7 cables of other mods, whose kinds §8.2 lists.
   - Bits 29–31 must be zero.
   - At most one entry per (position, layer).
 - **Versions.**
@@ -252,9 +252,9 @@ safety:
   (codec failure), drop the field (unknown key) or truncate it (`NbtOps` coercion).
 - **CRC** over the stored version and fields. Version 1 CRCs are unchanged from v0.1.0-alpha.1.
 - **Never discarded.**
-  - Unknown layers, reserved bits, duplicates and out-of-range positions are kept as damaged entries
+  - Reserved bits, duplicates and out-of-range positions are kept as damaged entries
     and written back.
-  - An unknown layer makes its position unknown for every layer.
+  - A cell of another mod's cable is an ordinary cell, whether or not that mod is installed.
   - A CRC mismatch or an unreadable version makes the chunk unknown and is written back verbatim.
   - Unknown never removes a saved network link.
 - **Storage cap**: 4,096 cells per layer per chunk, enforced only when cells are added (the edit is
@@ -269,13 +269,16 @@ safety:
   - v0.1.0-alpha.1 keeps version 2 chunks whole (opaque, unknown, no cable edits, links kept) and works
     normally on version 1 chunks.
   - Verified with the real build by `scripts/cable-compat-test.sh` (NETWORK_SYSTEM.md §17.12 F).
+  - v0.1.0-alpha.2 reads other mods' cables as damage: no cable can be edited there, the entries are kept. This build turns them
+    back into cells. Checked with stored data in `CableLayerFormatTest`, not with a running alpha.2.
 
 ### 8.1 Cable tool layer setting (H2)
 The cable tool stores its selected layer in the item component `nextech:cable_layer`. It is saved with the item
 (player inventories, containers, dropped items) and synchronised to clients by vanilla.
 - **Value:** text naming a layer: `network`, `energy_copper` or `energy_reinforced`. A new tool stores nothing,
   which means network.
-- **Unknown text** (a later build's layer, anything else) is kept unchanged and works as network until the
+- **A cable of another mod** is stored as its id, such as `mymod:gold_cable`, which means the same in every world.
+- **Unknown text** (a later build's layer, a cable whose mod is not installed, anything else) is kept unchanged and works as network until the
   player changes the layer.
 - **A value that is not text** is read as `invalid`, logged, and treated the same way. The item is never
   dropped for it.
@@ -284,6 +287,15 @@ The cable tool stores its selected layer in the item component `nextech:cable_la
 - **Nothing else is persisted:** no world, chunk or player data. The last placed cell and the last use time
   are kept in memory per player (for linking and for telling a held button from a new click) and are lost on
   restart, which is harmless.
+
+### 8.2 Kinds of cable of other mods (M14)
+`data/nextech_cable_types.txt` says which kind each cable layer from 3 to 7 is in this world: a header, a line `<layer> <kind id>`
+per kind and a CRC32. Cells hold only the layer, so without it they would mean nothing.
+- **Written before the first cell** of a kind, the copy `nextech_cable_types.txt.nextech-bak` first, each through a temporary file and an
+  atomic move, forced to disk. If that fails, the cable is not laid. A world without such cables has no file.
+- **Only grows.** A kind in the file keeps its layer for good, also while its mod is not installed.
+- **Damaged:** the copy is used. If neither can be read, nothing is guessed or written over: these cables carry nothing
+  and none can be laid until one of the files is restored. The cables themselves are kept.
 
 ## 9. Device mounting state (H3)
 The mount and facing of the seven mounted devices (docs/NETWORK_SYSTEM.md §17.14) are **block state

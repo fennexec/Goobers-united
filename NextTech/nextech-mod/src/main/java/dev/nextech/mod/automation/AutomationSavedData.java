@@ -41,9 +41,11 @@ public final class AutomationSavedData extends SavedData {
 	 * no {@code source}); 13 an optional second condition {@code and_condition} (absent: none, so older data
 	 * reads unchanged; one that does not decode quarantines its automation like a bad {@code condition}); 14 the
 	 * battery bank action (kind {@code BATTERY_BANK} with a {@code battery_mode}; a new kind only, so older data
-	 * reads unchanged and its {@code BATTERY} actions stay per cell); 15 the machine action (kind {@code MACHINE}).
+	 * reads unchanged and its {@code BATTERY} actions stay per cell); 15 the machine action (kind {@code MACHINE});
+	 * 16 device features: mode {@code ON_FEATURE}, action kind {@code FEATURE} and the {@code FEATURE_*} conditions, each
+	 * with a {@code feature} (its id and a value); new kinds only, so older data reads unchanged.
 	 */
-	public static final int SCHEMA_VERSION = 15;
+	public static final int SCHEMA_VERSION = 16;
 
 	/** The saved data type. */
 	public static final SavedDataType<AutomationSavedData> TYPE = new SavedDataType<>(NAME,

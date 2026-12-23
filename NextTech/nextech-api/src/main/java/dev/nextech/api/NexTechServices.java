@@ -48,4 +48,32 @@ public interface NexTechServices {
 	default Optional<NetworkService> network() {
 		return Optional.empty();
 	}
+
+	/**
+	 * Announces that a device's {@link dev.nextech.api.feature.Feature.Kind#EVENT} happened (API 0.6), so the
+	 * automations that wait for it run. Server thread only.
+	 *
+	 * @param device  the device, loaded
+	 * @param feature the id of an EVENT its type declares
+	 * @return whether it was accepted ({@code false}: no server, not loaded, or no such event)
+	 */
+	default boolean announce(dev.nextech.api.device.DeviceId device, String feature) {
+		return false;
+	}
+
+	/**
+	 * Shows a notification on a laptop, from one of your apps (API 0.6): a pop-up for whoever has the laptop open, and a line in
+	 * its notification list. Players turn an app's pop-ups off in Settings. Each app may notify a laptop once a second.
+	 * Server thread only.
+	 *
+	 * @param laptop    the laptop
+	 * @param app       the id of a registered app that names its {@link dev.nextech.api.laptop.LaptopApp#notifications()}
+	 * @param title     a short title, at most 48 characters
+	 * @param text      the text, at most 128 characters
+	 * @param important whether it stays longer and is marked red
+	 * @return whether it was shown ({@code false}: no such laptop loaded and on, no such app, or too soon)
+	 */
+	default boolean notifyLaptop(dev.nextech.api.device.DeviceId laptop, dev.nextech.api.id.NamespacedId app, String title, String text, boolean important) {
+		return false;
+	}
 }

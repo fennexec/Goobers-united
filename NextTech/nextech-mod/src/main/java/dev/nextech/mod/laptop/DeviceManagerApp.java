@@ -1,5 +1,7 @@
 package dev.nextech.mod.laptop;
 
+import dev.nextech.mod.device.Features;
+import dev.nextech.api.feature.Feature;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceInfo;
@@ -271,9 +273,27 @@ public final class DeviceManagerApp implements LaptopApp {
 			view.text("Its network settings are in the Config app.", Tone.DIM);
 		} else {
 			network(view, host);
-			view.text("This device has no settings.", Tone.DIM);
+			if (Features.of(e.info().typeId()).isEmpty()) {
+				view.text("This device has no settings.", Tone.DIM);
+			} else {
+				permission(view, mayConfigure(session, e.info()));
+			}
 		}
+		features(view, host, mayConfigure(session, e.info()));
 		return view;
+	}
+
+	/** What a device's type declares (M14): each state and level now, and a button for every value that can be set. */
+	private static void features(AppView.Builder view, DeviceHostBlockEntity host, boolean may) {
+		for (Feature f : Features.of(host.deviceType().id())) {
+			if (f.kind() == Feature.Kind.EVENT) {
+				continue; // nothing to show or press; automations can wait for it
+			}
+			String now = Features.now(host, f);
+			view.line(List.of(new Span(RedstoneAutomationApp.button(f.id()) + " ", Tone.DIM), new Span(f.readable() ? now.isEmpty() ? "unknown now" : now : "",
+					now.isEmpty() ? Tone.DIM : Tone.ACCENT)), !f.controllable() ? List.of() : f.values().stream()
+					.map(v -> new Button(RedstoneAutomationApp.button(v), "feat:" + f.id() + ":" + v, may && !Feature.label(v).equals(now))).toList());
+		}
 	}
 
 	/**
@@ -302,7 +322,10 @@ public final class DeviceManagerApp implements LaptopApp {
 				for (ControlCapability c : e.free()) {
 					buttons.add(new Button(c.label(), "srv:expose:" + e.info().id().uuid() + ":" + c.wire(), may && state.controls().size() < ControlPoint.MAX_POINTS));
 				}
-				view.line(List.of(new Span(PowerMonitorApp.name(e.info()), Tone.TEXT), new Span(" " + Site.where(e.info().location()), Tone.DIM)), buttons);
+				for (int i = 0; i < buttons.size(); i += AppView.MAX_BUTTONS) {
+					view.line(i > 0 ? List.of(new Span("", Tone.DIM)) : List.of(new Span(PowerMonitorApp.name(e.info()), Tone.TEXT), new Span(" " + Site.where(e.info().location()), Tone.DIM)),
+							buttons.subList(i, Math.min(buttons.size(), i + AppView.MAX_BUTTONS)));
+				}
 			}
 			if (eligible.isEmpty()) {
 				view.text("None: switches, generators, machines, batteries and breakers of the server's owner", Tone.DIM);
@@ -382,7 +405,7 @@ public final class DeviceManagerApp implements LaptopApp {
 		}
 		if (what.startsWith("expose:")) {
 			// a device of the server's scope now, by its registry record: never a position or a client's word
-			String[] p = what.substring(7).split(":");
+			String[] p = what.substring(7).split(":", 2); // a feature's name has a colon of its own
 			Optional<java.util.UUID> device = p.length == 2 ? canonicalUuid(p[0]) : Optional.empty();
 			Optional<ControlCapability> cap = p.length == 2 ? ControlCapability.of(p[1]) : Optional.empty();
 			Optional<DeviceInfo> info = device.isPresent() && cap.isPresent() ? dev.nextech.mod.service.ServerControls.exposable(server, device.get(), cap.get())
@@ -880,6 +903,19 @@ public final class DeviceManagerApp implements LaptopApp {
 			boolean on = action.equals("machine:on");
 			session.feedback(host.capabilities().get(NexTechCapabilities.MACHINE).get().setEnabled(on) ? (on ? "Machine switched on" : "Machine switched off")
 					: "It already was", true);
+		} else if (action.startsWith("feat:")) {
+			if (!mayConfigure(session, entry.get().info())) {
+				session.feedback("Only the owner or an operator can change this device", false);
+				return;
+			}
+			String[] p = action.split(":", 3);
+			Optional<Feature> feature = p.length == 3 ? Features.find(host.deviceType().id(), p[1]) : Optional.empty();
+			if (feature.isEmpty()) {
+				session.feedback("This device does not have that setting", false);
+				return;
+			}
+			dev.nextech.api.feature.FeatureResult result = Features.set(host, feature.get(), p[2]);
+			session.feedback(Character.toUpperCase(result.text().charAt(0)) + result.text().substring(1), result.done());
 		} else if (action.startsWith("lap:") && host instanceof LaptopBlockEntity laptop) {
 			if (allowed(session, laptop)) {
 				laptop(session, laptop, action.substring(4), fields);

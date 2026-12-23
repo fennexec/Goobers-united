@@ -25,11 +25,11 @@ NexTech 0.1.0-alpha.2 was tested only on Minecraft 1.21.9 with Fabric Loader 0.2
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.9 and
    `nextech-0.1.0-alpha.2.jar` into the `mods` folder. NexTech is needed on both sides in
    multiplayer.
-3. Start the game. NexTech blocks and items are in the Redstone creative tab, and all are craftable.
+3. Start the game. NexTech blocks and items are in the NexTech creative tab, and all are craftable.
 
 ## Playing: a first network
 
-All blocks are craftable and in the Redstone creative tab.
+All blocks are craftable and in the NexTech creative tab.
 
 1. **Network Cable** (16 from 6 copper ingots, 2 redstone and a gold nugget). Use it on a block to
    lay a cable *inside* that block (the block is not changed); use it on a network device or a
@@ -485,6 +485,7 @@ Dependency direction: `nextech-mod → nextech-core → nextech-api`.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): overall design, modules, tick pipeline, risks
 - [ROADMAP.md](ROADMAP.md): milestones and status
+- [docs/ADDON_GUIDE.md](docs/ADDON_GUIDE.md): make your own addon, with the example in [examples/moodlamp](examples/moodlamp)
 - [docs/DEVICE_API.md](docs/DEVICE_API.md): device and capability API, identity rules, compatibility policy
 - [docs/DATA_SYSTEM.md](docs/DATA_SYSTEM.md): persistence, versioning, migration, recovery
 - [docs/POWER_SYSTEM.md](docs/POWER_SYSTEM.md): FE energy system (model, allocation policy, performance)

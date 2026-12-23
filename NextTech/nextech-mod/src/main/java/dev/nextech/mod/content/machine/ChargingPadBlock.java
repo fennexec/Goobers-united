@@ -1,5 +1,6 @@
 package dev.nextech.mod.content.machine;
 
+import dev.nextech.mod.api.ItemCharging;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -45,7 +46,7 @@ public final class ChargingPadBlock extends MachineBlock {
 
 	@Override
 	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-		if (!Charger.ALL.containsKey(stack.getItem()) || !(level.getBlockEntity(pos) instanceof ChargingPadBlockEntity pad)) {
+		if (!ItemCharging.knows(stack) || !(level.getBlockEntity(pos) instanceof ChargingPadBlockEntity pad)) {
 			return super.useItemOn(stack, state, level, pos, player, hand, hit);
 		}
 		if (!(level instanceof ServerLevel server)) {
@@ -53,7 +54,7 @@ public final class ChargingPadBlock extends MachineBlock {
 		}
 		if (!pad.isEmpty()) {
 			tell(player, Component.literal("There is something on it already: " + pad.status()));
-		} else if (Charger.of(server, stack.copyWithCount(1)) == null) {
+		} else if (ItemCharging.read(server, stack.copyWithCount(1)) == null) {
 			tell(player, Component.literal("This one cannot be charged"));
 		} else {
 			pad.put(stack.split(1), player); // in creative too: a laptop is one device, not a supply
@@ -69,7 +70,7 @@ public final class ChargingPadBlock extends MachineBlock {
 			return;
 		}
 		if (pad.isEmpty()) {
-			tell(player, Component.literal(pad.isEnabled() ? "Use it with a laptop to charge it" : "The charging pad is switched off"));
+			tell(player, Component.literal(pad.isEnabled() ? "Use it with a laptop or another item with a battery to charge it" : "The charging pad is switched off"));
 			return;
 		}
 		String was = pad.status();

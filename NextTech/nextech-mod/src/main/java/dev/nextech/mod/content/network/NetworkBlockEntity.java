@@ -1,5 +1,6 @@
 package dev.nextech.mod.content.network;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.DeviceDiagnostics;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceId;
@@ -12,7 +13,6 @@ import dev.nextech.api.network.InterfaceInfo;
 import dev.nextech.api.network.InterfaceKind;
 import dev.nextech.api.network.LanGroupInfo;
 import dev.nextech.api.network.NetworkDeviceInfo;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.core.network.NetworkEngine;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
@@ -57,7 +57,7 @@ public class NetworkBlockEntity extends DeviceHostBlockEntity implements dev.nex
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		builder.add(NexTechCapabilities.NETWORK_DEVICE, kind.device());
 		builder.add(NexTechCapabilities.DIAGNOSTICS, (DeviceDiagnostics) this::describe);
 		long need = kind.consumption();

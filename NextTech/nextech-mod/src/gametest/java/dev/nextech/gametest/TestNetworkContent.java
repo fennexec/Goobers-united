@@ -17,7 +17,6 @@ import dev.nextech.api.network.NetworkRole;
 import dev.nextech.api.network.NetworkSender;
 import dev.nextech.api.plugin.NexTechPlugin;
 import dev.nextech.api.plugin.NexTechRegistrar;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.mod.device.DeviceHostBlock;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
 import net.fabricmc.api.ModInitializer;
@@ -267,7 +266,7 @@ public final class TestNetworkContent implements ModInitializer, NexTechPlugin {
 		}
 
 		@Override
-		protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+		protected void buildCapabilities(CapabilityContainer.Builder builder) {
 			BlockPos pos = getBlockPos().immutable();
 			builder.add(NexTechCapabilities.NETWORK_DEVICE, new NetworkDevice() {
 				@Override
@@ -341,7 +340,7 @@ public final class TestNetworkContent implements ModInitializer, NexTechPlugin {
 		}
 
 		@Override
-		protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+		protected void buildCapabilities(CapabilityContainer.Builder builder) {
 			BlockPos pos = getBlockPos().immutable();
 			if (WITHOUT_CAPABILITY.contains(pos)) {
 				return;

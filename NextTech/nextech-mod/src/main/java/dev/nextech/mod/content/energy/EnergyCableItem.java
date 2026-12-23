@@ -1,5 +1,6 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.api.energy.EnergyCableType;
 import dev.nextech.core.network.cable.CableLayer;
 import dev.nextech.core.network.cable.CablePos;
 import dev.nextech.mod.NexTechRuntime;
@@ -16,6 +17,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.UseOnContext;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * An energy cable (docs/POWER_SYSTEM.md §13.9). It never places a block: use on a block lays a hidden
@@ -34,6 +36,17 @@ public final class EnergyCableItem extends BlockItem {
 
 	@Override
 	public InteractionResult useOn(UseOnContext context) {
+		return lay(context, layer);
+	}
+
+	/**
+	 * Uses an energy cable item: lays a cell, or takes one out with a sneak-use.
+	 *
+	 * @param context the use
+	 * @param layer   what the item lays; {@code null} if this world has no room for its kind
+	 * @return the result
+	 */
+	public static InteractionResult lay(UseOnContext context, @Nullable CableLayer layer) {
 		if (!(context.getLevel() instanceof ServerLevel level) || !(context.getPlayer() instanceof ServerPlayer player)) {
 			return context.getPlayer() == null ? InteractionResult.PASS : InteractionResult.SUCCESS;
 		}
@@ -48,11 +61,13 @@ public final class EnergyCableItem extends BlockItem {
 		CablePos taken = service.energyCell(at) != null ? at : service.energyCell(beside) != null ? beside : null;
 		CableService.Result result;
 		if (player.isShiftKeyDown() && (taken != null || !device)) {
-			CableLayer old = taken == null ? layer : service.energyCell(taken).layer();
+			CableLayer old = taken == null ? null : service.energyCell(taken).layer();
 			result = taken == null ? new CableService.Result(false, "There is no energy cable here") : service.removeEnergy(taken);
 			if (result.done()) {
 				CableSupply.giveBack(player, old);
 			}
+		} else if (layer == null) {
+			result = new CableService.Result(false, "This world has no room for another kind of cable (" + EnergyCableType.MAX_PER_WORLD + " of other mods)");
 		} else {
 			CablePos target = device || taken != null && taken.equals(at) ? beside : at;
 			result = service.placeEnergy(target, layer);

@@ -1,8 +1,7 @@
 package dev.nextech.mod.content.network;
 
 import dev.nextech.core.network.cable.CableLayer;
-import dev.nextech.mod.content.NexTechContent;
-import dev.nextech.mod.content.energy.EnergyContent;
+import dev.nextech.mod.cable.CableTypes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -14,20 +13,6 @@ public final class CableSupply {
 	}
 
 	/**
-	 * The item that lays a layer.
-	 *
-	 * @param layer the layer
-	 * @return the item
-	 */
-	public static Item item(CableLayer layer) {
-		return switch (layer) {
-			case NETWORK -> NexTechContent.NETWORK_CABLE;
-			case ENERGY_COPPER -> EnergyContent.COPPER_CABLE.asItem();
-			case ENERGY_REINFORCED -> EnergyContent.REINFORCED_CABLE.asItem();
-		};
-	}
-
-	/**
 	 * The layer a cable item stands for.
 	 *
 	 * @param stack an item stack
@@ -35,7 +20,8 @@ public final class CableSupply {
 	 */
 	public static CableLayer layerOf(ItemStack stack) {
 		for (CableLayer layer : CableLayer.values()) {
-			if (stack.is(item(layer))) {
+			Item item = CableTypes.item(layer);
+			if (item != null && stack.is(item)) {
 				return layer;
 			}
 		}
@@ -62,7 +48,7 @@ public final class CableSupply {
 	 * @return the items in the inventory, off hand included
 	 */
 	public static int held(Player player, CableLayer layer) {
-		return player.getInventory().countItem(item(layer));
+		return player.getInventory().countItem(CableTypes.item(layer));
 	}
 
 	/**
@@ -76,7 +62,7 @@ public final class CableSupply {
 		if (player.getAbilities().instabuild) {
 			return;
 		}
-		Item item = item(layer);
+		Item item = CableTypes.item(layer);
 		int left = cells;
 		if (player.getOffhandItem().is(item)) {
 			left -= shrink(player.getOffhandItem(), left);
@@ -102,8 +88,9 @@ public final class CableSupply {
 	 * @param layer  the layer
 	 */
 	public static void giveBack(Player player, CableLayer layer) {
-		if (!player.getAbilities().instabuild) {
-			player.getInventory().placeItemBackInInventory(new ItemStack(item(layer)));
+		Item item = CableTypes.item(layer); // none if its mod is not installed
+		if (!player.getAbilities().instabuild && item != null) {
+			player.getInventory().placeItemBackInInventory(new ItemStack(item));
 		}
 	}
 }

@@ -1,5 +1,6 @@
 package dev.nextech.mod.content.network;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceInfo;
@@ -17,7 +18,6 @@ import dev.nextech.api.network.NetworkDeviceInfo;
 import dev.nextech.api.network.NetworkEndpoint;
 import dev.nextech.api.network.RouteInfo;
 import dev.nextech.api.network.SendReceipt;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.core.messaging.ChatMessage;
 import dev.nextech.core.messaging.Conversation;
 import dev.nextech.core.messaging.ConversationId;
@@ -152,7 +152,7 @@ public sealed class LaptopBlockEntity extends NetworkBlockEntity implements dev.
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		super.buildCapabilities(builder);
 		builder.add(NexTechCapabilities.MESSAGE_RECEIVER, RECEIVER);
 		builder.add(NexTechCapabilities.NETWORK_SENDER, attached -> this.endpoint = attached);
@@ -630,6 +630,33 @@ public sealed class LaptopBlockEntity extends NetworkBlockEntity implements dev.
 
 	void note(String app, String title, String body, dev.nextech.mod.laptop.notify.Notification.Severity severity, long time, String target) {
 		notifications.add(app, title, body, severity, time, target);
+	}
+
+	private final java.util.Map<String, Long> appNotes = new java.util.HashMap<>();
+
+	/**
+	 * A notification from another mod's app, at most one a second from each.
+	 *
+	 * @param app       the app's id, registered and notifying
+	 * @param title     the title
+	 * @param text      the text
+	 * @param important whether it is important
+	 * @return whether it was added: the laptop is on and it was not too soon
+	 */
+	public boolean appNote(String app, String title, String text, boolean important) {
+		if (!on || level == null) {
+			return false;
+		}
+		long now = level.getGameTime();
+		Long last = appNotes.get(app);
+		if (last != null && now >= last && now - last < 20) {
+			return false;
+		}
+		appNotes.put(app, now);
+		notifications.add(app, title, text, important ? dev.nextech.mod.laptop.notify.Notification.Severity.IMPORTANT
+				: dev.nextech.mod.laptop.notify.Notification.Severity.NORMAL, now);
+		chime();
+		return true;
 	}
 
 	void chime() {

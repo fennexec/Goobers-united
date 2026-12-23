@@ -7,7 +7,8 @@ import java.util.Optional;
 /**
  * The applications that send notifications, in the order the Settings application lists them. An
  * internal NexTech application that starts notifying adds itself here once ({@link #register}) and
- * gets its own on/off line in Settings; nothing else changes. Not an addon API.
+ * gets its own on/off line in Settings; nothing else changes. Other mods' apps come here from
+ * {@link dev.nextech.api.laptop.LaptopApp#notifications()}.
  */
 public final class NotificationSources {
 	/**

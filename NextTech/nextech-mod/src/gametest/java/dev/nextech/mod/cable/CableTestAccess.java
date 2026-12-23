@@ -1,6 +1,7 @@
 package dev.nextech.mod.cable;
 
 import dev.nextech.core.network.cable.CableChunkData;
+import dev.nextech.core.network.cable.CableLayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -79,5 +80,27 @@ public final class CableTestAccess {
 		return new CableChunkData.Fields(again.getIntOr("version", -1), again.getLongOr("gen", 0), again.getLongOr("log_msb", 0),
 				again.getLongOr("log_lsb", 0), again.getLongOr("log_seq", 0), again.getIntOr("crc", 0),
 				again.getIntArray("cells").orElse(new int[0]), again.getIntArray("damaged").orElse(new int[0]), java.util.List.of());
+	}
+
+	/** Plays the start of a world whose table is in a folder. */
+	public static void openTypes(java.nio.file.Path data) {
+		CableTypes.open(data);
+	}
+
+	/** Stores a layer's kind, as the first cell does; {@code null} or the refusal. */
+	public static String claim(CableLayer layer) {
+		return CableTypes.claim(layer);
+	}
+
+	/** Takes a kind's mod away (until {@link #install}). */
+	public static void uninstall(dev.nextech.api.energy.EnergyCableType type) {
+		CableTypes.TYPES.remove(type.id().toString());
+		CableTypes.ITEMS.remove(type.id().toString());
+	}
+
+	/** Installs a kind. */
+	public static void install(dev.nextech.api.energy.EnergyCableType type, net.minecraft.world.item.Item item) {
+		CableTypes.TYPES.put(type.id().toString(), type);
+		CableTypes.ITEMS.put(type.id().toString(), item);
 	}
 }

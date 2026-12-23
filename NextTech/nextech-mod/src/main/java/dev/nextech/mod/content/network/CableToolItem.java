@@ -1,5 +1,6 @@
 package dev.nextech.mod.content.network;
 
+import dev.nextech.api.energy.EnergyCableType;
 import dev.nextech.core.network.cable.CableLayer;
 import dev.nextech.core.network.cable.CablePos;
 import dev.nextech.core.network.cable.CableRay;
@@ -7,6 +8,7 @@ import dev.nextech.core.network.cable.CableToolSelection;
 import dev.nextech.core.network.cable.CableWorld;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.cable.CableService;
+import dev.nextech.mod.cable.CableTypes;
 import dev.nextech.mod.cable.LevelCableWorld;
 import dev.nextech.mod.content.NexTechContent;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
@@ -105,9 +107,10 @@ public final class CableToolItem extends Item {
 
 	@Override
 	public Component getName(ItemStack stack) {
-		CableToolSelection selection = CableToolSelection.resolve(null, stack.get(NexTechContent.CABLE_LAYER));
-		return Component.translatable("item.nextech.cable_tool.layer", super.getName(stack),
-				Component.translatable("nextech.cable_layer." + selection.layer().key()));
+		CableLayer layer = CableToolSelection.resolve(null, stack.get(NexTechContent.CABLE_LAYER), CableTypes::byKey).layer();
+		EnergyCableType addon = CableTypes.type(layer);
+		return Component.translatable("item.nextech.cable_tool.layer", super.getName(stack), addon != null ? Component.literal(addon.name())
+				: Component.translatable("nextech.cable_layer." + layer.key()));
 	}
 
 	// ------------------------------------------------------------------ server
@@ -162,7 +165,7 @@ public final class CableToolItem extends Item {
 		boolean repeat = stamp(player, level);
 		CableToolSelection selection = selection(player);
 		if (!player.isShiftKeyDown()) {
-			return done(player, prefix(selection) + "Cable tool: " + selection.layer().label() + " layer" + from(selection)
+			return done(player, prefix(selection) + "Cable tool: " + CableTypes.label(selection.layer()) + " layer" + from(selection)
 					+ ". Sneak-use in air to change it");
 		}
 		if (CableRoutes.cancel(player)) {
@@ -177,7 +180,7 @@ public final class CableToolItem extends Item {
 		List<CablePos> ray = CableRay.walk(eye.x, eye.y, eye.z, look.x, look.y, look.z, player.blockInteractionRange());
 		for (CablePos p : ray) {
 			int mask = service.world().cellAt(p, selection.layer());
-			if (mask >= 0 || mask == CableWorld.UNKNOWN) {
+			if (mask >= 0 || mask == CableWorld.UNKNOWN || selection.layer().energy() && leftover(service, p)) {
 				return remove(player, level, service, selection, List.of(p), true, repeat);
 			}
 			CableLayer other = otherLayerAt(service.world(), p, selection.layer());
@@ -210,6 +213,12 @@ public final class CableToolItem extends Item {
 			}
 			unknown |= mask == CableWorld.UNKNOWN;
 		}
+		CableLayer layer = selection.layer();
+		if (target == null && layer.energy()) {
+			// a cable whose mod is not installed cannot be selected: any energy layer takes it out
+			target = candidates.stream().filter(p -> leftover(service, p)).findFirst().orElse(null);
+			layer = target == null ? layer : service.energyCell(target).layer();
+		}
 		if (target == null) {
 			if (unknown) {
 				return fail(player, "That position is not loaded or its cable data is damaged");
@@ -220,7 +229,7 @@ public final class CableToolItem extends Item {
 					return fail(player, wrongLayer(selection, other));
 				}
 			}
-			return inAir ? cycle(player, selection, repeat) : fail(player, prefix(selection) + "No " + selection.layer().label() + " cable here");
+			return inAir ? cycle(player, selection, repeat) : fail(player, prefix(selection) + "No " + CableTypes.label(selection.layer()) + " cable here");
 		}
 		if (!player.mayBuild() || !level.mayInteract(player, new BlockPos(target.x(), target.y(), target.z()))) {
 			return fail(player, "You cannot change cables here");
@@ -229,7 +238,7 @@ public final class CableToolItem extends Item {
 		if (!result.done()) {
 			return fail(player, prefix(selection) + result.message());
 		}
-		CableSupply.giveBack(player, selection.layer());
+		CableSupply.giveBack(player, layer);
 		level.playSound(null, new BlockPos(target.x(), target.y(), target.z()), SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 0.6f, 1.4f);
 		return done(player, prefix(selection) + result.message());
 	}
@@ -239,12 +248,12 @@ public final class CableToolItem extends Item {
 			return InteractionResult.FAIL; // a held button: only a new click changes the layer
 		}
 		if (selection.source() == CableToolSelection.Source.OFFHAND) {
-			return fail(player, "No cable found. The cable in your off hand selects the layer (" + selection.layer().label()
+			return fail(player, "No cable found. The cable in your off hand selects the layer (" + CableTypes.label(selection.layer())
 					+ "): change or empty the off hand to switch");
 		}
-		CableLayer next = selection.cycled();
-		player.getMainHandItem().set(NexTechContent.CABLE_LAYER, next.key());
-		return done(player, "Cable tool: " + next.label() + " layer");
+		CableLayer next = selection.cycled(CableTypes.choices());
+		player.getMainHandItem().set(NexTechContent.CABLE_LAYER, CableTypes.key(next));
+		return done(player, "Cable tool: " + CableTypes.label(next) + " layer");
 	}
 
 	// ------------------------------------------------------------------ helpers
@@ -257,7 +266,14 @@ public final class CableToolItem extends Item {
 	 * @return the selection
 	 */
 	public static CableToolSelection selection(Player player) {
-		return CableToolSelection.resolve(CableSupply.layerOf(player.getOffhandItem()), player.getMainHandItem().get(NexTechContent.CABLE_LAYER));
+		return CableToolSelection.resolve(CableSupply.layerOf(player.getOffhandItem()), player.getMainHandItem().get(NexTechContent.CABLE_LAYER),
+				CableTypes::byKey);
+	}
+
+	/** Whether an energy cable lies here whose mod is not installed. */
+	private static boolean leftover(CableService service, CablePos pos) {
+		CableService.EnergyCell cell = service.energyCell(pos);
+		return cell != null && !CableTypes.available(cell.layer());
 	}
 
 	private static CableLayer otherLayerAt(LevelCableWorld world, CablePos pos, CableLayer selected) {
@@ -270,7 +286,7 @@ public final class CableToolItem extends Item {
 	}
 
 	private static String wrongLayer(CableToolSelection selection, CableLayer found) {
-		return prefix(selection) + "That cable is on the " + found.label() + " layer; the tool is set to " + selection.layer().label()
+		return prefix(selection) + "That cable is on the " + CableTypes.label(found) + " layer; the tool is set to " + CableTypes.label(selection.layer())
 				+ from(selection) + ". Nothing was removed";
 	}
 

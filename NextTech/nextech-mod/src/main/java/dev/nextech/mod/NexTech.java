@@ -53,6 +53,9 @@ public final class NexTech implements ModInitializer {
 				dev.nextech.api.ApiVersion.string(), services.deviceTypes().entries().size(), services.capabilities().entries().size());
 
 		NexTechContent.register();
+		PayloadTypeRegistry.playS2C().register(dev.nextech.mod.sync.CableTypesPayload.TYPE, dev.nextech.mod.sync.CableTypesPayload.CODEC);
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+				sender.sendPacket(new dev.nextech.mod.sync.CableTypesPayload(dev.nextech.mod.cable.CableTypes.kinds())));
 		PayloadTypeRegistry.playS2C().register(DeviceSnapshotPayload.TYPE, DeviceSnapshotPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(dev.nextech.mod.sync.LaptopScreenPayload.TYPE, dev.nextech.mod.sync.LaptopScreenPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(dev.nextech.mod.sync.LaptopActionPayload.TYPE, dev.nextech.mod.sync.LaptopActionPayload.CODEC);
@@ -63,6 +66,7 @@ public final class NexTech implements ModInitializer {
 
 		ServerWorldEvents.LOAD.register((server, level) -> {
 			if (level.dimension() == Level.OVERWORLD) {
+				dev.nextech.mod.cable.CableTypes.start(server);
 				DeviceManager devices = new DeviceManager(server, services.deviceTypes(), services.events());
 				NexTechRuntime.start(devices, new EnergyWorld(server, devices),
 						new NetworkWorld(server, devices, services.events(), services.accessPolicies()));
@@ -72,6 +76,7 @@ public final class NexTech implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			dev.nextech.mod.automation.Automations.stop();
 			NexTechRuntime.stop();
+			dev.nextech.mod.cable.CableTypes.stop();
 		});
 		ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> {
 			// Live storage charge goes into the device state store before vanilla writes it.

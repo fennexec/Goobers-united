@@ -2,7 +2,9 @@ package dev.nextech.api.plugin;
 
 import dev.nextech.api.capability.CapabilityKey;
 import dev.nextech.api.device.DeviceType;
+import dev.nextech.api.energy.EnergyCableType;
 import dev.nextech.api.id.NamespacedId;
+import dev.nextech.api.laptop.LaptopApp;
 import dev.nextech.api.network.AccessPolicy;
 
 /** What a {@link NexTechPlugin} can register during startup. */
@@ -37,4 +39,22 @@ public interface NexTechRegistrar {
 	 * @throws IllegalArgumentException if the id is taken or the limit is reached
 	 */
 	AccessPolicy accessPolicy(NamespacedId id, AccessPolicy policy);
+
+	/**
+	 * Registers an application for the laptop (API 0.6). It appears on every laptop, after NexTech's own.
+	 *
+	 * @param app the app; its id, title, icon and notifications are read now
+	 * @return the app
+	 * @throws IllegalArgumentException if its id is taken, something about it does not fit, or there are too many apps
+	 */
+	LaptopApp laptopApp(LaptopApp app);
+
+	/**
+	 * Registers a kind of hidden energy cable (API 0.6). It also needs an item, see {@link EnergyCableType}.
+	 *
+	 * @param type the kind
+	 * @return the kind
+	 * @throws IllegalArgumentException if its id is taken
+	 */
+	EnergyCableType energyCable(EnergyCableType type);
 }

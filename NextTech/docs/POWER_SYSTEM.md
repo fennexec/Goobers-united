@@ -461,8 +461,8 @@ tick). Using an energy block with an empty hand sends the same node view to that
 (`DeviceSnapshotPayload`).
 
 ### 13.9 Hidden energy cables (H4, 2026-12-23)
-An energy cable is a cell in the chunk's `nextech:cables` attachment (NETWORK_SYSTEM.md §17.12): a tier (layer copper or
-reinforced) and a mask of linked sides. It is not a block and not a device: no UUID, no registry record, no owner.
+An energy cable is a cell in the chunk's `nextech:cables` attachment (NETWORK_SYSTEM.md §17.12): a kind (copper,
+reinforced or another mod's, NETWORK_SYSTEM.md §17.16) and a mask of linked sides. It is not a block and not a device: no UUID, no registry record, no owner.
 - **One node per cell**, at most one energy cell per position, up to six links (branches are allowed). Two cells connect
   when both link each other; a cell and a device when the cell links the device and the device accepts that face.
 - **Laying** (NETWORK_SYSTEM.md §17.15): a single cell links every energy cell and device it touches; a route links only its ends.

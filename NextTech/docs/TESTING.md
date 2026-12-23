@@ -1131,7 +1131,7 @@ caddies, side reduced to one seam), the hinge was hard to see (lighter metal knu
 
 | Test | What it checks |
 |---|---|
-| `CableLayerFormatTest` (core, 13) | network-only data is written exactly as v0.1.0-alpha.1 wrote it (version 1, same entries, alpha.1's CRC, frozen in the test); another layer writes version 2 and removing it writes version 1 again; two layers at one position are independent; the CRC covers the stored version; version 1 keeps its own rule for layer bits (damage without a position); an unknown layer makes its position unknown for every layer and keeps the chunk version 2; reserved bits 29–31, duplicates (position, layer) and a CRC mismatch are kept; versions 1 and 2 readable, others not; the cap refuses only new cells per layer; data over the cap is read, used and written back whole; position 0 counts |
+| `CableLayerFormatTest` (core, 14) | network-only data is written exactly as v0.1.0-alpha.1 wrote it (version 1, same entries, alpha.1's CRC, frozen in the test); another layer writes version 2 and removing it writes version 1 again; two layers at one position are independent; the CRC covers the stored version; version 1 keeps its own rule for layer bits (damage without a position); since M14 another mod's cable (ids 3–7) is a cell, also when alpha.2 had set it aside as damage; reserved bits 29–31, duplicates (position, layer) and a CRC mismatch are kept; versions 1 and 2 readable, others not; the cap refuses only new cells per layer; data over the cap is read, used and written back whole; position 0 counts |
 | `CableAttachmentCompatTest` (mod, 9) | the v0.1.0-alpha.1 codec, frozen (git blob 4f5dc8a): it decodes version 1 normally and version 2 without error (kept opaque), and writes the identical tag back; the new codec decodes both as written by the old one; all nine cases (v1, v2, unknown layer, reserved bits, duplicate, CRC mismatch, opaque version, over the cap, earlier damage) keep the eight keys, values and tag types through the old read and write, and lose no entry in the new one; hazards: an extra field is dropped by the old codec, `cells` as a long array is silently cut to ints, `crc` as text fails (Fabric would skip the attachment) |
 | `CableChunkDataTest` (core, 9, existing) | unchanged except the "unknown version" case now uses version 3 (version 2 became readable) and the CRC helper takes the version |
 | GameTest `typedCellsLiveBesideNetworkCables` | energy cells written into a chunk with a live cable (one on the same position): format version 2, the analyzer line names the layers, the link stays; removing and placing the network cell again works in the version 2 chunk and keeps the energy cell; removing the energy cells writes version 1 |
@@ -1843,7 +1843,7 @@ Identity (M1):
 4. Player B breaks it: `/nextech device stats` shows 0 devices, and both clients stop showing the block.
 5. Player A `/clone`s a device. Both clients see the copy, and its UUID differs from the original.
 
-Energy (M3). The items are in the creative tab "Redstone Blocks":
+Energy (M3). The items are in the creative tab "NexTech":
 6. Player A builds generator → copper cable → copper cable → electric lamp. **Both** clients see the
    lamp turn on (light level 15) within a second, and the generator's front lights up.
 7. Player B places a battery next to a cable. Both clients see its bars rise from empty. Player A
@@ -2695,3 +2695,16 @@ worst tick at the default budget: 0.819 ms (acceptance: at most 2.0 ms) — MET
 | 2026-12-23 | core and mod unit tests; GameTests `laptop_file*` (3), `laptop_desktop*` (3), `laptop_conversation*` (2), `laptop_offline*` (2) (windows, waiting files) | **PASS** |
 | 2026-12-23 | client scenes `windows` (new: real mouse) and `screens` (windows, waiting files) | **PASS**, pictures looked at |
 | 2026-12-23 | client scene `main` (every laptop app, 113 pictures, 12 min; windows, waiting files) | **PASS** (a first run was stopped by a 560 s limit of the calling script), pictures looked at |
+| 2026-12-23 | API, core and mod unit tests; GameTests `feature*` (2, new), `*action*` (41), `*condition*` (18), `machine*` (7), `transition*` (6), `service*` (6), `automation*` (4), `server*` (4), `event_automation*` (3), `device_manager*` (2), `control_service*` (2) (M14 step 1, device features) | **PASS** |
+| 2026-12-23 | client scene `features` (new: a test device of another mod in Devices and Automate) | **PASS**, pictures looked at |
+| 2026-12-23 | API, core and mod unit tests; GameTests `addon_app*` (2, new), `machine*` (7), `carried*` (6), `message_action*` (5), `laptop_desktop*` (3), `laptop_app*` (2), `feature*` (2), `laptop_settings*` (1) (M14 step 2, laptop apps and item charging) | **PASS** |
+| 2026-12-23 | client scenes `features` (with 20 apps of other mods) and `main` (113 pictures) | **PASS**, pictures looked at |
+| 2026-12-23 | `server-integration-test.sh` | 95 of 96 **PASS**; the one failure expected API 0.5 in the log, which now says 0.6. Expectation corrected and checked against that log, script not run again |
+| 2026-12-23 | API, core and mod unit tests; GameTests `*cable*` (34, of which `addon_cable*` 3 new), `*energy*` (33) (M14 step 3, energy cables of other mods) | **PASS** |
+| 2026-12-23 | client scenes `features` (a test addon's cable beside copper) and `cable` | **PASS**, pictures looked at |
+| 2026-12-23 | `scripts/addon-cable-test.sh` (new: the cable over server restarts, its mod removed and back, its table lost and damaged) | **PASS**: 12/12 |
+| 2026-12-23 | `scripts/upgrade-test.sh`, from the published 0.1.0-alpha.2 jar (the script now fuels the old world's generators, which alpha.2 needs) | **PASS**: 21/21 |
+| 2026-12-23 | `cable-compat-test.sh` (alpha.1), `server-integration-test.sh`, `multiplayer-test.sh` | **PASS**: 42/42, 96/96, 386/386 |
+| 2026-12-23 | API, core and mod unit tests; GameTests `*energy*` (33), `machine*` (7), `addon*` (5), `network_block*` (4), `server*` (4), `feature*` (2) (M14 step 4, public capability builder) | **PASS** |
+| 2026-12-23 | `examples/moodlamp` as a project of its own against the published NexTech: `build` with its 2 GameTests, `runClientGameTest`; the release jars of both on a production server (the lamp lights) | **PASS**, pictures looked at |
+| 2026-12-23 | `scripts/addon-check.sh` (new: API against `api/nextech.txt`, example addon against the present NexTech). Also with breaks made on purpose: a removed method, a new abstract method and a cable item that does nothing are each reported | **PASS** |

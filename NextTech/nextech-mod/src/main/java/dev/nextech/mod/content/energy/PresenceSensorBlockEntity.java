@@ -1,10 +1,10 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceType;
 import dev.nextech.api.energy.EnergyConsumer;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.mod.NexTechRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -54,7 +54,7 @@ public final class PresenceSensorBlockEntity extends EnergyDeviceBlockEntity {
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		builder.add(NexTechCapabilities.ENERGY_CONSUMER, new EnergyConsumer() {
 			@Override
 			public long maxConsumption() {

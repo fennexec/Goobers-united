@@ -10,6 +10,13 @@
 - All three show up on the laptop, where they can be switched and used in automations and server controls. They follow redstone if you want.
 - **Laptop windows** can be moved (drag the title), resized (drag an edge or corner) and maximized (the □ button, or double-click the
   title). Windows in the background keep showing their content, and the laptop remembers where they were.
+- **For addon mods:** a device can declare its own states, levels, commands and events. The Devices app, automations and server
+  controls then offer them by themselves (API 0.6, docs/DEVICE_API.md §8.3).
+- **For addon mods:** own laptop apps with icon, window and notifications, and items the Charging Pad can fill (§8.4, §8.5), and own hidden energy cables that work
+  with the cable tool (§8.6).
+- **For addon mods:** a guide (docs/ADDON_GUIDE.md) and a complete example addon to copy (`examples/moodlamp`). `buildCapabilities` takes the public
+  `CapabilityContainer.Builder` now.
+- **NexTech creative tab:** all items in one place. They are no longer in the Redstone tab.
 
 ### Changed
 - **Files wait for a contact's laptop** that is off or out of reach, and are sent once it is back (up to an hour), like messages.

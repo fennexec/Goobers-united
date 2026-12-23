@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "colour=white,lit=true": {
+      "model": "moodlamp:block/mood_lamp_white"
+    },
+    "colour=red,lit=true": {
+      "model": "moodlamp:block/mood_lamp_red"
+    },
+    "colour=green,lit=true": {
+      "model": "moodlamp:block/mood_lamp_green"
+    },
+    "colour=blue,lit=true": {
+      "model": "moodlamp:block/mood_lamp_blue"
+    },
+    "colour=white,lit=false": {
+      "model": "moodlamp:block/mood_lamp"
+    },
+    "colour=red,lit=false": {
+      "model": "moodlamp:block/mood_lamp"
+    },
+    "colour=green,lit=false": {
+      "model": "moodlamp:block/mood_lamp"
+    },
+    "colour=blue,lit=false": {
+      "model": "moodlamp:block/mood_lamp"
+    }
+  }
+}

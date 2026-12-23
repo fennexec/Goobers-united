@@ -1,6 +1,5 @@
 package dev.nextech.mod.content.energy;
 
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -8,7 +7,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -117,11 +115,15 @@ public final class EnergyContent {
 		return Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("nextech", name), builder.build());
 	}
 
-	/** Forces class initialisation (registration) and adds the items to the redstone creative tab. */
+	/** @return its items, for the creative tab */
+	public static List<Item> items() {
+		return List.copyOf(ITEMS);
+	}
+
+	/** Forces class initialisation (registration). */
 	public static void register() {
 		BatteryClaimFunction.register();
 		net.fabricmc.fabric.api.item.v1.ComponentTooltipAppenderRegistry.addLast(BATTERY_CLAIM);
-		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(entries -> ITEMS.forEach(entries::accept));
 		// Hoppers (and other item movers) feed fuel into generators from any side.
 		net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.registerForBlockEntity((generator, side) -> generator.fuelInput(),
 				GENERATOR_BLOCK_ENTITY);

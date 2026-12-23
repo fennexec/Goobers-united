@@ -28,6 +28,7 @@ public final class NexTechBuiltinPlugin implements NexTechPlugin {
 		registrar.capability(NexTechCapabilities.ENERGY_STORAGE);
 		registrar.capability(NexTechCapabilities.ENERGY_CONNECTOR);
 		registrar.capability(NexTechCapabilities.MACHINE);
+		registrar.capability(NexTechCapabilities.FEATURES);
 		registrar.deviceType(DIAGNOSTIC_DEVICE);
 		// M3 energy content: discovered by the energy world through these capabilities only.
 		dev.nextech.mod.content.energy.EnergyDeviceTypes.all().forEach(registrar::deviceType);

@@ -2,13 +2,16 @@ package dev.nextech.mod.automation;
 
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceInfo;
+import dev.nextech.api.feature.Feature;
 import dev.nextech.api.id.NamespacedId;
 import dev.nextech.api.device.DeviceStatus;
 import dev.nextech.mod.NexTechLog;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.content.network.NetworkKind;
 import dev.nextech.mod.content.network.TerminalBlockEntity;
+import dev.nextech.mod.device.DeviceHostBlockEntity;
 import dev.nextech.mod.device.DeviceManager;
+import dev.nextech.mod.device.Features;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.NameAndId;
 import org.jetbrains.annotations.Nullable;
@@ -66,6 +69,9 @@ public final class Automations {
 	/** Event automations listening, by source device. */
 	private final Map<DeviceId, List<UUID>> watchers = new HashMap<>();
 	/** Event automations whose trigger fired, to run this tick or the next (FIFO). */
+	/** The listening ON_FEATURE automations, by id: a subset of those in {@link #watchers}. */
+	private final TreeSet<UUID> featureWatchers = new TreeSet<>();
+	private final Map<String, OwnFeature> ownFeatures = new HashMap<>();
 	private final ArrayDeque<UUID> queue = new ArrayDeque<>();
 	/** Signal messages already taken as events this tick (duplicate callbacks are ignored). */
 	private final Set<Long> seenMessages = new HashSet<>();
@@ -198,10 +204,14 @@ public final class Automations {
 	private void watch(Automation a) {
 		if (a.listening()) {
 			watchers.computeIfAbsent(a.trigger().orElseThrow().source(), s -> new ArrayList<>()).add(a.id());
+			if (a.mode() == Automation.Mode.ON_FEATURE) {
+				featureWatchers.add(a.id());
+			}
 		}
 	}
 
 	private void unwatch(Automation a) {
+		featureWatchers.remove(a.id());
 		a.trigger().ifPresent(t -> {
 			List<UUID> list = watchers.get(t.source());
 			if (list != null) {
@@ -449,26 +459,107 @@ public final class Automations {
 				continue;
 			}
 			batteryEvaluations++;
-			Automation.Trigger t = a.trigger().orElseThrow();
-			boolean falling = t.direction() == Automation.Direction.FALLING;
-			// exact: stored/capacity against percent/100, without rounding
-			boolean beyond = falling ? stored * 100 <= (long) t.threshold() * capacity : stored * 100 >= (long) t.threshold() * capacity;
-			boolean rearm = falling ? stored * 100 > (long) (t.threshold() + Automation.HYSTERESIS) * capacity
-					: stored * 100 < (long) (t.threshold() - Automation.HYSTERESIS) * capacity;
-			Edge e = edges.get(id);
-			if (e == null || now - e.seen > 1 || !group.equals(e.group)) {
-				e = new Edge();
-				e.armed = !beyond; // baseline
-				e.group = group;
-				edges.put(id, e);
-			} else if (e.armed && beyond) {
-				e.armed = false;
-				enqueue(id);
-			} else if (!e.armed && rearm) {
-				e.armed = true;
+			threshold(a, stored, capacity, group, now);
+		}
+	}
+
+	/** One reading of an amount against an automation's threshold: queues it when crossed, once until re-armed. */
+	private void threshold(Automation a, long stored, long capacity, String group, long now) {
+		UUID id = a.id();
+		Automation.Trigger t = a.trigger().orElseThrow();
+		boolean falling = t.direction() == Automation.Direction.FALLING;
+		// exact: stored/capacity against percent/100, without rounding
+		boolean beyond = falling ? stored * 100 <= (long) t.threshold() * capacity : stored * 100 >= (long) t.threshold() * capacity;
+		boolean rearm = falling ? stored * 100 > (long) (t.threshold() + Automation.HYSTERESIS) * capacity
+				: stored * 100 < (long) (t.threshold() - Automation.HYSTERESIS) * capacity;
+		Edge e = edges.get(id);
+		if (e == null || now - e.seen > 1 || !group.equals(e.group)) {
+			e = new Edge();
+			e.armed = !beyond; // baseline
+			e.group = group;
+			edges.put(id, e);
+		} else if (e.armed && beyond) {
+			e.armed = false;
+			enqueue(id);
+		} else if (!e.armed && rearm) {
+			e.armed = true;
+		}
+		e.seen = now;
+	}
+
+	// ------------------------------------------------------------------ device features (M14)
+
+	/**
+	 * Looks at every watched feature of a loaded device, once a tick: devices report nothing by themselves but
+	 * events. The first look after (un)loading, editing or switching on is only the baseline.
+	 */
+	private void observeFeatures(long now) {
+		Optional<DeviceManager> devices = NexTechRuntime.devices();
+		if (featureWatchers.isEmpty() || devices.isEmpty()) {
+			return;
+		}
+		for (UUID id : List.copyOf(featureWatchers)) {
+			Automation a = data.get(id);
+			if (a == null || !a.listening()) {
+				continue;
 			}
+			Automation.Trigger t = a.trigger().orElseThrow();
+			FeatureRef ref = t.feature().orElseThrow();
+			Optional<DeviceHostBlockEntity> host = devices.get().liveHost(t.source());
+			Optional<Feature> feature = host.flatMap(h -> Features.find(h.deviceType().id(), ref.feature()));
+			if (feature.isEmpty() || !feature.get().readable()) {
+				continue;
+			}
+			if (feature.get().kind() == Feature.Kind.LEVEL) {
+				Features.level(host.get(), feature.get()).ifPresent(level -> threshold(a, level, 100, "level", now));
+				continue;
+			}
+			String value = Features.state(host.get(), feature.get()).orElse(null);
+			if (value == null) {
+				continue;
+			}
+			Edge e = edges.get(id);
+			if (e == null || now - e.seen > 1) {
+				e = new Edge();
+				edges.put(id, e);
+			} else if (!value.equals(e.group) && (ref.value().isEmpty() || ref.value().equals(value))) {
+				OwnFeature own = ownFeatures.get(t.source() + "/" + ref.feature());
+				if (own != null && own.value().equals(value) && now - own.tick() <= OWN_CHANGE_TICKS) {
+					ownTransitions++; // the direct effect of an automation's action: it starts no automation
+				} else {
+					enqueue(id);
+				}
+			}
+			e.group = value;
 			e.seen = now;
 		}
+	}
+
+	/** A value an automation's action set, and when. */
+	private record OwnFeature(String value, long tick) {
+	}
+
+	/**
+	 * A device announced one of its events.
+	 *
+	 * @param source  the device
+	 * @param feature the event's id
+	 * @return whether it is a loaded device that declares the event
+	 */
+	public boolean announced(DeviceId source, String feature) {
+		boolean known = NexTechRuntime.devices().flatMap(d -> d.liveHost(source)).flatMap(h -> Features.find(h.deviceType().id(), feature))
+				.filter(f -> f.kind() == Feature.Kind.EVENT).isPresent();
+		if (!known) {
+			return false;
+		}
+		for (UUID id : watchers.getOrDefault(source, List.of()).stream().sorted().toList()) {
+			Automation a = data.get(id);
+			if (a != null && a.listening() && a.mode() == Automation.Mode.ON_FEATURE
+					&& a.trigger().orElseThrow().feature().orElseThrow().feature().equals(feature)) {
+				enqueue(id);
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -584,6 +675,7 @@ public final class Automations {
 	public void tick() {
 		long now = now();
 		int done = 0;
+		observeFeatures(now);
 		// delayed actions first (they have waited), then events, then schedules: MAX_PER_TICK runs in all
 		while (done < MAX_PER_TICK && !pendingIndex.isEmpty() && pendingIndex.first().due() <= now) {
 			runPending(pendingIndex.first(), now);
@@ -665,8 +757,7 @@ public final class Automations {
 			// the source, again: the same device (by id), still of its kind, loaded, and the owner's to configure
 			Automation.Trigger t = a.trigger().orElseThrow();
 			Optional<DeviceInfo> source = devices.get().find(t.source());
-			NamespacedId kind = sourceType(a.mode());
-			if (source.isEmpty() || !source.get().typeId().equals(kind)) {
+			if (source.isEmpty() || !sourceTypes(a.mode()).contains(source.get().typeId())) {
 				return "skipped: source missing";
 			}
 			if (source.get().status() != DeviceStatus.ACTIVE || devices.get().liveHost(t.source()).isEmpty()) {
@@ -745,6 +836,19 @@ public final class Automations {
 					yield "skipped: target missing";
 				}
 				yield (machine.setEnabled(action.on()) ? "machine switched " : "machine already ") + (action.on() ? "on" : "off");
+			}
+			case FEATURE -> {
+				FeatureRef ref = action.feature().orElseThrow();
+				Optional<Feature> feature = Features.find(info.get().typeId(), ref.feature());
+				if (feature.isEmpty()) {
+					yield "skipped: the device has no " + Feature.label(ref.feature()) + " now";
+				}
+				dev.nextech.api.feature.FeatureResult result = Features.set(host.get(), feature.get(), ref.value());
+				if (result.done() && feature.get().kind() == Feature.Kind.STATE) {
+					ownFeatures.values().removeIf(o -> now() - o.tick() > OWN_CHANGE_TICKS);
+					ownFeatures.put(a.target() + "/" + ref.feature(), new OwnFeature(ref.value(), now()));
+				}
+				yield result.done() ? result.text() : "skipped: " + result.text();
 			}
 			case BATTERY -> {
 				if (!(host.get() instanceof dev.nextech.mod.content.energy.BatteryBlockEntity battery)
@@ -835,13 +939,14 @@ public final class Automations {
 	 * @param mode an event mode
 	 * @return the type id
 	 */
-	public static NamespacedId sourceType(Automation.Mode mode) {
+	public static Set<NamespacedId> sourceTypes(Automation.Mode mode) {
 		return switch (mode) {
-			case ON_BATTERY -> dev.nextech.mod.content.energy.EnergyDeviceTypes.BATTERY.id();
-			case ON_SWITCH -> dev.nextech.mod.content.energy.EnergyDeviceTypes.POWER_SWITCH.id();
-			case ON_BREAKER -> dev.nextech.mod.content.energy.EnergyDeviceTypes.CIRCUIT_BREAKER.id();
-			case ON_PRESENCE -> dev.nextech.mod.content.energy.EnergyDeviceTypes.PRESENCE_SENSOR.id();
-			default -> NetworkKind.TERMINAL.type().id();
+			case ON_BATTERY -> Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.BATTERY.id());
+			case ON_SWITCH -> Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.POWER_SWITCH.id());
+			case ON_BREAKER -> Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.CIRCUIT_BREAKER.id());
+			case ON_PRESENCE -> Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.PRESENCE_SENSOR.id());
+			case ON_FEATURE -> Features.types(Feature::observable);
+			default -> Set.of(NetworkKind.TERMINAL.type().id());
 		};
 	}
 
@@ -907,7 +1012,7 @@ public final class Automations {
 		}
 		DeviceId id = c.source().orElseThrow();
 		Optional<DeviceInfo> info = devices.find(id);
-		if (info.isEmpty() || !info.get().typeId().equals(c.kind().sourceType())) {
+		if (info.isEmpty() || !c.kind().sourceTypes().contains(info.get().typeId())) {
 			return "skipped: condition unavailable (source missing)";
 		}
 		if (info.get().status() == DeviceStatus.DORMANT) {
@@ -984,6 +1089,17 @@ public final class Automations {
 				long capacity = dev.nextech.mod.content.energy.GeneratorBlockEntity.MAX_FUEL;
 				return c.percentHolds(fuel, capacity) ? null : "skipped: condition not met (fuel " + fuel * 100 / capacity + "%)";
 			}
+			case FEATURE_IS, FEATURE_AT_LEAST, FEATURE_BELOW -> {
+				FeatureRef ref = c.feature().orElseThrow();
+				Optional<Feature> feature = Features.find(info.get().typeId(), ref.feature());
+				String now = feature.map(f -> Features.now(host.get(), f)).orElse("");
+				if (now.isEmpty() || (feature.get().kind() == Feature.Kind.LEVEL) != c.kind().percent()) {
+					return "skipped: condition unavailable (" + Feature.label(ref.feature()) + " unknown now)";
+				}
+				boolean holds = c.kind().percent() ? c.percentHolds(Features.level(host.get(), feature.get()).orElse(0), 100)
+						: now.equals(Feature.label(ref.value()));
+				return holds ? null : "skipped: condition not met (" + Feature.label(ref.feature()) + " " + now + ")";
+			}
 			default -> {
 				return "skipped: condition unavailable";
 			}
@@ -1016,6 +1132,7 @@ public final class Automations {
 				all.add(dev.nextech.mod.content.energy.EnergyDeviceTypes.GENERATOR.id());
 				yield all;
 			}
+			case FEATURE -> Features.types(Feature::controllable);
 			case MESSAGE -> java.util.Set.of(NetworkKind.LAPTOP.type().id());
 			case BREAKER -> java.util.Set.of(dev.nextech.mod.content.energy.EnergyDeviceTypes.CIRCUIT_BREAKER.id());
 		};

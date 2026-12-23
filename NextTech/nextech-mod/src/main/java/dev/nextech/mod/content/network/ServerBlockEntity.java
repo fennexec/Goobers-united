@@ -1,5 +1,6 @@
 package dev.nextech.mod.content.network;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceInfo;
@@ -9,7 +10,6 @@ import dev.nextech.api.network.MessageHandler;
 import dev.nextech.api.network.MessagePayload;
 import dev.nextech.api.network.MessageReceiver;
 import dev.nextech.api.network.NetworkEndpoint;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.core.service.AccessLevel;
 import dev.nextech.core.service.RequestLimiter;
 import dev.nextech.core.service.ServiceAccess;
@@ -75,7 +75,7 @@ public final class ServerBlockEntity extends NetworkBlockEntity {
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		super.buildCapabilities(builder);
 		builder.add(NexTechCapabilities.MESSAGE_RECEIVER, RECEIVER);
 		builder.add(NexTechCapabilities.NETWORK_SENDER, attached -> this.endpoint = attached);

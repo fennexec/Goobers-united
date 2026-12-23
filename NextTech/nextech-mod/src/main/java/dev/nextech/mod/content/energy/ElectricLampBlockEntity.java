@@ -1,9 +1,9 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceType;
 import dev.nextech.api.energy.EnergyConsumer;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.core.energy.NodeStatus;
 import dev.nextech.mod.energy.EnergyMirrorHost;
 import dev.nextech.mod.energy.EnergyWorld;
@@ -25,7 +25,7 @@ public final class ElectricLampBlockEntity extends EnergyDeviceBlockEntity imple
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		builder.add(NexTechCapabilities.ENERGY_CONSUMER, new EnergyConsumer() {
 			@Override
 			public long maxConsumption() {

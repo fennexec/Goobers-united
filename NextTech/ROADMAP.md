@@ -343,7 +343,7 @@ notifications that open the file or the transfers.
 | M11 | Network Services and Servers | Make the network useful through hosted services |
 | M12 | Hardware and Visual Overhaul | Final models and textures, dedicated app icons everywhere, laptop UI overhaul |
 | M13 | Gameplay Completion | Scope decided 2026-12-23: Electric Furnace, Crusher and Charging Pad, then the rough edges; everything else (smart home, more machines, more power) is for addon mods. The three machines are built (POWER_SYSTEM.md §14.1); of the rough edges, laptop windows and waiting files are done (access point range could already be set in the Config app); translating the texts is postponed (decided 2026-12-23) |
-| M14 | Integration and API Completion | Real addon integration, example addon, stable public contracts |
+| M14 | Integration and API Completion | Plan approved 2026-12-23: 1 device features (built: DEVICE_API.md §8.3), 2 laptop apps, charging and the creative tab (built: §8.4, §8.5), 3 energy cable types (built: §8.6), 4 example addon and guide (built: ADDON_GUIDE.md, `examples/moodlamp`), 5 compatibility check and publishing for other projects (built: ADDON_GUIDE.md §8) |
 | M15 | Core Release Preparation | Reliability, security, migration, performance, docs, packaging |
 | 1.0 | Core Mod Completion | Feature-complete, visually finished standalone technology mod |
 

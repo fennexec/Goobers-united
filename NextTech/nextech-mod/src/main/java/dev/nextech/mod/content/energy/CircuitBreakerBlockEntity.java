@@ -1,9 +1,9 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceType;
 import dev.nextech.api.energy.EnergyConnector;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.core.energy.BreakerSettings;
 import dev.nextech.core.energy.NodeStatus;
 import dev.nextech.mod.config.NexTechConfig;
@@ -48,7 +48,7 @@ public final class CircuitBreakerBlockEntity extends EnergyDeviceBlockEntity imp
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		settings = settingsFromConfig();
 		long capacity = NexTechConfig.get(NexTechConfig.BREAKER_CAPACITY);
 		EnergyConnector connector = () -> capacity;

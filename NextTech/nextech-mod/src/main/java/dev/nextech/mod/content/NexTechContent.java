@@ -79,7 +79,7 @@ public final class NexTechContent {
 	private NexTechContent() {
 	}
 
-	/** Forces class initialisation (registration) and adds items to creative tabs. */
+	/** Forces class initialisation (registration) and adds the items to the creative tab. */
 	public static void register() {
 		// Development-only block: listed in the operator utilities tab only.
 		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register(entries -> entries.accept(DIAGNOSTIC_DEVICE_ITEM));
@@ -87,11 +87,17 @@ public final class NexTechContent {
 		dev.nextech.mod.content.machine.MachineContent.register();
 		dev.nextech.mod.cable.CableAttachment.register();
 		dev.nextech.mod.content.network.NetworkContent.register();
-		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(entries -> {
-			entries.accept(NETWORK_CABLE);
-			entries.accept(NETWORK_ANALYZER);
-			entries.accept(CABLE_TOOL);
-		});
+		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, dev.nextech.mod.api.NexTechTab.KEY, net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup.builder()
+				.title(net.minecraft.network.chat.Component.translatable("itemGroup.nextech.main"))
+				.icon(() -> new net.minecraft.world.item.ItemStack(dev.nextech.mod.content.network.NetworkContent.LAPTOP))
+				.displayItems((parameters, entries) -> {
+					dev.nextech.mod.content.energy.EnergyContent.items().forEach(entries::accept);
+					dev.nextech.mod.content.machine.MachineContent.items().forEach(entries::accept);
+					dev.nextech.mod.content.network.NetworkContent.items().forEach(entries::accept);
+					entries.accept(NETWORK_CABLE);
+					entries.accept(NETWORK_ANALYZER);
+					entries.accept(CABLE_TOOL);
+				}).build());
 		dev.nextech.mod.content.network.CableToolItem.registerHooks();
 	}
 }

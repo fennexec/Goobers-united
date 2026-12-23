@@ -29,8 +29,9 @@ import java.util.zip.CRC32;
  * <li><b>Version 1</b> holds network cells only: bits 26–31 must be zero, and an entry with any of
  * them set is damage without a position (the chunk reads unknown), exactly as before layers.</li>
  * <li><b>Version 2</b> is written only when the data needs it: a cell of another layer, or damage
- * that only version 2 can place. Layer ids 3–7 are damage at their position; bits 29–31 are damage
- * without a position. Older builds read version 2 as opaque and keep it whole.</li>
+ * that only version 2 can place. Bits 29–31 are damage without a position. Builds before layers read
+ * version 2 as opaque and keep it whole. Builds before addon cables keep entries with ids 3–7 as damage; an entry they
+ * moved to the damaged list is a cell again here.</li>
  * </ul>
  *
  * <p>The CRC32 covers the stored version, generation, log id, {@code logSeq} and the stored cell
@@ -217,14 +218,20 @@ public final class CableChunkData {
 		int[] stored = fields.cells();
 		boolean crcOk = crc(version, fields.gen(), fields.logIdMsb(), fields.logIdLsb(), fields.logSeq(), stored) == fields.crc();
 		List<Integer> bad = new ArrayList<>();
-		for (int entry : fields.damaged()) {
-			bad.add(entry);
-		}
 		TreeMap<Integer, List<Integer>> byId = new TreeMap<>();
+		for (int entry : fields.damaged()) {
+			CableLayer layer = CableLayer.byId((entry & LAYER_BITS) >>> LAYER_SHIFT);
+			if (crcOk && version == V2 && positioned(entry, V2) && layer.addon() && ((entry & KEY_MASK) >>> 8) < height) {
+				// a good cell that an older build did not know and set aside; a true duplicate is damage again below
+				byId.computeIfAbsent(id(entry & KEY_MASK, layer), k -> new ArrayList<>()).add(entry);
+			} else {
+				bad.add(entry);
+			}
+		}
 		for (int entry : stored) {
 			CableLayer layer = version == V1 ? CableLayer.NETWORK : CableLayer.byId((entry & LAYER_BITS) >>> LAYER_SHIFT);
-			if (!positioned(entry, version) || ((entry & KEY_MASK) >>> 8) >= height || layer == null) {
-				bad.add(entry); // a reserved layer id keeps its position: unknown there for every layer
+			if (!positioned(entry, version) || ((entry & KEY_MASK) >>> 8) >= height) {
+				bad.add(entry);
 			} else {
 				byId.computeIfAbsent(id(entry & KEY_MASK, layer), k -> new ArrayList<>()).add(entry);
 			}

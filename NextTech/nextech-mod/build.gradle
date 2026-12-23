@@ -1,5 +1,6 @@
 plugins {
 	id 'net.fabricmc.fabric-loom-remap'
+	id 'java-library'
 }
 
 base { archivesName = 'nextech' }
@@ -135,7 +136,7 @@ dependencies {
 	modImplementation "net.fabricmc:fabric-loader:${loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
-	implementation project(':nextech-api')
+	api project(':nextech-api') // addons see it; the core stays internal
 	implementation project(':nextech-core')
 	// Ship the pure-Java modules inside the mod jar (jar-in-jar).
 	include project(':nextech-api')
@@ -204,3 +205,5 @@ tasks.register('ownershipBenchmark', JavaExec) {
 	maxHeapSize = project.findProperty('benchHeap') ?: '6g'
 	args = project.hasProperty('quick') ? ['quick'] : project.hasProperty('benchSizes') ? [project.property('benchSizes')] : []
 }
+
+apply from: rootProject.file('gradle/api-check.gradle')

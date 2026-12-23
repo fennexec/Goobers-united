@@ -113,7 +113,7 @@ public record LaptopScreenPayload(BlockPos pos, boolean open, String hostname, b
 	public static final int MAX_DEVICES = 32;
 	private static final int MAX_LINES = 32;
 	/** Most applications listed. */
-	public static final int MAX_APPS = 16;
+	public static final int MAX_APPS = 32;
 
 	/**
 	 * A reachable endpoint.

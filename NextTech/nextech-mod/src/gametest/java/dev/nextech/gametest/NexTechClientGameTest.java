@@ -436,7 +436,7 @@ public final class NexTechClientGameTest implements FabricClientGameTest {
 		context.getInput().pressKey(options -> options.keyUse);
 		context.waitTicks(30);
 		check(context.computeOnClient(c -> laptopScreen(c) != null), "the laptop opens");
-		java.util.List<String> sprites = context.computeOnClient(c -> laptopScreen(c).iconSprites());
+		java.util.List<String> sprites = context.computeOnClient(c -> laptopScreen(c).iconSprites()).subList(0, 12); // then other mods'
 		check(sprites.size() == 12 && sprites.stream().allMatch(dev.nextech.mod.laptop.AppIcons.ALL::contains)
 				&& new java.util.HashSet<>(sprites).size() == 12, "every application has its own sprite icon: " + sprites);
 		String[] titles = {"Status", "Network", "Messages", "Files", "Redstone", "Power", "Config", "Devices", "Automate",

@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceType;
 import dev.nextech.api.id.NamespacedId;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,7 +13,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
@@ -126,8 +124,12 @@ public final class MachineContent {
 		return List.of(ELECTRIC_FURNACE_TYPE, CRUSHER_TYPE, CHARGING_PAD_TYPE);
 	}
 
-	/** Forces class initialisation (registration) and adds the items to the redstone creative tab. */
+	/** @return its items, for the creative tab */
+	public static List<Item> items() {
+		return List.copyOf(ITEMS);
+	}
+
+	/** Forces class initialisation (registration). */
 	public static void register() {
-		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(entries -> ITEMS.forEach(entries::accept));
 	}
 }

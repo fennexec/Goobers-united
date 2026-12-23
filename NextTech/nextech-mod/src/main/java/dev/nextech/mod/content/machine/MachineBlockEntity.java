@@ -1,10 +1,10 @@
 package dev.nextech.mod.content.machine;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.energy.EnergyConsumer;
 import dev.nextech.api.machine.Machine;
 import dev.nextech.api.machine.RedstoneMode;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.core.energy.NodeStatus;
 import dev.nextech.mod.content.energy.ComparatorOutput;
 import dev.nextech.mod.content.energy.EnergyDeviceBlockEntity;
@@ -52,7 +52,7 @@ public abstract class MachineBlockEntity extends EnergyDeviceBlockEntity impleme
 	protected abstract void work(long fe);
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		builder.add(NexTechCapabilities.MACHINE, this);
 		builder.add(NexTechCapabilities.ENERGY_CONSUMER, new EnergyConsumer() {
 			@Override

@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -81,7 +82,7 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	 *
 	 * @param builder the builder; only capabilities declared by {@link #deviceType()} are accepted
 	 */
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 	}
 
 	/**
@@ -100,17 +101,20 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	 * @return the ticket, or {@code null}
 	 */
 	@Nullable
+	@ApiStatus.Internal
 	protected UUID stowOnRemoval() {
 		return null;
 	}
 
 	/** @return whether an item with the ticket of {@link #stowOnRemoval} was made in this removal */
+	@ApiStatus.Internal
 	protected boolean stowItemMade() {
 		return false;
 	}
 
 	/** @return the stow ticket this host was last placed with, or {@code null} */
 	@Nullable
+	@ApiStatus.Internal
 	protected UUID stowTicket() {
 		return null;
 	}
@@ -121,6 +125,7 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	 * @return the id, or {@code null} for an ordinary new device
 	 */
 	@Nullable
+	@ApiStatus.Internal
 	protected DeviceId requestedDevice() {
 		return null;
 	}
@@ -130,6 +135,7 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	 *
 	 * @param restored whether this host is that device now; otherwise it becomes a new one
 	 */
+	@ApiStatus.Internal
 	protected void requestAnswered(boolean restored) {
 	}
 
@@ -182,6 +188,7 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	 * @param realPlayer the placing real player, or {@code null} (non-player placer, fake player)
 	 * @param claim      the new claim, or {@code null}
 	 */
+	@ApiStatus.Internal
 	public void prepareItemPlacement(@Nullable UUID realPlayer, @Nullable PlacementClaim claim) {
 		if (binding != null) {
 			return; // already bound: not a fresh placement
@@ -194,11 +201,13 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	}
 
 	/** @return the placement claim this host holds */
+	@ApiStatus.Internal
 	public Optional<PlacementClaim> placementClaim() {
 		return Optional.ofNullable(placementClaim);
 	}
 
 	/** @return the stored claim that failed to decode (evidence only), if any */
+	@ApiStatus.Internal
 	public Optional<CompoundTag> malformedPlacementClaim() {
 		return Optional.ofNullable(malformedClaim == null ? null : malformedClaim.copy());
 	}
@@ -230,6 +239,7 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	 * @param claim the claim
 	 * @return the tag
 	 */
+	@ApiStatus.Internal
 	public static CompoundTag encodeClaim(PlacementClaim claim) {
 		return PlacementClaimNbt.encode(claim);
 	}

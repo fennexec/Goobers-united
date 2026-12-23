@@ -1739,7 +1739,7 @@ built, where it departs from §17.2–17.5, and what is known not to work.
 
 ### 17.11 Service channels (M11.1, 2026-12-12)
 Servers use the existing engine like every other endpoint: `nextech:service` (laptop → server) and
-`nextech:service_reply` (server → laptop), at most 128-byte requests and 3,072-byte replies, under
+`nextech:service_reply` (server → laptop), at most 128-byte requests and 4,000-byte replies, under
 the 4,096-byte message limit. The server takes the requester from `Message.source()` (authenticated,
 generation-bound); no identity is ever read from a payload. Routing, power, access lists, dormancy and
 dimensions apply as for any message. This is not an Internet or TCP/IP model: one request, one reply,
@@ -1781,7 +1781,7 @@ One `int` per cell:
 | 4–7 | local z |
 | 8–19 | y offset from the world bottom |
 | 20–25 | link mask |
-| 26–28 | layer (`CableLayer`): 0 `NETWORK`, 1 `ENERGY_COPPER`, 2 `ENERGY_REINFORCED`; 3–7 reserved |
+| 26–28 | layer (`CableLayer`): 0 `NETWORK`, 1 `ENERGY_COPPER`, 2 `ENERGY_REINFORCED`; 3–7 cables of other mods (§17.16) |
 | 29–31 | reserved, must be zero |
 
 - A cell is identified by its position and layer. A position may hold one cell per layer, so a network
@@ -1817,13 +1817,11 @@ The attachment keeps exactly the v0.1.0-alpha.1 fields and NBT tag types:
   unchanged.
 - **Version 2** is written **only when the data needs it**:
   - a cell of another layer, or
-  - damage that only version 2 can place (an entry with a reserved layer id and clean bits 29–31).
+  - damage that only version 2 can place (positioned damage of another layer).
 
   Otherwise version 1 is written, so network-only chunks stay readable by older builds. Removing a chunk's
   last energy cell writes version 1 again.
-- **Damage in version 2:**
-  - layer ids 3–7 are damage *at their position*;
-  - bits 29–31 are damage without a position.
+- **Damage in version 2:** bits 29–31 are damage without a position. Layer ids 3–7 were damage *at their position* until M14.
 - **CRC:** the CRC32 covers the **stored** version, generation, log id, `log_seq` and the cell entries in
   stored order. Alpha.1 hashed the constant 1. That is identical for every version 1 chunk, so existing
   CRCs still match.
@@ -1831,7 +1829,7 @@ The attachment keeps exactly the v0.1.0-alpha.1 fields and NBT tag types:
 - Versions other than 1 and 2 stay opaque and are kept whole (unchanged rule).
 
 #### D. Damage and unknown layers (nothing is dropped)
-- **Positioned damage** (an unknown layer, a duplicate (position, layer), a y offset outside the world)
+- **Positioned damage** (a duplicate (position, layer), a y offset outside the world)
   makes **that position unknown for every layer**, and never positively empty. The rest of the chunk
   stays usable.
 - **Unpositioned damage**, a CRC mismatch or an opaque value makes the whole chunk unknown.
@@ -1878,7 +1876,7 @@ version 2 data exists until a later milestone writes a non-network layer; H1 its
 version 1.
 
 #### G. Tests
-- `CableLayerFormatTest` (core, 13): layout, versions, CRC, unknown layers, reserved bits, duplicates,
+- `CableLayerFormatTest` (core, 14): layout, versions, CRC, other mods' cables, reserved bits, duplicates,
   CRC mismatch, the cap.
 - `CableAttachmentCompatTest` (mod, 9): the frozen alpha.1 codec reading and writing every case, both
   directions, and the hazards.
@@ -2102,3 +2100,16 @@ This changes §17.13: the tool edits **all three layers**, and the particles are
   blocks through walls while the tool or a cable is in hand, and otherwise draws nothing, in open air neither (user decision). **Every client
   is therefore sent where cables run**, whether or not the player holds the tool.
 - `/nextech cable place|remove` still edit network cells only.
+
+### 17.16 Energy cables of other mods (M14, 2026-12-23)
+An addon registers an `EnergyCableType` (DEVICE_API.md §8.6). A cell has room for five more layer ids (3–7), so **a world can hold five
+kinds of other mods' cables**, all addons together.
+- **Which layer is which kind** belongs to the world, not to the installed mods: `CableSlots` (core) and `CableTypes` (mod), stored
+  as DATA_SYSTEM.md §8.2 says. At server start, kinds already laid keep their layers and the other installed ones get
+  the free layers in order of registration. A sixth kind cannot be laid; the log and the item say so.
+- **Clients** are told on joining (`CableTypesPayload`), for the colour and the names.
+- **Everything else is shared** with copper and reinforced cable: one energy cell per position, routes, branches, the
+  cable tool (sneak-use in air also goes through the installed kinds), the off hand, drops when a device takes its place.
+- **Its mod is not installed:** the cells stay stored, are no part of the grid and are drawn grey. No other energy cable can lie there. The
+  tool takes them out on any energy layer (nothing comes back). With the mod back, they carry again.
+- `/nextech cable info` lists the kinds of the world.

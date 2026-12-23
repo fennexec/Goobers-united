@@ -1,5 +1,9 @@
 package dev.nextech.mod.laptop;
 
+import java.util.function.Predicate;
+import dev.nextech.mod.device.Features;
+import dev.nextech.mod.automation.FeatureRef;
+import dev.nextech.api.feature.Feature;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.core.energy.StorageMode;
 import dev.nextech.api.device.DeviceInfo;
@@ -65,15 +69,19 @@ public final class RedstoneAutomationApp implements LaptopApp {
 	}
 
 	/** One of the draft's condition slots: its kind (empty: none), source and percentage (battery, fuel). */
-	private record Cond(Optional<Condition.Kind> kind, Optional<UUID> source, int threshold) {
+	private record Cond(Optional<Condition.Kind> kind, Optional<UUID> source, int threshold, Optional<FeatureRef> feature) {
+		Cond(Optional<Condition.Kind> kind, Optional<UUID> source, int threshold) {
+			this(kind, source, threshold, Optional.empty());
+		}
+
 		static final Cond NONE = new Cond(Optional.empty(), Optional.empty(), 20);
 
 		static Cond of(Optional<Condition> c) {
-			return c.map(x -> new Cond(Optional.of(x.kind()), x.source().map(DeviceId::uuid), x.kind().percent() ? x.threshold() : 20)).orElse(NONE);
+			return c.map(x -> new Cond(Optional.of(x.kind()), x.source().map(DeviceId::uuid), x.kind().percent() ? x.threshold() : 20, x.feature())).orElse(NONE);
 		}
 
-		static Cond decode(String kind, String source, String threshold) {
-			return new Cond(kind.equals("-") ? Optional.empty() : Optional.of(Condition.Kind.valueOf(kind)), Draft.id(source), Integer.parseInt(threshold));
+		static Cond decode(String kind, String source, String threshold, Optional<FeatureRef> feature) {
+			return new Cond(kind.equals("-") ? Optional.empty() : Optional.of(Condition.Kind.valueOf(kind)), Draft.id(source), Integer.parseInt(threshold), feature);
 		}
 
 		String[] encode() {
@@ -89,10 +97,11 @@ public final class RedstoneAutomationApp implements LaptopApp {
 	 * {@code slot} is the condition view open on one of them (1, 2) or the edit page (0).
 	 */
 	private record Draft(Optional<UUID> automation, Optional<UUID> target, Automation.Mode mode, Optional<UUID> source,
-			Automation.Direction direction, Pick pick, Automation.Action action, Automation.Change change, long delay, Cond cond, Cond cond2, int slot) {
+			Automation.Direction direction, Pick pick, Automation.Action action, Automation.Change change, long delay, Cond cond, Cond cond2, int slot,
+			Optional<FeatureRef> trigger) {
 		Draft(Optional<UUID> automation, Optional<UUID> target, Automation.Mode mode, Optional<UUID> source, Automation.Direction direction, Pick pick,
 				Automation.Action action, Automation.Change change, long delay, Cond cond) {
-			this(automation, target, mode, source, direction, pick, action, change, delay, cond, Cond.NONE, 0);
+			this(automation, target, mode, source, direction, pick, action, change, delay, cond, Cond.NONE, 0, Optional.empty());
 		}
 
 		String encode() {
@@ -103,6 +112,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			parts.addAll(List.of(cond.encode()));
 			parts.add(String.valueOf(SLOTS.charAt(slot)));
 			parts.addAll(List.of(cond2.encode()));
+			parts.addAll(List.of(ref(action.feature()), ref(trigger), ref(cond.feature()), ref(cond2.feature())));
 			return String.join("|", parts);
 		}
 
@@ -115,12 +125,12 @@ public final class RedstoneAutomationApp implements LaptopApp {
 		Draft withOpen(Cond value, Pick newPick) {
 			int at = slot == 2 ? 2 : 1;
 			return new Draft(automation, target, mode, source, direction, newPick, action, change, delay, at == 1 ? value : cond,
-					at == 2 ? value : cond2, at);
+					at == 2 ? value : cond2, at, trigger);
 		}
 
 		/** @return a copy showing the edit page (0) or the condition view on a slot (1, 2) */
 		Draft withSlot(int value) {
-			return new Draft(automation, target, mode, source, direction, Pick.NONE, action, change, delay, cond, cond2, value);
+			return new Draft(automation, target, mode, source, direction, Pick.NONE, action, change, delay, cond, cond2, value, trigger);
 		}
 
 		static Optional<Draft> decode(String selection) {
@@ -132,15 +142,28 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				return Optional.of(new Draft(id(p[1]), id(p[2]), Automation.Mode.valueOf(p[3]), id(p[4]), Automation.Direction.valueOf(p[5]),
 						Pick.valueOf(p[6]), new Automation.Action(Automation.ActionKind.valueOf(p[7]), Boolean.parseBoolean(p[8]),
 								p.length > 9 ? StorageMode.valueOf(p[9]) : StorageMode.BOTH,
-								p.length > 10 ? RedstoneControl.valueOf(p[10]) : RedstoneControl.IGNORE),
+								p.length > 10 ? RedstoneControl.valueOf(p[10]) : RedstoneControl.IGNORE, "", p.length > 23 ? ref(p[20]) : Optional.empty()),
 						p.length > 11 ? Automation.Change.valueOf(p[11]) : Automation.Change.ANY,
 						p.length > 12 ? Long.parseLong(p[12]) : 0,
-						p.length > 15 ? Cond.decode(p[13], p[14], p[15]) : Cond.NONE,
-						p.length > 19 ? Cond.decode(p[17], p[18], p[19]) : Cond.NONE,
-						p.length > 16 ? Math.max(0, SLOTS.indexOf(p[16])) : 0));
+						p.length > 15 ? Cond.decode(p[13], p[14], p[15], p.length > 23 ? ref(p[22]) : Optional.empty()) : Cond.NONE,
+						p.length > 19 ? Cond.decode(p[17], p[18], p[19], p.length > 23 ? ref(p[23]) : Optional.empty()) : Cond.NONE,
+						p.length > 16 ? Math.max(0, SLOTS.indexOf(p[16])) : 0, p.length > 23 ? ref(p[21]) : Optional.empty()));
 			} catch (RuntimeException e) {
 				return Optional.empty();
 			}
+		}
+
+		private static String ref(Optional<FeatureRef> f) {
+			return f.map(x -> x.feature() + "=" + x.value()).orElse("-");
+		}
+
+		private static Optional<FeatureRef> ref(String s) {
+			int at = s.indexOf('=');
+			return at < 0 ? Optional.empty() : Optional.of(new FeatureRef(s.substring(0, at), s.substring(at + 1))).filter(FeatureRef::valid);
+		}
+
+		Draft withTrigger(Optional<FeatureRef> value) {
+			return new Draft(automation, target, mode, source, direction, pick, action, change, delay, cond, cond2, slot, value);
 		}
 
 		static Optional<UUID> id(String s) {
@@ -148,20 +171,82 @@ public final class RedstoneAutomationApp implements LaptopApp {
 		}
 
 		Draft with(Optional<UUID> newTarget, Automation.Mode newMode, Optional<UUID> newSource, Automation.Direction newDirection, Pick newPick) {
-			return new Draft(automation, newTarget, newMode, newSource, newDirection, newPick, action, change, delay, cond, cond2, slot);
+			return new Draft(automation, newTarget, newMode, newSource, newDirection, newPick, action, change, delay, cond, cond2, slot, trigger);
 		}
 
 		Draft withAction(Optional<UUID> newTarget, Automation.Action newAction, Pick newPick) {
-			return new Draft(automation, newTarget, mode, source, direction, newPick, newAction, change, delay, cond, cond2, slot);
+			return new Draft(automation, newTarget, mode, source, direction, newPick, newAction, change, delay, cond, cond2, slot, trigger);
 		}
 
 		Draft withChange(Automation.Change newChange) {
-			return new Draft(automation, target, mode, source, direction, pick, action, newChange, delay, cond, cond2, slot);
+			return new Draft(automation, target, mode, source, direction, pick, action, newChange, delay, cond, cond2, slot, trigger);
 		}
 
 		Draft withDelay(long newDelay) {
-			return new Draft(automation, target, mode, source, direction, pick, action, change, newDelay, cond, cond2, slot);
+			return new Draft(automation, target, mode, source, direction, pick, action, change, newDelay, cond, cond2, slot, trigger);
 		}
+	}
+
+	/** The features of a device, by its record, that pass a test (none if it is gone). */
+	private static List<Feature> features(Optional<UUID> device, Predicate<Feature> which) {
+		return device.flatMap(id -> NexTechRuntime.devices().flatMap(d -> d.find(new DeviceId(id)))).map(i -> Features.of(i.typeId())).orElse(List.of())
+				.stream().filter(which).toList();
+	}
+
+	/** The chosen feature of a device, if it has it. */
+	private static Optional<Feature> chosen(Optional<UUID> device, Optional<FeatureRef> ref) {
+		return ref.flatMap(x -> features(device, f -> f.id().equals(x.feature())).stream().findFirst());
+	}
+
+	/** The feature after the chosen one ({@code step} 1), or the chosen one if the device has it, else its first; with its first value. */
+	private static Optional<FeatureRef> pickFeature(Optional<UUID> device, Predicate<Feature> which, Optional<FeatureRef> now, int step) {
+		List<Feature> all = features(device, which);
+		if (all.isEmpty()) {
+			return Optional.empty();
+		}
+		int at = 0;
+		for (int i = 0; i < all.size(); i++) {
+			if (now.isPresent() && all.get(i).id().equals(now.get().feature())) {
+				at = i + step;
+				if (step == 0 && (all.get(i).values().contains(now.get().value()) || all.get(i).values().isEmpty())) {
+					return now;
+				}
+			}
+		}
+		Feature f = all.get(at % all.size());
+		return Optional.of(new FeatureRef(f.id(), f.values().isEmpty() ? "" : f.values().getFirst()));
+	}
+
+	/** Lines of value buttons, four to a line, the first line led by {@code spans}. */
+	private static void values(AppView.Builder view, List<Span> spans, List<Button> buttons) {
+		for (int i = 0; i == 0 || i < buttons.size(); i += AppView.MAX_BUTTONS) {
+			view.line(i == 0 ? spans : List.of(new Span("", Tone.DIM)), buttons.subList(i, Math.min(buttons.size(), i + AppView.MAX_BUTTONS)));
+		}
+	}
+
+	static String button(String value) {
+		String label = Feature.label(value);
+		return Character.toUpperCase(label.charAt(0)) + label.substring(1);
+	}
+
+	private static String featureNow(Optional<UUID> device, Optional<FeatureRef> ref) {
+		String now = device.flatMap(id -> NexTechRuntime.devices().flatMap(d -> d.liveHost(new DeviceId(id))))
+				.flatMap(h -> chosen(device, ref).map(f -> Features.now(h, f))).orElse("");
+		return now.isEmpty() ? "" : " (now " + now + ")";
+	}
+
+	/** What a feature trigger waits for, after the device's name. */
+	private static String featureChange(DeviceId source, FeatureRef ref, int threshold, Automation.Direction direction) {
+		String name = Feature.label(ref.feature());
+		Optional<Feature> f = chosen(Optional.of(source.uuid()), Optional.of(ref));
+		if (f.isEmpty()) {
+			return ": " + name + " (not there now)";
+		}
+		return ": " + switch (f.get().kind()) {
+			case LEVEL -> name + (direction == Automation.Direction.FALLING ? " falls to " : " rises to ") + threshold + "%";
+			case EVENT -> name;
+			default -> name + (ref.value().isEmpty() ? " changes" : " becomes " + Feature.label(ref.value()));
+		};
 	}
 
 	private static Optional<Automations> service() {
@@ -206,8 +291,8 @@ public final class RedstoneAutomationApp implements LaptopApp {
 		return List.copyOf(out.values());
 	}
 
-	private static NamespacedId sourceType(Automation.Mode mode) {
-		return Automations.sourceType(mode);
+	private static Set<NamespacedId> sourceTypes(Automation.Mode mode) {
+		return Automations.sourceTypes(mode);
 	}
 
 	/** What an event automation watches, in words. */
@@ -217,6 +302,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case ON_SWITCH -> "power switch";
 			case ON_BREAKER -> "circuit breaker";
 			case ON_PRESENCE -> "presence sensor";
+			case ON_FEATURE -> "device";
 			default -> "terminal";
 		};
 	}
@@ -289,11 +375,13 @@ public final class RedstoneAutomationApp implements LaptopApp {
 					+ t.threshold() + "%").orElse("on battery");
 			case ON_SWITCH, ON_BREAKER, ON_PRESENCE -> a.trigger().map(t -> "when " + where(t.source()) + change(a.mode(), t.change().orElse(Automation.Change.ANY)))
 					.orElse("on a transition");
+			case ON_FEATURE -> a.trigger().map(t -> "when " + where(t.source()) + t.feature().map(f -> featureChange(t.source(), f, t.threshold(), t.direction())).orElse(""))
+					.orElse("on a device");
 		};
 	}
 
 	/** A condition in words: "Power Switch 1 2 3 is closed", "Battery 1 2 3 at least 20%". */
-	private static String condition(Condition.Kind kind, Optional<UUID> source, int threshold) {
+	private static String condition(Condition.Kind kind, Optional<UUID> source, int threshold, Optional<FeatureRef> feature) {
 		if (!kind.needsSource()) {
 			return kind == Condition.Kind.DAY ? "it is day" : "it is night";
 		}
@@ -302,6 +390,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case "BATTERY" -> "battery";
 			case "PRESENCE" -> "presence sensor";
 			case "BREAKER" -> "circuit breaker";
+			case "FEATURE" -> "device";
 			default -> "generator";
 		} + ")");
 		return dev + switch (kind) {
@@ -316,6 +405,9 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case FUEL_AT_LEAST -> " fuel at least " + threshold + "%";
 			case FUEL_BELOW -> " fuel below " + threshold + "%";
 			case DAY, NIGHT -> "";
+			case FEATURE_IS -> ": " + feature.map(f -> Feature.label(f.feature()) + " is " + Feature.label(f.value())).orElse("(choose)");
+			case FEATURE_AT_LEAST -> ": " + feature.map(f -> Feature.label(f.feature())).orElse("") + " at least " + threshold + "%";
+			case FEATURE_BELOW -> ": " + feature.map(f -> Feature.label(f.feature())).orElse("") + " below " + threshold + "%";
 		};
 	}
 
@@ -357,10 +449,12 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			tone = Tone.GOOD;
 		}
 		Automation.Action act = a.act();
-		if (act.kind() == Automation.ActionKind.REDSTONE || act.kind() == Automation.ActionKind.MESSAGE || act.kind() == Automation.ActionKind.BATTERY_BANK) {
+		if (act.kind() == Automation.ActionKind.REDSTONE || act.kind() == Automation.ActionKind.MESSAGE || act.kind() == Automation.ActionKind.BATTERY_BANK
+				|| act.kind() == Automation.ActionKind.FEATURE) {
 			// the mode or text on a line of its own: with the target and the device's state now it would not fit
 			view.line(List.of(new Span("   " + state, tone), new Span("  → ", Tone.DIM), new Span(where(a.target()), Tone.TEXT)));
-			view.line(List.of(new Span("   " + does(act), Tone.ACCENT), new Span(now(a.target(), act.kind()), Tone.DIM)));
+			view.line(List.of(new Span("   " + does(act), Tone.ACCENT), new Span(act.kind() == Automation.ActionKind.FEATURE
+					? featureNow(Optional.of(a.target().uuid()), act.feature()) : now(a.target(), act.kind()), Tone.DIM)));
 		} else {
 			view.line(act.kind() == Automation.ActionKind.PULSE
 					? List.of(new Span("   " + state, tone), new Span("  → ", Tone.DIM), new Span(where(a.target()), Tone.TEXT),
@@ -373,7 +467,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 		for (int k = 0; k < conditions.size(); k++) {
 			Condition c = conditions.get(k);
 			view.line(List.of(new Span(k == 0 ? "   if " : "   and if ", Tone.DIM),
-					new Span(condition(c.kind(), c.source().map(DeviceId::uuid), c.threshold()), Tone.ACCENT)));
+					new Span(condition(c.kind(), c.source().map(DeviceId::uuid), c.threshold(), c.feature()), Tone.ACCENT)));
 		}
 		if (a.runs() > 0) {
 			view.line(List.of(new Span("   last: " + a.last() + " (" + a.runs() + " runs)", a.last().startsWith("skipped") ? Tone.WARN : Tone.DIM)));
@@ -467,6 +561,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case REDSTONE -> "redstone: " + action.redstone().label();
 			case MESSAGE -> "message \"" + action.text() + "\"";
 			case BREAKER -> action.on() ? "reset" : "trip";
+			case FEATURE -> action.feature().map(f -> Feature.label(f.feature()) + ": " + Feature.label(f.value())).orElse("");
 		};
 	}
 
@@ -492,10 +587,13 @@ public final class RedstoneAutomationApp implements LaptopApp {
 		view.line(List.of(new Span("", Tone.DIM)), List.of(
 				new Button("Switch", "mode:ON_SWITCH", mode != Automation.Mode.ON_SWITCH),
 				new Button("Breaker", "mode:ON_BREAKER", mode != Automation.Mode.ON_BREAKER),
-				new Button("Presence", "mode:ON_PRESENCE", mode != Automation.Mode.ON_PRESENCE)));
+				new Button("Presence", "mode:ON_PRESENCE", mode != Automation.Mode.ON_PRESENCE),
+				// only with a mod that adds such devices
+				new Button("Device", "mode:ON_FEATURE", mode != Automation.Mode.ON_FEATURE))
+				.subList(0, Automations.sourceTypes(Automation.Mode.ON_FEATURE).isEmpty() ? 3 : 4));
 		if (draft.pick() != Pick.NONE) {
 			boolean source = draft.pick() == Pick.SOURCE;
-			Set<NamespacedId> type = source ? Set.of(sourceType(mode)) : Automations.targetTypes(draft.action().kind());
+			Set<NamespacedId> type = source ? sourceTypes(mode) : Automations.targetTypes(draft.action().kind());
 			String what = switch (draft.action().kind()) {
 				case PULSE -> "Pick the terminal that sends";
 				case SWITCH -> "Pick the power switch";
@@ -506,6 +604,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				case REDSTONE -> "Pick the switch, generator or machine";
 				case MESSAGE -> "Pick the laptop to alert";
 				case BREAKER -> "Pick the circuit breaker";
+				case FEATURE -> "Pick the device";
 			};
 			view.line(List.of(new Span(source ? "Pick the " + sourceWord(mode) + " to watch"
 					: what, Tone.HEADING)), List.of(new Button("Cancel", "pick:NONE", true)));
@@ -546,10 +645,35 @@ public final class RedstoneAutomationApp implements LaptopApp {
 						new Button(presence ? "Enters" : sw ? "Closes" : "Resets", "change:CLOSE", c != Automation.Change.CLOSE)));
 			}
 		}
+		Optional<Feature> watched = mode == Automation.Mode.ON_FEATURE ? chosen(draft.source(), draft.trigger()) : Optional.empty();
+		if (watched.isPresent()) {
+			Feature f = watched.get();
+			FeatureRef ref = draft.trigger().orElseThrow();
+			List<Button> buttons = new ArrayList<>();
+			if (features(draft.source(), Feature::observable).size() > 1) {
+				buttons.add(new Button("Next ▸", "tfeat:next", true));
+			}
+			if (f.kind() == Feature.Kind.LEVEL) {
+				buttons.add(new Button(draft.direction() == Automation.Direction.FALLING ? "Falls to" : "Rises to", "direction:"
+						+ (draft.direction() == Automation.Direction.FALLING ? "RISING" : "FALLING"), true));
+			} else if (f.kind() == Feature.Kind.STATE) {
+				buttons.add(new Button("Any", "tval:", !ref.value().isEmpty()));
+				f.values().forEach(v -> buttons.add(new Button(button(v), "tval:" + v, !v.equals(ref.value()))));
+			}
+			String what = switch (f.kind()) {
+				case LEVEL -> f.label();
+				case EVENT -> f.label() + " happens";
+				default -> f.label() + (ref.value().isEmpty() ? " changes" : " becomes " + Feature.label(ref.value()));
+			};
+			values(view, List.of(new Span("When ", Tone.DIM), new Span(what, Tone.ACCENT)), buttons);
+		}
 		Automation.Action action = draft.action();
 		boolean pulse = action.kind() == Automation.ActionKind.PULSE;
 		List<Button> to = new ArrayList<>();
 		Automation.ActionKind nextKind = Automation.ActionKind.values()[(action.kind().ordinal() + 1) % Automation.ActionKind.values().length];
+		if (nextKind == Automation.ActionKind.FEATURE && Automations.targetTypes(nextKind).isEmpty()) {
+			nextKind = Automation.ActionKind.PULSE; // no mod adds such devices
+		}
 		to.add(new Button(switch (action.kind()) {
 			case PULSE -> "Pulse";
 			case SWITCH -> "Switch";
@@ -560,12 +684,14 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case REDSTONE -> "Redstone";
 			case MESSAGE -> "Message";
 			case BREAKER -> "Breaker";
+			case FEATURE -> "Device";
 		} + " ▸", "action:" + nextKind.name(), true));
 		boolean bank = action.kind() == Automation.ActionKind.BATTERY_BANK;
 		boolean battery = action.kind() == Automation.ActionKind.BATTERY || bank;
 		boolean redstone = action.kind() == Automation.ActionKind.REDSTONE;
 		boolean message = action.kind() == Automation.ActionKind.MESSAGE;
-		if (!pulse && !battery && !redstone && !message) {
+		boolean feature = action.kind() == Automation.ActionKind.FEATURE;
+		if (!pulse && !battery && !redstone && !message && !feature) {
 			boolean brk = action.kind() == Automation.ActionKind.BREAKER;
 			to.add(new Button(brk ? (action.on() ? "Reset" : "Trip") : action.on() ? "On" : "Off", "state:" + (action.on() ? "off" : "on"), true));
 		}
@@ -581,9 +707,10 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case REDSTONE -> "choose a switch, generator or machine";
 			case MESSAGE -> "choose a laptop";
 			case BREAKER -> "choose a circuit breaker";
+			case FEATURE -> "choose a device";
 		};
 		view.line(List.of(new Span("To ", Tone.DIM), new Span(draft.target().map(id -> where(new DeviceId(id))).orElse(choose),
-				draft.target().isPresent() ? Tone.TEXT : Tone.WARN), new Span(pulse || redstone || message || bank ? "" : ": " + does(action), Tone.ACCENT),
+				draft.target().isPresent() ? Tone.TEXT : Tone.WARN), new Span(pulse || redstone || message || bank || feature ? "" : ": " + does(action), Tone.ACCENT),
 				new Span(bank ? draft.target().map(id -> bankNow(new DeviceId(id))).orElse("") : battery || redstone ? ""
 						: draft.target().map(id -> now(new DeviceId(id))).orElse(""), Tone.DIM)), to);
 		if (battery) {
@@ -597,6 +724,17 @@ public final class RedstoneAutomationApp implements LaptopApp {
 					new Button("Charge", "bmode:INPUT_ONLY", m != StorageMode.INPUT_ONLY),
 					new Button("Discharge", "bmode:OUTPUT_ONLY", m != StorageMode.OUTPUT_ONLY),
 					new Button("Off", "bmode:DISABLED", m != StorageMode.DISABLED)));
+		}
+		Optional<Feature> told = feature ? chosen(draft.target(), action.feature()) : Optional.empty();
+		if (told.isPresent()) {
+			String value = action.feature().orElseThrow().value();
+			List<Button> buttons = new ArrayList<>();
+			if (features(draft.target(), Feature::controllable).size() > 1) {
+				buttons.add(new Button("Next ▸", "afeat:next", true));
+			}
+			told.get().values().forEach(v -> buttons.add(new Button(button(v), "aval:" + v, !v.equals(value))));
+			values(view, List.of(new Span(told.get().kind() == Feature.Kind.COMMAND ? "Do " : "Set ", Tone.DIM), new Span(does(action), Tone.ACCENT),
+					new Span(featureNow(draft.target(), action.feature()), Tone.DIM)), buttons);
 		}
 		if (redstone) {
 			// set, never cycled: the mode chosen here is the mode the device gets
@@ -640,13 +778,14 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			case ONCE -> same && existing.get().next() > now ? "+" + (existing.get().next() - now) : "+200";
 			case ON_SIGNAL -> same ? existing.get().trigger().map(t -> Integer.toString(t.channel())).orElse("0") : "0";
 			case ON_BATTERY -> same ? existing.get().trigger().map(t -> Integer.toString(t.threshold())).orElse("25") : "25";
+			case ON_FEATURE -> same ? existing.get().trigger().map(t -> Integer.toString(t.threshold())).orElse("25") : "25";
 			case ON_SWITCH, ON_BREAKER, ON_PRESENCE -> "";
 		};
 		String label = switch (mode) {
 			case REPEAT -> "Every (ticks)";
 			case ONCE -> "At tick / +ticks";
 			case ON_SIGNAL -> "In ch (0-15)";
-			case ON_BATTERY -> "Threshold %";
+			case ON_BATTERY, ON_FEATURE -> "Threshold %";
 			case ON_SWITCH, ON_BREAKER, ON_PRESENCE -> "";
 		};
 		if (pulse) {
@@ -656,21 +795,22 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			view.field("text", "Text (1-" + Automation.MAX_MESSAGE + ")", existing.map(Automation::act)
 					.filter(x -> x.kind() == Automation.ActionKind.MESSAGE).map(Automation.Action::text).orElse(""), Automation.MAX_MESSAGE);
 		}
-		if (!mode.transition()) {
+		if (!mode.transition() && (mode != Automation.Mode.ON_FEATURE || watched.filter(f -> f.kind() == Feature.Kind.LEVEL).isPresent())) {
 			view.field("time", label, param, 9); // a switch or breaker trigger has no number
 		}
 		if (pulse) {
 			view.field("pulse", "Pulse (1-" + TerminalBlock.MAX_PULSE_TICKS + " t)",
 					existing.map(a -> Integer.toString(a.pulse())).orElse(Integer.toString(Automation.DEFAULT_PULSE)), 3);
 		}
-		view.formButton("Save", "save", draft.target().isPresent() && (!mode.event() || draft.source().isPresent()));
+		view.formButton("Save", "save", draft.target().isPresent() && (!mode.event() || draft.source().isPresent())
+				&& (mode != Automation.Mode.ON_FEATURE || watched.isPresent()) && (!feature || told.isPresent()));
 		return view;
 	}
 
 	/** A draft condition in words, warning while its device is still to be chosen. */
 	private static Span conditionSpan(Cond c) {
 		Condition.Kind kind = c.kind().orElseThrow();
-		return new Span(condition(kind, c.source(), c.threshold()), c.source().isPresent() || !kind.needsSource() ? Tone.ACCENT : Tone.WARN);
+		return new Span(condition(kind, c.source(), c.threshold(), c.feature()), c.source().isPresent() || !kind.needsSource() ? Tone.ACCENT : Tone.WARN);
 	}
 
 	/**
@@ -684,7 +824,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 		String family = k.map(Condition.Kind::family).orElse("NONE");
 		if (draft.pick() == Pick.CONDITION && k.isPresent() && k.get().needsSource()) {
 			view.line(List.of(new Span("Pick the device to check", Tone.HEADING)), List.of(new Button("Cancel", "pick:NONE", true)));
-			List<DeviceInfo> options = devicesOf(session, service, k.get().sourceType());
+			List<DeviceInfo> options = devicesOf(session, service, k.get().sourceTypes());
 			if (options.isEmpty()) {
 				view.text("None near this laptop that you may configure.", Tone.WARN);
 			}
@@ -704,7 +844,9 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				new Button("Switch", "ctype:SWITCH", !family.equals("SWITCH")), new Button("Battery", "ctype:BATTERY", !family.equals("BATTERY")),
 				new Button("Presence", "ctype:PRESENCE", !family.equals("PRESENCE"))));
 		view.line(List.of(new Span("", Tone.DIM)), List.of(new Button("Breaker", "ctype:BREAKER", !family.equals("BREAKER")),
-				new Button("Generator", "ctype:GENERATOR", !family.equals("GENERATOR")), new Button("Time", "ctype:TIME", !family.equals("TIME"))));
+				new Button("Generator", "ctype:GENERATOR", !family.equals("GENERATOR")), new Button("Time", "ctype:TIME", !family.equals("TIME")),
+				new Button("Device", "ctype:FEATURE", !family.equals("FEATURE")))
+				.subList(0, Condition.Kind.FEATURE_IS.sourceTypes().isEmpty() ? 3 : 4));
 		if (k.isPresent()) {
 			Condition.Kind kind = k.get();
 			if (kind.needsSource()) {
@@ -726,6 +868,30 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				case "TIME" -> view.line(List.of(new Span("Must be ", Tone.DIM), new Span(kind == Condition.Kind.DAY ? "day" : "night", Tone.ACCENT),
 						new Span(" (where its target is)", Tone.DIM)),
 						List.of(new Button("Day", "cstate:DAY", kind != Condition.Kind.DAY), new Button("Night", "cstate:NIGHT", kind != Condition.Kind.NIGHT)));
+				case "FEATURE" -> {
+					Optional<Feature> f = chosen(c.source(), c.feature());
+					if (f.isPresent()) {
+						FeatureRef ref = c.feature().orElseThrow();
+						boolean level = f.get().kind() == Feature.Kind.LEVEL;
+						List<Button> buttons = new ArrayList<>();
+						if (features(c.source(), Feature::readable).size() > 1) {
+							buttons.add(new Button("Next ▸", "cfeat:next", true));
+						}
+						if (level) {
+							buttons.add(new Button("At least", "cstate:FEATURE_AT_LEAST", kind != Condition.Kind.FEATURE_AT_LEAST));
+							buttons.add(new Button("Below", "cstate:FEATURE_BELOW", kind != Condition.Kind.FEATURE_BELOW));
+						} else {
+							f.get().values().forEach(v -> buttons.add(new Button(button(v), "cval:" + v, !v.equals(ref.value()))));
+						}
+						values(view, List.of(new Span(f.get().label() + " ", Tone.DIM), new Span(level ? (kind == Condition.Kind.FEATURE_AT_LEAST
+								? "at least " : "below ") + c.threshold() + "%" : "is " + Feature.label(ref.value()), Tone.ACCENT),
+								new Span(featureNow(c.source(), c.feature()), Tone.DIM)), buttons);
+						if (level) {
+							view.field("percent", "Percent (1-100)", Integer.toString(c.threshold()), 3);
+							view.formButton("Set %", "cpercent", true);
+						}
+					}
+				}
 				default -> {
 					boolean fuel = family.equals("GENERATOR");
 					boolean atLeast = kind == Condition.Kind.BATTERY_AT_LEAST || kind == Condition.Kind.FUEL_AT_LEAST;
@@ -769,7 +935,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			try {
 				Automation.Mode mode = Automation.Mode.valueOf(action.substring(5));
 				Draft d = draft.get();
-				boolean keepSource = d.mode().event() && mode.event() && sourceType(mode).equals(sourceType(d.mode()));
+				boolean keepSource = d.mode().event() && mode.event() && sourceTypes(mode).equals(sourceTypes(d.mode()));
 				Optional<UUID> src = keepSource ? d.source() : Optional.empty();
 				session.select(d.with(d.target(), mode, src, d.direction(), mode.event() && src.isEmpty() ? Pick.SOURCE : Pick.NONE).encode());
 			} catch (IllegalArgumentException e) {
@@ -790,7 +956,9 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				boolean sameType = d.target().flatMap(t -> NexTechRuntime.devices().flatMap(m -> m.find(new DeviceId(t))))
 						.filter(i -> Automations.targetTypes(kind).contains(i.typeId())).isPresent();
 				session.select(d.withAction(sameType ? d.target() : Optional.empty(),
-						new Automation.Action(kind, d.action().on(), d.action().battery(), d.action().redstone()), sameType ? d.pick() : Pick.TARGET).encode());
+						new Automation.Action(kind, d.action().on(), d.action().battery(), d.action().redstone(), "",
+								kind == Automation.ActionKind.FEATURE && sameType ? pickFeature(d.target(), Feature::controllable, d.action().feature(), 0)
+										: Optional.empty()), sameType ? d.pick() : Pick.TARGET).encode());
 			} catch (IllegalArgumentException e) {
 				session.feedback("Unknown action", false);
 			}
@@ -820,6 +988,23 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			}
 			Draft d = draft.get();
 			session.select(d.withAction(d.target(), Automation.Action.redstone(m), d.pick()).encode());
+		} else if (draft.isPresent() && draft.get().mode() == Automation.Mode.ON_FEATURE && (action.equals("tfeat:next") || action.startsWith("tval:"))) {
+			Draft d = draft.get();
+			Optional<FeatureRef> ref = action.equals("tfeat:next") ? pickFeature(d.source(), Feature::observable, d.trigger(), 1)
+					: valued(d.source(), d.trigger(), action.substring(5), true);
+			setFeature(session, ref, x -> d.withTrigger(ref));
+		} else if (draft.isPresent() && draft.get().action().kind() == Automation.ActionKind.FEATURE && (action.equals("afeat:next") || action.startsWith("aval:"))) {
+			Draft d = draft.get();
+			Optional<FeatureRef> ref = action.equals("afeat:next") ? pickFeature(d.target(), Feature::controllable, d.action().feature(), 1)
+					: valued(d.target(), d.action().feature(), action.substring(5), false);
+			setFeature(session, ref, x -> d.withAction(d.target(), Automation.Action.feature(x), d.pick()));
+		} else if (draft.isPresent() && draft.get().open().kind().filter(k -> k.family().equals("FEATURE")).isPresent()
+				&& (action.equals("cfeat:next") || action.startsWith("cval:"))) {
+			Draft d = draft.get();
+			Cond c = d.open();
+			Optional<FeatureRef> ref = action.equals("cfeat:next") ? pickFeature(c.source(), Feature::readable, c.feature(), 1)
+					: valued(c.source(), c.feature(), action.substring(5), false);
+			setFeature(session, ref, x -> d.withOpen(featureCond(c.source(), x, c.threshold()), Pick.NONE));
 		} else if (draft.isPresent() && action.startsWith("change:") && draft.get().mode().transition()) {
 			try {
 				session.select(draft.get().withChange(Automation.Change.valueOf(action.substring(7))).encode());
@@ -844,6 +1029,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				case "BREAKER" -> Optional.of(Condition.Kind.BREAKER_TRIPPED);
 				case "GENERATOR" -> Optional.of(Condition.Kind.FUEL_AT_LEAST);
 				case "TIME" -> Optional.of(Condition.Kind.NIGHT);
+				case "FEATURE" -> Optional.of(Condition.Kind.FEATURE_IS);
 				default -> null;
 			};
 			if (kind == null) {
@@ -851,7 +1037,8 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				return;
 			}
 			boolean sameType = kind.isPresent() && c.kind().filter(x -> x.family().equals(kind.get().family())).isPresent();
-			Cond next = new Cond(sameType ? c.kind() : kind, sameType ? c.source() : Optional.empty(), c.threshold());
+			Cond next = new Cond(sameType ? c.kind() : kind, sameType ? c.source() : Optional.empty(), c.threshold(),
+					sameType ? c.feature() : Optional.empty());
 			boolean pick = kind.isPresent() && kind.get().needsSource() && next.source().isEmpty();
 			session.select(d.withOpen(next, pick ? Pick.CONDITION : Pick.NONE).encode());
 			session.clearFeedback();
@@ -868,26 +1055,33 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				session.feedback("That state is for another kind of device", false);
 				return;
 			}
-			session.select(d.withOpen(new Cond(Optional.of(kind), d.open().source(), d.open().threshold()), Pick.NONE).encode());
+			if (kind.family().equals("FEATURE") && chosen(d.open().source(), d.open().feature())
+					.filter(f -> (f.kind() == Feature.Kind.LEVEL) == kind.percent()).isEmpty()) {
+				session.feedback("That state is for another kind of feature", false);
+				return;
+			}
+			session.select(d.withOpen(new Cond(Optional.of(kind), d.open().source(), d.open().threshold(), d.open().feature()), Pick.NONE).encode());
 		} else if (draft.isPresent() && action.equals("cpercent")) {
 			Draft d = draft.get();
 			Integer percent = integer(fields.get("percent"));
 			if (percent == null || percent < 1 || percent > 100 || d.open().kind().filter(Condition.Kind::percent).isEmpty()) {
-				session.feedback("A battery or fuel condition's percentage is 1 to 100", false);
+				session.feedback("A condition's percentage is 1 to 100", false);
 				return;
 			}
-			session.select(d.withOpen(new Cond(d.open().kind(), d.open().source(), percent), Pick.NONE).encode());
+			session.select(d.withOpen(new Cond(d.open().kind(), d.open().source(), percent, d.open().feature()), Pick.NONE).encode());
 			session.clearFeedback();
 		} else if (draft.isPresent() && action.startsWith("csource:")) {
 			Draft d = draft.get();
 			Optional<Condition.Kind> kind = d.open().kind();
 			Optional<UUID> id = parse(action.substring(8)).filter(u -> kind.isPresent() && kind.get().needsSource()
-					&& devicesOf(session, s, kind.get().sourceType()).stream().anyMatch(i -> i.id().uuid().equals(u)));
+					&& devicesOf(session, s, kind.get().sourceTypes()).stream().anyMatch(i -> i.id().uuid().equals(u)));
 			if (id.isEmpty()) {
 				session.feedback("That device is not one you may use from this laptop", false);
 				return;
 			}
-			session.select(d.withOpen(new Cond(kind, id, d.open().threshold()), Pick.NONE).encode());
+			Optional<FeatureRef> ref = kind.get().family().equals("FEATURE") ? pickFeature(id, Feature::readable, d.open().feature(), 0) : Optional.empty();
+			session.select(d.withOpen(ref.isPresent() ? featureCond(id, ref.get(), d.open().threshold()) : new Cond(kind, id, d.open().threshold()),
+					Pick.NONE).encode());
 			session.clearFeedback();
 		} else if (draft.isPresent() && action.startsWith("delay:")) {
 			Long value = number(action.substring(6));
@@ -906,7 +1100,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 		} else if (draft.isPresent() && (action.startsWith("target:") || action.startsWith("source:"))) {
 			boolean source = action.startsWith("source:");
 			Draft d = draft.get();
-			Set<NamespacedId> type = source ? Set.of(sourceType(d.mode())) : Automations.targetTypes(d.action().kind());
+			Set<NamespacedId> type = source ? sourceTypes(d.mode()) : Automations.targetTypes(d.action().kind());
 			Optional<UUID> id = parse(action.substring(7)).filter(u -> devicesOf(session, s, type).stream().anyMatch(i -> i.id().uuid().equals(u)));
 			if (id.isEmpty() || source && !d.mode().event()) {
 				session.feedback("That device is not one you may use from this laptop", false);
@@ -916,13 +1110,40 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			Optional<UUID> src = source ? id : d.source();
 			// after the sender, an event automation still needs its source: show that list next
 			Pick next = !source && d.mode().event() && src.isEmpty() ? Pick.SOURCE : Pick.NONE;
-			session.select(d.with(target, d.mode(), src, d.direction(), next).encode());
+			Draft changed = d.with(target, d.mode(), src, d.direction(), next);
+			if (source && d.mode() == Automation.Mode.ON_FEATURE) {
+				changed = changed.withTrigger(pickFeature(src, Feature::observable, d.trigger(), 0));
+			} else if (!source && d.action().kind() == Automation.ActionKind.FEATURE) {
+				Optional<FeatureRef> ref = pickFeature(target, Feature::controllable, d.action().feature(), 0);
+				changed = ref.isPresent() ? changed.withAction(target, Automation.Action.feature(ref.get()), next) : changed;
+			}
+			session.select(changed.encode());
 			session.clearFeedback();
 		} else if (draft.isPresent() && action.equals("save")) {
 			save(session, s, draft.get(), fields);
 		} else {
 			session.feedback("Unknown action", false);
 		}
+	}
+
+	/** The chosen feature with another value of its own ("" only where {@code any} change is meant), or empty. */
+	private static Optional<FeatureRef> valued(Optional<UUID> device, Optional<FeatureRef> ref, String value, boolean any) {
+		return chosen(device, ref).filter(f -> f.values().contains(value) || any && value.isEmpty() && f.kind() == Feature.Kind.STATE)
+				.map(f -> new FeatureRef(f.id(), value));
+	}
+
+	/** A condition on a feature, of the kind that fits it. */
+	private static Cond featureCond(Optional<UUID> source, FeatureRef ref, int threshold) {
+		return new Cond(Optional.of(ref.value().isEmpty() ? Condition.Kind.FEATURE_AT_LEAST : Condition.Kind.FEATURE_IS), source, threshold, Optional.of(ref));
+	}
+
+	private static void setFeature(AppSession session, Optional<FeatureRef> ref, java.util.function.Function<FeatureRef, Draft> change) {
+		if (ref.isEmpty()) {
+			session.feedback("That device has no such feature", false);
+			return;
+		}
+		session.select(change.apply(ref.get()).encode());
+		session.clearFeedback();
 	}
 
 	private static void manage(AppSession session, Automations s, String action) {
@@ -940,7 +1161,7 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			session.select(new Draft(Optional.of(x.id()), Optional.of(x.target().uuid()), x.mode(), x.trigger().map(t -> t.source().uuid()),
 					x.trigger().map(Automation.Trigger::direction).orElse(Automation.Direction.FALLING), Pick.NONE, x.act(),
 					x.trigger().flatMap(Automation.Trigger::change).orElse(Automation.Change.ANY), x.delay(), Cond.of(x.condition()),
-					Cond.of(x.andCondition()), 0).encode());
+					Cond.of(x.andCondition()), 0, x.trigger().flatMap(Automation.Trigger::feature)).encode());
 			session.clearFeedback();
 		} else if (action.startsWith("delete:")) {
 			s.delete(a.get().id());
@@ -983,17 +1204,23 @@ public final class RedstoneAutomationApp implements LaptopApp {
 				case REDSTONE -> "power switch, generator or machine";
 				case MESSAGE -> "laptop";
 				case BREAKER -> "circuit breaker";
+				case FEATURE -> "device";
 			}
 					+ " you may configure from this laptop", false);
 			return;
 		}
 		Optional<DeviceInfo> source = Optional.empty();
 		if (mode.event()) {
-			source = draft.source().flatMap(id -> devicesOf(session, s, sourceType(mode)).stream().filter(i -> i.id().uuid().equals(id)).findFirst());
+			source = draft.source().flatMap(id -> devicesOf(session, s, sourceTypes(mode)).stream().filter(i -> i.id().uuid().equals(id)).findFirst());
 			if (source.isEmpty()) {
 				session.feedback("Choose a " + sourceWord(mode) + " you may configure to watch", false);
 				return;
 			}
+		}
+		if (act.kind() == Automation.ActionKind.FEATURE && chosen(draft.target(), act.feature())
+				.filter(f -> f.controllable() && f.values().contains(act.feature().get().value())).isEmpty()) {
+			session.feedback("Choose what the device should do", false);
+			return;
 		}
 		if (draft.delay() < 0 || draft.delay() > Automation.MAX_DELAY) {
 			session.feedback("A delay is 0 to " + Automation.MAX_DELAY + " ticks (1 h)", false);
@@ -1010,18 +1237,24 @@ public final class RedstoneAutomationApp implements LaptopApp {
 			Condition.Kind kind = c.kind().get();
 			Condition made;
 			if (kind.needsSource()) {
-				Optional<DeviceInfo> src = c.source().flatMap(id -> devicesOf(session, s, kind.sourceType()).stream()
+				Optional<DeviceInfo> src = c.source().flatMap(id -> devicesOf(session, s, kind.sourceTypes()).stream()
 						.filter(i -> i.id().uuid().equals(id)).findFirst());
 				if (src.isEmpty()) {
 					session.feedback("Choose a device you may configure for the " + (slot == 1 ? "condition" : "\"and if\" condition"), false);
 					return;
 				}
-				made = new Condition(kind, src.get().id(), kind.percent() ? c.threshold() : 0);
+				Optional<Feature> f = kind.family().equals("FEATURE") ? chosen(c.source(), c.feature())
+						.filter(x -> x.kind() == Feature.Kind.LEVEL ? kind.percent() : !kind.percent() && x.values().contains(c.feature().get().value())) : Optional.empty();
+				if (f.isEmpty() && kind.family().equals("FEATURE")) {
+					session.feedback("Choose what the condition checks on its device", false);
+					return;
+				}
+				made = new Condition(kind, Optional.of(src.get().id()), kind.percent() ? c.threshold() : 0, f.isPresent() ? c.feature() : Optional.empty());
 			} else {
 				made = Condition.time(kind == Condition.Kind.DAY);
 			}
 			if (made.problem() != null) {
-				session.feedback("A battery or fuel condition's percentage is 1 to 100", false);
+				session.feedback("A condition's percentage is 1 to 100", false);
 				return;
 			}
 			conditions.add(Optional.of(made));
@@ -1086,6 +1319,16 @@ public final class RedstoneAutomationApp implements LaptopApp {
 					return;
 				}
 				trigger = Optional.of(new Automation.Trigger(source.orElseThrow().id(), 0, percent, draft.direction()));
+			}
+			case ON_FEATURE -> {
+				Optional<Feature> f = chosen(draft.source(), draft.trigger());
+				boolean level = f.filter(x -> x.kind() == Feature.Kind.LEVEL).isPresent();
+				Integer percent = level ? integer(time) : Integer.valueOf(50);
+				if (f.isEmpty() || !f.get().observable() || percent == null || percent < 1 || percent > 99) {
+					session.feedback(level ? "The threshold is 1 to 99 %" : "Choose what the trigger watches on its device", false);
+					return;
+				}
+				trigger = Optional.of(Automation.Trigger.feature(source.orElseThrow().id(), draft.trigger().orElseThrow(), percent, draft.direction()));
 			}
 			case ON_SWITCH, ON_BREAKER, ON_PRESENCE -> trigger = Optional.of(Automation.Trigger.transition(source.orElseThrow().id(), draft.change()));
 		}

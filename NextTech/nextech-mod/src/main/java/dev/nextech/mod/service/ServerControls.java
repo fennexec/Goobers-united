@@ -5,6 +5,7 @@ import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceInfo;
 import dev.nextech.api.device.DeviceLocation;
 import dev.nextech.api.device.DeviceStatus;
+import dev.nextech.api.feature.Feature;
 import dev.nextech.api.id.NamespacedId;
 import dev.nextech.core.energy.StorageMode;
 import dev.nextech.core.service.ControlCapability;
@@ -23,6 +24,7 @@ import dev.nextech.mod.content.energy.RedstoneControl;
 import dev.nextech.mod.content.network.ServerBlockEntity;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
 import dev.nextech.mod.device.DeviceManager;
+import dev.nextech.mod.device.Features;
 import dev.nextech.mod.energy.EnergyWorld;
 import dev.nextech.mod.laptop.PowerMonitorApp;
 import dev.nextech.mod.laptop.Site;
@@ -77,22 +79,20 @@ public final class ServerControls {
 	 * @return its capabilities (empty: it cannot be exposed)
 	 */
 	public static List<ControlCapability> capabilities(NamespacedId type) {
+		List<ControlCapability> out = new ArrayList<>();
 		if (type.equals(EnergyDeviceTypes.POWER_SWITCH.id())) {
-			return List.of(ControlCapability.SWITCH, ControlCapability.REDSTONE);
+			out.addAll(List.of(ControlCapability.SWITCH, ControlCapability.REDSTONE));
+		} else if (type.equals(EnergyDeviceTypes.GENERATOR.id())) {
+			out.addAll(List.of(ControlCapability.GENERATOR, ControlCapability.REDSTONE));
+		} else if (type.equals(EnergyDeviceTypes.BATTERY.id())) {
+			out.add(ControlCapability.BATTERY_MODE);
+		} else if (type.equals(EnergyDeviceTypes.CIRCUIT_BREAKER.id())) {
+			out.add(ControlCapability.BREAKER);
+		} else if (dev.nextech.mod.automation.Automations.machineTypes().contains(type)) {
+			out.addAll(List.of(ControlCapability.MACHINE, ControlCapability.REDSTONE));
 		}
-		if (type.equals(EnergyDeviceTypes.GENERATOR.id())) {
-			return List.of(ControlCapability.GENERATOR, ControlCapability.REDSTONE);
-		}
-		if (type.equals(EnergyDeviceTypes.BATTERY.id())) {
-			return List.of(ControlCapability.BATTERY_MODE);
-		}
-		if (type.equals(EnergyDeviceTypes.CIRCUIT_BREAKER.id())) {
-			return List.of(ControlCapability.BREAKER);
-		}
-		if (dev.nextech.mod.automation.Automations.machineTypes().contains(type)) {
-			return List.of(ControlCapability.MACHINE, ControlCapability.REDSTONE);
-		}
-		return List.of();
+		Features.of(type).stream().filter(Feature::controllable).map(f -> ControlCapability.feature(f.id(), f.values())).forEach(out::add);
+		return out;
 	}
 
 	/** Whether a record is in the server's scope: its owner's, its dimension, within the site radius. */
@@ -130,7 +130,7 @@ public final class ServerControls {
 				continue;
 			}
 			List<ControlCapability> free = capabilities(info.typeId()).stream()
-					.filter(c -> exposed.stream().noneMatch(p -> p.target().equals(info.id().uuid()) && p.capability() == c)).toList();
+					.filter(c -> exposed.stream().noneMatch(p -> p.target().equals(info.id().uuid()) && p.capability().equals(c))).toList();
 			if (!free.isEmpty()) {
 				out.add(new Eligible(info, free));
 			}
@@ -186,14 +186,14 @@ public final class ServerControls {
 		if (host.isEmpty() || host.get().getLevel() != server.getLevel()) {
 			return Target.no(ServiceWire.Code.TARGET_UNAVAILABLE, "the device is not loaded");
 		}
-		boolean matches = switch (point.capability()) {
-			case SWITCH -> host.get() instanceof PowerSwitchBlockEntity;
-			case GENERATOR -> host.get() instanceof GeneratorBlockEntity;
-			case BATTERY_MODE -> host.get() instanceof BatteryBlockEntity;
-			case REDSTONE -> host.get() instanceof PowerSwitchBlockEntity || host.get() instanceof GeneratorBlockEntity || machine(host.get()).isPresent();
-			case MACHINE -> machine(host.get()).isPresent();
-			case BREAKER -> host.get() instanceof CircuitBreakerBlockEntity;
-		};
+		ControlCapability cap = point.capability();
+		boolean matches = cap.feature().isPresent() ? host.get().capabilities().get(NexTechCapabilities.FEATURES).isPresent()
+				: cap.equals(ControlCapability.SWITCH) ? host.get() instanceof PowerSwitchBlockEntity
+				: cap.equals(ControlCapability.GENERATOR) ? host.get() instanceof GeneratorBlockEntity
+				: cap.equals(ControlCapability.BATTERY_MODE) ? host.get() instanceof BatteryBlockEntity
+				: cap.equals(ControlCapability.BREAKER) ? host.get() instanceof CircuitBreakerBlockEntity
+				: machine(host.get()).isPresent() || cap.equals(ControlCapability.REDSTONE)
+						&& (host.get() instanceof PowerSwitchBlockEntity || host.get() instanceof GeneratorBlockEntity);
 		return matches ? Target.ok(host.get()) : Target.no(ServiceWire.Code.TARGET_INVALID, "the device cannot do that");
 	}
 
@@ -214,23 +214,33 @@ public final class ServerControls {
 			ServiceWire.Availability av = t.host().isPresent() ? ServiceWire.Availability.AVAILABLE
 					: t.code() == ServiceWire.Code.TARGET_UNAVAILABLE ? ServiceWire.Availability.UNAVAILABLE : ServiceWire.Availability.INVALID;
 			String state = t.host().map(h -> state(h, p.capability())).orElse(t.reason());
-			out.add(new ServiceWire.ControlState(p.id(), p.capability(), name, where, state, av));
+			out.add(new ServiceWire.ControlState(p.id(), declared(info, p.capability()), name, where, state, av));
 		}
 		return out;
 	}
 
 	/** A device's state for a capability, in a few words. */
 	static String state(DeviceHostBlockEntity host, ControlCapability cap) {
-		return switch (cap) {
-			case SWITCH -> host instanceof PowerSwitchBlockEntity sw ? (sw.switchClosed() ? "on" : "off") : "";
-			case GENERATOR -> host instanceof GeneratorBlockEntity g ? (g.isEnabled() ? "enabled" : "disabled") + ", fuel " + PowerMonitorApp.fe(g.fuel()) : "";
-			case BATTERY_MODE -> host instanceof BatteryBlockEntity b ? BatteryBlockEntity.label(b.mode()) + charge(b) : "";
-			case REDSTONE -> machine(host).map(m -> RedstoneControl.valueOf(m.redstone().name())).or(() -> redstone(host.getBlockState()))
+		if (cap.feature().isPresent()) {
+			return Features.find(host.deviceType().id(), cap.feature().get()).map(f -> Features.now(host, f)).orElse("");
+		}
+		return switch (cap.wire()) {
+			case "switch" -> host instanceof PowerSwitchBlockEntity sw ? (sw.switchClosed() ? "on" : "off") : "";
+			case "generator" -> host instanceof GeneratorBlockEntity g ? (g.isEnabled() ? "enabled" : "disabled") + ", fuel " + PowerMonitorApp.fe(g.fuel()) : "";
+			case "battery_mode" -> host instanceof BatteryBlockEntity b ? BatteryBlockEntity.label(b.mode()) + charge(b) : "";
+			case "redstone" -> machine(host).map(m -> RedstoneControl.valueOf(m.redstone().name())).or(() -> redstone(host.getBlockState()))
 					.map(RedstoneControl::label).orElse("");
-			case MACHINE -> machine(host).map(m -> m.isEnabled() ? "on, " + m.status() : "off").orElse("");
-			case BREAKER -> host.getBlockState().hasProperty(CircuitBreakerBlock.TRIPPED) && host.getBlockState().getValue(CircuitBreakerBlock.TRIPPED)
+			case "machine" -> machine(host).map(m -> m.isEnabled() ? "on, " + m.status() : "off").orElse("");
+			case "breaker" -> host.getBlockState().hasProperty(CircuitBreakerBlock.TRIPPED) && host.getBlockState().getValue(CircuitBreakerBlock.TRIPPED)
 					? "TRIPPED" : "closed";
+			default -> "";
 		};
+	}
+
+	/** A saved feature control with the values its device type declares now (none if it is gone). */
+	private static ControlCapability declared(Optional<DeviceInfo> info, ControlCapability cap) {
+		return cap.feature().isEmpty() ? cap
+				: info.flatMap(i -> capabilities(i.typeId()).stream().filter(cap::equals).findFirst()).orElse(cap);
 	}
 
 	private static Optional<dev.nextech.api.machine.Machine> machine(DeviceHostBlockEntity host) {
@@ -265,7 +275,11 @@ public final class ServerControls {
 	 * @return what happened
 	 */
 	public static Result execute(ServerBlockEntity server, ControlPoint point, String value) {
-		if (!point.capability().accepts(value)) {
+		ControlCapability cap = declared(NexTechRuntime.devices().flatMap(d -> d.find(new DeviceId(point.target()))), point.capability());
+		if (cap.feature().isPresent() && cap.options().isEmpty()) {
+			return new Result(ServiceWire.Code.TARGET_INVALID, "the device cannot do that");
+		}
+		if (!cap.accepts(value)) {
 			return new Result(ServiceWire.Code.UNSUPPORTED, "not a value of " + point.capability().label());
 		}
 		Target t = target(server, point);
@@ -277,13 +291,21 @@ public final class ServerControls {
 		if (level == null) {
 			return new Result(ServiceWire.Code.TARGET_UNAVAILABLE, "the device is not loaded");
 		}
-		return switch (point.capability()) {
-			case SWITCH -> {
+		if (cap.feature().isPresent()) {
+			Optional<Feature> feature = Features.find(host.deviceType().id(), cap.feature().get());
+			if (feature.isEmpty()) {
+				return new Result(ServiceWire.Code.TARGET_INVALID, "the device cannot do that");
+			}
+			dev.nextech.api.feature.FeatureResult r = Features.set(host, feature.get(), value);
+			return new Result(r.done() ? ServiceWire.Code.OK : ServiceWire.Code.TARGET_UNAVAILABLE, r.text());
+		}
+		return switch (cap.wire()) {
+			case "switch" -> {
 				boolean on = value.equals("on");
 				boolean changed = PowerSwitchBlock.setClosed(level, host.getBlockPos(), on);
 				yield new Result(ServiceWire.Code.OK, (changed ? "switch turned " : "switch already ") + (on ? "on" : "off"));
 			}
-			case GENERATOR -> {
+			case "generator" -> {
 				GeneratorBlockEntity g = (GeneratorBlockEntity) host;
 				if (!g.ready()) {
 					yield new Result(ServiceWire.Code.TARGET_UNAVAILABLE, "the generator is not ready");
@@ -291,7 +313,7 @@ public final class ServerControls {
 				boolean on = value.equals("enable");
 				yield new Result(ServiceWire.Code.OK, (g.setEnabled(on) ? "generator " : "generator already ") + (on ? "enabled" : "disabled"));
 			}
-			case BATTERY_MODE -> {
+			case "battery_mode" -> {
 				BatteryBlockEntity b = (BatteryBlockEntity) host;
 				if (b.capabilities().get(NexTechCapabilities.ENERGY_STORAGE).isEmpty()) {
 					yield new Result(ServiceWire.Code.TARGET_UNAVAILABLE, "the battery is not ready");
@@ -305,7 +327,7 @@ public final class ServerControls {
 				String label = BatteryBlockEntity.label(mode);
 				yield new Result(ServiceWire.Code.OK, b.setMode(mode) ? "battery set to " + label : "battery already " + label);
 			}
-			case REDSTONE -> {
+			case "redstone" -> {
 				RedstoneControl mode = RedstoneControl.valueOf(value.toUpperCase(Locale.ROOT));
 				boolean changed;
 				if (host instanceof PowerSwitchBlockEntity) {
@@ -319,12 +341,12 @@ public final class ServerControls {
 				}
 				yield new Result(ServiceWire.Code.OK, (changed ? "redstone set to " : "redstone already ") + mode.label());
 			}
-			case MACHINE -> {
+			case "machine" -> {
 				boolean on = value.equals("on");
 				yield machine(host).map(m -> new Result(ServiceWire.Code.OK, (m.setEnabled(on) ? "machine switched " : "machine already ") + (on ? "on" : "off")))
 						.orElse(new Result(ServiceWire.Code.TARGET_UNAVAILABLE, "the machine is not ready"));
 			}
-			case BREAKER -> {
+			case "breaker" -> {
 				Optional<EnergyWorld> world = NexTechRuntime.energy();
 				if (world.isEmpty()) {
 					yield new Result(ServiceWire.Code.TARGET_UNAVAILABLE, "the energy grid is not running");
@@ -337,6 +359,7 @@ public final class ServerControls {
 					case NOT_A_BREAKER -> new Result(ServiceWire.Code.TARGET_UNAVAILABLE, "the breaker is not in the grid now");
 				};
 			}
+			default -> new Result(ServiceWire.Code.UNSUPPORTED, "unknown control");
 		};
 	}
 }

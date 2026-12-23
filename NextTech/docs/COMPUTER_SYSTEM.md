@@ -242,6 +242,11 @@ delayed-action codecs are unchanged otherwise (the condition sits with `delay` i
   unavailable (if: source not its owner's)". A malformed `and_condition` (unknown kind, bad percentage, missing
   source, a time condition with a device, not a record) fails decoding like a bad `condition`: the automation is
   quarantined, never run without it, never dropped. No OR, no nesting, no third slot.
+- **Apps of other mods** (M14; docs/DEVICE_API.md §8.4): `AddonApp` runs them behind the same `LaptopApp` as NexTech's own, after them
+  in every list, at most 20. The launcher's columns get narrower with many apps; running apps may take the hostname's room on the taskbar.
+- **Devices of other mods** (M14, schema 16; docs/DEVICE_API.md §8.3): with such a device type registered, *Device* appears as a
+  trigger, condition and action. It works on the features the type declares; watched ones are read once a tick, a level
+  re-arms like a battery. Data holds only the feature's id and value; one the type no longer declares is skipped, and shown so.
 - **Editor:** the edit page's "If" line (and, with two, an "and if" line) opens a condition view: one line
   "Editing If | And if (both must hold)" with [If] [And if] [Done] (one line, so the page still fits beside the
   percentage field); for the slot being edited: None /
@@ -512,7 +517,7 @@ panel like every other app. Its first line chooses one of three pages (buttons *
   defaults or saved.
 
 **Preferences** (`LaptopPrefs`, pure Java): `normalToasts`, `importantToasts`, `dnd`,
-`importantInDnd`, and `muted` (at most 16 application ids of at most 64 characters). Defaults:
+`importantInDnd`, and `muted` (at most 32 application ids of at most 64 characters). Defaults:
 everything pops up. They decide **only whether a notification pops up as a toast**; every
 notification is still kept, listed in the notification center and unread until read, and focusing
 an application still reads its notifications. Precedence, first match wins:
@@ -800,7 +805,7 @@ shows them.
   waiting for the confirmation".
 - **Protocol** (`TransferWire`, on the laptop's endpoint, channels `nextech:file` and
   `nextech:file_ack`): `f1\n<transfer>\n<format>\n<name>\n<hostname>\n<content>` (a record as
-  `key TAB value` lines), at most 3,072 bytes, under the network engine's 4,096-byte message
+  `key TAB value` lines), at most 4,000 bytes, under the network engine's 4,096-byte message
   limit, so no chunking; answers `f1\n<transfer>\nok` or `f1\n<transfer>\nno\n<reason>`. The
   sender is never a field: the receiver uses the engine's authenticated source.
 - **Sending**: to a laptop that is on and reachable now it goes at once (at most 4 in flight). To a saved
@@ -883,7 +888,7 @@ new public API (reconsidered in M14).
 - **Protocol** (`ServiceWire`, channels `nextech:service` laptop → server and
   `nextech:service_reply` server → laptop): request `s1\n<request id>\n<operation>[\n<page>]`
   (operations `status <page>` and `access`), at most 128 bytes; reply `s1\n<request id>\n<code>[\n<body>]`,
-  at most 3,072 bytes, with codes `ok`, `granted`, `pending`, `full`, `denied`, `bad`, `unavailable`.
+  at most 4,000 bytes, with codes `ok`, `granted`, `pending`, `full`, `denied`, `bad`, `unavailable`.
   A status page is a head line (page, pages, tick, device total, problems not listed) and lines
   `h` (summary field), `p` (problem), `d` (device), each field at most 64 bytes. Decoding checks the
   size first, then every line and field; nothing in a message is trusted.
@@ -1031,7 +1036,7 @@ or granted by default.
   A remote operation is a manual change like one in the Devices app: switch and breaker triggers see it.
 - **Protocol** (`ServiceWire`): `controls` lists the exposed points (CONTROL only): per point its id,
   capability, device name, place, state now and availability (`a` available, `u` not loaded, `x` no
-  longer valid), at most 16, under 3,072 bytes. `control <point> <value>` (a value of lower-case
+  longer valid), at most 16, under 4,000 bytes. `control <point> <value>` (a value of lower-case
   letters and `_`, at most 24) carries out one operation. Replies: `ok` (what it did, also "already
   on"), `denied` (no CONTROL now: "this laptop has view access only" or "no access"), `not_exposed`,
   `unsupported` (not a value of that capability), `rate_limited`, `target_unavailable` (not loaded, not

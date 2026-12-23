@@ -51,6 +51,8 @@ public final class LaptopScreen extends Screen {
 	 * desktop list every one): 175 since M11.2 added a seventh app (150 left the default name cut).
 	 */
 	private static final int TASKBAR_RIGHT = 175;
+	/** The same without the hostname: what running applications leave free. */
+	private static final int TASKBAR_LEAST = 100;
 	static final int TITLE = 13;
 	/** How far inside its border a window can be grabbed to resize it. */
 	private static final int EDGE = 4;
@@ -703,8 +705,8 @@ public final class LaptopScreen extends Screen {
 		start.setTooltip(Tooltip.create(Component.literal("Apps")));
 		int x = bar.x0() + 22;
 		for (DesktopEntry e : entries) {
-			if (x + 19 > bar.x1() - TASKBAR_RIGHT && !windows.running(e.id())) {
-				continue; // no room left (the launcher lists every application); running ones always get an icon
+			if (x + 19 > bar.x1() - (windows.running(e.id()) ? TASKBAR_LEAST : TASKBAR_RIGHT)) {
+				continue; // no room left (the launcher lists and marks every application); running ones may use the hostname's
 			}
 			ShellButton b = addRenderableWidget(new ShellButton(x, bar.y0() + 1, 18, TASKBAR - 2, e.title(), btn -> {
 				launcherOpen = false;
@@ -720,14 +722,15 @@ public final class LaptopScreen extends Screen {
 			int rowsFit = Math.max(1, (desk.height() - 16 - 24) / ENTRY_H);
 			int columns = (entries.size() + rowsFit - 1) / rowsFit;
 			int rows = Math.min(entries.size(), rowsFit);
-			int lw = 8 + Math.max(1, columns) * ENTRY_W;
+			int entryWidth = Math.min(ENTRY_W, (desk.width() - 12) / Math.max(1, columns)); // many apps: narrower columns
+			int lw = 8 + Math.max(1, columns) * entryWidth;
 			int lh = 16 + rows * ENTRY_H + 24;
 			launcher = new Rect(desk.x0() + 2, desk.y1() - lh, desk.x0() + 2 + lw, desk.y1());
 			for (int i = 0; i < entries.size(); i++) {
 				DesktopEntry e = entries.get(i);
-				int ex = launcher.x0() + 4 + (i / rowsFit) * ENTRY_W;
+				int ex = launcher.x0() + 4 + (i / rowsFit) * entryWidth;
 				int ey = launcher.y0() + 16 + (i % rowsFit) * ENTRY_H;
-				launcherWidgets.add(addWidget(new ShellButton(ex, ey, ENTRY_W - 2, ENTRY_H, e.title(), b -> launch(e.id()),
+				launcherWidgets.add(addWidget(new ShellButton(ex, ey, entryWidth - 2, ENTRY_H, e.title(), b -> launch(e.id()),
 						ShellButton.Style.LAUNCHER, e, () -> mark(e.id()))));
 			}
 			int fy = launcher.y1() - 20;

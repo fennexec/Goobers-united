@@ -47,7 +47,7 @@ public final class ServiceWire {
 	/** Largest request, bytes. */
 	public static final int MAX_REQUEST_BYTES = 128;
 	/** Largest reply, bytes (within the engine's 4,096-byte message limit). */
-	public static final int MAX_REPLY_BYTES = 3072;
+	public static final int MAX_REPLY_BYTES = 4000;
 
 	private ServiceWire() {
 	}
@@ -363,7 +363,7 @@ public final class ServiceWire {
 	public static String controls(UUID id, java.util.List<ControlState> points) {
 		StringBuilder b = new StringBuilder(V1).append('\n').append(id).append('\n').append(Code.OK.wire()).append('\n').append(points.size());
 		for (ControlState c : points.subList(0, Math.min(points.size(), ControlPoint.MAX_POINTS))) {
-			b.append("\nc\t").append(c.point()).append('\t').append(c.capability().wire()).append('\t').append(c.name()).append('\t').append(c.where())
+			b.append("\nc\t").append(c.point()).append('\t').append(c.capability().wireWithOptions()).append('\t').append(c.name()).append('\t').append(c.where())
 					.append('\t').append(c.state()).append('\t').append(c.availability().code);
 		}
 		String out = b.toString();
@@ -391,8 +391,8 @@ public final class ServiceWire {
 			if (f.length != 7 || !f[0].equals("c")) {
 				return Optional.empty();
 			}
-			for (String x : f) {
-				if (!ServiceText.valid(x)) {
+			for (int k = 0; k < f.length; k++) {
+				if (k != 2 && !ServiceText.valid(f[k])) { // the capability has its own strict form, and a feature's is longer
 					return Optional.empty();
 				}
 			}

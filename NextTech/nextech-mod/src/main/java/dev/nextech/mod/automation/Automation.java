@@ -131,7 +131,9 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 		/** When its source circuit breaker trips or resets (the trigger's change filter). */
 		ON_BREAKER,
 		/** When someone arrives at its source presence sensor (CLOSE), everyone has left (OPEN), or either. */
-		ON_PRESENCE;
+		ON_PRESENCE,
+		/** When a device\'s own feature changes, crosses a level or announces an event (M14). */
+		ON_FEATURE;
 
 		/** @return whether events start it (rather than game time) */
 		public boolean event() {
@@ -192,7 +194,9 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 		 */
 		BATTERY_BANK,
 		/** The target {@link dev.nextech.api.machine.Machine}, NexTech's own or an addon's, is switched on or off. */
-		MACHINE
+		MACHINE,
+		/** Set a device's own feature, or tell it to do something (M14). */
+		FEATURE
 	}
 
 	/** Longest alert text of a MESSAGE action. */
@@ -219,7 +223,7 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 	 * @param redstone REDSTONE: how the target is to follow redstone; otherwise unused (IGNORE)
 	 * @param text     MESSAGE: the alert text; otherwise unused ("")
 	 */
-	public record Action(ActionKind kind, boolean on, StorageMode battery, RedstoneControl redstone, String text) {
+	public record Action(ActionKind kind, boolean on, StorageMode battery, RedstoneControl redstone, String text, Optional<FeatureRef> feature) {
 		/** The redstone pulse, as every automation before schema 3 did. */
 		public static final Action PULSE = new Action(ActionKind.PULSE, true);
 
@@ -235,7 +239,8 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 		}
 
 		/** As stored: {@code redstone_mode} is written for REDSTONE only and {@code text} for MESSAGE only, each required there. */
-		private record Stored(ActionKind kind, boolean on, StorageMode battery, Optional<RedstoneControl> redstone, Optional<String> text) {
+		private record Stored(ActionKind kind, boolean on, StorageMode battery, Optional<RedstoneControl> redstone, Optional<String> text,
+				Optional<FeatureRef> feature) {
 		}
 
 		static final Codec<Action> CODEC = RecordCodecBuilder.<Stored>create(i -> i.group(
@@ -243,7 +248,8 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 				Codec.BOOL.optionalFieldOf("on", true).forGetter(Stored::on),
 				named(StorageMode.class).optionalFieldOf("battery_mode", StorageMode.BOTH).forGetter(Stored::battery),
 				named(RedstoneControl.class).optionalFieldOf("redstone_mode").forGetter(Stored::redstone),
-				Codec.STRING.optionalFieldOf("text").forGetter(Stored::text)
+				Codec.STRING.optionalFieldOf("text").forGetter(Stored::text),
+				FeatureRef.CODEC.optionalFieldOf("feature").forGetter(Stored::feature)
 		).apply(i, Stored::new)).flatXmap(
 				s -> {
 					if (s.kind() == ActionKind.REDSTONE && s.redstone().isEmpty()) {
@@ -252,12 +258,15 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 					if (s.kind() == ActionKind.MESSAGE && (s.text().isEmpty() || !validMessage(s.text().get()))) {
 						return DataResult.error(() -> "a message action without a valid text");
 					}
+					if (s.kind() == ActionKind.FEATURE && s.feature().filter(f -> !f.value().isEmpty()).isEmpty()) {
+						return DataResult.error(() -> "a feature action without a feature and value");
+					}
 					return DataResult.success(new Action(s.kind(), s.on(), s.battery(), s.redstone().orElse(RedstoneControl.IGNORE),
-							s.kind() == ActionKind.MESSAGE ? s.text().orElseThrow() : ""));
+							s.kind() == ActionKind.MESSAGE ? s.text().orElseThrow() : "", s.kind() == ActionKind.FEATURE ? s.feature() : Optional.empty()));
 				},
 				a -> DataResult.success(new Stored(a.kind(), a.on(), a.battery(),
 						a.kind() == ActionKind.REDSTONE ? Optional.of(a.redstone()) : Optional.empty(),
-						a.kind() == ActionKind.MESSAGE ? Optional.of(a.text()) : Optional.empty())));
+						a.kind() == ActionKind.MESSAGE ? Optional.of(a.text()) : Optional.empty(), a.feature())));
 
 		/**
 		 * A pulse, switch or generator action.
@@ -332,12 +341,36 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 			return new Action(ActionKind.MESSAGE, true, StorageMode.BOTH, RedstoneControl.IGNORE, text);
 		}
 
+		/**
+		 * Any action but a feature's.
+		 *
+		 * @param kind     the kind
+		 * @param on       on/off, enabled/disabled
+		 * @param battery  BATTERY: the mode
+		 * @param redstone REDSTONE: the mode
+		 * @param text     MESSAGE: the text
+		 */
+		public Action(ActionKind kind, boolean on, StorageMode battery, RedstoneControl redstone, String text) {
+			this(kind, on, battery, redstone, text, Optional.empty());
+		}
+
+		/**
+		 * Sets a device's feature, or tells it to do something.
+		 *
+		 * @param feature the feature and the value
+		 * @return the action
+		 */
+		public static Action feature(FeatureRef feature) {
+			return new Action(ActionKind.FEATURE, true, StorageMode.BOTH, RedstoneControl.IGNORE, "", Optional.of(feature));
+		}
+
 		/** Requires the modes and a text. */
 		public Action {
 			java.util.Objects.requireNonNull(kind, "kind");
 			java.util.Objects.requireNonNull(battery, "battery");
 			java.util.Objects.requireNonNull(redstone, "redstone");
 			java.util.Objects.requireNonNull(text, "text");
+			java.util.Objects.requireNonNull(feature, "feature");
 		}
 	}
 
@@ -363,13 +396,14 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 	 * @param direction ON_BATTERY: falling below or rising above
 	 * @param change    ON_SWITCH, ON_BREAKER: which transitions (required there); otherwise empty
 	 */
-	public record Trigger(DeviceId source, int channel, int threshold, Direction direction, Optional<Change> change) {
+	public record Trigger(DeviceId source, int channel, int threshold, Direction direction, Optional<Change> change, Optional<FeatureRef> feature) {
 		static final Codec<Trigger> CODEC = RecordCodecBuilder.create(i -> i.group(
 				UUIDUtil.STRING_CODEC.xmap(DeviceId::new, DeviceId::uuid).fieldOf("source").forGetter(Trigger::source),
 				Codec.INT.optionalFieldOf("channel", 0).forGetter(Trigger::channel),
 				Codec.INT.optionalFieldOf("threshold", 50).forGetter(Trigger::threshold),
 				Codec.STRING.xmap(Direction::valueOf, Direction::name).optionalFieldOf("direction", Direction.FALLING).forGetter(Trigger::direction),
-				Action.named(Change.class).optionalFieldOf("change").forGetter(Trigger::change)
+				Action.named(Change.class).optionalFieldOf("change").forGetter(Trigger::change),
+				FeatureRef.CODEC.optionalFieldOf("feature").forGetter(Trigger::feature)
 		).apply(i, Trigger::new));
 
 		/**
@@ -381,7 +415,7 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 		 * @param direction ON_BATTERY: the direction
 		 */
 		public Trigger(DeviceId source, int channel, int threshold, Direction direction) {
-			this(source, channel, threshold, direction, Optional.empty());
+			this(source, channel, threshold, direction, Optional.empty(), Optional.empty());
 		}
 
 		/**
@@ -392,13 +426,27 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 		 * @return the trigger
 		 */
 		public static Trigger transition(DeviceId source, Change change) {
-			return new Trigger(source, 0, 50, Direction.FALLING, Optional.of(change));
+			return new Trigger(source, 0, 50, Direction.FALLING, Optional.of(change), Optional.empty());
+		}
+
+		/**
+		 * A trigger on a device's feature.
+		 *
+		 * @param source    the device
+		 * @param feature   a state with the value it must become ("": any change), a level or an event (value "")
+		 * @param threshold a level: percent
+		 * @param direction a level: falling or rising
+		 * @return the trigger
+		 */
+		public static Trigger feature(DeviceId source, FeatureRef feature, int threshold, Direction direction) {
+			return new Trigger(source, 0, threshold, direction, Optional.empty(), Optional.of(feature));
 		}
 
 		/** Requires a source. */
 		public Trigger {
 			java.util.Objects.requireNonNull(source, "source");
 			java.util.Objects.requireNonNull(change, "change");
+			java.util.Objects.requireNonNull(feature, "feature");
 		}
 	}
 
@@ -498,7 +546,10 @@ public record Automation(UUID id, UUID owner, String ownerName, DeviceId target,
 			if (mode == Mode.ON_SIGNAL && (trigger.get().channel() < 0 || trigger.get().channel() >= TerminalState.CHANNELS)) {
 				return "incoming channel out of range: " + trigger.get().channel();
 			}
-			if (mode == Mode.ON_BATTERY && (trigger.get().threshold() < 1 || trigger.get().threshold() > 99)) {
+			if (mode == Mode.ON_FEATURE && trigger.get().feature().isEmpty()) {
+				return "a feature trigger without a feature";
+			}
+			if ((mode == Mode.ON_BATTERY || mode == Mode.ON_FEATURE) && (trigger.get().threshold() < 1 || trigger.get().threshold() > 99)) {
 				return "threshold out of range: " + trigger.get().threshold();
 			}
 			if (mode.transition() && trigger.get().change().isEmpty()) {

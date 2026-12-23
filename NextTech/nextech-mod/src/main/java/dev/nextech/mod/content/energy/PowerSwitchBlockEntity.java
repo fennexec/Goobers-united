@@ -1,9 +1,9 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceType;
 import dev.nextech.api.energy.EnergyConnector;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.mod.energy.EnergySwitchHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,7 +30,7 @@ public final class PowerSwitchBlockEntity extends EnergyDeviceBlockEntity implem
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		EnergyConnector connector = () -> CAPACITY;
 		builder.add(NexTechCapabilities.ENERGY_CONNECTOR, connector);
 	}

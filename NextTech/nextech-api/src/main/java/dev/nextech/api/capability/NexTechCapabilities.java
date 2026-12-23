@@ -47,6 +47,13 @@ public final class NexTechCapabilities {
 	public static final CapabilityKey<dev.nextech.api.machine.Machine> MACHINE =
 			CapabilityKey.of(NamespacedId.of("nextech", "machine"), dev.nextech.api.machine.Machine.class);
 
+	/**
+	 * The device tells and does what its type declares with {@link dev.nextech.api.device.DeviceType.Builder#feature}
+	 * (API 0.6). See {@link dev.nextech.api.feature.DeviceFeatures}.
+	 */
+	public static final CapabilityKey<dev.nextech.api.feature.DeviceFeatures> FEATURES =
+			CapabilityKey.of(NamespacedId.of("nextech", "features"), dev.nextech.api.feature.DeviceFeatures.class);
+
 	private NexTechCapabilities() {
 	}
 }

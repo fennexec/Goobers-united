@@ -1,5 +1,6 @@
 package dev.nextech.mod.content.diagnostic;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.network.InterfaceSpec;
 import dev.nextech.api.network.NetworkDevice;
 import dev.nextech.api.network.NetworkRole;
@@ -9,7 +10,6 @@ import dev.nextech.api.capability.DeviceDiagnostics;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceType;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.content.NexTechBuiltinPlugin;
 import dev.nextech.mod.content.NexTechContent;
@@ -36,7 +36,7 @@ public final class DiagnosticDeviceBlockEntity extends DeviceHostBlockEntity {
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		builder.add(NexTechCapabilities.DIAGNOSTICS, new Diagnostics());
 		builder.add(NexTechCapabilities.NETWORK_DEVICE, NETWORK);
 	}

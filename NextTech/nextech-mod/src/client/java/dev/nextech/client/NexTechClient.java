@@ -39,6 +39,8 @@ public final class NexTechClient implements ClientModInitializer {
 		net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
 				dev.nextech.mod.content.network.NetworkContent.TERMINAL_BLOCK_ENTITY, TerminalRenderer::new);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(LaptopScreens::clear));
+		ClientPlayNetworking.registerGlobalReceiver(dev.nextech.mod.sync.CableTypesPayload.TYPE, (payload, context) ->
+				dev.nextech.mod.cable.CableTypes.told(payload.kinds()));
 		ClientPlayNetworking.registerGlobalReceiver(DeviceSnapshotPayload.TYPE, (payload, context) -> show(context.client(), payload));
 		ClientPlayNetworking.registerGlobalReceiver(LaptopScreenPayload.TYPE, (payload, context) -> laptop(context.client(), payload));
 		ClientPlayNetworking.registerGlobalReceiver(dev.nextech.mod.sync.LaptopAppPayload.TYPE, (payload, context) -> {

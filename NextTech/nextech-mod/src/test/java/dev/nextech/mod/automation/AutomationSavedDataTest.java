@@ -119,7 +119,7 @@ class AutomationSavedDataTest {
 		assertEquals(1, data.quarantined(), "an unknown action kind is kept aside, never run");
 		assertEquals(gen, data.find(new UUID(4, 4)));
 		assertEquals(Automation.Action.PULSE, data.find(new UUID(9, 9)).act(), "an entry from before actions is a pulse");
-		assertEquals(15, AutomationSavedData.SCHEMA_VERSION);
+		assertEquals(16, AutomationSavedData.SCHEMA_VERSION);
 	}
 
 	@Test
@@ -464,6 +464,32 @@ class AutomationSavedDataTest {
 		assertEquals(v13, data.find(new UUID(81, 1)));
 		assertNull(data.find(new UUID(82, 1)));
 		assertEquals(1, data.quarantined());
-		assertEquals(15, AutomationSavedData.SCHEMA_VERSION);
+		assertEquals(16, AutomationSavedData.SCHEMA_VERSION);
+	}
+
+	@Test
+	void featureAutomationsSurviveASaveAndBadOnesAreKeptAside() {
+		dev.nextech.api.device.DeviceId door = new dev.nextech.api.device.DeviceId(new UUID(9, 1));
+		FeatureRef lock = new FeatureRef("lock", "open");
+		Automation a = new Automation(new UUID(9, 9), new UUID(9, 2), "o", door, 0, Automation.Mode.ON_FEATURE, 0, 10, true, Automation.State.SCHEDULED, -1, 0, -1, "",
+				java.util.Optional.of(Automation.Trigger.feature(door, new FeatureRef("tank", ""), 30, Automation.Direction.RISING)),
+				java.util.Optional.of(Automation.Action.feature(lock)), 0, java.util.Optional.of(new Condition(Condition.Kind.FEATURE_IS, java.util.Optional.of(door), 0,
+						java.util.Optional.of(lock))), java.util.Optional.of(new Condition(Condition.Kind.FEATURE_BELOW, java.util.Optional.of(door), 5,
+						java.util.Optional.of(new FeatureRef("tank", "")))));
+		CompoundTag saved = new CompoundTag();
+		net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+		CompoundTag good = (CompoundTag) Automation.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, a).getOrThrow();
+		list.add(good); // its device type is registered nowhere here: the mod that adds it is not installed
+		String[][] broken = {{"trigger", "feature"}, {"action", "feature"}, {"condition", "feature"}};
+		for (int i = 0; i < broken.length; i++) {
+			CompoundTag bad = good.copy();
+			bad.putString("id", new UUID(9, 10 + i).toString());
+			bad.getCompoundOrEmpty(broken[i][0]).remove(broken[i][1]);
+			list.add(bad);
+		}
+		saved.put("automations", list);
+		AutomationSavedData data = AutomationSavedData.parse(saved);
+		assertEquals(java.util.List.of(a), data.all(), "read as written");
+		assertEquals(3, data.quarantined(), "without its feature it is kept aside, never run");
 	}
 }

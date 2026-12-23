@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "moodlamp:block/mood_lamp_red"
+  }
+}

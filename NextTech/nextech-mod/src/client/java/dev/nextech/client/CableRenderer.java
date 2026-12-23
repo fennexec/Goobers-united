@@ -2,9 +2,11 @@ package dev.nextech.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.nextech.api.energy.EnergyCableType;
 import dev.nextech.core.network.cable.CableFace;
 import dev.nextech.core.network.cable.CableLayer;
 import dev.nextech.mod.cable.CableAttachment;
+import dev.nextech.mod.cable.CableTypes;
 import dev.nextech.mod.content.NexTechContent;
 import dev.nextech.mod.content.network.CableSupply;
 import dev.nextech.mod.content.network.CableToolItem;
@@ -40,31 +42,19 @@ public final class CableRenderer {
 	private static final float PX = 1 / 16f;
 
 	/** How a layer looks: half its thickness, its place beside the other kind and its colour through walls. */
-	private enum Look {
-		COPPER(CableLayer.ENERGY_COPPER, 1, 0, 0xFF9A3C),
-		REINFORCED(CableLayer.ENERGY_REINFORCED, 1.5f, 0, 0xFFD23F),
-		// aside from the energy cable that may share its block
-		NETWORK(CableLayer.NETWORK, 1, 3, 0x2FE0C0);
-
-		private final CableLayer layer;
-		private final float half;
-		private final float aside;
-		private final int colour;
-
-		Look(CableLayer layer, float half, float aside, int colour) {
-			this.layer = layer;
-			this.half = half * PX;
-			this.aside = aside * PX;
-			this.colour = colour;
-		}
-
+	private record Look(CableLayer layer, float half, float aside, int colour) {
 		static Look of(int id) {
-			for (Look look : values()) {
-				if (look.layer.id() == id) {
-					return look;
+			CableLayer layer = CableLayer.byId(id);
+			return layer == null ? null : switch (layer) {
+				// aside from the energy cable that may share its block
+				case NETWORK -> new Look(layer, PX, 3 * PX, 0x2FE0C0);
+				case ENERGY_COPPER -> new Look(layer, PX, 0, 0xFF9A3C);
+				case ENERGY_REINFORCED -> new Look(layer, 1.5f * PX, 0, 0xFFD23F);
+				default -> {
+					EnergyCableType type = CableTypes.type(layer);
+					yield new Look(layer, 1.25f * PX, 0, type == null ? 0x80868C : type.colour()); // grey: its mod is not installed
 				}
-			}
-			return null;
+			};
 		}
 	}
 

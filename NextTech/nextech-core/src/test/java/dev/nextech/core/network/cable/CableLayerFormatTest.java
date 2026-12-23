@@ -110,25 +110,30 @@ final class CableLayerFormatTest {
 	}
 
 	@Test
-	void anUnknownLayerMakesItsPositionUnknownForEveryLayerAndIsKept() {
-		int unknown = P | 1 << 20 | 5 << 26;
-		Fields f = fields(2, new int[] {entry(Q, CableLayer.NETWORK, 1), unknown, entry(P, CableLayer.ENERGY_COPPER, 2)}, new int[0]);
+	void cellsOfOtherModsAreCellsWhateverIsInstalled() {
+		int addon = P | 1 << 20 | 5 << 26;
+		Fields f = fields(2, new int[] {entry(Q, CableLayer.NETWORK, 1), addon}, new int[0]);
 		CableChunkData data = CableChunkData.decode(f, HEIGHT);
-		assertFalse(data.chunkDamaged(), "the position is known: only it is unknown");
-		for (CableLayer layer : CableLayer.values()) {
-			assertEquals(CableChunkData.DAMAGED, data.lookup(P, layer), "never positively empty: " + layer);
-		}
-		assertEquals(1, data.lookup(Q));
-		assertArrayEquals(new int[] {unknown}, data.damagedEntries());
-		Fields back = data.encode();
-		assertEquals(2, back.version());
-		assertArrayEquals(new int[] {unknown}, back.damaged(), "kept in the damaged list");
-		CableChunkData networkOnly = CableChunkData.decode(fields(2, new int[] {entry(Q, CableLayer.NETWORK, 1), unknown}, new int[0]), HEIGHT);
-		assertEquals(2, networkOnly.encode().version(), "stays version 2: version 1 would read that damage without its position");
-		assertThrows(IllegalStateException.class, () -> data.withCell(P, 1));
-		CableChunkData repaired = data.repairPosition(P, 0b000001);
-		assertEquals(0b000001, repaired.lookup(P));
-		assertEquals(2, repaired.lookup(P, CableLayer.ENERGY_COPPER), "position repair keeps the other layer's cell");
+		assertFalse(data.hasDamage());
+		assertEquals(1, data.lookup(P, CableLayer.ADDON_5));
+		assertEquals(CableChunkData.NO_CELL, data.lookup(P));
+		assertEquals(2, data.encode().version());
+		assertEquals(f.crc(), data.encode().crc(), "written back as it was");
+	}
+
+	@Test
+	void cellsAnOlderBuildSetAsideAreCellsAgain() {
+		// v0.1.0-alpha.2 does not know ids 3-7: it writes such cells to the damaged list
+		int addon = P | 1 << 20 | 5 << 26;
+		Fields old = fields(2, new int[] {entry(Q, CableLayer.NETWORK, 1)}, new int[] {addon});
+		CableChunkData data = CableChunkData.decode(old, HEIGHT);
+		assertFalse(data.hasDamage());
+		assertEquals(1, data.lookup(P, CableLayer.ADDON_5));
+		assertEquals(0, data.encode().damaged().length);
+		assertEquals(2, data.encode().cells().length);
+		CableChunkData twice = CableChunkData.decode(fields(2, new int[0], new int[] {addon, P | 2 << 20 | 5 << 26}), HEIGHT);
+		assertEquals(CableChunkData.DAMAGED, twice.lookup(P, CableLayer.ADDON_5), "two of them at one place: still damage");
+		assertEquals(2, twice.encode().damaged().length, "and both kept");
 	}
 
 	@Test
@@ -240,8 +245,9 @@ final class CableLayerFormatTest {
 		assertEquals(CableLayer.NETWORK, CableLayer.byId(0));
 		assertEquals(CableLayer.ENERGY_COPPER, CableLayer.byId(1));
 		assertEquals(CableLayer.ENERGY_REINFORCED, CableLayer.byId(2));
-		for (int id = 3; id < CableLayer.ID_SPACE; id++) {
-			assertEquals(null, CableLayer.byId(id), "reserved " + id);
+		for (int id = 0; id < CableLayer.ID_SPACE; id++) {
+			assertEquals(id, CableLayer.byId(id).id());
+			assertEquals(id > 2, CableLayer.byId(id).addon(), "ids 3 to 7 are other mods' cables");
 		}
 	}
 }

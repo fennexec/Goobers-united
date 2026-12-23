@@ -1,8 +1,8 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceType;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.core.energy.NodeStatus;
 import dev.nextech.core.energy.SimpleEnergyStorage;
 import dev.nextech.core.energy.StorageMode;
@@ -244,7 +244,7 @@ public final class BatteryBlockEntity extends EnergyDeviceBlockEntity implements
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		NexTechRuntime.energy().ifPresent(world -> deviceId().ifPresent(id ->
 				builder.add(NexTechCapabilities.ENERGY_STORAGE, world.storage(id, STATE, () -> new SimpleEnergyStorage(CAPACITY, RATE, RATE)))));
 	}

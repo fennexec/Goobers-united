@@ -1,5 +1,7 @@
 package dev.nextech.mod.laptop;
 
+import dev.nextech.mod.laptop.notify.NotificationSources;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -10,7 +12,11 @@ import java.util.Optional;
  * screen needs no client code).
  */
 public final class LaptopApps {
+	/** Most apps of other mods: what the launcher and the laptop's messages have room for. */
+	public static final int MAX_ADDON_APPS = 20;
+
 	private static final List<LaptopApp> APPS = new ArrayList<>();
+	private static final List<AddonApp> ADDONS = new ArrayList<>();
 
 	private LaptopApps() {
 	}
@@ -43,7 +49,23 @@ public final class LaptopApps {
 		return APPS.stream().filter(a -> a.id().equals(id)).findFirst();
 	}
 
-	/** Registers NexTech's own apps (once). */
+	/**
+	 * Keeps another mod's app for {@link #registerBuiltins}, which adds them after NexTech's own.
+	 *
+	 * @param app the app
+	 * @throws IllegalArgumentException if its id is taken or there are too many
+	 */
+	public static synchronized void addon(AddonApp app) {
+		if (ADDONS.stream().anyMatch(a -> a.id().equals(app.id()))) {
+			throw new IllegalArgumentException("laptop app " + app.id() + " is already registered");
+		}
+		if (ADDONS.size() >= MAX_ADDON_APPS) {
+			throw new IllegalArgumentException("laptop app " + app.id() + ": at most " + MAX_ADDON_APPS + " apps of other mods");
+		}
+		ADDONS.add(app);
+	}
+
+	/** Registers NexTech's own apps, then other mods' (once). */
 	public static synchronized void registerBuiltins() {
 		if (find(PowerMonitorApp.ID).isEmpty()) {
 			register(new PowerMonitorApp());
@@ -53,6 +75,12 @@ public final class LaptopApps {
 			register(new EnergyApp());
 			register(new ServicesApp());
 			register(new SettingsApp());
+			for (AddonApp app : ADDONS) {
+				register(app);
+				if (!app.notifications().isEmpty()) {
+					NotificationSources.register(new NotificationSources.Source(app.id(), app.title(), app.notifications()));
+				}
+			}
 		}
 	}
 }

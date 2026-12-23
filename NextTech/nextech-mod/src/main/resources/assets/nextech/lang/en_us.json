@@ -18,6 +18,7 @@
   "nextech.cable_layer.network": "Network",
   "nextech.cable_layer.energy_copper": "Copper Energy",
   "nextech.cable_layer.energy_reinforced": "Reinforced Energy",
+  "itemGroup.nextech.main": "NexTech",
   "block.nextech.laptop": "Laptop",
   "block.nextech.solar_panel": "Solar Panel",
   "block.nextech.presence_sensor": "Presence Sensor",

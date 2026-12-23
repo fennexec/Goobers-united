@@ -110,7 +110,8 @@ class ConditionTest {
 		java.util.List<Automation> made = new java.util.ArrayList<>();
 		int n = 0;
 		for (Condition.Kind kind : Condition.Kind.values()) {
-			Condition cond = kind.needsSource() ? new Condition(kind, SOURCE, kind.percent() ? 35 : 0) : Condition.time(kind == Condition.Kind.DAY);
+			Condition cond = kind.needsSource() ? new Condition(kind, Optional.of(SOURCE), kind.percent() ? 35 : 0,
+					!kind.family().equals("FEATURE") ? Optional.empty() : Optional.of(new FeatureRef("x", kind.percent() ? "" : "on"))) : Condition.time(kind == Condition.Kind.DAY);
 			Automation a = with(new UUID(10, n++), Optional.of(cond));
 			made.add(a);
 			list.add(Automation.CODEC.encodeStart(NbtOps.INSTANCE, a).getOrThrow());
@@ -190,7 +191,7 @@ class ConditionTest {
 		assertEquals(Optional.empty(), migrated.find(one.id()).andCondition(), "old data: no second condition");
 		assertEquals(none, migrated.find(none.id()));
 		assertEquals(0, migrated.quarantined());
-		assertEquals(15, migrated.write().getIntOr("schema_version", 0));
+		assertEquals(16, migrated.write().getIntOr("schema_version", 0));
 	}
 
 	@Test

@@ -58,6 +58,9 @@ send "setblock 1200 $Y 1000 nextech:generator"; send "setblock 1201 $Y 1000 next
 send "setblock 1002 $Y 1008 nextech:router"; send "setblock 1005 $Y 1008 nextech:network_switch"; send "setblock 1002 $Y 1005 nextech:access_point"
 send "setblock 1005 $Y 1011 nextech:terminal"; send "setblock 1008 $Y 1008 nextech:terminal"; sleep 3
 for c in "1003 1008" "1004 1008" "1002 1007" "1002 1006" "1005 1009" "1005 1010" "1006 1008" "1007 1008"; do send "nextech cable place ${c% *} $Y ${c#* }"; done
+# generators burn fuel and network devices need power since alpha.2 (alpha.1 does not know the command and needs neither)
+send "nextech energy fuel 1002 $Y 1000 2560000"
+for p in "1002 1008" "1005 1008" "1002 1005" "1005 1011" "1008 1008"; do send "setblock ${p% *} $((Y + 1)) ${p#* } nextech:generator"; send "nextech energy fuel ${p% *} $((Y + 1)) ${p#* } 2560000"; done
 sleep 8
 declare -A ID; for d in $DEVICES; do IFS=: read -r n x z <<< "$d"; ID[$n]="$(id_at "$x" $Y "$z")"; done
 check "all devices there" "$(for n in "${!ID[@]}"; do [ -n "${ID[$n]}" ] || exit 1; done; echo $?)"

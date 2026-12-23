@@ -1,5 +1,6 @@
 package dev.nextech.mod.content.network;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceInfo;
@@ -12,7 +13,6 @@ import dev.nextech.api.network.MessagePayload;
 import dev.nextech.api.network.MessageReceiver;
 import dev.nextech.api.network.NetworkEndpoint;
 import dev.nextech.api.network.SendReceipt;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.device.DeviceManager;
 import dev.nextech.mod.network.NetworkBlocks;
@@ -62,7 +62,7 @@ public final class TerminalBlockEntity extends NetworkBlockEntity {
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		super.buildCapabilities(builder);
 		builder.add(NexTechCapabilities.MESSAGE_RECEIVER, RECEIVER);
 		builder.add(NexTechCapabilities.NETWORK_SENDER, attached -> this.endpoint = attached);

@@ -101,7 +101,7 @@ final class CableAttachmentCompatTest {
 		out.put("v2 typed", network.withCell(key(1, 1, 70), CableLayer.ENERGY_COPPER, 0b000101)
 				.withCell(key(5, 5, 5), CableLayer.ENERGY_REINFORCED, 0).encode());
 		int net = entry(key(1, 1, 70), 0, 3);
-		out.put("unknown layer", fields(2, new int[] {net, entry(key(3, 3, 3), 6, 1)}, new int[0]));
+		out.put("another mod's cable", fields(2, new int[] {net, entry(key(3, 3, 3), 6, 1)}, new int[0]));
 		out.put("reserved bits", fields(2, new int[] {net, key(4, 4, 4) | 1 << 30}, new int[0]));
 		out.put("duplicate position and layer", fields(2, new int[] {net, entry(key(6, 6, 6), 1, 1), entry(key(6, 6, 6), 1, 2)}, new int[0]));
 		CableChunkData.Fields typed = out.get("v2 typed");
@@ -227,11 +227,10 @@ final class CableAttachmentCompatTest {
 	@Test
 	void theDamageCasesReadAsSpecified() {
 		Map<String, CableChunkData.Fields> f = fixtures();
-		CableChunkData unknown = CableChunkData.decode(f.get("unknown layer"), HEIGHT);
-		assertFalse(unknown.chunkDamaged());
-		assertEquals(CableChunkData.DAMAGED, unknown.lookup(key(3, 3, 3)), "an unknown layer: its position is unknown");
-		assertEquals(CableChunkData.DAMAGED, unknown.lookup(key(3, 3, 3), CableLayer.ENERGY_COPPER), "for every layer");
-		assertEquals(CableChunkData.V2, unknown.encode().version(), "and the chunk stays version 2");
+		CableChunkData addon = CableChunkData.decode(f.get("another mod's cable"), HEIGHT);
+		assertFalse(addon.hasDamage());
+		assertEquals(1, addon.lookup(key(3, 3, 3), CableLayer.ADDON_6), "a cell, whether or not its mod is installed");
+		assertEquals(CableChunkData.V2, addon.encode().version());
 		assertTrue(CableChunkData.decode(f.get("reserved bits"), HEIGHT).chunkDamaged(), "reserved bits: the chunk is unknown");
 		assertEquals(CableChunkData.DAMAGED, CableChunkData.decode(f.get("duplicate position and layer"), HEIGHT).lookup(key(6, 6, 6)));
 		assertTrue(CableChunkData.decode(f.get("crc mismatch"), HEIGHT).chunkDamaged(), "a CRC mismatch: the chunk is unknown");
@@ -241,7 +240,7 @@ final class CableAttachmentCompatTest {
 		assertEquals(CableChunkData.CAP + 8, over.cellCount(), "and nothing is cut");
 		CableChunkData kept = CableChunkData.decode(f.get("damage kept from an earlier load"), HEIGHT);
 		assertTrue(kept.chunkDamaged(), "the high-bit entry is damage without a position");
-		assertEquals(CableChunkData.DAMAGED, kept.lookup(key(9, 9, 9), CableLayer.NETWORK), "the layer-4 entry is damage at its position");
+		assertArrayEquals(new int[] {1 << 31}, kept.damagedEntries(), "alone: the layer-4 entry is another mod's cable that v0.1.0-alpha.2 set aside");
 	}
 
 	// ------------------------------------------------------------------ the hazards the format avoids

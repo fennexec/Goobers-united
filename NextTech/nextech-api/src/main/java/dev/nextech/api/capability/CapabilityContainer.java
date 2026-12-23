@@ -46,4 +46,18 @@ public interface CapabilityContainer {
 	 * @return an unmodifiable set
 	 */
 	Set<CapabilityKey<?>> keys();
+
+	/** Collects the capabilities of a device while it becomes active (API 0.6). NexTech implements it. */
+	interface Builder {
+		/**
+		 * Adds a capability.
+		 *
+		 * @param key   the key
+		 * @param value the implementation
+		 * @param <T>   the capability type
+		 * @return this builder
+		 * @throws IllegalArgumentException if the device's type does not declare the key, or it was already added
+		 */
+		<T> Builder add(CapabilityKey<T> key, T value);
+	}
 }

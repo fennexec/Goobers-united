@@ -22,6 +22,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
  * <pre>
  * /nextechtest cable put &lt;pos&gt; &lt;layer id 1-2&gt; &lt;mask&gt;
  * /nextechtest cable fields &lt;pos&gt;
+ * /nextechtest cable thin &lt;pos&gt;      lays the test addon's cable, as its item does
  * </pre>
  */
 final class CableCompatCommands {
@@ -38,6 +39,7 @@ final class CableCompatCommands {
 						.then(Commands.literal("put").then(Commands.argument("pos", BlockPosArgument.blockPos())
 								.then(Commands.argument("layer", IntegerArgumentType.integer(1, 2))
 										.then(Commands.argument("mask", IntegerArgumentType.integer(0, 63)).executes(CableCompatCommands::put)))))
+						.then(Commands.literal("thin").then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(CableCompatCommands::thin)))
 						.then(Commands.literal("fields").then(Commands.argument("pos", BlockPosArgument.blockPos())
 								.executes(CableCompatCommands::fields))))));
 	}
@@ -55,6 +57,15 @@ final class CableCompatCommands {
 		int key = CableChunkData.localKey(pos.getX() & 15, pos.getZ() & 15, pos.getY() - level.getMinY());
 		CableTestAccess.write(chunk, data.withCell(key, layer, IntegerArgumentType.getInteger(ctx, "mask")));
 		ctx.getSource().sendSuccess(() -> Component.literal("compat: put " + layer.label() + " at " + pos.toShortString()), false);
+		return 1;
+	}
+
+	private static int thin(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		BlockPos p = BlockPosArgument.getLoadedBlockPos(ctx, "pos");
+		CableLayer layer = dev.nextech.mod.cable.CableTypes.layer(TestFeatureContent.THIN.id().toString());
+		String said = layer == null ? "no such cable here" : dev.nextech.mod.NexTechRuntime.network().orElseThrow().cables().orElseThrow()
+				.service(ctx.getSource().getLevel()).placeEnergy(new dev.nextech.core.network.cable.CablePos(p.getX(), p.getY(), p.getZ()), layer).message();
+		ctx.getSource().sendSuccess(() -> Component.literal("compat thin: " + said), false);
 		return 1;
 	}
 

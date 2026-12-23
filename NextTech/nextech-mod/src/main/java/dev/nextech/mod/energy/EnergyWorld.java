@@ -28,10 +28,10 @@ import dev.nextech.core.energy.StorageBankFamily;
 import dev.nextech.mod.NexTechLog;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.cable.CableService;
+import dev.nextech.mod.cable.CableTypes;
 import dev.nextech.mod.content.energy.CableBlock;
 import dev.nextech.mod.content.energy.CableBlockEntity;
 import dev.nextech.mod.content.energy.CableTier;
-import dev.nextech.mod.content.energy.EnergyContent;
 import dev.nextech.mod.network.NetworkWorld;
 import dev.nextech.mod.config.NexTechConfig;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
@@ -805,6 +805,10 @@ public final class EnergyWorld {
 			}
 			return;
 		}
+		EnergyConnector connector = cell == null ? null : CableTypes.connector(cell.layer());
+		if (connector == null) {
+			cell = null; // a cable whose mod is not installed: it stays stored and is no part of the grid
+		}
 		if (node != null && (cell == null || cell.layer() != node.wire)) {
 			remove(node);
 			node = null;
@@ -813,7 +817,6 @@ public final class EnergyWorld {
 			return;
 		}
 		if (node == null) {
-			EnergyConnector connector = tier(cell.layer()).connector();
 			node = new Node(level, key, cell.layer(), connector, grid.addConnector(connector));
 			byPos.put(key, node);
 			byGridId.put(node.gridId, node);
@@ -823,11 +826,6 @@ public final class EnergyWorld {
 		}
 		node.mask = cell.mask();
 		updateLinks(node);
-	}
-
-	/** The tier of an energy layer. */
-	private static CableTier tier(CableLayer layer) {
-		return layer == CableLayer.ENERGY_REINFORCED ? CableTier.REINFORCED : CableTier.COPPER;
 	}
 
 	/** A device stands where a cable cell lies: the cell is taken out and dropped; the cables that led to it now lead to the device. */
@@ -842,9 +840,9 @@ public final class EnergyWorld {
 		}
 		dev.nextech.mod.cable.EnergyCablePlan plan = service.energyPlan();
 		plan.take(cablePos(node.key));
-		if (plan.commit() == null) {
-			Block.popResource(node.level, node.pos, new net.minecraft.world.item.ItemStack(
-					cell.layer() == CableLayer.ENERGY_REINFORCED ? EnergyContent.REINFORCED_CABLE : EnergyContent.COPPER_CABLE));
+		net.minecraft.world.item.Item item = CableTypes.item(cell.layer());
+		if (plan.commit() == null && item != null) {
+			Block.popResource(node.level, node.pos, new net.minecraft.world.item.ItemStack(item));
 		}
 	}
 

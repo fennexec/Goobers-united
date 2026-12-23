@@ -194,7 +194,7 @@ public final class ServicesApp implements LaptopApp {
 		return switch (value) {
 			case "on_when_powered" -> "On if RS";
 			case "off_when_powered" -> "Off if RS";
-			default -> Character.toUpperCase(value.charAt(0)) + value.substring(1);
+			default -> RedstoneAutomationApp.button(value);
 		};
 	}
 

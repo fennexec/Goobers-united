@@ -134,4 +134,27 @@ class ControlTest {
 		}
 		assertTrue(l.repeated(a, req).isEmpty(), "the oldest replies are forgotten");
 	}
+
+	@Test
+	void deviceFeaturesAreControlsWithTheirOwnValues() {
+		List<String> values = List.of("a".repeat(12), "b".repeat(12), "c".repeat(12), "d".repeat(12));
+		ControlCapability big = ControlCapability.feature("f".repeat(20), values);
+		List<ServiceWire.ControlState> points = new ArrayList<>();
+		for (int i = 0; i < ControlPoint.MAX_POINTS; i++) {
+			points.add(new ServiceWire.ControlState(new UUID(4, i), big, "€".repeat(40), "€".repeat(40), "€".repeat(60), ServiceWire.Availability.UNAVAILABLE));
+		}
+		String message = ServiceWire.controls(R, points);
+		assertTrue(message.getBytes(StandardCharsets.UTF_8).length <= ServiceWire.MAX_REPLY_BYTES, "the largest list fits");
+		List<ServiceWire.ControlState> back = ServiceWire.parseControls(ServiceWire.parseReply(message).orElseThrow().body()).orElseThrow();
+		assertEquals(values, back.getFirst().capability().options());
+		ControlCapability saved = ControlCapability.of("f:door_lock").orElseThrow();
+		assertEquals("Door lock", saved.label());
+		assertFalse(saved.accepts("open"), "a saved one does not know its values");
+		assertEquals(saved, ControlCapability.feature("door_lock", List.of("open")), "the same control");
+		for (String bad : List.of("f:", "f:Lock", "f:a:b:c", "f:a:B", "f:a:b,,c", "f:a:1,2,3,4,5", "f:a b")) {
+			assertTrue(ControlCapability.of(bad).isEmpty(), bad);
+		}
+		ControlPoint one = new ControlPoint(new UUID(1, 0), new UUID(2, 0), saved, "s");
+		assertTrue(ControlPoint.add(List.of(one), new ControlPoint(new UUID(1, 1), new UUID(2, 0), ControlCapability.feature("door_lock", List.of("open")), "x")).isEmpty());
+	}
 }

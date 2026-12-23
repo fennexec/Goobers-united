@@ -2,6 +2,7 @@
 
 This document is the contract for addon developers and for NexTech's own engines.
 It covers `nextech-api` (pure Java) and the Fabric-facing extension points in `nextech-mod`.
+**New here? Start with [ADDON_GUIDE.md](ADDON_GUIDE.md)** and the example addon in `examples/moodlamp`.
 
 ## 1. Modules and what to depend on
 
@@ -9,7 +10,7 @@ It covers `nextech-api` (pure Java) and the Fabric-facing extension points in `n
 |---|---|---|---|
 | `dev.nextech:nextech-api` | ids, device and capability contracts, events, registries, plugin entrypoint | **no** | public, semantic versioning (§7) |
 | `dev.nextech:nextech-core` | implementations (registry logic, event bus, migrations, config) | no | **internal**: addons must not depend on it |
-| `dev.nextech:nextech` (mod) | Fabric integration; `dev.nextech.mod.device.DeviceHostBlockEntity`/`DeviceHostBlock` base classes for addon blocks | yes | base classes are public; everything else internal |
+| `dev.nextech:nextech` (mod) | Fabric integration; `dev.nextech.mod.device.DeviceHostBlockEntity`/`DeviceHostBlock` base classes for addon blocks | yes | the base classes and `dev.nextech.mod.api` (§8.5, §8.6) are public; everything else internal |
 
 Dependency direction: `nextech-mod → nextech-core → nextech-api`. The mod jar bundles both
 libraries (jar-in-jar), so players install a single file.
@@ -52,7 +53,7 @@ before any world loads. Registering later throws `IllegalStateException`.
 
 The block side uses the base classes in `nextech-mod`: extend `DeviceHostBlock` and
 `DeviceHostBlockEntity`, return your `DeviceType` from `deviceType()`, and add capabilities
-in `buildCapabilities(builder)`. The builder rejects keys the type did not declare.
+in `buildCapabilities(CapabilityContainer.Builder builder)`. The builder rejects keys the type did not declare.
 
 ## 4. Identity rules (normative)
 
@@ -123,10 +124,13 @@ immediately.
 
 ## 7. Compatibility policy
 
-- `ApiVersion.MAJOR.MINOR` (currently 0.5: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
+Every build compares the API with `api/nextech.txt` (ADDON_GUIDE.md §8).
+
+- `ApiVersion.MAJOR.MINOR` (currently 0.6: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
   `NetworkDevice` interface and the `NexTechCapabilities.NETWORK_DEVICE` key in M5.1; 0.4 added `MessageReceiver`,
   `NetworkSender`, `NetworkEndpoint`, the read-only `NetworkService`, the `MESSAGE_RECEIVER` and `NETWORK_SENDER` keys
-  and `NexTechServices.network()` in M5.2; 0.5 added `Machine`, `RedstoneMode` and the `MACHINE` key in M13; additions only). While MAJOR is 0, breaking changes are possible
+  and `NexTechServices.network()` in M5.2; 0.5 added `Machine`, `RedstoneMode` and the `MACHINE` key in M13;
+  0.6 adds, in M14, device features, §8.3, laptop apps, §8.4, item charging, §8.5, and energy cables, §8.6; `buildCapabilities` now takes the public `CapabilityContainer.Builder`, so a device written for 0.5 needs that one change). While MAJOR is 0, breaking changes are possible
   between minor versions and are listed in the changelog. From 1.0 on: MINOR only adds,
   MAJOR may break.
 - Sealed event hierarchies may gain new subtypes in a MINOR release. Switch statements over
@@ -146,6 +150,7 @@ immediately.
 | `nextech:energy_storage` | `EnergyStorage` | buffers FE. Limits are network-side (M2) |
 | `nextech:energy_connector` | `EnergyConnector` | carries FE. Capacity, optional loss, compatibility channel (M2) |
 | `nextech:machine` | `Machine` | on/off, redstone mode and a status line; the laptop's apps, automations and server controls then work with the device (M13, POWER_SYSTEM.md §14.1) |
+| `nextech:features` | `DeviceFeatures` | what the type declares with `DeviceType.Builder.feature`: states, levels, commands and events, offered everywhere (M14, §8.3) |
 | `nextech:network_device` | `NetworkDevice` | declares the device's network role and interfaces; a live host exposing it is admitted to the network (M5.1, NETWORK_SYSTEM.md §17.7) |
 | `nextech:message_receiver` | `MessageReceiver` | the device's message handlers by channel; installed by NexTech while the device is admitted and online (M5.2, §8.2) |
 | `nextech:network_sender` | `NetworkSender` | the device sends messages through the `NetworkEndpoint` NexTech gives it (M5.2, §8.2) |
@@ -197,6 +202,108 @@ Data and control capabilities are added with their engines.
   reads receivers and senders from the binding NexTech made in `bind` (built by `buildCapabilities`).
 - Contract details: NETWORK_SYSTEM.md §17.8.
 
+### 8.3 Features: be part of the laptop, automations and servers (M14)
+Say what your device tells and does **once**, in its type. NexTech then shows it in the Devices app, offers it as an
+automation's trigger, condition and action, and lets server owners expose it. You write no screens and no messages.
+
+```java
+DeviceType DOOR = DeviceType.builder(NamespacedId.of("example", "smart_door"))
+    .feature(Feature.setting("lock", "open", "closed"))   // read and set
+    .feature(Feature.state("door", "open", "shut"))       // read only
+    .feature(Feature.level("battery"))                    // 0 to 100 %
+    .feature(Feature.command("ring", "short", "long"))    // do, nothing to read
+    .feature(Feature.event("pressed"))                    // happens: NexTechApi.get().announce(id, "pressed")
+    .build();
+```
+In `buildCapabilities`, add a `DeviceFeatures` for `NexTechCapabilities.FEATURES` with the methods your features need:
+`state`, `level`, `set`.
+
+| Feature | Trigger | Condition | Action and server control |
+|---|---|---|---|
+| `setting` | becomes a value, or any change | is a value | set a value |
+| `state` | becomes a value, or any change | is a value | no |
+| `level` | falls or rises to a percentage | at least, below | no |
+| `command` | no | no | do it |
+| `event` | when announced | no | no |
+
+- **Limits:** 8 features per type; ids up to 20 and values up to 12 characters of `[a-z0-9_]`; 2 to 8 values for a state,
+  at most 4 for something that can be set. Players see ids with spaces for underscores. **Ids are saved: never rename one.**
+- **Changes are noticed by reading:** a watched state or level is read once a tick while the device is loaded, so keep it
+  cheap. A change that comes and goes within a tick is missed: use an event. The first reading after loading starts nothing.
+- **`set`** is called only for a player, automation or server that may change the device, with a declared value. Return
+  `FeatureResult.done(text)` or `refused(reason)`; players read the text. Save and update your block yourself.
+- **No loops:** a state an automation sets starts no other automation, if it shows the new value within 3 ticks.
+- **Faults stay yours:** a method that throws is logged once and counts as unknown or not possible.
+- **When your mod is taken out,** automations and exposed controls stay saved but do nothing. Minecraft itself removes the
+  blocks of a missing mod from chunks it loads, so such a device has to be placed and chosen again.
+
+### 8.4 Laptop apps (M14)
+An app is one class on the server. You describe a page; NexTech draws the window, icon, launcher entry and taskbar, on
+the laptop and on its lid, and brings back button presses. No client code and no packets.
+
+```java
+public final class DoorsApp implements LaptopApp {
+    public NamespacedId id() { return NamespacedId.of("example", "doors"); }
+    public String title() { return "Doors"; }                  // at most 12 characters, about 8 show on the desktop
+    public String icon() { return "example:app/doors"; }       // assets/example/textures/gui/sprites/app/doors.png, 16 x 16; or an item id
+    public String notifications() { return "doors left open"; } // only if it notifies
+
+    public AppPage page(AppContext c) {
+        AppPage.Builder page = AppPage.builder("Doors");
+        for (DeviceInfo d : c.devices()) {
+            if (d.typeId().equals(DOOR.id())) {
+                page.value("Door", d.location().x() + " " + d.location().z(), Tone.TEXT,
+                    new Button("Open", "open:" + d.id(), c.mayChange(d.id())));
+            }
+        }
+        return page.build();
+    }
+
+    public void press(AppContext c, String action, Map<String, String> fields) { /* do it, then */ c.message("Opened", true); }
+}
+```
+Register it in your plugin: `r.laptopApp(new DoorsApp());`
+
+- **One object for everyone.** Keep nothing about a player or laptop in its fields. `c.state()` remembers a text per window until it
+  closes. What must last goes in your own saved data under `c.laptop()`, an id that stays when the laptop is carried.
+- **Pages** are built again about once a second while in front, and after each press: be quick, load no chunks. Limits: 96 lines,
+  8 texts and 4 buttons per line, 4 fields, 4 buttons under them. Too many buttons or fields is an error, so you notice.
+- **Presses are safe:** NexTech builds the page again and passes a press on only if the button is there and enabled. So show a
+  button disabled when `c.mayChange(device)` says no. Field texts are cut to their length, but written by a player: check them.
+- **Notifications:** `NexTechApi.get().notifyLaptop(laptop, appId, title, text, important)`, once a second per app and laptop, only
+  while it is on. Players can turn each app's pop-ups off in Settings.
+- **Limits:** 20 apps of all addons together. A page that throws shows "This app failed"; the log has it once.
+- **Never change an app's id:** open windows and settings are saved with it. Without your mod they are skipped.
+
+### 8.5 Chargeable items and the creative tab (M14)
+These need Minecraft's classes, so they are in the mod, in `dev.nextech.mod.api`. Use them in your `ModInitializer`.
+
+```java
+ItemCharging.register(DRILL, 50_000, ENERGY);   // an item, its capacity in FE, your DataComponentType<Long> with its energy
+ItemGroupEvents.modifyEntriesEvent(NexTechTab.KEY).register(entries -> entries.accept(DRILL));
+```
+The Charging Pad then takes the item, by hand or hopper, and fills it. An item that keeps its energy elsewhere registers an
+`ItemCharger` with `read` and `charge`. Show the charge on the item yourself (`isBarVisible`, a tooltip).
+
+### 8.6 Energy cables (M14)
+A hidden energy cable with your own capacity and colour. Register the kind in your plugin and an item with the same id in your
+`ModInitializer`:
+
+```java
+public static final EnergyCableType GOLD = new EnergyCableType(
+        NamespacedId.of("mymod", "gold_cable"), "Gold", 1024, 0xFFD700);   // name, FE per tick, colour when shown
+
+registrar.energyCable(GOLD);                                                // in register(NexTechRegistrar)
+
+Registry.register(BuiltInRegistries.ITEM, KEY, new HiddenCableItem(GOLD, new Item.Properties().setId(KEY)));
+```
+That is all: the item lays single cables, the cable tool whole routes, and it joins copper, reinforced cable and every device. A line
+carries what its weakest cable does (copper 256, reinforced 4,096 FE/t). The item needs its own model, name and recipe.
+- **The id is permanent.** Worlds store it from the first cable on. Capacity, name and colour may change.
+- **Five kinds per world**, of all addons together. A sixth has no room and its item says so, so register few.
+- If your mod is removed, the cables stay in the world and carry nothing until it is back.
+- There are no network cables of other mods.
+
 ## 9. Energy devices (M2)
 
 A device takes part in the energy system by exposing one or more of the four energy capabilities
@@ -212,7 +319,7 @@ docs/POWER_SYSTEM.md):
   `EnergyUnits.MAX_RATE`, and exceptions are corrected and reported as faults. A throwing endpoint
   counts as 0 for that tick.
 - **Storages** report network-side limits and must accept any amount up to the limit they
-  reported in the same tick. `SimpleEnergyStorage` is the reference implementation, and its state
+  reported in the same tick. `SimpleEnergyStorage` (internal) is the reference implementation, and its state
   persists through `EnergyStorageState.spec(deviceType)` in the device state store.
 - **Connectors** must report a positive capacity (or `EnergyUnits.UNLIMITED`) and a loss in
   `[0, 1 000 000]` ppm. After changing either, the owner calls `EnergyGrid.refresh(node)`.
@@ -226,6 +333,8 @@ default implementations within a minor version.
 - **Exposing a capability is enough.** When the device is ACTIVE and its host is loaded,
   `EnergyWorld` adds it to the grid in the next TOPOLOGY phase. It connects to energy blocks on
   all six faces and leaves the grid when it stops being live (POWER_SYSTEM.md §13).
+- **An addon** shows its energy in the block state from its own ticker and saves what it stores in its block entity (`examples/moodlamp`,
+  ADDON_GUIDE.md §4). The rest of this section is **internal**, for NexTech's own devices.
 - Optional interfaces on the `DeviceHostBlockEntity` (package `dev.nextech.mod.energy`):
   - `EnergyNodeHost.energyFace(Direction)`: restricts faces;
   - `EnergySwitchHost`: makes a connector a switch (the host owns the state);
@@ -236,7 +345,7 @@ default implementations within a minor version.
   states are also compared every tick.
 - **Storages** must take their `SimpleEnergyStorage` from `EnergyWorld.storage(id, spec, factory)`
   while building capabilities. The same object then survives rebinding, and the charge is persisted
-  by UUID. Never keep energy in block-entity NBT.
+  by UUID. NexTech's own storages never keep energy in block-entity NBT.
 - Rebuilding capabilities (a new bind) rebuilds the device's node. Keep capability objects stateless,
   or back them with state owned elsewhere (as storages are).
 

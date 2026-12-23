@@ -58,6 +58,21 @@ public final class NexTechServicesImpl implements NexTechServices {
 		return NexTechRuntime.network().map(NetworkWorld::service);
 	}
 
+	@Override
+	public boolean announce(dev.nextech.api.device.DeviceId device, String feature) {
+		return dev.nextech.mod.automation.Automations.get().map(a -> a.announced(device, feature)).orElse(false);
+	}
+
+	@Override
+	public boolean notifyLaptop(dev.nextech.api.device.DeviceId laptop, NamespacedId app, String title, String text, boolean important) {
+		if (dev.nextech.mod.laptop.LaptopApps.find(app.toString()).filter(a -> a instanceof dev.nextech.mod.laptop.AddonApp x
+				&& !x.notifications().isEmpty()).isEmpty()) {
+			return false;
+		}
+		return NexTechRuntime.devices().flatMap(d -> d.liveHost(laptop)).filter(h -> h instanceof dev.nextech.mod.content.network.LaptopBlockEntity l
+				&& l.appNote(app.toString(), dev.nextech.mod.laptop.AddonApp.clean(title), dev.nextech.mod.laptop.AddonApp.clean(text), important)).isPresent();
+	}
+
 	/** Closes all registries. */
 	public void freeze() {
 		deviceTypes.freeze();
@@ -130,6 +145,32 @@ public final class NexTechServicesImpl implements NexTechServices {
 				}
 				accessPolicies.put(id, policy);
 				return policy;
+			}
+
+			@Override
+			public dev.nextech.api.energy.EnergyCableType energyCable(dev.nextech.api.energy.EnergyCableType type) {
+				if (frozen) {
+					throw new IllegalStateException(pluginId + ": energy cables can only be registered during plugin registration");
+				}
+				try {
+					dev.nextech.mod.cable.CableTypes.register(type);
+				} catch (IllegalArgumentException e) {
+					throw new IllegalArgumentException(pluginId + ": " + e.getMessage(), e);
+				}
+				return type;
+			}
+
+			@Override
+			public dev.nextech.api.laptop.LaptopApp laptopApp(dev.nextech.api.laptop.LaptopApp app) {
+				if (frozen) {
+					throw new IllegalStateException(pluginId + ": laptop apps can only be registered during plugin registration");
+				}
+				try {
+					dev.nextech.mod.laptop.LaptopApps.addon(new dev.nextech.mod.laptop.AddonApp(app));
+				} catch (IllegalArgumentException e) {
+					throw new IllegalArgumentException(pluginId + ": " + e.getMessage(), e);
+				}
+				return app;
 			}
 		};
 	}

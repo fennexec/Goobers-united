@@ -10,7 +10,18 @@ subprojects {
 		mavenCentral()
 	}
 
+	// For addons on this computer: ./gradlew publishToMavenLocal (docs/ADDON_GUIDE.md §1)
+	apply plugin: 'maven-publish'
 	plugins.withType(JavaPlugin).configureEach {
+		publishing.publications {
+			mavenJava(MavenPublication) {
+				from components.java
+				afterEvaluate {
+					artifactId = base.archivesName.get()
+				}
+			}
+		}
+
 		java {
 			sourceCompatibility = JavaVersion.VERSION_21
 			targetCompatibility = JavaVersion.VERSION_21

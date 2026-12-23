@@ -287,7 +287,7 @@ public final class CableService {
 		for (CableLayer layer : CableLayer.values()) {
 			int n = data.cellCount(layer);
 			if (n > 0) {
-				parts.add(layer.label() + " " + n + (data.overCap(layer) ? " (over the cap of " + CableChunkData.CAP + ": no more can be added)" : ""));
+				parts.add(CableTypes.label(layer) + " " + n + (data.overCap(layer) ? " (over the cap of " + CableChunkData.CAP + ": no more can be added)" : ""));
 			}
 		}
 		if (data.hasDamage()) {
@@ -358,6 +358,12 @@ public final class CableService {
 		String refusal = refusal(byChunk);
 		if (refusal != null) {
 			return refusal; // checked before anything is written: an edit is applied whole or not at all
+		}
+		for (Write w : writes) {
+			String unclaimed = w.removes() ? null : CableTypes.claim(w.layer());
+			if (unclaimed != null) {
+				return unclaimed;
+			}
 		}
 		for (Map.Entry<Long, List<Write>> entry : byChunk.entrySet()) {
 			int cx = CablePos.chunkX(entry.getKey());
@@ -440,7 +446,7 @@ public final class CableService {
 			}
 			for (Map.Entry<CableLayer, Integer> layer : added.entrySet()) {
 				if (data != null && !data.fits(layer.getKey(), layer.getValue())) {
-					return "This chunk already holds " + data.cellCount(layer.getKey()) + " " + layer.getKey().label()
+					return "This chunk already holds " + data.cellCount(layer.getKey()) + " " + CableTypes.label(layer.getKey())
 							+ " cables, the most a chunk can take (" + CableChunkData.CAP + ")";
 				}
 			}
@@ -466,13 +472,8 @@ public final class CableService {
 	 * @return the cell, or {@code null} if there is none or the position is unknown
 	 */
 	public EnergyCell energyCell(CablePos pos) {
-		for (CableLayer layer : CableLayer.values()) {
-			int mask = layer.energy() ? world.cellAt(pos, layer) : CableWorld.NO_CELL;
-			if (mask >= 0) {
-				return new EnergyCell(layer, mask);
-			}
-		}
-		return null;
+		int cell = world.energyAt(pos);
+		return cell < 0 ? null : new EnergyCell(CableLayer.byId(cell >> 6), cell & CableCell.ALL);
 	}
 
 	/**
@@ -662,7 +663,7 @@ public final class CableService {
 		if (energy != null) {
 			List<String> faces = java.util.Arrays.stream(CableFace.values()).filter(f -> CableCell.has(energy.mask(), f))
 					.map(f -> f.name().toLowerCase()).toList();
-			sink.accept(energy.layer().label() + " cable", faces.isEmpty() ? "not linked" : "linked " + String.join(", ", faces));
+			sink.accept(CableTypes.label(energy.layer()) + " cable", faces.isEmpty() ? "not linked" : "linked " + String.join(", ", faces));
 		}
 		HostRead host = world.hostAt(pos);
 		if (host.kind() == HostRead.Kind.BOUND) {
@@ -678,6 +679,7 @@ public final class CableService {
 				sink.accept("port " + i, describe(observation));
 			}
 		}
+		CableTypes.describe().ifPresent(line -> sink.accept("cables of other mods", line));
 		sink.accept("index", index.state() + ", " + index.anchoredCount() + " chunks");
 	}
 

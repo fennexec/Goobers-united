@@ -1,8 +1,8 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceType;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -27,7 +27,7 @@ public final class CableBlockEntity extends EnergyDeviceBlockEntity {
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		builder.add(NexTechCapabilities.ENERGY_CONNECTOR, tier().connector());
 	}
 }

@@ -25,7 +25,7 @@ import java.util.TreeSet;
  */
 public record LaptopPrefs(boolean normalToasts, boolean importantToasts, boolean dnd, boolean importantInDnd, Set<String> muted) {
 	/** Most muted applications kept. */
-	public static final int MAX_MUTED = 16;
+	public static final int MAX_MUTED = 32;
 	/** Longest application id kept. */
 	public static final int MAX_ID = 64;
 	/** Everything on, nothing muted, no Do Not Disturb. */

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "KKK",
+    "GGG",
+    "KKK"
+  ],
+  "key": {
+    "K": "minecraft:dried_kelp",
+    "G": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "moodlamp:gold_cable",
+    "count": 8
+  }
+}

@@ -2,7 +2,7 @@ package dev.nextech.mod.content.network;
 
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.mod.NexTechRuntime;
-import dev.nextech.mod.content.machine.Charger;
+import dev.nextech.mod.api.ItemCharger;
 import dev.nextech.mod.device.DeviceManager;
 import dev.nextech.mod.platform.Ids;
 import net.minecraft.core.BlockPos;
@@ -16,22 +16,22 @@ import java.util.UUID;
  * Charges a carried laptop ({@link CarriedLaptop}): the charge is in its stored state, the item only shows it. A laptop
  * never used becomes one of its own with the first charge, so it can be opened in the hand without being placed once.
  */
-final class LaptopCharger implements Charger {
+final class LaptopCharger implements ItemCharger {
 	@Override
-	public @Nullable Level read(ServerLevel level, ItemStack stack) {
+	public @Nullable Charge read(ServerLevel level, ItemStack stack) {
 		DeviceManager devices = NexTechRuntime.devices().orElse(null);
 		if (devices == null || !stack.is(NetworkContent.LAPTOP.asItem())) {
 			return null;
 		}
 		CarriedLaptop item = stack.get(NetworkContent.CARRIED_LAPTOP);
 		if (item == null) {
-			return new Level(0, LaptopBlockEntity.CAPACITY);
+			return new Charge(0, LaptopBlockEntity.CAPACITY);
 		}
 		DeviceId id = new DeviceId(item.device());
 		if (devices.isHeld(id) || !devices.registry().redeemable(id, NetworkKind.LAPTOP.type().id(), item.ticket())) {
 			return null; // a void copy, or one in use
 		}
-		return new Level(devices.states().get(id, LaptopState.SPEC).stored(), LaptopBlockEntity.CAPACITY);
+		return new Charge(devices.states().get(id, LaptopState.SPEC).stored(), LaptopBlockEntity.CAPACITY);
 	}
 
 	@Override

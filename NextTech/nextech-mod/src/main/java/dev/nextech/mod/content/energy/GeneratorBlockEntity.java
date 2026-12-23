@@ -1,10 +1,10 @@
 package dev.nextech.mod.content.energy;
 
+import dev.nextech.api.capability.CapabilityContainer;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.api.device.DeviceId;
 import dev.nextech.api.device.DeviceType;
 import dev.nextech.api.energy.EnergyProducer;
-import dev.nextech.core.capability.SimpleCapabilityContainer;
 import dev.nextech.core.energy.NodeStatus;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.device.DeviceManager;
@@ -62,7 +62,7 @@ public final class GeneratorBlockEntity extends EnergyDeviceBlockEntity implemen
 	}
 
 	@Override
-	protected void buildCapabilities(SimpleCapabilityContainer.Builder builder) {
+	protected void buildCapabilities(CapabilityContainer.Builder builder) {
 		builder.add(NexTechCapabilities.ENERGY_PRODUCER, new EnergyProducer() {
 			@Override
 			public long maxProduction() {

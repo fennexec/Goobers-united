@@ -180,7 +180,7 @@ public sealed interface NetworkEvent {
 
 	/**
 	 * An endpoint's or bridge's reported address or address state changed
-	 * ({@link NetworkDeviceInfo#address()} and {@link NetworkDeviceInfo#addressState()}). A device
+	 * ({@link NetworkDeviceInfo#address()} and {@link NetworkDeviceInfo#state()}). A device
 	 * that goes offline keeps reporting its reserved address, so a chunk unload posts no address event.
 	 *
 	 * @param device          the device

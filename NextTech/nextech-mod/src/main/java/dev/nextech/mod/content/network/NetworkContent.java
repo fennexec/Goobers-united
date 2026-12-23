@@ -1,7 +1,6 @@
 package dev.nextech.mod.content.network;
 
 import com.mojang.serialization.MapCodec;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -9,7 +8,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -112,13 +110,17 @@ public final class NetworkContent {
 		return block;
 	}
 
-	/** Forces class initialisation (registration) and adds the items to the redstone creative tab. */
+	/** @return its items, for the creative tab */
+	public static List<Item> items() {
+		return List.copyOf(ITEMS);
+	}
+
+	/** Forces class initialisation (registration). */
 	public static void register() {
 		CarriedLaptopFunction.register();
 		HeldLaptops.register();
-		dev.nextech.mod.content.machine.Charger.register(LAPTOP.asItem(), new LaptopCharger());
+		dev.nextech.mod.api.ItemCharging.register(LAPTOP.asItem(), new LaptopCharger());
 		net.fabricmc.fabric.api.item.v1.ComponentTooltipAppenderRegistry.addLast(CARRIED_LAPTOP);
-		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(entries -> ITEMS.forEach(entries::accept));
 	}
 
 	/** @return the network device kinds' M1 types */

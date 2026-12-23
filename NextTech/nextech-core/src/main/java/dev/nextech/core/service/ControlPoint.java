@@ -65,7 +65,7 @@ public record ControlPoint(UUID id, UUID target, ControlCapability capability, S
 	 */
 	public static Optional<List<ControlPoint>> add(List<ControlPoint> points, ControlPoint point) {
 		if (points.size() >= MAX_POINTS || points.stream().anyMatch(p -> p.id().equals(point.id())
-				|| p.target().equals(point.target()) && p.capability() == point.capability())) {
+				|| p.target().equals(point.target()) && p.capability().equals(point.capability()))) {
 			return Optional.empty();
 		}
 		List<ControlPoint> out = new ArrayList<>(points);

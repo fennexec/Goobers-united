@@ -412,8 +412,12 @@ public final class CableToolGameTests {
 			Tester p = player.get();
 			p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
 			InteractionResult r = useAir(helper, p, InteractionHand.MAIN_HAND);
-			check(helper, success(r) && "network".equals(p.getMainHandItem().get(NexTechContent.CABLE_LAYER)),
-					"with the off hand empty the tool's own setting cycles (reinforced to network): " + p.last());
+			check(helper, success(r) && TestFeatureContent.THIN.id().toString().equals(p.getMainHandItem().get(NexTechContent.CABLE_LAYER)),
+					"with the off hand empty the tool's own setting cycles (reinforced to the test addon's cable): " + p.last());
+		}).thenIdle(6).thenExecute(() -> {
+			Tester p = player.get();
+			check(helper, success(useAir(helper, p, InteractionHand.MAIN_HAND)) && "network".equals(p.getMainHandItem().get(NexTechContent.CABLE_LAYER)),
+					"and from the last one to network: " + p.last());
 			p.setShiftKeyDown(false);
 			check(helper, success(useAir(helper, p, InteractionHand.MAIN_HAND)) && p.last().startsWith("Cable tool: network layer. "), "reports: " + p.last());
 		}).thenExecute(() -> {
@@ -463,7 +467,7 @@ public final class CableToolGameTests {
 					"a creative client can hand the server a tool with any value");
 			InteractionResult r = useOn(helper, p, STONE, Direction.UP, InteractionHand.MAIN_HAND);
 			check(helper, success(r) && network(helper, STONE) >= 0, "the server still lays only a network cell: " + p.last());
-			check(helper, p.last().startsWith("Unknown layer setting \"" + "x".repeat(32) + "...\", using network. Cable placed"), "and says why: " + p.last());
+			check(helper, p.last().startsWith("Unknown layer setting \"" + "x".repeat(64) + "...\", using network. Cable placed"), "and says why: " + p.last());
 			check(helper, forged.equals(p.getMainHandItem().get(NexTechContent.CABLE_LAYER)), "the value is not rewritten silently");
 			check(helper, cables(helper).world().cellAt(cell(helper, STONE), CableLayer.ENERGY_COPPER) == CableWorld.NO_CELL, "no energy cell anywhere");
 			p.setShiftKeyDown(true);

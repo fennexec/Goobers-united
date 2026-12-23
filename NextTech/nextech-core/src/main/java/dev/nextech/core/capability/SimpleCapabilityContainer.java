@@ -41,7 +41,7 @@ public final class SimpleCapabilityContainer implements CapabilityContainer {
 	}
 
 	/** Builder for {@link SimpleCapabilityContainer}. */
-	public static final class Builder {
+	public static final class Builder implements CapabilityContainer.Builder {
 		private final DeviceType type;
 		private final Map<CapabilityKey<?>, Object> capabilities = new LinkedHashMap<>();
 
@@ -49,15 +49,7 @@ public final class SimpleCapabilityContainer implements CapabilityContainer {
 			this.type = Objects.requireNonNull(type, "type");
 		}
 
-		/**
-		 * Adds a capability.
-		 *
-		 * @param key   the key
-		 * @param value the implementation
-		 * @param <T>   the capability type
-		 * @return this builder
-		 * @throws IllegalArgumentException if the type does not declare the key, or it was already added
-		 */
+		@Override
 		public <T> Builder add(CapabilityKey<T> key, T value) {
 			Objects.requireNonNull(key, "key");
 			Objects.requireNonNull(value, "value");

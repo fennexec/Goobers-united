@@ -10,6 +10,7 @@ import dev.nextech.core.network.cable.CableWorld;
 import dev.nextech.core.network.cable.HostRead;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.cable.CableService;
+import dev.nextech.mod.cable.CableTypes;
 import dev.nextech.mod.cable.EnergyCablePlan;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
 import dev.nextech.mod.energy.EnergyWorld;
@@ -265,8 +266,7 @@ public final class CableRoutes {
 
 	/** Whether no cable of this kind lies at a position (and the position is known). */
 	private static boolean free(CableService service, CablePos p, CableLayer layer) {
-		return layer.energy() ? service.world().cellAt(p, CableLayer.ENERGY_COPPER) == CableWorld.NO_CELL
-				&& service.world().cellAt(p, CableLayer.ENERGY_REINFORCED) == CableWorld.NO_CELL
+		return layer.energy() ? service.world().energyAt(p) == CableWorld.NO_CELL
 				: service.world().cellAt(p) == CableWorld.NO_CELL;
 	}
 
@@ -278,9 +278,9 @@ public final class CableRoutes {
 		return layer.energy() ? "energy" : "network";
 	}
 
-	/** "copper", "reinforced" or "network". */
+	/** "copper", "reinforced", "network" or another mod's name for its cable. */
 	static String name(CableLayer layer) {
-		return layer.label().replace("energy ", "");
+		return CableTypes.label(layer).replace("energy ", "");
 	}
 
 	/**

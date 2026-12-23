@@ -1,5 +1,7 @@
 package dev.nextech.mod.content.machine;
 
+import dev.nextech.mod.api.ItemCharger;
+import dev.nextech.mod.api.ItemCharging;
 import dev.nextech.api.device.DeviceType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -47,20 +49,20 @@ public final class ChargingPadBlockEntity extends MachineBlockEntity {
 		return RATE;
 	}
 
-	private @Nullable Charger.Level charge() {
-		return level instanceof ServerLevel server ? Charger.of(server, getItem(0)) : null;
+	private ItemCharger.@Nullable Charge charge() {
+		return level instanceof ServerLevel server ? ItemCharging.read(server, getItem(0)) : null;
 	}
 
 	@Override
 	protected long wanted() {
-		Charger.Level now = charge();
+		ItemCharger.Charge now = charge();
 		return now == null ? 0 : Math.max(0, now.capacity() - now.stored() - pending);
 	}
 
 	@Override
 	protected void work(long fe) {
 		pending += fe;
-		Charger.Level now = charge();
+		ItemCharger.Charge now = charge();
 		if (++timer >= HAND_OVER_TICKS || now != null && now.stored() + pending >= now.capacity()) {
 			handOver();
 		}
@@ -72,14 +74,14 @@ public final class ChargingPadBlockEntity extends MachineBlockEntity {
 		if (pending <= 0 || !(level instanceof ServerLevel server) || charge() == null) {
 			return;
 		}
-		Charger.ALL.get(getItem(0).getItem()).charge(server, getItem(0), pending, owner);
+		ItemCharging.charge(server, getItem(0), pending, owner);
 		pending = 0;
 		setChanged();
 	}
 
 	/** @return how full the item is, 0 to 100; -1 without one */
 	public int percent() {
-		Charger.Level now = charge();
+		ItemCharger.Charge now = charge();
 		return now == null ? -1 : (int) Math.min(100, (now.stored() + pending) * 100 / Math.max(1, now.capacity()));
 	}
 
@@ -139,7 +141,7 @@ public final class ChargingPadBlockEntity extends MachineBlockEntity {
 
 	@Override
 	public boolean canPlaceItem(int slot, ItemStack stack) {
-		return isEmpty() && level instanceof ServerLevel server && Charger.of(server, stack.copyWithCount(1)) != null;
+		return isEmpty() && level instanceof ServerLevel server && ItemCharging.read(server, stack.copyWithCount(1)) != null;
 	}
 
 	@Override

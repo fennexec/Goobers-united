@@ -206,7 +206,7 @@ PROPS
 echo "== Session 1: fresh world"
 start_server
 check "dedicated server started with NexTech" "$(grep -q 'NexTech API' "$LOG"; echo $?)"
-check "NexTech API 0.5 (machines)" "$(grep -q 'NexTech API 0.5 ready' "$LOG"; echo $?)"
+check "NexTech API 0.6 (addons)" "$(grep -q 'NexTech API 0.6 ready' "$LOG"; echo $?)"
 # M4.5/M4.6: the network world restores nextech_network.dat at start (empty in a fresh world).
 check "network world started (nextech_network loaded)" "$(grep -q 'Network ready: 0 devices' "$LOG"; echo $?)"
 send "forceload add $X $Z"; sleep 2
