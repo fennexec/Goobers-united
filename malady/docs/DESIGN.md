@@ -54,7 +54,7 @@ A broken leg makes one limp, a hurt arm slows mining and hitting, a head injury 
 
 ## Look and animation
 
-No permanent bars: small icons only when something is wrong, sight and sound cues, and a body screen to examine and treat oneself or others.
+No permanent bars: small icons only when something is wrong, their background turning from grey to red the worse it is, sight and sound cues, and a body screen to examine and treat oneself or others.
 Animations, made in Blockbench, in first and third person: drinking from the hand, bandaging, stitching, splinting, limping, collapsing.
 
 ## Devices (NexTech)
@@ -73,9 +73,8 @@ Water purifier, medical fridge, patient monitor, sterilizer, and a "Health" lapt
 
 ## Interim, until later milestones
 
-- Hidden vanilla health still decides death. It heals half a heart every 30 seconds (`Bodies.INTERIM_HEAL_TICKS`), twice as fast at rest, half
-  as fast without protein, and not at all when very thirsty or hungry. Goes in milestone 3.
-- Healing potions and golden apples still heal as in vanilla. Goes in milestone 3.
+- Wounds can only heal by themselves: dressings, splints and stitches come with milestone 4. Broken bones take very long until then.
+- Nothing gets infected yet, so a bite is only a wound (milestone 4). Frostbite comes with the climate (milestone 5).
 - Low vitamins only show an icon: they matter once wounds can become infected (milestone 4).
 
 ## Needs in numbers (milestone 2)
@@ -84,8 +83,8 @@ A Minecraft day has 20 minutes. The constants are at the top of `Needs`; needs s
 
 | | From full to empty | Faster by | When empty |
 |---|---|---|---|
-| Hydration | 25 minutes | sprinting doubles it, food poisoning | half a heart every 8 seconds |
-| Nutrition | 50 minutes | sprinting doubles it, food poisoning | half a heart every 16 seconds |
+| Hydration | 25 minutes | sprinting doubles it, food poisoning | 5 % vitality every 8 seconds |
+| Nutrition | 50 minutes | sprinting doubles it, food poisoning | 5 % vitality every 16 seconds |
 | Protein, vitamins, carbohydrates | 100 minutes | | weaker hits and mining; an icon; slower breath |
 | Stamina | 20 seconds of sprinting | hits, mining, jumping | no sprinting until 15 % are back |
 | Fatigue (rises) | 40 minutes awake, half as fast at rest | | half the stamina, slower, eyes fall shut |
@@ -96,12 +95,28 @@ A Minecraft day has 20 minutes. The constants are at the top of `Needs`; needs s
   time, down to 30 %. Eating far too much makes sick.
 - **Sleep:** a night under a roof removes all fatigue, under the open sky a good half. The tired (40 %) can nap by day in real time.
 
+## Injuries in numbers (milestone 3)
+
+The constants are in `InjuryType` and at the top of `Trauma`; `Wounds` decides which damage leaves which wound.
+
+- Minecraft's health stays full until death. **Vitality** (what a body can still bear) and **blood** replace it.
+- **Damage** costs 3.5 % vitality a point if it leaves a wound (more above 8 points), otherwise 5 %: drowning, poison, thirst. Armor helps
+  as in vanilla. A single blow worth 150 % kills at once.
+- **Bleeding** clots by itself: the worst laceration costs about 21 % blood, the worst deep wound 33 %. Below 45 % one collapses, at 30 % one dies.
+- **Broken bones:** possible from a fall of six blocks, certain from ten. No running; at severity 60 it takes over an hour to mend, less at rest.
+- **Pain** and hurt limbs lower stamina, speed, jumping, mining and hitting. A hurt head blurs sight now and then.
+- **Recovery** needs more than 25 % water and food: vitality in 10 minutes, blood in 20, twice as fast asleep. A night counts for 10 minutes of sleep.
+- **Collapse:** 40 seconds unconscious. In 65 % of cases monsters lose interest. Being hurt after the first 3 seconds kills. Without enough blood
+  the chance to wake is 35 %. Whoever wakes is frail for 3 minutes: collapsing again is death. Another player wakes one by holding use with an
+  empty hand, which also slows the bleeding.
+- **Healing potions, golden apples, regeneration** dull pain and give a little vitality and blood, but close no wound. Totems work.
+
 ## For developers
 
 - `Body` is immutable and holds one value per `BodyStat`. Change it only with `Bodies.update`: each change is sent to clients.
 - Stat ids are saved in worlds: never rename one. A new stat needs no migration; it starts at its initial value.
-- `/malady body get|set|reset <player>` for operators.
+- `/malady body get|set|reset <player>` and `/malady injure <player> <type> <part> <severity>` for operators.
 - `./gradlew build` runs the server tests, `./gradlew runClientGameTest` takes pictures in the real game.
-- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
+- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the other is `injuries`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
 - Animations: change `art/player.bbmodel` in Blockbench, use "Export Animations to Java", then `python3 tools/import_animations.py <file>`.
 - Nutrition data and icons: change `tools/assets.py` and run it.

@@ -2,9 +2,15 @@ package dev.malady.needs;
 
 import dev.malady.body.Body;
 import dev.malady.body.BodyStat;
+import dev.malady.injury.Injuries;
 
 /** What is wrong with a body, as shown by the icons. Worked out from the body on either side; nothing of it is saved. */
 public enum Condition {
+	BLEEDING("bleeding", (body, injuries) -> injuries.bleeding(), true, 0, 5, 15),
+	BLOOD_LOSS("blood_loss", BodyStat.BLOOD, false, 85, 70, 55),
+	HURT("hurt", BodyStat.VITALITY, false, 70, 45, 20),
+	PAIN("pain", (body, injuries) -> injuries.pain() - body.get(BodyStat.PAIN_RELIEF), true, 12, 35, 60),
+	BROKEN_BONE("broken_bone", (body, injuries) -> injuries.broken(), true, 0, 30, 70),
 	THIRSTY("thirsty", BodyStat.HYDRATION, false, 50, 25, 10),
 	HUNGRY("hungry", BodyStat.NUTRITION, false, 50, 25, 10),
 	TIRED("tired", BodyStat.FATIGUE, true, 60, 80, 95),
@@ -14,13 +20,21 @@ public enum Condition {
 	LOW_CARBOHYDRATES("low_carbohydrates", BodyStat.CARBOHYDRATES, false, 25, 10, 0);
 
 	private final String id;
-	private final BodyStat stat;
+	private final Value value;
 	private final boolean highIsBad;
 	private final float[] limits;
 
+	private interface Value {
+		float of(Body body, Injuries injuries);
+	}
+
 	Condition(String id, BodyStat stat, boolean highIsBad, float... limits) {
+		this(id, (body, injuries) -> body.get(stat), highIsBad, limits);
+	}
+
+	Condition(String id, Value value, boolean highIsBad, float... limits) {
 		this.id = id;
-		this.stat = stat;
+		this.value = value;
 		this.highIsBad = highIsBad;
 		this.limits = limits;
 	}
@@ -29,9 +43,19 @@ public enum Condition {
 		return id;
 	}
 
-	/** 0 if all is well, up to 3 for the worst. */
+	/** Whether it is an injury rather than a need. */
+	public boolean injury() {
+		return ordinal() < THIRSTY.ordinal();
+	}
+
+	/** Of a body without injuries. */
 	public int severity(Body body) {
-		float value = body.get(stat);
+		return severity(body, Injuries.NONE);
+	}
+
+	/** 0 if all is well, up to 3 for the worst. */
+	public int severity(Body body, Injuries injuries) {
+		float value = this.value.of(body, injuries);
 		int severity = 0;
 		for (float limit : limits) {
 			if (highIsBad ? value > limit : value < limit) {
@@ -39,5 +63,11 @@ public enum Condition {
 			}
 		}
 		return severity;
+	}
+
+	/** How bad it is without steps: 0 where the first level begins, 1 from where the last one does. */
+	public float intensity(Body body, Injuries injuries) {
+		float first = limits[0];
+		return Math.clamp((value.of(body, injuries) - first) / (limits[limits.length - 1] - first), 0f, 1f);
 	}
 }

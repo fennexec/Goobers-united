@@ -6,6 +6,7 @@ import dev.malady.drinking.Drinking;
 import dev.malady.food.MaladyItems;
 import dev.malady.food.Meals;
 import dev.malady.food.Nutrition;
+import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -26,6 +27,7 @@ public final class Malady implements ModInitializer {
 	public void onInitialize() {
 		Bodies.register();
 		Needs.register();
+		Trauma.register();
 		Meals.register();
 		Drinking.register();
 		MaladyItems.register();
@@ -34,6 +36,7 @@ public final class Malady implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(player -> {
 			Drinking.tick(player);
 			Needs.tick(player);
+			Trauma.tick(player);
 		}));
 		AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
 			if (player instanceof ServerPlayer attacker) {

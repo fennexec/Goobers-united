@@ -11,9 +11,6 @@ import java.util.function.UnaryOperator;
 
 /** Every player's {@link Body}: saved with the player, replaced by a healthy one on death, and known to all clients that see the player. */
 public final class Bodies {
-	/** Half a heart in this many ticks. Stands in for real recovery until injuries exist (milestone 3). */
-	public static final int INTERIM_HEAL_TICKS = 600;
-
 	// Known to everyone near, so that players can examine and treat each other
 	private static final AttachmentType<Body> BODY = AttachmentRegistry.create(Malady.id("body"), builder -> builder
 			.persistent(Body.CODEC)

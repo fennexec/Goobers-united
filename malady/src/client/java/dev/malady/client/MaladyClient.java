@@ -25,5 +25,6 @@ public final class MaladyClient implements ClientModInitializer {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Malady.id("conditions"), ConditionHud::render);
 		ItemTooltipCallback.EVENT.register(NutritionTooltip::add);
 		ClientTickEvents.END_CLIENT_TICK.register(DrinkingClient::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(TraumaClient::tick);
 	}
 }

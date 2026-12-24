@@ -4,6 +4,10 @@ package dev.malady.body;
 public enum BodyStat {
 	/** Blood, % of a healthy amount. */
 	BLOOD("blood", 0, 100, 100),
+	/** What a body can still bear, %. Every blow, poison, thirst and drowning cost some; without any it collapses. */
+	VITALITY("vitality", 0, 100, 100),
+	/** Pain that is not felt for now. */
+	PAIN_RELIEF("pain_relief", 0, 100, 0),
 	/** Water, %. */
 	HYDRATION("hydration", 0, 100, 100),
 	/** Food energy, %. */

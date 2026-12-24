@@ -29,9 +29,15 @@ public final class MaladyPictures implements FabricClientGameTest {
 			context.waitTicks(40);
 			context.takeScreenshot("malady-hud");
 
-			needs(context, server);
-			if ("needs".equals(System.getenv("MALADY_SCENE"))) {
-				return; // only this, while working on it
+			String scene = System.getenv("MALADY_SCENE"); // only one part, while working on it
+			if (scene == null || scene.equals("needs")) {
+				needs(context, server);
+			}
+			if (scene == null || scene.equals("injuries")) {
+				injuries(context, server);
+			}
+			if (scene != null) {
+				return;
 			}
 			server.runCommand("tp @p 0.5 " + Y + " 0.5 0 40");
 			server.runCommand("setblock 0 " + Y + " 2 minecraft:enchanting_table");
@@ -107,6 +113,13 @@ public final class MaladyPictures implements FabricClientGameTest {
 		server.runCommand("malady body set @p carbohydrates 20");
 		context.waitTicks(10);
 		context.takeScreenshot("malady-conditions");
+		String[] worse = {"hydration 46", "nutrition 38", "fatigue 78", "protein 10", "vitamins 5", "carbohydrates 0"};
+		for (String value : worse) {
+			server.runCommand("malady body set @p " + value);
+		}
+		context.waitTicks(5);
+		context.takeScreenshot("malady-conditions-red");
+		server.runCommand("malady body set @p hydration 20");
 
 		server.runCommand("fill 20 " + (Y - 1) + " 2 24 " + (Y - 1) + " 6 minecraft:water");
 		server.runCommand("clear @p");
@@ -142,5 +155,62 @@ public final class MaladyPictures implements FabricClientGameTest {
 
 	private static float hydration(ClientGameTestContext context) {
 		return context.computeOnClient(client -> Bodies.get(client.player).get(BodyStat.HYDRATION));
+	}
+
+	private static void side(ClientGameTestContext context, boolean on) {
+		context.runOnClient(client -> {
+			fromTheSide = on;
+			client.options.hideGui = on;
+		});
+	}
+
+	/** Wounds on the screen, limping, blurred sight and a collapse. */
+	private static void injuries(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("tp @p 40.5 " + Y + " 0.5 0 10");
+		context.waitTicks(20);
+		server.runCommand("malady injure @p broken_bone right_leg 60");
+		server.runCommand("malady injure @p laceration left_arm 70");
+		server.runCommand("malady body set @p blood 66");
+		server.runCommand("malady body set @p vitality 40");
+		context.waitTicks(25);
+		context.takeScreenshot("malady-injured");
+		side(context, true);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(25);
+		for (int i = 0; i < 6; i++) {
+			context.waitTicks(4);
+			context.takeScreenshot("malady-limp-" + i);
+		}
+		context.getInput().releaseKey(options -> options.keyUp);
+		side(context, false);
+		server.runCommand("malady injure @p bruise head 90");
+		context.waitTicks(5);
+		context.waitFor(client -> client.gameRenderer.currentPostEffect() != null);
+		context.takeScreenshot("malady-concussion");
+
+		server.runCommand("malady body reset @p");
+		context.waitTicks(10);
+		server.runCommand("malady body set @p vitality 3");
+		side(context, true);
+		server.runCommand("damage @p 4 minecraft:generic");
+		context.waitFor(client -> dev.malady.injury.Trauma.collapsed(client.player));
+		for (int i = 0; i < 6; i++) {
+			context.waitTicks(4);
+			context.takeScreenshot("malady-collapse-" + i);
+		}
+		side(context, false);
+		context.waitTicks(5);
+		context.takeScreenshot("malady-unconscious");
+		double z = context.computeOnClient(client -> client.player.getZ());
+		context.getInput().holdKeyFor(options -> options.keyUp, 20);
+		if (Math.abs(context.computeOnClient(client -> client.player.getZ()) - z) > 0.1) {
+			throw new AssertionError("walks while unconscious");
+		}
+		server.runCommand("malady body reset @p");
+		context.waitTicks(10);
+		if (context.computeOnClient(client -> client.gameRenderer.currentPostEffect() != null || dev.malady.injury.Trauma.collapsed(client.player))) {
+			throw new AssertionError("still hurt after a reset");
+		}
 	}
 }

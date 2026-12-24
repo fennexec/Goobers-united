@@ -9,6 +9,12 @@ import dev.malady.drinking.Drinking;
 import dev.malady.food.MaladyItems;
 import dev.malady.food.Meals;
 import dev.malady.food.Nutrition;
+import dev.malady.injury.BodyPart;
+import dev.malady.injury.Collapse;
+import dev.malady.injury.Injuries;
+import dev.malady.injury.Injury;
+import dev.malady.injury.InjuryType;
+import dev.malady.injury.Trauma;
 import dev.malady.needs.Condition;
 import dev.malady.needs.Needs;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -18,7 +24,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -96,7 +104,7 @@ public final class MaladyGameTests {
 	@GameTest(maxTicks = 120)
 	public void foodIsAlwaysEdibleAndDoesNotHeal(GameTestHelper helper) {
 		ServerPlayer player = player(helper);
-		player.setHealth(10);
+		Bodies.update(player, body -> body.with(BodyStat.VITALITY, 40));
 		check(helper, player.canEat(false), "may eat when full");
 		for (int i = 0; i < 10; i++) {
 			new ItemStack(Items.COOKED_BEEF).finishUsingItem(helper.getLevel(), player);
@@ -105,7 +113,7 @@ public final class MaladyGameTests {
 			player.getFoodData().addExhaustion(4);
 			player.getFoodData().tick(player);
 		}
-		check(helper, player.getHealth() == 10, "ten steaks heal nothing");
+		check(helper, stat(player, BodyStat.VITALITY) == 40, "ten steaks heal nothing");
 		check(helper, player.getFoodData().getFoodLevel() == 20, "and no hunger");
 		remove(player);
 		helper.succeed();
@@ -234,8 +242,25 @@ public final class MaladyGameTests {
 		check(helper, Condition.THIRSTY.severity(Bodies.get(player)) == 3, "the worst thirst");
 		pass(player, 30, () -> player.invulnerableTime = 0);
 		check(helper, player.getAttributeValue(Attributes.MOVEMENT_SPEED) < speed, "slow");
-		check(helper, player.getHealth() < 20, "hurt");
+		check(helper, stat(player, BodyStat.VITALITY) < 100, "hurt");
+		check(helper, Trauma.injuries(player).list().isEmpty(), "but not wounded");
 		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void iconsGetRedderTheWorseItIs(GameTestHelper helper) {
+		for (Condition condition : new Condition[] {Condition.THIRSTY, Condition.TIRED, Condition.LOW_PROTEIN}) {
+			BodyStat stat = condition == Condition.THIRSTY ? BodyStat.HYDRATION : condition == Condition.TIRED ? BodyStat.FATIGUE : BodyStat.PROTEIN;
+			float last = 0;
+			for (int step = 0; step <= 100; step++) {
+				float red = condition.intensity(Body.HEALTHY.with(stat, stat == BodyStat.FATIGUE ? step : 100 - step), Injuries.NONE);
+				check(helper, red >= last && red <= 1, condition + " never fades while it gets worse");
+				last = red;
+			}
+			check(helper, last == 1, condition + " ends fully red");
+		}
+		check(helper, Condition.BLEEDING.intensity(Body.HEALTHY, Injuries.NONE) == 0, "nothing wrong");
 		helper.succeed();
 	}
 
@@ -350,6 +375,192 @@ public final class MaladyGameTests {
 		ServerPlayer player = player(helper);
 		Meals.consumed(player, new ItemStack(Items.COOKED_BEEF));
 		check(helper, player.hasEffect(MobEffects.NAUSEA), "too much");
+		remove(player);
+		helper.succeed();
+	}
+
+	// ------------------------------------------------------------------ injuries
+
+	/** A player that can be hurt. */
+	private static ServerPlayer mortal(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+		return player;
+	}
+
+	private static void hurt(ServerPlayer player, DamageSource source, float damage) {
+		player.invulnerableTime = 0;
+		player.hurtServer(player.level(), source, damage);
+	}
+
+	/** Seconds of bleeding, healing and lying, without needs. Stops at death. */
+	private static void bleed(ServerPlayer player, int seconds) {
+		int ticks = player.tickCount;
+		for (int i = 0; i < seconds && player.isAlive(); i++) {
+			player.tickCount = (player.tickCount / 20 + 1) * 20;
+			Trauma.tick(player);
+		}
+		player.tickCount = ticks;
+	}
+
+	@GameTest
+	public void injuriesAreSaved(GameTestHelper helper) {
+		Injuries injuries = new Injuries(java.util.List.of(Injury.fresh(InjuryType.BITE, BodyPart.LEFT_ARM, 40), Injury.fresh(InjuryType.BROKEN_BONE, BodyPart.HEAD, 70)));
+		var saved = Injuries.CODEC.encodeStart(JsonOps.INSTANCE, injuries).getOrThrow();
+		check(helper, Injuries.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow().equals(injuries), "injuries");
+		Collapse collapse = new Collapse(12, true, 3);
+		check(helper, Collapse.CODEC.parse(JsonOps.INSTANCE, Collapse.CODEC.encodeStart(JsonOps.INSTANCE, collapse).getOrThrow()).getOrThrow().equals(collapse), "collapse");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aBlowLeavesAWoundAndNoLostHearts(GameTestHelper helper) {
+		ServerPlayer player = mortal(helper);
+		hurt(player, player.damageSources().arrow(EntityType.ARROW.create(helper.getLevel(), EntitySpawnReason.COMMAND), null), 5);
+		var wounds = Trauma.injuries(player).list();
+		check(helper, wounds.size() == 1 && wounds.getFirst().type() == InjuryType.DEEP_WOUND, "an arrow: a deep wound, not " + wounds);
+		check(helper, Trauma.injuries(player).bleeding() > 0 && Trauma.pain(player) > 0, "it bleeds and hurts");
+		check(helper, player.getHealth() == player.getMaxHealth(), "hearts are not used");
+		check(helper, stat(player, BodyStat.VITALITY) < 100, "vitality is");
+		float before = stat(player, BodyStat.BLOOD);
+		bleed(player, 20);
+		check(helper, stat(player, BodyStat.BLOOD) < before, "blood is lost");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aFallBreaksALeg(GameTestHelper helper) {
+		ServerPlayer player = mortal(helper);
+		double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		check(helper, Needs.canSprint(player), "runs");
+		hurt(player, player.damageSources().fall(), 7); // from ten blocks: always breaks
+		check(helper, player.isAlive() && !Trauma.collapsed(player), "survived on its feet");
+		check(helper, Trauma.injuries(player).broken(BodyPart.LEFT_LEG, BodyPart.RIGHT_LEG) > 20, "a broken leg");
+		bleed(player, 1);
+		check(helper, player.getAttributeValue(Attributes.MOVEMENT_SPEED) < speed * 0.85, "slow");
+		check(helper, !Needs.canSprint(player) && Trauma.limp(player) != null, "limps, and cannot run");
+		bleed(player, 7200);
+		check(helper, Needs.canSprint(player) && Trauma.injuries(player).list().isEmpty(), "bones mend with much time: " + Trauma.injuries(player));
+		check(helper, player.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed, "as fast as before");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void oneCutClotsAndManyDeepWoundsKill(GameTestHelper helper) {
+		ServerPlayer player = mortal(helper);
+		Trauma.injure(player, Injury.fresh(InjuryType.LACERATION, BodyPart.LEFT_ARM, 100));
+		bleed(player, 400);
+		check(helper, player.isAlive() && !Trauma.collapsed(player) && Trauma.injuries(player).bleeding() == 0, "one stops by itself");
+		Trauma.healFully(player);
+		for (BodyPart part : java.util.List.of(BodyPart.TORSO, BodyPart.LEFT_LEG, BodyPart.RIGHT_ARM)) {
+			Trauma.injure(player, Injury.fresh(InjuryType.DEEP_WOUND, part, 100));
+		}
+		boolean collapsedFirst = false;
+		for (int i = 0; i < 600 && player.isAlive(); i++) {
+			bleed(player, 1);
+			collapsedFirst |= Trauma.collapsed(player);
+		}
+		check(helper, collapsedFirst, "collapses");
+		check(helper, !player.isAlive(), "and bleeds to death");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void collapseComesBeforeDeath(GameTestHelper helper) {
+		ServerPlayer player = mortal(helper);
+		Bodies.update(player, body -> body.with(BodyStat.VITALITY, 5));
+		hurt(player, player.damageSources().generic(), 4);
+		check(helper, player.isAlive() && Trauma.collapsed(player), "collapsed, not dead");
+		hurt(player, player.damageSources().generic(), 4);
+		check(helper, player.isAlive(), "the next blow at once does not kill");
+		bleed(player, 45);
+		check(helper, player.isAlive() && !Trauma.collapsed(player), "wakes up");
+		check(helper, stat(player, BodyStat.VITALITY) >= 20, "with a little strength");
+		Bodies.update(player, body -> body.with(BodyStat.VITALITY, 5));
+		hurt(player, player.damageSources().generic(), 4);
+		check(helper, !player.isAlive(), "a second time so soon is death");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void beingHurtWhileUnconsciousKills(GameTestHelper helper) {
+		ServerPlayer player = mortal(helper);
+		Bodies.update(player, body -> body.with(BodyStat.VITALITY, 5));
+		hurt(player, player.damageSources().generic(), 4);
+		bleed(player, 5);
+		check(helper, Trauma.collapsed(player), "still lies there");
+		hurt(player, player.damageSources().generic(), 1);
+		check(helper, !player.isAlive(), "dead");
+		remove(player);
+		ServerPlayer fallen = mortal(helper);
+		hurt(fallen, fallen.damageSources().fall(), 40);
+		check(helper, !fallen.isAlive(), "some falls kill at once");
+		remove(fallen);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void anotherPlayerCanHelp(GameTestHelper helper) {
+		ServerPlayer patient = mortal(helper);
+		ServerPlayer friend = mortal(helper);
+		Trauma.injure(patient, Injury.fresh(InjuryType.DEEP_WOUND, BodyPart.TORSO, 80));
+		Bodies.update(patient, body -> body.with(BodyStat.VITALITY, 5));
+		hurt(patient, patient.damageSources().generic(), 4);
+		float bleeding = Trauma.injuries(patient).bleeding();
+		friend.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+		net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker().interact(friend, helper.getLevel(), net.minecraft.world.InteractionHand.MAIN_HAND, patient, null);
+		check(helper, Trauma.collapse(patient).help() == 0, "not with a full hand");
+		friend.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		for (int i = 0; i < Trauma.HELP_NEEDED; i++) {
+			check(helper, Trauma.collapsed(patient), "not yet awake");
+			net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker().interact(friend, helper.getLevel(), net.minecraft.world.InteractionHand.MAIN_HAND, patient, null);
+		}
+		check(helper, !Trauma.collapsed(patient) && patient.isAlive(), "awake");
+		check(helper, Trauma.injuries(patient).bleeding() < bleeding / 2, "and bleeds less");
+		remove(patient);
+		remove(friend);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void potionsDullPainAndCloseNoWounds(GameTestHelper helper) {
+		ServerPlayer player = mortal(helper);
+		Trauma.injure(player, Injury.fresh(InjuryType.BROKEN_BONE, BodyPart.LEFT_ARM, 60));
+		float pain = Trauma.pain(player);
+		player.heal(4);
+		check(helper, Trauma.pain(player) < pain, "less pain");
+		check(helper, Trauma.injuries(player).broken() == 60, "the bone is still broken");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aTotemStillSaves(GameTestHelper helper) {
+		ServerPlayer player = mortal(helper);
+		player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+		hurt(player, player.damageSources().fall(), 60);
+		check(helper, player.isAlive() && !Trauma.collapsed(player), "alive and awake");
+		check(helper, player.getOffhandItem().isEmpty(), "the totem is used up");
+		check(helper, stat(player, BodyStat.VITALITY) >= 60, "with strength");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void creativePlayersAndTheVoid(GameTestHelper helper) {
+		ServerPlayer player = mortal(helper);
+		player.setGameMode(GameType.CREATIVE);
+		hurt(player, player.damageSources().fall(), 30);
+		check(helper, Trauma.injuries(player).list().isEmpty(), "creative players are not hurt");
+		player.setGameMode(GameType.SURVIVAL);
+		for (int i = 0; i < 12 && player.isAlive(); i++) {
+			hurt(player, player.damageSources().fellOutOfWorld(), 4);
+		}
+		check(helper, !player.isAlive(), "the void kills without a collapse");
 		remove(player);
 		helper.succeed();
 	}

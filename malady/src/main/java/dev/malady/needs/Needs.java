@@ -4,6 +4,7 @@ import dev.malady.Malady;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
 import dev.malady.body.BodyStat;
+import dev.malady.injury.Trauma;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.Holder;
@@ -19,7 +20,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameRules;
 
 /** Hydration, nutrition, diet, stamina and fatigue: how they change, and what a lack of them does. */
 public final class Needs {
@@ -71,7 +71,7 @@ public final class Needs {
 
 	/** Whether there is breath to sprint; known on both sides. */
 	public static boolean canSprint(Player player) {
-		return player.getAbilities().invulnerable || Bodies.get(player).get(BodyStat.STAMINA) > (player.isSprinting() ? 0 : SPRINT_FROM_STAMINA);
+		return player.getAbilities().invulnerable || Bodies.get(player).get(BodyStat.STAMINA) > (player.isSprinting() ? 0 : SPRINT_FROM_STAMINA) && Trauma.canRun(player);
 	}
 
 	/** Called every tick for every player. */
@@ -93,12 +93,13 @@ public final class Needs {
 		if (player.tickCount % 20 == 0) {
 			applyEffects(player, active(player) ? Bodies.get(player) : Body.HEALTHY);
 			if (active(player)) {
-				harmAndHeal(player, Bodies.get(player), still(player));
+				harm(player, Bodies.get(player));
 			}
 		}
 	}
 
-	private static boolean still(ServerPlayer player) {
+	/** Whether a player rests: lies, sits or stands. */
+	public static boolean still(ServerPlayer player) {
 		return player.isSleeping() || player.isPassenger() || player.getDeltaMovement().horizontalDistanceSqr() < 1e-4;
 	}
 
@@ -121,7 +122,7 @@ public final class Needs {
 
 		float spent = STAMINA_PER_EXERTION * exertion.amount + exertion.stamina;
 		float recovered = spent > 0 ? 0 : (still ? 10 : 6) * (Condition.LOW_CARBOHYDRATES.severity(next) > 0 ? 0.6f : 1) * SECONDS;
-		float stamina = Math.min(maxStamina(next), next.get(BodyStat.STAMINA) - spent + recovered);
+		float stamina = Math.min(maxStamina(next) * Trauma.staminaFactor(player), next.get(BodyStat.STAMINA) - spent + recovered);
 		return next.with(BodyStat.STAMINA, stamina);
 	}
 
@@ -161,7 +162,7 @@ public final class Needs {
 	}
 
 	/** Once a second. */
-	private static void harmAndHeal(ServerPlayer player, Body body, boolean still) {
+	private static void harm(ServerPlayer player, Body body) {
 		int second = player.tickCount / 20;
 		if (body.get(BodyStat.HYDRATION) <= 0 && second % 8 == 0) {
 			player.hurtServer(player.level(), player.damageSources().source(THIRST), 1);
@@ -169,20 +170,10 @@ public final class Needs {
 		if (body.get(BodyStat.NUTRITION) <= 0 && second % 16 == 0) {
 			player.hurtServer(player.level(), player.damageSources().starve(), 1);
 		}
-		// Hidden vanilla health recovers slowly in a body that has what it needs. Injuries replace this in milestone 3.
-		int period = Bodies.INTERIM_HEAL_TICKS / 20;
-		if (still) {
-			period /= 2;
-		}
-		if (Condition.LOW_PROTEIN.severity(body) > 0) {
-			period *= 2;
-		}
-		if (second % period == 0 && player.isHurt() && canRecover(body) && player.level().getGameRules().getBoolean(GameRules.RULE_NATURAL_REGENERATION)) {
-			player.heal(1);
-		}
 	}
 
-	private static boolean canRecover(Body body) {
+	/** Whether a body has what it needs to get better. */
+	public static boolean canRecover(Body body) {
 		return body.get(BodyStat.HYDRATION) > 25 && body.get(BodyStat.NUTRITION) > 25;
 	}
 
@@ -199,15 +190,12 @@ public final class Needs {
 			return;
 		}
 		boolean sheltered = !player.level().canSeeSky(player.blockPosition().above());
-		Body before = Bodies.get(player);
 		Bodies.update(player, body -> body
 				.with(BodyStat.FATIGUE, sheltered ? 0 : body.get(BodyStat.FATIGUE) * 0.4f)
 				.with(BodyStat.HYDRATION, afterNight(body.get(BodyStat.HYDRATION), 12))
 				.with(BodyStat.NUTRITION, afterNight(body.get(BodyStat.NUTRITION), 8))
 				.with(BodyStat.STAMINA, 100));
-		if (canRecover(before) && player.level().getGameRules().getBoolean(GameRules.RULE_NATURAL_REGENERATION)) {
-			player.heal(sheltered ? 6 : 3);
-		}
+		Trauma.sleep(player, sheltered ? 600 : 300);
 		player.displayClientMessage(Component.translatable(sheltered ? "malady.sleep.good" : "malady.sleep.bad"), true);
 	}
 

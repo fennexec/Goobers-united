@@ -4,6 +4,7 @@ import dev.malady.Malady;
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyStat;
 import dev.malady.food.Meals;
+import dev.malady.injury.Trauma;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -88,7 +89,7 @@ public final class Drinking {
 	}
 
 	private static boolean canDrink(ServerPlayer player, BlockPos water) {
-		return player.isAlive() && !player.isSpectator() && !player.isSleeping() && !player.isPassenger() && !player.isUnderWater()
+		return player.isAlive() && !Trauma.collapsed(player) && !player.isSpectator() && !player.isSleeping() && !player.isPassenger() && !player.isUnderWater()
 				&& player.getMainHandItem().isEmpty()
 				&& player.getEyePosition().closerThan(Vec3.atCenterOf(water), REACH + 1)
 				&& player.level().isLoaded(water) && player.level().getFluidState(water).is(FluidTags.WATER);
