@@ -61,7 +61,7 @@ final class Wounds {
 			return List.of(Injury.fresh(InjuryType.BRUISE, BodyPart.TORSO, damage * 8), Injury.fresh(InjuryType.BRUISE, BodyPart.HEAD, damage * 6));
 		}
 		if (source.is(DamageTypes.ARROW) || source.is(DamageTypes.TRIDENT)) {
-			return List.of(Injury.fresh(InjuryType.DEEP_WOUND, BodyPart.hit(random), damage * 8));
+			return List.of(Injury.fresh(InjuryType.DEEP_WOUND, BodyPart.hit(random), damage * 8).lodged());
 		}
 		if (source.is(DamageTypeTags.IS_PROJECTILE) && !source.is(DamageTypes.WITHER_SKULL)) {
 			return List.of(blow(BodyPart.hit(random), damage, random));

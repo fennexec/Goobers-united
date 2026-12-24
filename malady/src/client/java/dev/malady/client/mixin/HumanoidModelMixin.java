@@ -2,22 +2,32 @@ package dev.malady.client.mixin;
 
 import dev.malady.client.DrinkingClient;
 import dev.malady.client.TraumaPose;
+import dev.malady.client.TreatingClient;
+import dev.malady.client.animation.Holding;
 import dev.malady.client.animation.PlayerAnimations;
+import dev.malady.client.animation.Reaching;
 import dev.malady.injury.BodyPart;
+import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.KeyframeAnimation;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /** Plays Malady's animations on players and on the armor they wear, which has models of its own. */
 @Mixin(HumanoidModel.class)
 abstract class HumanoidModelMixin extends EntityModel<HumanoidRenderState> {
+	@Unique
+	private final Map<AnimationDefinition, KeyframeAnimation> malady$tending = new HashMap<>();
 	@Unique
 	private KeyframeAnimation malady$drink;
 	@Unique
@@ -40,6 +50,26 @@ abstract class HumanoidModelMixin extends EntityModel<HumanoidRenderState> {
 			}
 			malady$drink.apply((long) (pose.ticks() * 50), pose.weight());
 		}
+		TreatingClient.Pose tending = state.getData(TreatingClient.POSE);
+		if (tending != null) {
+			AnimationDefinition work = tending.wraps() ? tending.rightWorks() ? PlayerAnimations.WRAP_RIGHT : PlayerAnimations.WRAP_LEFT
+					: tending.rightWorks() ? PlayerAnimations.SEW_RIGHT : PlayerAnimations.SEW_LEFT;
+			malady$tend(tending.stance().animation(), tending);
+			if (tending.wound() == null) {
+				malady$tend(work, tending);
+				Reaching.tendOwn((HumanoidModel<?>) (Object) this, tending);
+			} else {
+				Reaching.tend((HumanoidModel<?>) (Object) this, tending);
+			}
+		}
+		Holding.Pose held = state.getData(Holding.KEY);
+		if (held != null) { // a blow is seen through it
+			Holding.hold((HumanoidModel<?>) (Object) this, held, held.weight() * (1 - Mth.sin(state.attackTime * Mth.PI)));
+		}
+		Reaching.Offer offer = state.getData(Reaching.OFFER);
+		if (offer != null) {
+			Reaching.offer((HumanoidModel<?>) (Object) this, offer);
+		}
 		TraumaPose trauma = state.getData(TraumaPose.KEY);
 		if (trauma == null || trauma == TraumaPose.NONE) {
 			return;
@@ -56,5 +86,10 @@ abstract class HumanoidModelMixin extends EntityModel<HumanoidRenderState> {
 			(trauma.limp() == BodyPart.RIGHT_LEG ? malady$limpRight : malady$limpLeft)
 					.applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.12f, 2);
 		}
+	}
+
+	@Unique
+	private void malady$tend(AnimationDefinition animation, TreatingClient.Pose pose) {
+		malady$tending.computeIfAbsent(animation, definition -> definition.bake(root())).apply((long) (pose.ticks() * 50), pose.weight());
 	}
 }

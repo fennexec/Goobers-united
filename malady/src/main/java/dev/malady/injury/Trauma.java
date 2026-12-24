@@ -37,6 +37,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameRules;
 
+import java.util.function.UnaryOperator;
+
 /**
  * Being hurt. Damage leaves wounds and costs vitality instead of hearts; Minecraft's own health always stays full until death.
  * A body whose vitality or blood runs out collapses first. Being hurt again then, or collapsing twice in a short time, kills.
@@ -62,8 +64,13 @@ public final class Trauma {
 	private static final float VITALITY_PER_SECOND = 100 / 600f;
 	private static final float BLOOD_PER_SECOND = 100 / 1200f;
 	private static final float PAIN_RELIEF_PER_SECOND = 100 / 300f;
+	private static final float ANTIBIOTICS_PER_SECOND = 100 / 600f;
+	/** An infection this bad poisons the blood, which costs vitality. */
+	private static final float SEPSIS = 85;
+	private static final float SEPSIS_PER_SECOND = 0.35f;
 
 	private static final ResourceKey<DamageType> BLEEDING = ResourceKey.create(Registries.DAMAGE_TYPE, Malady.id("bleeding"));
+	private static final ResourceKey<DamageType> INFECTION = ResourceKey.create(Registries.DAMAGE_TYPE, Malady.id("infection"));
 	private static final ResourceKey<DamageType> COLLAPSED = ResourceKey.create(Registries.DAMAGE_TYPE, Malady.id("collapse"));
 
 	private static final AttachmentType<Injuries> INJURIES = AttachmentRegistry.create(Malady.id("injuries"), builder -> builder
@@ -133,10 +140,16 @@ public final class Trauma {
 	public static float staminaFactor(Player player) {
 		float breath = 1 - 0.4f * injuries(player).impairment(BodyPart.TORSO);
 		float blood = Math.clamp((Bodies.get(player).get(BodyStat.BLOOD) - 20) / 60, 0.3f, 1);
-		return breath * blood * (1 - 0.4f * pain(player) / 100);
+		float fever = 1 - 0.5f * Math.clamp((injuries(player).infection() - 25) / 60, 0, 1);
+		return breath * blood * fever * (1 - 0.4f * pain(player) / 100);
 	}
 
 	// ------------------------------------------------------------------ being hurt
+
+	/** Replaces all wounds: after a treatment, for example. */
+	public static void change(ServerPlayer player, UnaryOperator<Injuries> change) {
+		player.setAttached(INJURIES, change.apply(injuries(player)));
+	}
 
 	/** Adds a wound without the damage that would cause it. */
 	public static void injure(ServerPlayer player, Injury injury) {
@@ -149,7 +162,7 @@ public final class Trauma {
 	 * @return whether it kills
 	 */
 	public static boolean hurt(ServerPlayer player, DamageSource source, float damage) {
-		if (source.is(BLEEDING) || source.is(COLLAPSED) || damage >= 1000) {
+		if (source.is(BLEEDING) || source.is(COLLAPSED) || source.is(INFECTION) || damage >= 1000) {
 			return true;
 		}
 		boolean relentless = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY); // the void
@@ -248,7 +261,7 @@ public final class Trauma {
 		for (int i = 0; i < seconds; i++) {
 			recover(player, 2);
 		}
-		Bodies.update(player, body -> body.with(BodyStat.BLOOD, Math.max(COLLAPSE_BLOOD + 1, body.get(BodyStat.BLOOD))));
+		Bodies.update(player, body -> body.with(BodyStat.BLOOD, Math.max(COLLAPSE_BLOOD + 1, body.get(BodyStat.BLOOD))).with(BodyStat.VITALITY, Math.max(10, body.get(BodyStat.VITALITY))));
 	}
 
 	/** One second of bleeding, clotting and healing. */
@@ -259,12 +272,17 @@ public final class Trauma {
 		float strength = !natural ? 0 : rest * (Condition.LOW_PROTEIN.severity(body) > 0 ? 0.5f : 1) * (Needs.canRecover(body) ? 1 : 0.2f);
 		float bleeding = injuries.bleeding() / 60;
 		if (!injuries.list().isEmpty()) {
-			player.setAttached(INJURIES, injuries.map(injury -> injury.later(1 / 60f, strength, rest)));
+			// Low vitamins, weak defences. In peaceful nothing gets infected
+			float germs = player.level().getDifficulty() == Difficulty.PEACEFUL ? 0 : 1 + 0.4f * Condition.LOW_VITAMINS.severity(body);
+			var healing = new Injury.Healing(1 / 60f, strength, rest, germs, body.get(BodyStat.ANTIBIOTICS) > 0);
+			player.setAttached(INJURIES, injuries.map(injury -> injury.later(healing)));
 		}
-		boolean vital = Needs.canRecover(body) && natural;
+		boolean septic = injuries.infection() >= SEPSIS;
+		boolean vital = Needs.canRecover(body) && natural && !septic;
 		Bodies.update(player, b -> b
 				.add(BodyStat.BLOOD, (vital && bleeding == 0 ? BLOOD_PER_SECOND * rest : 0) - bleeding)
-				.add(BodyStat.VITALITY, vital ? VITALITY_PER_SECOND * strength : 0)
+				.add(BodyStat.VITALITY, septic ? -SEPSIS_PER_SECOND : vital ? VITALITY_PER_SECOND * strength : 0)
+				.add(BodyStat.ANTIBIOTICS, -ANTIBIOTICS_PER_SECOND)
 				.add(BodyStat.PAIN_RELIEF, -PAIN_RELIEF_PER_SECOND));
 	}
 
@@ -298,6 +316,8 @@ public final class Trauma {
 			lie(player, blood);
 		} else if (blood < COLLAPSE_BLOOD && !frail(player)) {
 			fall(player);
+		} else if (Bodies.get(player).get(BodyStat.VITALITY) <= 0 && injuries(player).infection() >= SEPSIS && !fall(player)) {
+			die(player, INFECTION);
 		}
 	}
 
@@ -317,8 +337,8 @@ public final class Trauma {
 	private static void drip(ServerPlayer player) {
 		float bleeding = injuries(player).bleeding();
 		if (bleeding > 1) {
-			player.level().sendParticles(new DustParticleOptions(0x7A0C0C, 0.9f), player.getX(), player.getY() + player.getBbHeight() * 0.5, player.getZ(),
-					Math.clamp((int) (bleeding / 3), 1, 8), 0.2, 0.25, 0.2, 0);
+			player.level().sendParticles(new DustParticleOptions(0x7A0C0C, 0.9f), player.getX(), player.getY() + player.getBbHeight() * 0.25, player.getZ(),
+					Math.clamp((int) (bleeding / 3), 1, 8), 0.2, 0.12, 0.2, 0); // low, or it drips before the eyes of who kneels
 		}
 	}
 

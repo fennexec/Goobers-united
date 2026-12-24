@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:string",
+		"minecraft:string",
+		"minecraft:iron_nugget"
+	],
+	"result": {
+		"id": "malady:suture_kit",
+		"count": 2
+	}
+}

@@ -8,6 +8,7 @@ import dev.malady.food.Meals;
 import dev.malady.food.Nutrition;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
+import dev.malady.treatment.Treating;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
@@ -30,11 +31,13 @@ public final class Malady implements ModInitializer {
 		Trauma.register();
 		Meals.register();
 		Drinking.register();
+		Treating.register();
 		MaladyItems.register();
 		DynamicRegistries.registerSynced(Nutrition.REGISTRY, Nutrition.CODEC);
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> BodyCommand.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(player -> {
 			Drinking.tick(player);
+			Treating.tick(player);
 			Needs.tick(player);
 			Trauma.tick(player);
 		}));

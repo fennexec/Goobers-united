@@ -8,6 +8,8 @@ public enum BodyStat {
 	VITALITY("vitality", 0, 100, 100),
 	/** Pain that is not felt for now. */
 	PAIN_RELIEF("pain_relief", 0, 100, 0),
+	/** Medicine against infections, still in the blood, %. */
+	ANTIBIOTICS("antibiotics", 0, 100, 0),
 	/** Water, %. */
 	HYDRATION("hydration", 0, 100, 100),
 	/** Food energy, %. */

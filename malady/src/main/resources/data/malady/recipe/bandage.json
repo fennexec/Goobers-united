@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"malady:rag",
+		"minecraft:paper",
+		"minecraft:string"
+	],
+	"result": {
+		"id": "malady:bandage",
+		"count": 2
+	}
+}

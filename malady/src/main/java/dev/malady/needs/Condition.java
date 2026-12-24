@@ -10,6 +10,7 @@ public enum Condition {
 	BLOOD_LOSS("blood_loss", BodyStat.BLOOD, false, 85, 70, 55),
 	HURT("hurt", BodyStat.VITALITY, false, 70, 45, 20),
 	PAIN("pain", (body, injuries) -> injuries.pain() - body.get(BodyStat.PAIN_RELIEF), true, 12, 35, 60),
+	INFECTED("infected", (body, injuries) -> injuries.infection(), true, 25, 50, 85),
 	BROKEN_BONE("broken_bone", (body, injuries) -> injuries.broken(), true, 0, 30, 70),
 	THIRSTY("thirsty", BodyStat.HYDRATION, false, 50, 25, 10),
 	HUNGRY("hungry", BodyStat.NUTRITION, false, 50, 25, 10),

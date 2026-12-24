@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:brown_mushroom",
+		"minecraft:bread",
+		"minecraft:honey_bottle"
+	],
+	"result": {
+		"id": "malady:antibiotics",
+		"count": 1
+	}
+}

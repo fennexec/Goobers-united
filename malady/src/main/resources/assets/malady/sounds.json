@@ -1,0 +1,6 @@
+{
+	"swallow_pill": {
+		"subtitle": "subtitles.malady.swallow_pill",
+		"sounds": ["malady:swallow1", "malady:swallow2", "malady:swallow3"]
+	}
+}

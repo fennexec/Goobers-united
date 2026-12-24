@@ -31,6 +31,28 @@ fabricApi {
 	}
 }
 
+// Two real players: one game with a server in it, which starts a second game that joins. See TwoPlayers.
+loom.runs {
+	twoPlayers {
+		client()
+		source sourceSets.gametest
+		runDir 'build/run/twoPlayers'
+		property 'fabric.client.gametest'
+		property 'fabric.client.gametest.modid', 'malady-test'
+		property 'fabric.client.gametest.disableNetworkSynchronizer' // it knows of one client only
+		vmArg '-Xmx2g'
+		programArgs '--username', 'Healer'
+		environmentVariable 'MALADY_SCENE', 'together'
+	}
+}
+tasks.matching { it.name == 'runTwoPlayers' }.configureEach {
+	def eula = file('build/run/twoPlayers/eula.txt')
+	doFirst { // as configureTests does with the eula above
+		eula.parentFile.mkdirs()
+		eula.text = 'eula=true\n'
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${minecraft_version}"
 	mappings loom.officialMojangMappings()

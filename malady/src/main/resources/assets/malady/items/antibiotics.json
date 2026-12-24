@@ -1,0 +1,68 @@
+{
+	"model": {
+		"type": "minecraft:range_dispatch",
+		"property": "malady:frame",
+		"fallback": {
+			"type": "minecraft:model",
+			"model": "malady:item/antibiotics"
+		},
+		"entries": [
+			{
+				"threshold": 1,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/antibiotics_1"
+				}
+			},
+			{
+				"threshold": 2,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/antibiotics_2"
+				}
+			},
+			{
+				"threshold": 3,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/antibiotics_3"
+				}
+			},
+			{
+				"threshold": 4,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/antibiotics_4"
+				}
+			},
+			{
+				"threshold": 5,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/antibiotics_5"
+				}
+			},
+			{
+				"threshold": 6,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/antibiotics_6"
+				}
+			},
+			{
+				"threshold": 7,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/antibiotics_7"
+				}
+			},
+			{
+				"threshold": 8,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/antibiotics_8"
+				}
+			}
+		]
+	}
+}

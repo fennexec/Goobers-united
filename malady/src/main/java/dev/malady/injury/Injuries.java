@@ -46,18 +46,30 @@ public record Injuries(List<Injury> list) {
 
 	/** Blood lost by all together, % a minute. */
 	public float bleeding() {
-		return (float) list.stream().mapToDouble(Injury::bleeding).sum();
+		return (float) list.stream().mapToDouble(Injury::flow).sum();
 	}
 
 	/** Without pain relief, 0 to 100. */
 	public float pain() {
-		return (float) Math.min(100, list.stream().mapToDouble(injury -> injury.type().pain() * injury.severity() / 100).sum());
+		return (float) Math.min(100, list.stream().mapToDouble(Injury::pain).sum());
 	}
 
 	/** How much of a part's use is lost, 0 to 1. */
 	public float impairment(BodyPart part) {
 		return (float) Math.min(1, list.stream().filter(injury -> injury.part() == part)
-				.mapToDouble(injury -> injury.type().impairment() * (injury.type() == InjuryType.BROKEN_BONE ? Math.max(0.4, injury.severity() / 100) : injury.severity() / 100)).sum());
+				.mapToDouble(Injury::impairment).sum());
+	}
+
+	/** The worst infection, 0 to 100. */
+	public float infection() {
+		return (float) list.stream().mapToDouble(injury -> injury.care().infection()).max().orElse(0);
+	}
+
+	/** With the wound at a position replaced. */
+	public Injuries with(int index, Injury injury) {
+		List<Injury> next = new ArrayList<>(list);
+		next.set(index, injury);
+		return new Injuries(next);
 	}
 
 	/** The severity of the worst broken bone, or 0. */

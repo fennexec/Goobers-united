@@ -4,13 +4,13 @@ import net.minecraft.util.StringRepresentable;
 
 /** Kinds of injury. All values are for the worst case, severity 100. Worlds are saved with the ids: never rename one. */
 public enum InjuryType implements StringRepresentable {
-	BRUISE("bruise", 0, 0, 15, 0.4f, 12),
-	SCRATCH("scratch", 1.5f, 8, 8, 0.1f, 12),
-	LACERATION("laceration", 13, 4, 25, 0.4f, 4),
-	DEEP_WOUND("deep_wound", 20, 3, 40, 0.6f, 2.5f),
-	BITE("bite", 8, 4, 30, 0.4f, 3),
-	BURN("burn", 0, 0, 45, 0.4f, 3),
-	BROKEN_BONE("broken_bone", 0, 0, 60, 1, 0.8f);
+	BRUISE("bruise", 0, 0, 15, 0.4f, 12, 0),
+	SCRATCH("scratch", 1.5f, 8, 8, 0.1f, 12, 1),
+	LACERATION("laceration", 13, 4, 25, 0.4f, 4, 5),
+	DEEP_WOUND("deep_wound", 20, 3, 40, 0.6f, 2.5f, 6),
+	BITE("bite", 8, 4, 30, 0.4f, 3, 14),
+	BURN("burn", 0, 0, 45, 0.4f, 3, 5),
+	BROKEN_BONE("broken_bone", 0, 0, 60, 1, 0.8f, 0);
 
 	public static final StringRepresentable.EnumCodec<InjuryType> CODEC = StringRepresentable.fromEnum(InjuryType::values);
 
@@ -20,14 +20,16 @@ public enum InjuryType implements StringRepresentable {
 	private final float pain;
 	private final float impairment;
 	private final float healing;
+	private final float germs;
 
-	InjuryType(String id, float bleeding, float clotting, float pain, float impairment, float healing) {
+	InjuryType(String id, float bleeding, float clotting, float pain, float impairment, float healing, float germs) {
 		this.id = id;
 		this.bleeding = bleeding;
 		this.clotting = clotting;
 		this.pain = pain;
 		this.impairment = impairment;
 		this.healing = healing;
+		this.germs = germs;
 	}
 
 	@Override
@@ -57,5 +59,10 @@ public enum InjuryType implements StringRepresentable {
 	/** Severity healed each minute without treatment. */
 	float healing() {
 		return healing;
+	}
+
+	/** How fast it gets infected if nothing is done, a minute. */
+	float germs() {
+		return germs;
 	}
 }

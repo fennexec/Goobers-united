@@ -1,29 +1,69 @@
 package dev.malady.food;
 
 import dev.malady.Malady;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import dev.malady.body.BodyStat;
+import dev.malady.treatment.Medicine;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.Consumables;
+
+import java.util.function.Function;
 
 /** Malady's items. */
 public final class MaladyItems {
-	private static final ResourceKey<Item> CLEAN_WATER_KEY = ResourceKey.create(Registries.ITEM, Malady.id("clean_water_bottle"));
+	/** As long as it takes to be seen. {@link Medicine} makes the sounds itself. */
+	private static final Consumable PILL = Consumables.defaultFood().consumeSeconds(2).hasConsumeParticles(false)
+			.sound(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.EMPTY)).build();
+
 	/** Boiled water: a water bottle from a furnace, smoker or campfire. Never makes ill. */
-	public static final Item CLEAN_WATER_BOTTLE = Registry.register(BuiltInRegistries.ITEM, CLEAN_WATER_KEY, new Item(new Item.Properties()
-			.setId(CLEAN_WATER_KEY).stacksTo(16).component(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK)
-			.craftRemainder(Items.GLASS_BOTTLE).usingConvertsTo(Items.GLASS_BOTTLE)));
+	public static final Item CLEAN_WATER_BOTTLE = register("clean_water_bottle", Item::new, new Item.Properties().stacksTo(16)
+			.component(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK).craftRemainder(Items.GLASS_BOTTLE).usingConvertsTo(Items.GLASS_BOTTLE));
+
+	public static final Item RAG = register("rag");
+	/** What is left of a used rag, to be washed. */
+	public static final Item DIRTY_RAG = register("dirty_rag");
+	public static final Item BANDAGE = register("bandage");
+	public static final Item DISINFECTANT = register("disinfectant");
+	public static final Item TWEEZERS = register("tweezers", Item::new, new Item.Properties().durability(48));
+	public static final Item SUTURE_KIT = register("suture_kit");
+	public static final Item SPLINT = register("splint");
+	public static final Item BURN_SALVE = register("burn_salve");
+	public static final Item PAINKILLERS = register("painkillers", properties -> new Medicine(properties, BodyStat.PAIN_RELIEF, 30, true), pills());
+	public static final Item ANTIBIOTICS = register("antibiotics", properties -> new Medicine(properties, BodyStat.ANTIBIOTICS, 20, false), pills());
 
 	private MaladyItems() {
 	}
 
+	private static Item.Properties pills() {
+		return new Item.Properties().component(DataComponents.CONSUMABLE, PILL);
+	}
+
+	private static Item register(String id) {
+		return register(id, Item::new, new Item.Properties());
+	}
+
+	private static Item register(String id, Function<Item.Properties, Item> factory, Item.Properties properties) {
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Malady.id(id));
+		return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(properties.setId(key)));
+	}
+
 	public static void register() {
-		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FOOD_AND_DRINKS).register(entries -> entries.accept(CLEAN_WATER_BOTTLE));
+		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Malady.id("malady"), FabricItemGroup.builder()
+				.title(Component.translatable("itemGroup.malady")).icon(() -> new ItemStack(BANDAGE))
+				.displayItems((parameters, output) -> {
+					for (Item item : new Item[] {CLEAN_WATER_BOTTLE, RAG, DIRTY_RAG, BANDAGE, DISINFECTANT, TWEEZERS, SUTURE_KIT, SPLINT, BURN_SALVE, PAINKILLERS, ANTIBIOTICS}) {
+						output.accept(item);
+					}
+				}).build());
 	}
 }

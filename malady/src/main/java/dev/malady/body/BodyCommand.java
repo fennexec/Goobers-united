@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import dev.malady.injury.BodyPart;
+import dev.malady.injury.Injuries;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
@@ -19,7 +20,7 @@ import java.util.Locale;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
-/** {@code /malady body get|set|reset} and {@code /malady injure}, for operators. */
+/** {@code /malady body get|set|reset} {@code /malady injure} and {@code /malady infect}, for operators. */
 public final class BodyCommand {
 	private BodyCommand() {
 	}
@@ -49,7 +50,9 @@ public final class BodyCommand {
 			}
 			injure.then(typed);
 		}
-		dispatcher.register(literal("malady").requires(source -> source.hasPermission(2)).then(body).then(literal("injure").then(injure)));
+		dispatcher.register(literal("malady").requires(source -> source.hasPermission(2)).then(body).then(literal("injure").then(injure))
+				.then(literal("infect").then(argument("player", EntityArgument.player()).then(argument("infection", FloatArgumentType.floatArg(0, 100))
+						.executes(context -> infect(context.getSource(), EntityArgument.getPlayer(context, "player"), FloatArgumentType.getFloat(context, "infection")))))));
 	}
 
 	private static int get(CommandSourceStack source, ServerPlayer player) {
@@ -60,7 +63,7 @@ public final class BodyCommand {
 		}
 		for (Injury injury : Trauma.injuries(player).list()) {
 			source.sendSuccess(() -> Component.translatable("commands.malady.body.injury", Component.translatable("malady.injury." + injury.type().getSerializedName()),
-					Component.translatable("malady.part." + injury.part().getSerializedName()), format(injury.severity()), format(injury.bleeding())), false);
+					Component.translatable("malady.part." + injury.part().getSerializedName()), format(injury.severity()), format(injury.flow()), format(injury.care().infection())), false);
 		}
 		return 1;
 	}
@@ -68,6 +71,14 @@ public final class BodyCommand {
 	private static int set(CommandSourceStack source, ServerPlayer player, BodyStat stat, float value) {
 		Bodies.update(player, body -> body.with(stat, value));
 		source.sendSuccess(() -> Component.translatable("commands.malady.body.set", stat.id(), player.getDisplayName(), format(value)), true);
+		return 1;
+	}
+
+	/** Sets the infection of all wounds that can have one. */
+	private static int infect(CommandSourceStack source, ServerPlayer player, float infection) {
+		Trauma.change(player, injuries -> new Injuries(injuries.list().stream()
+				.map(injury -> injury.open() ? injury.withCare(injury.care().withInfection(infection)) : injury).toList()));
+		source.sendSuccess(() -> Component.translatable("commands.malady.infect", player.getDisplayName(), format(infection)), true);
 		return 1;
 	}
 

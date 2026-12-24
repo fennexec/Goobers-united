@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"malady:dirty_rag",
+		"malady:clean_water_bottle"
+	],
+	"result": {
+		"id": "malady:rag",
+		"count": 1
+	}
+}

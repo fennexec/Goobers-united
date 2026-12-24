@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:poppy",
+		"minecraft:poppy",
+		"minecraft:sugar",
+		"minecraft:paper"
+	],
+	"result": {
+		"id": "malady:painkillers",
+		"count": 1
+	}
+}

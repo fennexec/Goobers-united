@@ -1,6 +1,8 @@
 package dev.malady.client;
 
 import dev.malady.Malady;
+import dev.malady.client.animation.Holding;
+import dev.malady.client.dressing.DressingLayer;
 import dev.malady.client.hud.ConditionHud;
 import dev.malady.client.hud.NutritionTooltip;
 import net.fabricmc.api.ClientModInitializer;
@@ -26,5 +28,13 @@ public final class MaladyClient implements ClientModInitializer {
 		ItemTooltipCallback.EVENT.register(NutritionTooltip::add);
 		ClientTickEvents.END_CLIENT_TICK.register(DrinkingClient::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(TraumaClient::tick);
+		DressingLayer.register();
+		Holding.register();
+		PillClient.register();
+		ClientTickEvents.END_CLIENT_TICK.register(PillClient::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(Holding::tick);
+		TreatingClient.register();
+		ClientTickEvents.END_CLIENT_TICK.register(TreatingClient::tick);
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Malady.id("treating"), TreatingClient::renderProgress);
 	}
 }

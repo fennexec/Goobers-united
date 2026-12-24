@@ -73,9 +73,7 @@ Water purifier, medical fridge, patient monitor, sterilizer, and a "Health" lapt
 
 ## Interim, until later milestones
 
-- Wounds can only heal by themselves: dressings, splints and stitches come with milestone 4. Broken bones take very long until then.
-- Nothing gets infected yet, so a bite is only a wound (milestone 4). Frostbite comes with the climate (milestone 5).
-- Low vitamins only show an icon: they matter once wounds can become infected (milestone 4).
+- Fever only costs stamina; it raises the temperature with the climate (milestone 5), which also brings frostbite.
 
 ## Needs in numbers (milestone 2)
 
@@ -111,12 +109,71 @@ The constants are in `InjuryType` and at the top of `Trauma`; `Wounds` decides w
   empty hand, which also slows the bleeding.
 - **Healing potions, golden apples, regeneration** dull pain and give a little vitality and blood, but close no wound. Totems work.
 
+## Treatment in numbers (milestone 4)
+
+**H** examines one's own body, or that of the player one looks at (3.5 blocks). Constants: `Treatment`, `Injury`, `Care`, `Dressing`.
+
+**By hand** (click): the wound is seen from near, on the patient's own skin, and the player does the work with the mouse. How well it goes, 0 to 1,
+decides how much it helps; pain, a hurt arm and tiredness make the hands shake. **In a hurry** (Shift+click): 2 to 8 seconds, longer with a hurt
+hand, and always half as good. Walking away or being attacked ends either, and nothing is used up.
+
+| Treatment | What to do | What spoils it |
+|---|---|---|
+| Stitch | click the marks one after another | clicks beside them |
+| Bandage, rag | wind the roll up and down until the wound is covered | haste, crooked or needless strips |
+| Rinse, disinfect, salve | wipe over all of it before the bottle is empty | what is left out |
+| Tweezers, by hand | draw the shaft out along its own line | pulling fast or sideways |
+| Splint | turn the bone straight, hold still, tie at both marks | jerks, taking long, loose straps |
+| Remove dressing | draw it off slowly | tearing: the wound bleeds again |
+
+**Another player** (H while looking at them, up to 3.5 blocks away): the healer steps up, turns to the wound and has both hands at it, standing before
+an arm, a head or a torso and kneeling at a leg or at someone who lies. A hurt arm is held out to the healer. The main hand works, and the other one
+holds still; only one's own main arm is treated with the other hand. The close-up is seen from where the healer stands: the limb lies as it does
+there, and hands and tools come from their own side. The patient may walk away too, which ends it.
+
+**Seen on the body**: every wound, by kind and size, with its dirt, blood and infection; an arrow that is stuck; stitches, salve, splints and dressings.
+Treating by hand is seen by everyone as it happens: the hand follows the mouse, stitches come one by one, a bandage winds on, an arrow comes out. The
+one who treats sees it too, from outside, beside the close-up; dragging with the right button turns that view. Armor covers wounds.
+
+The numbers below are for good work. Dressings and splints are seen on the player, by everyone and in first person: clean, stained from 35 % dirt,
+dirty from 70 %.
+
+| Item | Made from | Does |
+|---|---|---|
+| Rag | wool, or three string | lets 40 % of the blood through; dirty after about ten minutes. Used ones are washed with clean water |
+| Bandage | rag, paper, string | lets 20 % through, stays clean longer |
+| Bottle of Clean Water | boiled water | rinses: some germs less |
+| Disinfectant | clean water, sugar, wheat | most germs gone; stings |
+| Tweezers | three iron nuggets | take out arrows; by hand it works too, but bleeds more |
+| Suture Kit | two string, iron nugget | nine tenths less bleeding, heals twice as fast |
+| Splint | sticks, rag | bones mend five times as fast, less pain; arms and legs only |
+| Burn Salve | honeycomb, small flower | burns heal 2.5 times as fast |
+| Painkillers | two poppies, sugar, paper | 8 pills; each 30 % less pain, wearing off in one and a half minutes |
+| Antibiotics | brown mushroom, bread, honey | 8 capsules; each two minutes against every infection, also a spreading one |
+
+- **Infection:** germs get into open wounds: scratches never fester, lacerations slowly, bites within minutes. Cleaning and a clean dressing keep
+  them out, a dirty dressing is worse than none. Each level of vitamin deficiency makes it 40 % faster. An infected wound heals more slowly.
+- From 50 % an infection spreads by itself: disinfect it or take antibiotics. From 85 % it poisons the blood: collapse, then death.
+- Stitching a dirty wound sews the germs in.
+
 ## For developers
 
 - `Body` is immutable and holds one value per `BodyStat`. Change it only with `Bodies.update`: each change is sent to clients.
 - Stat ids are saved in worlds: never rename one. A new stat needs no migration; it starts at its initial value.
-- `/malady body get|set|reset <player>` and `/malady injure <player> <type> <part> <severity>` for operators.
+- `/malady body get|set|reset <player>` `/malady injure <player> <type> <part> <severity>` and
+  `/malady infect <player> <0-100>` for operators.
 - `./gradlew build` runs the server tests, `./gradlew runClientGameTest` takes pictures in the real game.
-- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the other is `injuries`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
+- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries` and `treatment`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
 - Animations: change `art/player.bbmodel` in Blockbench, use "Export Animations to Java", then `python3 tools/import_animations.py <file>`.
-- Nutrition data and icons: change `tools/assets.py` and run it.
+- `./gradlew runTwoPlayers` starts two real games, a healer and a patient on a local server, and treats every part from several sides, with either hand; pictures
+  in `build/run/twoPlayers`. `MALADY_ONLY=leg,lying` takes only those scenes.
+- Stances and small movements come from Blockbench. At another player's wound `Reaching` aims the arms on top of that; `Wound` poses the patient's model
+  to find where the wound is. Minigames draw on a `Canvas`, which mirrors them for the left hand.
+- `TreatWork` carries the hand and the progress from the healer's client, ten times a second at most, and the server passes it on; it never changes a wound.
+  `WoundLook` turns injuries and running treatments into textures (`textures/entity/wound`, four pixels to one of a skin, made by `tools/assets.py`).
+- Items are 3D models made by `tools/item_models.py`. Moving parts (caps, the strip of a bandage, tweezers, the water level) are several models, chosen by the
+  item model property `malady:frame`. `Holding` describes how each item is held, played with now and then, and swallowed: once for one's own arms, the arms
+  others see, and the item itself. Bandages and splints take both hands if the other one is free.
+- Minigames: one class each in `client/minigame`, without knowledge of the screen. `Minigame.aim()` is what a steady hand does; the pictures play them with it.
+- The client tells how well a treatment went, and the server believes it, within 0 to 1 and not before a second has passed.
+- Nutrition data, icons, dressings, items and recipes: change `tools/assets.py` and run it.

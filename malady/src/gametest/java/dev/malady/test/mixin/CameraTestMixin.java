@@ -29,5 +29,11 @@ abstract class CameraTestMixin {
 			setPosition(entity.getX() - 3.6, entity.getY() + 1.5, entity.getZ() + 1.2);
 			setRotation(-105, 8);
 		}
+		double[] free = MaladyPictures.camera; // x, y, z, yaw, pitch
+		if (free != null) {
+			detached = true;
+			setPosition(free[0], free[1], free[2]);
+			setRotation((float) free[3], (float) free[4]);
+		}
 	}
 }

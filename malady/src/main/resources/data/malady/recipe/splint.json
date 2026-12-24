@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"/r/",
+		"/ /"
+	],
+	"key": {
+		"r": "malady:rag",
+		"/": "minecraft:stick"
+	},
+	"result": {
+		"id": "malady:splint",
+		"count": 1
+	}
+}
