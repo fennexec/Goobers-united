@@ -5,6 +5,8 @@ import dev.malady.device.DeviceSounds;
 import dev.malady.device.Devices;
 import dev.malady.food.MaladyItems;
 import dev.malady.treatment.Kept;
+import dev.malady.water.Water;
+import dev.malady.water.WaterVessel;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
@@ -72,6 +74,16 @@ public final class DeviceClient {
 			lines.add(left > 0 ? Component.translatable("malady.cold_pack.cold", time(left)).withStyle(ChatFormatting.AQUA)
 					: Component.translatable("malady.cold_pack.warm").withStyle(ChatFormatting.GRAY));
 			hint(lines, "malady.cold_pack.hint");
+		} else if (stack.getItem() instanceof WaterVessel vessel) {
+			Water water = stack.get(Water.COMPONENT);
+			lines.add(water == null ? Component.translatable("malady.water.none").withStyle(ChatFormatting.GRAY)
+					: Component.translatable(water.clean() ? "malady.water.clean" : "malady.water.dirty", water.drinks(), vessel.capacity())
+							.withStyle(water.clean() ? ChatFormatting.AQUA : ChatFormatting.GOLD));
+			hint(lines, stack.is(MaladyItems.CANTEEN) ? "malady.canteen.hint" : stack.is(MaladyItems.WATERSKIN) ? "malady.waterskin.hint" : "malady.clean_bucket.hint");
+		} else if (stack.is(MaladyItems.WATER_FILTER)) {
+			hint(lines, "malady.filter.hint");
+		} else if (stack.is(net.minecraft.world.item.Items.WATER_BUCKET)) {
+			hint(lines, "malady.bucket.hint");
 		} else if (stack.is(Devices.CENTRAL_AIR.asItem())) {
 			hint(lines, "malady.central.hint");
 		} else if (stack.is(Devices.AIR_DUCT.asItem())) {

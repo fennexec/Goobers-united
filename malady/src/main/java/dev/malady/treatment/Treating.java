@@ -1,6 +1,7 @@
 package dev.malady.treatment;
 
 import dev.malady.Malady;
+import dev.malady.api.HealthEvents;
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyStat;
 import dev.malady.food.MaladyItems;
@@ -227,10 +228,12 @@ public final class Treating {
 			patient.setArrowCount(Math.max(0, patient.getArrowCount() - 1));
 		}
 		Injury ready = Wearing.wears(player, Wearing.COVERS_BREATH) ? unbreathed(before) : before;
-		Trauma.change(patient, injuries -> injuries.with(index, treatment.apply(sterile ? sterilized(ready) : ready, session.well)));
+		Injury after = treatment.apply(sterile ? sterilized(ready) : ready, session.well);
+		Trauma.change(patient, injuries -> injuries.with(index, after));
 		if (treatment.painful()) {
 			Bodies.update(patient, body -> body.add(BodyStat.PAIN_RELIEF, -PAIN * (1.5f - session.well)));
 		}
+		HealthEvents.TREATED.invoker().treated(player, patient, treatment, before, after);
 	}
 
 	/** The wound that was chosen. Others may have healed, so it can have moved up in the list. */

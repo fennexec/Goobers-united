@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		" l ",
+		"c c",
+		" c "
+	],
+	"key": {
+		"c": "minecraft:copper_ingot",
+		"l": "minecraft:leather"
+	},
+	"result": {
+		"id": "malady:canteen",
+		"count": 1
+	}
+}

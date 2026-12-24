@@ -1,10 +1,12 @@
 package dev.malady.drinking;
 
 import dev.malady.Malady;
+import dev.malady.api.HealthEvents;
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyStat;
 import dev.malady.food.Meals;
 import dev.malady.injury.Trauma;
+import dev.malady.needs.Needs;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -115,7 +117,11 @@ public final class Drinking {
 			level.sendParticles(ParticleTypes.SPLASH, session.water.getX() + 0.5, session.water.getY() + 0.95, session.water.getZ() + 0.5, 6, 0.15, 0, 0.15, 0);
 		} else if (inSip == SWALLOW_AT) {
 			level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK.value(), SoundSource.PLAYERS, 0.5f, 1);
-			swallow(player, level.getBiome(session.water).is(BiomeTags.IS_OCEAN));
+			boolean salty = level.getBiome(session.water).is(BiomeTags.IS_OCEAN);
+			swallow(player, salty);
+			if (Needs.active(player)) {
+				HealthEvents.DRANK_FROM_WATER.invoker().drank(player, session.water, salty);
+			}
 		}
 	}
 

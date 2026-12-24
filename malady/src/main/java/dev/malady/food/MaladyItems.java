@@ -8,6 +8,9 @@ import dev.malady.wear.SmartWatch;
 import dev.malady.wear.WearSlots;
 import dev.malady.wear.Wearable;
 import dev.malady.treatment.Medicine;
+import dev.malady.water.Water;
+import dev.malady.water.WaterFilter;
+import dev.malady.water.WaterVessel;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
@@ -38,6 +41,15 @@ public final class MaladyItems {
 	/** Boiled water: a water bottle from a furnace, smoker or campfire. Never makes ill. */
 	public static final Item CLEAN_WATER_BOTTLE = register("clean_water_bottle", Item::new, new Item.Properties().stacksTo(16)
 			.component(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK).craftRemainder(Items.GLASS_BOTTLE).usingConvertsTo(Items.GLASS_BOTTLE));
+
+	/** The first one can make, without any metal. */
+	public static final Item WATERSKIN = register("waterskin", properties -> new WaterVessel(properties, 3, true), drink());
+	/** Of metal, so that it can lie on a campfire. */
+	public static final Item CANTEEN = register("canteen", properties -> new WaterVessel(properties, 6, true), drink());
+	/** From over a campfire, see {@link dev.malady.water.HangingBucketBlock}. */
+	public static final Item CLEAN_WATER_BUCKET = register("clean_water_bucket", properties -> new WaterVessel(properties, Water.BUCKET, false),
+			drink().component(Water.COMPONENT, new Water(Water.BUCKET, true)));
+	public static final Item WATER_FILTER = register("water_filter", WaterFilter::new, new Item.Properties());
 
 	public static final Item RAG = register("rag");
 	/** What is left of a used rag, to be washed. */
@@ -72,7 +84,18 @@ public final class MaladyItems {
 	public static final Item SURGICAL_MASK = register("surgical_mask", Item::new, new Item.Properties().stacksTo(16)
 			.component(Wearable.COMPONENT, Wearable.in(WearSlots.FACE).sound(SoundEvents.ARMOR_EQUIP_LEATHER)));
 
+	/** Keeps neck and face warm. */
+	public static final Item SCARF = register("scarf", Item::new, new Item.Properties().stacksTo(1)
+			.component(Wearable.COMPONENT, Wearable.in(WearSlots.NECK).sound(SoundEvents.ARMOR_EQUIP_LEATHER)));
+	/** Against glare, and a little against the sun's heat. */
+	public static final Item SUNGLASSES = register("sunglasses", Item::new, new Item.Properties().stacksTo(1)
+			.component(Wearable.COMPONENT, Wearable.in(WearSlots.EYES)));
+
 	private MaladyItems() {
+	}
+
+	private static Item.Properties drink() {
+		return new Item.Properties().component(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK);
 	}
 
 	private static Item.Properties pills() {
@@ -92,8 +115,8 @@ public final class MaladyItems {
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Malady.id("malady"), FabricItemGroup.builder()
 				.title(Component.translatable("itemGroup.malady")).icon(() -> new ItemStack(BANDAGE))
 				.displayItems((parameters, output) -> {
-					for (Item item : new Item[] {CLEAN_WATER_BOTTLE, RAG, DIRTY_RAG, BANDAGE, DISINFECTANT, TWEEZERS, SUTURE_KIT, SPLINT, BURN_SALVE, PAINKILLERS, ANTIBIOTICS,
-							COLD_PACK, EMPTY_BLOOD_BAG, BLOOD_BAG, SMART_WATCH, SURGICAL_MASK,
+					for (Item item : new Item[] {CLEAN_WATER_BOTTLE, WATERSKIN, CANTEEN, CLEAN_WATER_BUCKET, WATER_FILTER, RAG, DIRTY_RAG, BANDAGE, DISINFECTANT, TWEEZERS, SUTURE_KIT, SPLINT, BURN_SALVE, PAINKILLERS, ANTIBIOTICS,
+							COLD_PACK, EMPTY_BLOOD_BAG, BLOOD_BAG, SMART_WATCH, SURGICAL_MASK, SUNGLASSES, SCARF,
 							WOOL_CAP, WOOL_COAT, WOOL_TROUSERS, WOOL_BOOTS}) {
 						output.accept(item);
 					}

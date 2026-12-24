@@ -5,6 +5,7 @@ import dev.malady.body.Bodies;
 import dev.malady.body.Body;
 import dev.malady.body.BodyStat;
 import dev.malady.client.TreatingClient;
+import dev.malady.client.hud.Icon;
 import dev.malady.client.climate.Settings;
 import dev.malady.client.dressing.WoundLook;
 import dev.malady.climate.Climate;
@@ -224,7 +225,7 @@ public final class BodyScreen extends Screen {
 		graphics.drawString(font, stateName, left + WIDTH - 8 - font.width(stateName), top + 6, stateColour);
 
 		renderFigure(graphics, injuries, mouseX, mouseY, partialTick);
-		renderConditions(graphics, body, injuries, mouseX, mouseY);
+		renderConditions(graphics, injuries, mouseX, mouseY);
 		renderClimate(graphics, body, mouseX, mouseY);
 
 		List<Row> rows = rows();
@@ -323,21 +324,20 @@ public final class BodyScreen extends Screen {
 	}
 
 	/** Everything that is wrong with the body as a whole, as in the corner of the eye. */
-	private void renderConditions(GuiGraphics graphics, Body body, Injuries injuries, int mouseX, int mouseY) {
+	private void renderConditions(GuiGraphics graphics, Injuries injuries, int mouseX, int mouseY) {
 		int x = left + LIST_X;
 		int y = top + 24;
-		for (Condition condition : Condition.values()) {
-			int severity = condition.severity(body, injuries);
-			if (severity == 0 || x > left + WIDTH - 22) {
-				continue;
+		for (Icon icon : Icon.of(patient)) {
+			if (x > left + WIDTH - 22) {
+				break;
 			}
 			graphics.fill(x, y, x + 16, y + 16, 0xFF101010);
-			graphics.fill(x + 1, y + 1, x + 15, y + 15, ARGB.lerp(condition.intensity(body, injuries), 0xFF807C78, 0xFFD01010));
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Malady.id("condition/" + condition.id()), x + 1, y + 1, 14, 14);
+			graphics.fill(x + 1, y + 1, x + 15, y + 15, ARGB.lerp(icon.intensity(), 0xFF807C78, 0xFFD01010));
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon.sprite(), x + 1, y + 1, 14, 14);
 			if (new Box(x, y, 16, 16).has(mouseX, mouseY)) {
 				List<Component> tooltip = new ArrayList<>();
-				tooltip.add(Component.translatable("malady.condition." + condition.id() + "." + severity));
-				if (condition == Condition.BLEEDING) {
+				tooltip.add(icon.name());
+				if (icon.id().equals(Malady.id(Condition.BLEEDING.id()))) {
 					tooltip.add(Component.translatable("malady.body.bleeding", String.format(Locale.ROOT, "%.1f", injuries.bleeding())).withColor(0xE06050));
 				}
 				graphics.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);

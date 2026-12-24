@@ -10,7 +10,7 @@ public enum Condition {
 	BLEEDING("bleeding", (body, injuries) -> injuries.bleeding(), true, 0, 5, 15),
 	BLOOD_LOSS("blood_loss", BodyStat.BLOOD, false, 85, 70, 55),
 	HURT("hurt", BodyStat.VITALITY, false, 70, 45, 20),
-	PAIN("pain", (body, injuries) -> injuries.pain() - body.get(BodyStat.PAIN_RELIEF), true, 12, 35, 60),
+	PAIN("pain", (body, injuries) -> injuries.pain() + body.get(BodyStat.ACHE) - body.get(BodyStat.PAIN_RELIEF), true, 12, 35, 60),
 	INFECTED("infected", (body, injuries) -> injuries.infection(), true, 25, 50, 85),
 	BROKEN_BONE("broken_bone", (body, injuries) -> injuries.broken(), true, 0, 30, 70),
 	THIRSTY("thirsty", BodyStat.HYDRATION, false, 50, 25, 10),
@@ -20,7 +20,7 @@ public enum Condition {
 	/** Later than the shivering: at 36.3 °C. */
 	COLD("cold", BodyStat.TEMPERATURE, false, 36.3f, 35, 33),
 	/** Without the part that is fever, which has its own icon. */
-	HOT("hot", (body, injuries) -> body.get(BodyStat.TEMPERATURE) - Climate.fever(injuries.infection()), true, 37.8f, 39, 40.2f),
+	HOT("hot", (body, injuries) -> body.get(BodyStat.TEMPERATURE) - Climate.fever(body, injuries.infection()), true, 37.8f, 39, 40.2f),
 	WET("wet", BodyStat.WETNESS, true, 25, 55, 85),
 	LOW_PROTEIN("low_protein", BodyStat.PROTEIN, false, 25, 10, 0),
 	LOW_VITAMINS("low_vitamins", BodyStat.VITAMINS, false, 25, 10, 0),

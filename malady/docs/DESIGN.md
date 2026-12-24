@@ -86,6 +86,15 @@ A Minecraft day has 20 minutes. The constants are at the top of `Needs`; needs s
 
 - **Water:** a sip from the hand gives 8 % with a 4 % risk of food poisoning; a vanilla water bottle 30 % with 15 %; a **Bottle of Clean Water**
   (boil a water bottle in a furnace, smoker or on a campfire) 35 % without risk. Sea water makes one thirstier.
+- **Cleaning and carrying water without electricity** (`dev.malady.water`):
+  - **A bucket over a campfire:** use a bucket on a campfire and it hangs over the fire on a stick (sneaking pours it out, as ever). 3 drinks boil in 40 seconds; out of the
+    fire they cool down again. An empty hand drinks from it, bottles, waterskins and canteens fill at it, sneaking with an empty hand takes it down. Water that has not boiled and
+    is less than a full bucket is lost then. A comparator reads it once the water is clean.
+  - **Waterskin** (leather, string): 3 drinks, no metal needed. It cannot be boiled, but filtered. **Canteen** (copper, leather): 6 drinks, and boils on a campfire in 45 seconds. Both are filled at
+    any water; one that holds clean water only while sneaking, so that it is not spoiled by mistake.
+  - **Water Filter** (charcoal, sand, gravel, a rag): cleans 12 drinks without fire, crafted with a water bottle or right-clicked onto a vessel in the inventory.
+  - In the inventory a right click pours bottles, buckets and vessels into a vessel, and from it into glass bottles. Dirty water never gets into clean water.
+  - One drink is as much as a bottle: 35 % clean, 30 % with 15 % risk otherwise.
 - **Food:** `data/malady/malady/nutrition/*.json`; data packs and mods can add files. The same food among the last eight meals gives 10 % less each
   time, down to 30 %. Eating far too much makes sick.
 - **Sleep:** a night under a roof removes all fatigue, under the open sky a good half. The tired (40 %) can nap by day in real time.
@@ -214,7 +223,7 @@ or off**. The laptop's Devices app has the same switch and a redstone setting, a
 
 | Device | FE/t | Does | Features for automations |
 |---|---|---|---|
-| Water Purifier | 32 | makes a bottle of clean water in 10 seconds. Two tanks of 4 bottles; filled with bottles or a bucket (3), or by itself from a water source beside or under it. Glass bottles fill at it, an empty hand drinks 35 % | levels `clean`, `raw` |
+| Water Purifier | 32 | makes a bottle of clean water in 10 seconds. Two tanks of 4 bottles; filled with bottles or a bucket (3), or by itself from a water source beside or under it. Glass bottles, waterskins and canteens fill at it, an empty hand drinks 35 % | levels `clean`, `raw` |
 | Sterilizer | 48 | 4 kinds of things, 8 of each, in 20 seconds: dirty rags become clean, and rags, bandages, tweezers and suture kits **sterile**. Starts 2 seconds after it was filled; taking things out early spoils it. Hoppers fill it, and take out from below | state `cycle`, level `progress`, event `finished` |
 | Medical Fridge | 12 | 18 places. Blood does not age in it, cold packs get cold in half a minute | state `inside`, level `stock` |
 | Patient Monitor | 8 | shows pulse, oxygen, temperature, blood and vitality of a player within 16 blocks **who wears a charged smart watch**: whoever has collapsed, else sleeps, else is nearest. Beeps with the heart, sounds an alarm; use it to mute | state `patient`, levels `blood`, `vitality`, setting `sound`, event `alarm` |
@@ -252,6 +261,9 @@ They are saved with the player and fall on death like the rest.
   1 to 6 or clicks turn them. Its battery (96,000 FE) lasts two hours of wearing, six days of the game; at 10 % it beeps, empty it is dark and measures nothing. NexTech's Charging Pad fills it in
   about 20 seconds.
 - **Surgical mask** (face): whoever wears it does not breathe into the wounds they treat: 6 % less infection with each treatment of an open wound.
+- **Wool scarf** (neck; wool, string): 3 °C warmer, which counts for the face, so frostbite there gets rare.
+- **Sunglasses** (eyes; iron nuggets, tinted glass): a quarter less heat from the open sun, and no **glare**. Without them the sky pales when one looks towards the sun, and bright sand
+  and snow dazzle a little all day. Hats halve the sun's heat, in the slot for hats as well as in the one for helmets.
 
 ### For other mods
 
@@ -264,7 +276,36 @@ Everything is in `dev.malady.wear`, and `dev.malady.client.wear` for the looks. 
 - `Wearing.measured` tells whether something that works measures a player: things with the component `malady:charge` (FE) work only while there is some.
 - `Wearing.get`, `all`, `find` and `wears` read on both sides, `Wearing.set` changes on the server, `Wearing.CHANGED` tells.
 - New slots are registered in `WearSlots.REGISTRY`, with an icon in `textures/gui/sprites/wear/` and a name `malady.wear.slot.<namespace>.<path>`.
-- What it does can be said with data alone: the item tags `malady:measures_vitals` and `malady:covers_breath`, and warmth and dryness in `malady/clothing` as for armor.
+- What it does can be said with data alone: the item tags `malady:measures_vitals`, `malady:covers_breath` and `malady:shades_eyes`, and warmth and dryness in `malady/clothing` as for armor.
+
+## Balance and API (milestone 7)
+
+**Game rules**, so every world has its own: in "Edit Game Rules" while a world is made, or with `/gamerule`. All in %, 100 is usual, up to 1000.
+
+| Rule | Changes |
+|---|---|
+| `maladyThirst`, `maladyHunger`, `maladyTiredness` | how fast the needs grow; hunger also uses up the reserves of the diet |
+| `maladyExhaustion` | stamina that running, fighting and mining cost |
+| `maladyDamage`, `maladyBleeding` | what blows do, and how much fresh wounds bleed |
+| `maladyInfection` | how fast wounds get infected; 0 never |
+| `maladyHealing` | how fast bodies heal |
+| `maladyClimate` | what cold and heat do; 0 nothing |
+| `maladyCollapse` (yes/no) | whether a body collapses before it dies |
+| `maladyDifficulty` (yes/no) | on Easy thirst, hunger, tiredness, infection, cold and heat are a quarter weaker, on Hard a quarter stronger |
+
+`config/malady.json` holds the same names: what they are in **new** worlds, for servers and modpacks. Worlds that exist keep theirs.
+
+**How long it takes** on Normal, for a player who rests, eats and drinks (`BalanceGameTests` measures it, and the build fails if it drifts too far):
+
+| Wound | Untreated | With a rag | Treated |
+|---|---|---|---|
+| Laceration 20 / 40 / 70 | 7 min / 15, infected / deadly | 4 / 8 / 18 | 2 / 4 / 6 |
+| Deep wound 20 / 40 / 70 | 11, infected / deadly / deadly | 6 / 13 / deadly | 3 / 5 / 9 |
+| Bite 20 / 40 / 70 | deadly after 11 minutes | 5 / 9 / deadly | 2 / 4 / 7 |
+| Burn 20 / 40 / 70 | 7 / 16, infected / deadly | 4 / 9 / 20 | 2 / 3 / 6 |
+| Broken bone 20 / 40 / 70 | 17 / 33 / 58 | the same | 3 / 6 / 11 |
+
+**For other mods**, above all Pathogenesis: [ADDON_GUIDE.md](ADDON_GUIDE.md).
 
 ## For developers
 
@@ -272,8 +313,10 @@ Everything is in `dev.malady.wear`, and `dev.malady.client.wear` for the looks. 
 - Stat ids are saved in worlds: never rename one. A new stat needs no migration; it starts at its initial value.
 - `/malady body get|set|reset <player>` `/malady injure <player> <type> <part> <severity>` and
   `/malady infect <player> <0-100>` for operators.
+- `BodyRates` works out once a second how fast everything goes in a body: `BodyRates.of(player, Rate.THIRST)`.
+- `./gradlew build` also compares the API for other mods with `api/malady.txt`; `./gradlew apiDump` writes that file anew after a change that is meant.
 - `./gradlew build` runs the server tests, `./gradlew runClientGameTest` takes pictures in the real game.
-- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries`, `items`, `treatment`, `climate`, `wear`, `watch`, `ducts` and `devices`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
+- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries`, `items`, `treatment`, `climate`, `wear`, `watch`, `ducts`, `rules` and `devices`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
 - Animations: change `art/player.bbmodel` in Blockbench, use "Export Animations to Java", then `python3 tools/import_animations.py <file>`.
 - `./gradlew runTwoPlayers` starts two real games, a healer and a patient on a local server, and treats every part from several sides, with either hand; pictures
   in `build/run/twoPlayers`. `MALADY_ONLY=leg,lying` takes only those scenes.

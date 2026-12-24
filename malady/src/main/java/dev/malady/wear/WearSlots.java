@@ -22,8 +22,8 @@ public final class WearSlots {
 	public static final WearSlot EYES = register("eyes", EquipmentSlot.HEAD, true, BodyPart.HEAD);
 	/** Surgical masks and gas masks. */
 	public static final WearSlot FACE = register("face", EquipmentSlot.HEAD, true, BodyPart.HEAD);
-	/** Necklaces and scarfs. */
-	public static final WearSlot NECK = register("neck", EquipmentSlot.CHEST, true, BodyPart.TORSO);
+	/** Necklaces and scarves. What is warm there keeps the face from freezing. */
+	public static final WearSlot NECK = register("neck", EquipmentSlot.HEAD, true, BodyPart.TORSO);
 	/** Watches. */
 	public static final WearSlot LEFT_WRIST = register("left_wrist", EquipmentSlot.CHEST, true, BodyPart.LEFT_ARM);
 	public static final WearSlot RIGHT_WRIST = register("right_wrist", EquipmentSlot.CHEST, true, BodyPart.RIGHT_ARM);

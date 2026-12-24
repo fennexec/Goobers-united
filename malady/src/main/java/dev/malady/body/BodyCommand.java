@@ -28,6 +28,9 @@ public final class BodyCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		RequiredArgumentBuilder<CommandSourceStack, EntitySelector> set = argument("player", EntityArgument.player());
 		for (BodyStat stat : BodyStat.values()) {
+			if (stat == BodyStat.FEVER || stat == BodyStat.ACHE) {
+				continue; // would be gone within a second
+			}
 			set.then(literal(stat.id()).then(argument("value", FloatArgumentType.floatArg(stat.min(), stat.max())).executes(context ->
 					set(context.getSource(), EntityArgument.getPlayer(context, "player"), stat, FloatArgumentType.getFloat(context, "value")))));
 		}

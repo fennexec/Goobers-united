@@ -1,0 +1,32 @@
+{
+	"ambientocclusion": false,
+	"textures": {
+		"0": "malady:block/hanging_bucket",
+		"particle": "minecraft:block/iron_block"
+	},
+	"elements": [
+		{
+			"from": [
+				4.4,
+				0,
+				4.4
+			],
+			"to": [
+				11.6,
+				3.6,
+				11.6
+			],
+			"faces": {
+				"up": {
+					"uv": [
+						2.875,
+						5.75,
+						3.875,
+						6.75
+					],
+					"texture": "#0"
+				}
+			}
+		}
+	]
+}

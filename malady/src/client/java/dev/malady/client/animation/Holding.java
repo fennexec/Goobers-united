@@ -60,8 +60,9 @@ public final class Holding {
 
 	private static final Map<Item, Kind> KINDS = Map.ofEntries(Map.entry(MaladyItems.BANDAGE, Kind.BANDAGE), Map.entry(MaladyItems.RAG, Kind.RAG),
 			Map.entry(MaladyItems.DIRTY_RAG, Kind.RAG), Map.entry(MaladyItems.DISINFECTANT, Kind.DISINFECTANT), Map.entry(MaladyItems.TWEEZERS, Kind.TWEEZERS),
-			Map.entry(MaladyItems.SUTURE_KIT, Kind.SUTURE_KIT), Map.entry(MaladyItems.SPLINT, Kind.SPLINT), Map.entry(MaladyItems.BURN_SALVE, Kind.BURN_SALVE),
+			Map.entry(MaladyItems.SUTURE_KIT, Kind.SUTURE_KIT), Map.entry(MaladyItems.WATER_FILTER, Kind.SUTURE_KIT), Map.entry(MaladyItems.SPLINT, Kind.SPLINT), Map.entry(MaladyItems.BURN_SALVE, Kind.BURN_SALVE),
 			Map.entry(MaladyItems.PAINKILLERS, Kind.PAINKILLERS), Map.entry(MaladyItems.ANTIBIOTICS, Kind.ANTIBIOTICS), Map.entry(MaladyItems.CLEAN_WATER_BOTTLE, Kind.WATER),
+			Map.entry(MaladyItems.WATERSKIN, Kind.WATER), Map.entry(MaladyItems.CANTEEN, Kind.WATER), Map.entry(MaladyItems.CLEAN_WATER_BUCKET, Kind.WATER),
 			Map.entry(MaladyItems.EMPTY_BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.COLD_PACK, Kind.COLD_PACK));
 
 	/**

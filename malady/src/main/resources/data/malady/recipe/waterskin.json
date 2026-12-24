@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		" s ",
+		"l l",
+		" l "
+	],
+	"key": {
+		"l": "minecraft:leather",
+		"s": "minecraft:string"
+	},
+	"result": {
+		"id": "malady:waterskin",
+		"count": 1
+	}
+}

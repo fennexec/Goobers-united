@@ -1,5 +1,6 @@
 package dev.malady.client.climate;
 
+import dev.malady.Malady;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
 import dev.malady.body.BodyStat;
@@ -7,9 +8,13 @@ import dev.malady.climate.Climate;
 import dev.malady.climate.ClimateEffects;
 import dev.malady.climate.Clothing;
 import dev.malady.climate.Weather;
+import dev.malady.wear.Wearing;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -37,12 +42,14 @@ public final class ClimateClient {
 	private static final ResourceLocation FROST = ResourceLocation.withDefaultNamespace("textures/misc/powder_snow_outline.png");
 	private static final ResourceLocation VIGNETTE = ResourceLocation.withDefaultNamespace("textures/misc/vignette.png");
 	private static WindSound wind;
+	private static float glare;
 
 	private ClimateClient() {
 	}
 
 	public static void register() {
 		WispParticle.register();
+		HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, Malady.id("glare"), ClimateClient::dazzle);
 		ItemTooltipCallback.EVENT.register(ClimateClient::addTooltip);
 		ClientTickEvents.END_CLIENT_TICK.register(ClimateClient::tick);
 	}
@@ -50,6 +57,7 @@ public final class ClimateClient {
 	private static void tick(Minecraft client) {
 		if (client.level == null || client.player == null) {
 			wind = null;
+			glare = 0;
 			return;
 		}
 		if (client.isPaused()) {
@@ -68,6 +76,7 @@ public final class ClimateClient {
 			}
 		}
 		blow(client, self);
+		squint(client, self);
 		Body body = Bodies.get(self);
 		if (!self.isAlive() || self.getAbilities().invulnerable) {
 			return;
@@ -147,6 +156,39 @@ public final class ClimateClient {
 		float time = player.tickCount + partialTick;
 		float comes = Math.max(0, Mth.sin(time * 0.07f) + 0.3f); // in waves
 		return 0.006f * chill * comes * Mth.sin(time * 2.9f);
+	}
+
+	/** The eyes get used to it, and to less, within a second or two. */
+	private static void squint(Minecraft client, LocalPlayer self) {
+		glare += (Mth.clamp(glare(client, self), 0, 1) - glare) * 0.08f;
+	}
+
+	/** How much the sun blinds, 0 to 1: when one looks towards it, and from bright sand and snow all the time. */
+	private static float glare(Minecraft client, LocalPlayer self) {
+		var level = client.level;
+		if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime() || Wearing.wears(self, Wearing.SHADES_EYES)
+				|| self.isUnderWater() || !level.canSeeSky(BlockPos.containing(self.getEyePosition()))) {
+			return 0;
+		}
+		float angle = level.getSunAngle(1);
+		float height = Mth.cos(angle);
+		float bright = Mth.clamp(height * 4, 0, 1) * (1 - level.getRainLevel(1));
+		if (bright <= 0) {
+			return 0;
+		}
+		float towards = (float) self.getViewVector(1).dot(new Vec3(-Mth.sin(angle), height, 0));
+		float into = Mth.square(Mth.clamp((towards - 0.55f) / 0.45f, 0, 1));
+		BlockState ground = self.getBlockStateOn();
+		boolean mirrors = ground.is(BlockTags.SAND) || ground.is(BlockTags.SNOW) || self.getInBlockState().is(BlockTags.SNOW);
+		return bright * (into * (mirrors ? 0.75f : 0.5f) + (mirrors ? 0.3f * Mth.clamp(height, 0, 1) : 0));
+	}
+
+	/** Under everything else on the screen. */
+	private static void dazzle(GuiGraphics graphics, DeltaTracker delta) {
+		LocalPlayer self = Minecraft.getInstance().player;
+		if (glare > 0.02f && self != null && !self.getAbilities().invulnerable) {
+			graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), ARGB.color(Math.round(150 * glare), 0xFFF4D6));
+		}
 	}
 
 	/** Frost at the edges, or their burning. */

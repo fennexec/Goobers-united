@@ -114,6 +114,35 @@ public final class ClimateGameTests {
 	}
 
 	@GameTest
+	public void hatsAndSunglassesKeepTheSunOff(GameTestHelper helper) {
+		ServerPlayer player = player(helper, 2.5, 2, 2.5);
+		var level = helper.getLevel();
+		long before = level.getDayTime();
+		level.setDayTime(6000);
+		BlockPos eye = BlockPos.containing(player.getEyePosition()).atY(level.getMaxY());
+		float bare = Climate.sun(player, level, eye);
+		dev.malady.wear.Wearing.set(player, dev.malady.wear.WearSlots.EYES, new ItemStack(MaladyItems.SUNGLASSES));
+		float shaded = Climate.sun(player, level, eye);
+		dev.malady.wear.Wearing.set(player, dev.malady.wear.WearSlots.HEAD, new ItemStack(MaladyItems.WOOL_CAP));
+		float hat = Climate.sun(player, level, eye);
+		level.setDayTime(before);
+		check(helper, bare > 5.9f && Math.abs(shaded - 0.75f * bare) < 0.01f && Math.abs(hat - 0.5f * shaded) < 0.01f, "sun " + bare + ", " + shaded + ", " + hat);
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aScarfKeepsFrostOffTheFace(GameTestHelper helper) {
+		ServerPlayer player = player(helper, 2.5, 2, 2.5);
+		dev.malady.wear.Wearing.set(player, dev.malady.wear.WearSlots.NECK, new ItemStack(MaladyItems.SCARF));
+		Clothing.Outfit outfit = Clothing.Outfit.of(player);
+		check(helper, outfit.at(EquipmentSlot.HEAD) == 3 && outfit.total() == 3, "warms the head: " + outfit);
+		check(helper, Climate.frostRisk(-14, 2 * outfit.at(EquipmentSlot.HEAD), 0) < 0.3f * Climate.frostRisk(-14, 0, 0), "less frostbite");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
 	public void clothesAndDrynessDecide(GameTestHelper helper) {
 		check(helper, after(20, 24, 0, 0) == 37 && after(20, 15, 0, 0) == 37, "a mild day is fine without anything");
 		float bare = after(10, -17, 0, 0);

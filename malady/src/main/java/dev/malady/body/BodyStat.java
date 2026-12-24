@@ -16,6 +16,9 @@ public enum BodyStat {
 	NUTRITION("nutrition", 0, 100, 100),
 	/** What sprinting and fighting use up, %. */
 	STAMINA("stamina", 0, 100, 100),
+	/** By how much an illness raises the temperature, °C, and pain that comes from no wound. Worked out anew each second, see {@link BodyRates}. */
+	FEVER("fever", 0, 4, 0),
+	ACHE("ache", 0, 100, 0),
 	/** Need for sleep, %: 0 is well rested. */
 	FATIGUE("fatigue", 0, 100, 0),
 	/** Core temperature, always °C; only the display knows Fahrenheit. */

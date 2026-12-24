@@ -1,6 +1,7 @@
 package dev.malady.food;
 
 import dev.malady.Malady;
+import dev.malady.api.HealthEvents;
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyStat;
 import dev.malady.needs.Needs;
@@ -39,6 +40,7 @@ public final class Meals {
 		if (!Needs.active(player)) {
 			return;
 		}
+		HealthEvents.CONSUMED.invoker().consumed(player, stack);
 		Nutrition nutrition = Nutrition.of(stack, player.registryAccess()).orElse(null);
 		if (nutrition == null) {
 			return;
@@ -59,6 +61,14 @@ public final class Meals {
 				.add(BodyStat.VITAMINS, nutrition.vitamins() * part)
 				.add(BodyStat.CARBOHYDRATES, nutrition.carbohydrates() * part));
 		risk(player, nutrition.risk());
+	}
+
+	/** One drink of water, as from a bottle. */
+	public static void drink(ServerPlayer player, boolean clean) {
+		if (Needs.active(player)) {
+			Bodies.update(player, body -> body.add(BodyStat.HYDRATION, clean ? 35 : 30));
+			risk(player, clean ? 0 : 0.15f);
+		}
 	}
 
 	/** Food poisoning, with a chance. */

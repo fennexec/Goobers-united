@@ -6,10 +6,10 @@ import net.minecraft.util.StringRepresentable;
 public enum InjuryType implements StringRepresentable {
 	BRUISE("bruise", 0, 0, 15, 0.4f, 12, 0),
 	SCRATCH("scratch", 1.5f, 8, 8, 0.1f, 12, 1),
-	LACERATION("laceration", 13, 4, 25, 0.4f, 4, 5),
-	DEEP_WOUND("deep_wound", 20, 3, 40, 0.6f, 2.5f, 6),
-	BITE("bite", 8, 4, 30, 0.4f, 3, 14),
-	BURN("burn", 0, 0, 45, 0.4f, 3, 5),
+	LACERATION("laceration", 13, 4, 25, 0.4f, 2.2f, 5.5f),
+	DEEP_WOUND("deep_wound", 20, 3, 40, 0.6f, 1.5f, 6),
+	BITE("bite", 8, 4, 30, 0.4f, 2, 14),
+	BURN("burn", 0, 0, 45, 0.4f, 2, 5),
 	BROKEN_BONE("broken_bone", 0, 0, 60, 1, 0.8f, 0),
 	FROSTBITE("frostbite", 0, 0, 35, 0.5f, 1.5f, 3);
 

@@ -1,0 +1,361 @@
+public final class dev.malady.api.Ailment$Side extends java.lang.Enum<dev.malady.api.Ailment$Side>
+dev.malady.api.Ailment$Side | public static final dev.malady.api.Ailment$Side INJURY
+dev.malady.api.Ailment$Side | public static final dev.malady.api.Ailment$Side NEED
+dev.malady.api.Ailment$Side | public static dev.malady.api.Ailment$Side[] values()
+dev.malady.api.Ailment$Side | public static dev.malady.api.Ailment$Side valueOf(java.lang.String)
+public final class dev.malady.api.Ailment extends java.lang.Record
+dev.malady.api.Ailment | public dev.malady.api.Ailment(net.minecraft.resources.ResourceLocation, dev.malady.api.Ailment$Side, java.util.function.ToDoubleFunction<net.minecraft.world.entity.player.Player>)
+dev.malady.api.Ailment | public static dev.malady.api.Ailment register(net.minecraft.resources.ResourceLocation, dev.malady.api.Ailment$Side, java.util.function.ToDoubleFunction<net.minecraft.world.entity.player.Player>)
+dev.malady.api.Ailment | public static java.util.Collection<dev.malady.api.Ailment> all()
+dev.malady.api.Ailment | public float of(net.minecraft.world.entity.player.Player)
+dev.malady.api.Ailment | public net.minecraft.network.chat.Component name(int)
+dev.malady.api.Ailment | public final java.lang.String toString()
+dev.malady.api.Ailment | public final int hashCode()
+dev.malady.api.Ailment | public final boolean equals(java.lang.Object)
+dev.malady.api.Ailment | public net.minecraft.resources.ResourceLocation id()
+dev.malady.api.Ailment | public dev.malady.api.Ailment$Side side()
+dev.malady.api.Ailment | public java.util.function.ToDoubleFunction<net.minecraft.world.entity.player.Player> level()
+public final class dev.malady.api.Health
+dev.malady.api.Health | public static dev.malady.body.Body body(net.minecraft.world.entity.player.Player)
+dev.malady.api.Health | public static void change(net.minecraft.server.level.ServerPlayer, java.util.function.UnaryOperator<dev.malady.body.Body>)
+dev.malady.api.Health | public static dev.malady.injury.Injuries injuries(net.minecraft.world.entity.player.Player)
+dev.malady.api.Health | public static void injure(net.minecraft.server.level.ServerPlayer, dev.malady.injury.Injury)
+dev.malady.api.Health | public static void changeInjuries(net.minecraft.server.level.ServerPlayer, java.util.function.UnaryOperator<dev.malady.injury.Injuries>)
+dev.malady.api.Health | public static float pain(net.minecraft.world.entity.player.Player)
+dev.malady.api.Health | public static boolean collapsed(net.minecraft.world.entity.player.Player)
+dev.malady.api.Health | public static dev.malady.climate.Surroundings surroundings(net.minecraft.world.entity.player.Player)
+dev.malady.api.Health | public static boolean active(net.minecraft.server.level.ServerPlayer)
+dev.malady.api.Health | public static void healFully(net.minecraft.server.level.ServerPlayer)
+public interface dev.malady.api.HealthEvents$Collapsed
+dev.malady.api.HealthEvents$Collapsed | public abstract void collapsed(net.minecraft.server.level.ServerPlayer)
+public interface dev.malady.api.HealthEvents$Consumed
+dev.malady.api.HealthEvents$Consumed | public abstract void consumed(net.minecraft.server.level.ServerPlayer, net.minecraft.world.item.ItemStack)
+public interface dev.malady.api.HealthEvents$DrankFromWater
+dev.malady.api.HealthEvents$DrankFromWater | public abstract void drank(net.minecraft.server.level.ServerPlayer, net.minecraft.core.BlockPos, boolean)
+public interface dev.malady.api.HealthEvents$Injured
+dev.malady.api.HealthEvents$Injured | public abstract void injured(net.minecraft.server.level.ServerPlayer, dev.malady.injury.Injury, net.minecraft.world.damagesource.DamageSource)
+public interface dev.malady.api.HealthEvents$RatesAsked
+dev.malady.api.HealthEvents$RatesAsked | public abstract void rates(net.minecraft.server.level.ServerPlayer, dev.malady.api.Rates)
+public interface dev.malady.api.HealthEvents$Slept
+dev.malady.api.HealthEvents$Slept | public abstract void slept(net.minecraft.server.level.ServerPlayer, boolean)
+public interface dev.malady.api.HealthEvents$Treated
+dev.malady.api.HealthEvents$Treated | public abstract void treated(net.minecraft.server.level.ServerPlayer, net.minecraft.server.level.ServerPlayer, dev.malady.treatment.Treatment, dev.malady.injury.Injury, dev.malady.injury.Injury)
+public interface dev.malady.api.HealthEvents$Woke
+dev.malady.api.HealthEvents$Woke | public abstract void woke(net.minecraft.server.level.ServerPlayer, net.minecraft.server.level.ServerPlayer)
+public final class dev.malady.api.HealthEvents
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$RatesAsked> RATES
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Injured> INJURED
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Treated> TREATED
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Consumed> CONSUMED
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$DrankFromWater> DRANK_FROM_WATER
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Collapsed> COLLAPSED
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Woke> WOKE
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Slept> SLEPT
+public final class dev.malady.api.Rate extends java.lang.Enum<dev.malady.api.Rate>
+dev.malady.api.Rate | public static final dev.malady.api.Rate THIRST
+dev.malady.api.Rate | public static final dev.malady.api.Rate HUNGER
+dev.malady.api.Rate | public static final dev.malady.api.Rate TIRING
+dev.malady.api.Rate | public static final dev.malady.api.Rate EXHAUSTION
+dev.malady.api.Rate | public static final dev.malady.api.Rate BREATH
+dev.malady.api.Rate | public static final dev.malady.api.Rate HEALING
+dev.malady.api.Rate | public static final dev.malady.api.Rate INFECTION
+dev.malady.api.Rate | public static final dev.malady.api.Rate BLEEDING
+dev.malady.api.Rate | public static final dev.malady.api.Rate DAMAGE
+dev.malady.api.Rate | public static final dev.malady.api.Rate EXPOSURE
+dev.malady.api.Rate | public static dev.malady.api.Rate[] values()
+dev.malady.api.Rate | public static dev.malady.api.Rate valueOf(java.lang.String)
+public interface dev.malady.api.Rates
+dev.malady.api.Rates | public abstract float get(dev.malady.api.Rate)
+dev.malady.api.Rates | public abstract void multiply(dev.malady.api.Rate, float)
+dev.malady.api.Rates | public abstract void fever(float)
+dev.malady.api.Rates | public abstract void ache(float)
+public final class dev.malady.body.Body
+dev.malady.body.Body | public static final dev.malady.body.Body HEALTHY
+dev.malady.body.Body | public static final com.mojang.serialization.Codec<dev.malady.body.Body> CODEC
+dev.malady.body.Body | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.body.Body> STREAM_CODEC
+dev.malady.body.Body | public float get(dev.malady.body.BodyStat)
+dev.malady.body.Body | public dev.malady.body.Body with(dev.malady.body.BodyStat, float)
+dev.malady.body.Body | public dev.malady.body.Body add(dev.malady.body.BodyStat, float)
+dev.malady.body.Body | public boolean equals(java.lang.Object)
+dev.malady.body.Body | public int hashCode()
+dev.malady.body.Body | public java.lang.String toString()
+public final class dev.malady.body.BodyStat extends java.lang.Enum<dev.malady.body.BodyStat>
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat BLOOD
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat VITALITY
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat PAIN_RELIEF
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat ANTIBIOTICS
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat HYDRATION
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat NUTRITION
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat STAMINA
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat FEVER
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat ACHE
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat FATIGUE
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat TEMPERATURE
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat WETNESS
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat PROTEIN
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat VITAMINS
+dev.malady.body.BodyStat | public static final dev.malady.body.BodyStat CARBOHYDRATES
+dev.malady.body.BodyStat | public static dev.malady.body.BodyStat[] values()
+dev.malady.body.BodyStat | public static dev.malady.body.BodyStat valueOf(java.lang.String)
+dev.malady.body.BodyStat | public java.lang.String id()
+dev.malady.body.BodyStat | public float min()
+dev.malady.body.BodyStat | public float max()
+dev.malady.body.BodyStat | public float initial()
+public final class dev.malady.client.wear.ItemOnBody extends java.lang.Record implements dev.malady.client.wear.WearRenderer
+dev.malady.client.wear.ItemOnBody | public static final dev.malady.client.wear.WearRenderer WRIST
+dev.malady.client.wear.ItemOnBody | public dev.malady.client.wear.ItemOnBody(float, float, float, float)
+dev.malady.client.wear.ItemOnBody | public void render(dev.malady.client.wear.WearRenderer$View, com.mojang.blaze3d.vertex.PoseStack, net.minecraft.client.renderer.SubmitNodeCollector, int)
+dev.malady.client.wear.ItemOnBody | public final java.lang.String toString()
+dev.malady.client.wear.ItemOnBody | public final int hashCode()
+dev.malady.client.wear.ItemOnBody | public final boolean equals(java.lang.Object)
+dev.malady.client.wear.ItemOnBody | public float x()
+dev.malady.client.wear.ItemOnBody | public float y()
+dev.malady.client.wear.ItemOnBody | public float z()
+dev.malady.client.wear.ItemOnBody | public float scale()
+public final class dev.malady.client.wear.WearRenderer$View extends java.lang.Record
+dev.malady.client.wear.WearRenderer$View | public dev.malady.client.wear.WearRenderer$View(net.minecraft.world.entity.player.Player, dev.malady.wear.WearSlot, net.minecraft.world.item.ItemStack, boolean, boolean, float)
+dev.malady.client.wear.WearRenderer$View | public final java.lang.String toString()
+dev.malady.client.wear.WearRenderer$View | public final int hashCode()
+dev.malady.client.wear.WearRenderer$View | public final boolean equals(java.lang.Object)
+dev.malady.client.wear.WearRenderer$View | public net.minecraft.world.entity.player.Player player()
+dev.malady.client.wear.WearRenderer$View | public dev.malady.wear.WearSlot slot()
+dev.malady.client.wear.WearRenderer$View | public net.minecraft.world.item.ItemStack stack()
+dev.malady.client.wear.WearRenderer$View | public boolean slim()
+dev.malady.client.wear.WearRenderer$View | public boolean firstPerson()
+dev.malady.client.wear.WearRenderer$View | public float partialTick()
+public interface dev.malady.client.wear.WearRenderer
+dev.malady.client.wear.WearRenderer | public static final java.util.Map<net.minecraft.world.item.Item, dev.malady.client.wear.WearRenderer> REGISTERED
+dev.malady.client.wear.WearRenderer | public abstract void render(dev.malady.client.wear.WearRenderer$View, com.mojang.blaze3d.vertex.PoseStack, net.minecraft.client.renderer.SubmitNodeCollector, int)
+dev.malady.client.wear.WearRenderer | public static void register(net.minecraft.world.item.Item, dev.malady.client.wear.WearRenderer)
+public final class dev.malady.climate.Clothing extends java.lang.Record
+dev.malady.climate.Clothing | public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<dev.malady.climate.Clothing>> REGISTRY
+dev.malady.climate.Clothing | public static final com.mojang.serialization.Codec<dev.malady.climate.Clothing> CODEC
+dev.malady.climate.Clothing | public dev.malady.climate.Clothing(net.minecraft.core.HolderSet<net.minecraft.world.item.Item>, float, float)
+dev.malady.climate.Clothing | public static java.util.Optional<dev.malady.climate.Clothing> of(net.minecraft.world.item.ItemStack, net.minecraft.core.HolderLookup$Provider)
+dev.malady.climate.Clothing | public final java.lang.String toString()
+dev.malady.climate.Clothing | public final int hashCode()
+dev.malady.climate.Clothing | public final boolean equals(java.lang.Object)
+dev.malady.climate.Clothing | public net.minecraft.core.HolderSet<net.minecraft.world.item.Item> items()
+dev.malady.climate.Clothing | public float warmth()
+dev.malady.climate.Clothing | public float dryness()
+public final class dev.malady.climate.Surroundings extends java.lang.Record
+dev.malady.climate.Surroundings | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.climate.Surroundings> STREAM_CODEC
+dev.malady.climate.Surroundings | public static final dev.malady.climate.Surroundings MILD
+dev.malady.climate.Surroundings | public dev.malady.climate.Surroundings(float, float, float, float, float, int, float)
+dev.malady.climate.Surroundings | public java.lang.String shelter()
+dev.malady.climate.Surroundings | public final java.lang.String toString()
+dev.malady.climate.Surroundings | public final int hashCode()
+dev.malady.climate.Surroundings | public final boolean equals(java.lang.Object)
+dev.malady.climate.Surroundings | public float air()
+dev.malady.climate.Surroundings | public float feels()
+dev.malady.climate.Surroundings | public float wind()
+dev.malady.climate.Surroundings | public float drying()
+dev.malady.climate.Surroundings | public float open()
+dev.malady.climate.Surroundings | public int room()
+dev.malady.climate.Surroundings | public float comfort()
+public final class dev.malady.food.Nutrition extends java.lang.Record
+dev.malady.food.Nutrition | public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<dev.malady.food.Nutrition>> REGISTRY
+dev.malady.food.Nutrition | public static final com.mojang.serialization.Codec<dev.malady.food.Nutrition> CODEC
+dev.malady.food.Nutrition | public dev.malady.food.Nutrition(net.minecraft.core.HolderSet<net.minecraft.world.item.Item>, float, float, float, float, float, float)
+dev.malady.food.Nutrition | public static java.util.Optional<dev.malady.food.Nutrition> of(net.minecraft.world.item.ItemStack, net.minecraft.core.HolderLookup$Provider)
+dev.malady.food.Nutrition | public final java.lang.String toString()
+dev.malady.food.Nutrition | public final int hashCode()
+dev.malady.food.Nutrition | public final boolean equals(java.lang.Object)
+dev.malady.food.Nutrition | public net.minecraft.core.HolderSet<net.minecraft.world.item.Item> items()
+dev.malady.food.Nutrition | public float energy()
+dev.malady.food.Nutrition | public float water()
+dev.malady.food.Nutrition | public float protein()
+dev.malady.food.Nutrition | public float vitamins()
+dev.malady.food.Nutrition | public float carbohydrates()
+dev.malady.food.Nutrition | public float risk()
+public final class dev.malady.injury.BodyPart extends java.lang.Enum<dev.malady.injury.BodyPart> implements net.minecraft.util.StringRepresentable
+dev.malady.injury.BodyPart | public static final dev.malady.injury.BodyPart HEAD
+dev.malady.injury.BodyPart | public static final dev.malady.injury.BodyPart TORSO
+dev.malady.injury.BodyPart | public static final dev.malady.injury.BodyPart RIGHT_ARM
+dev.malady.injury.BodyPart | public static final dev.malady.injury.BodyPart LEFT_ARM
+dev.malady.injury.BodyPart | public static final dev.malady.injury.BodyPart RIGHT_LEG
+dev.malady.injury.BodyPart | public static final dev.malady.injury.BodyPart LEFT_LEG
+dev.malady.injury.BodyPart | public static final net.minecraft.util.StringRepresentable$EnumCodec<dev.malady.injury.BodyPart> CODEC
+dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart[] values()
+dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart valueOf(java.lang.String)
+dev.malady.injury.BodyPart | public java.lang.String getSerializedName()
+dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart arm(net.minecraft.util.RandomSource)
+dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart leg(net.minecraft.util.RandomSource)
+public final class dev.malady.injury.Care extends java.lang.Record
+dev.malady.injury.Care | public static final dev.malady.injury.Care NONE
+dev.malady.injury.Care | public static final float DIRTY = 70.0f
+dev.malady.injury.Care | public static final com.mojang.serialization.Codec<dev.malady.injury.Care> CODEC
+dev.malady.injury.Care | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.injury.Care> STREAM_CODEC
+dev.malady.injury.Care | public dev.malady.injury.Care(boolean, int, boolean, dev.malady.injury.Dressing, float, float, float, float)
+dev.malady.injury.Care | public boolean dressed()
+dev.malady.injury.Care | public int stains()
+dev.malady.injury.Care | public boolean dirty()
+dev.malady.injury.Care | public dev.malady.injury.Care withLodged(boolean)
+dev.malady.injury.Care | public dev.malady.injury.Care withCleaned(int, float)
+dev.malady.injury.Care | public dev.malady.injury.Care withClosed(float)
+dev.malady.injury.Care | public dev.malady.injury.Care withDressing(dev.malady.injury.Dressing, float)
+dev.malady.injury.Care | public dev.malady.injury.Care withInfection(float)
+dev.malady.injury.Care | public final java.lang.String toString()
+dev.malady.injury.Care | public final int hashCode()
+dev.malady.injury.Care | public final boolean equals(java.lang.Object)
+dev.malady.injury.Care | public boolean lodged()
+dev.malady.injury.Care | public int cleaned()
+dev.malady.injury.Care | public boolean closed()
+dev.malady.injury.Care | public dev.malady.injury.Dressing dressing()
+dev.malady.injury.Care | public float dirt()
+dev.malady.injury.Care | public float infection()
+dev.malady.injury.Care | public float closedWell()
+dev.malady.injury.Care | public float dressedWell()
+public final class dev.malady.injury.Dressing extends java.lang.Enum<dev.malady.injury.Dressing> implements net.minecraft.util.StringRepresentable
+dev.malady.injury.Dressing | public static final dev.malady.injury.Dressing NONE
+dev.malady.injury.Dressing | public static final dev.malady.injury.Dressing RAG
+dev.malady.injury.Dressing | public static final dev.malady.injury.Dressing BANDAGE
+dev.malady.injury.Dressing | public static final net.minecraft.util.StringRepresentable$EnumCodec<dev.malady.injury.Dressing> CODEC
+dev.malady.injury.Dressing | public static dev.malady.injury.Dressing[] values()
+dev.malady.injury.Dressing | public static dev.malady.injury.Dressing valueOf(java.lang.String)
+dev.malady.injury.Dressing | public java.lang.String getSerializedName()
+public final class dev.malady.injury.Injuries extends java.lang.Record
+dev.malady.injury.Injuries | public static final dev.malady.injury.Injuries NONE
+dev.malady.injury.Injuries | public static final com.mojang.serialization.Codec<dev.malady.injury.Injuries> CODEC
+dev.malady.injury.Injuries | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.injury.Injuries> STREAM_CODEC
+dev.malady.injury.Injuries | public dev.malady.injury.Injuries(java.util.List<dev.malady.injury.Injury>)
+dev.malady.injury.Injuries | public float bleeding()
+dev.malady.injury.Injuries | public float pain()
+dev.malady.injury.Injuries | public float impairment(dev.malady.injury.BodyPart)
+dev.malady.injury.Injuries | public float infection()
+dev.malady.injury.Injuries | public dev.malady.injury.Injuries with(int, dev.malady.injury.Injury)
+dev.malady.injury.Injuries | public float broken(dev.malady.injury.BodyPart...)
+dev.malady.injury.Injuries | public final java.lang.String toString()
+dev.malady.injury.Injuries | public final int hashCode()
+dev.malady.injury.Injuries | public final boolean equals(java.lang.Object)
+dev.malady.injury.Injuries | public java.util.List<dev.malady.injury.Injury> list()
+public final class dev.malady.injury.Injury extends java.lang.Record
+dev.malady.injury.Injury | public static final float SPREADING = 50.0f
+dev.malady.injury.Injury | public static final com.mojang.serialization.Codec<dev.malady.injury.Injury> CODEC
+dev.malady.injury.Injury | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.injury.Injury> STREAM_CODEC
+dev.malady.injury.Injury | public dev.malady.injury.Injury(dev.malady.injury.InjuryType, dev.malady.injury.BodyPart, float, float, dev.malady.injury.Care)
+dev.malady.injury.Injury | public static dev.malady.injury.Injury fresh(dev.malady.injury.InjuryType, dev.malady.injury.BodyPart, float)
+dev.malady.injury.Injury | public dev.malady.injury.Injury lodged()
+dev.malady.injury.Injury | public dev.malady.injury.Injury withBleeding(float)
+dev.malady.injury.Injury | public dev.malady.injury.Injury withCare(dev.malady.injury.Care)
+dev.malady.injury.Injury | public float flow()
+dev.malady.injury.Injury | public boolean open()
+dev.malady.injury.Injury | public boolean infected()
+dev.malady.injury.Injury | public final java.lang.String toString()
+dev.malady.injury.Injury | public final int hashCode()
+dev.malady.injury.Injury | public final boolean equals(java.lang.Object)
+dev.malady.injury.Injury | public dev.malady.injury.InjuryType type()
+dev.malady.injury.Injury | public dev.malady.injury.BodyPart part()
+dev.malady.injury.Injury | public float severity()
+dev.malady.injury.Injury | public float bleeding()
+dev.malady.injury.Injury | public dev.malady.injury.Care care()
+public final class dev.malady.injury.InjuryType extends java.lang.Enum<dev.malady.injury.InjuryType> implements net.minecraft.util.StringRepresentable
+dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType BRUISE
+dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType SCRATCH
+dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType LACERATION
+dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType DEEP_WOUND
+dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType BITE
+dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType BURN
+dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType BROKEN_BONE
+dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType FROSTBITE
+dev.malady.injury.InjuryType | public static final net.minecraft.util.StringRepresentable$EnumCodec<dev.malady.injury.InjuryType> CODEC
+dev.malady.injury.InjuryType | public static dev.malady.injury.InjuryType[] values()
+dev.malady.injury.InjuryType | public static dev.malady.injury.InjuryType valueOf(java.lang.String)
+dev.malady.injury.InjuryType | public java.lang.String getSerializedName()
+public final class dev.malady.treatment.Treatment extends java.lang.Enum<dev.malady.treatment.Treatment>
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment EXTRACT
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment PULL_OUT
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment RINSE
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment DISINFECT
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment SALVE
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment WARM
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment STITCH
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment SPLINT
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment BANDAGE
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment RAG
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment UNDRESS
+dev.malady.treatment.Treatment | public static dev.malady.treatment.Treatment[] values()
+dev.malady.treatment.Treatment | public static dev.malady.treatment.Treatment valueOf(java.lang.String)
+dev.malady.treatment.Treatment | public java.lang.String id()
+dev.malady.treatment.Treatment | public int ticks()
+dev.malady.treatment.Treatment | public boolean wraps()
+dev.malady.treatment.Treatment | public net.minecraft.world.item.Item item()
+dev.malady.treatment.Treatment | public boolean painful()
+dev.malady.treatment.Treatment | public boolean applies(dev.malady.injury.Injury)
+dev.malady.treatment.Treatment | public dev.malady.injury.Injury apply(dev.malady.injury.Injury)
+dev.malady.treatment.Treatment | public dev.malady.injury.Injury apply(dev.malady.injury.Injury, float)
+public final class dev.malady.water.Water extends java.lang.Record
+dev.malady.water.Water | public static final int BUCKET = 3
+dev.malady.water.Water | public static final com.mojang.serialization.Codec<dev.malady.water.Water> CODEC
+dev.malady.water.Water | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.water.Water> STREAM_CODEC
+dev.malady.water.Water | public static final net.minecraft.core.component.DataComponentType<dev.malady.water.Water> COMPONENT
+dev.malady.water.Water | public dev.malady.water.Water(int, boolean)
+dev.malady.water.Water | public static dev.malady.water.Water of(net.minecraft.world.item.ItemStack)
+dev.malady.water.Water | public final java.lang.String toString()
+dev.malady.water.Water | public final int hashCode()
+dev.malady.water.Water | public final boolean equals(java.lang.Object)
+dev.malady.water.Water | public int drinks()
+dev.malady.water.Water | public boolean clean()
+public final class dev.malady.wear.WearSlot extends java.lang.Record
+dev.malady.wear.WearSlot | public dev.malady.wear.WearSlot(java.util.List<dev.malady.injury.BodyPart>, net.minecraft.world.entity.EquipmentSlot, boolean)
+dev.malady.wear.WearSlot | public net.minecraft.resources.ResourceLocation id()
+dev.malady.wear.WearSlot | public net.minecraft.network.chat.Component name()
+dev.malady.wear.WearSlot | public net.minecraft.resources.ResourceLocation icon()
+dev.malady.wear.WearSlot | public boolean equals(java.lang.Object)
+dev.malady.wear.WearSlot | public int hashCode()
+dev.malady.wear.WearSlot | public final java.lang.String toString()
+dev.malady.wear.WearSlot | public java.util.List<dev.malady.injury.BodyPart> parts()
+dev.malady.wear.WearSlot | public net.minecraft.world.entity.EquipmentSlot warms()
+dev.malady.wear.WearSlot | public boolean always()
+public final class dev.malady.wear.WearSlots
+dev.malady.wear.WearSlots | public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<dev.malady.wear.WearSlot>> KEY
+dev.malady.wear.WearSlots | public static final net.minecraft.core.Registry<dev.malady.wear.WearSlot> REGISTRY
+dev.malady.wear.WearSlots | public static final dev.malady.wear.WearSlot HEAD
+dev.malady.wear.WearSlots | public static final dev.malady.wear.WearSlot EYES
+dev.malady.wear.WearSlots | public static final dev.malady.wear.WearSlot FACE
+dev.malady.wear.WearSlots | public static final dev.malady.wear.WearSlot NECK
+dev.malady.wear.WearSlots | public static final dev.malady.wear.WearSlot LEFT_WRIST
+dev.malady.wear.WearSlots | public static final dev.malady.wear.WearSlot RIGHT_WRIST
+dev.malady.wear.WearSlots | public static final dev.malady.wear.WearSlot UNDERWEAR
+dev.malady.wear.WearSlots | public static final dev.malady.wear.WearSlot OUTERWEAR
+public final class dev.malady.wear.Wearable$Layer extends java.lang.Enum<dev.malady.wear.Wearable$Layer> implements net.minecraft.util.StringRepresentable
+dev.malady.wear.Wearable$Layer | public static final dev.malady.wear.Wearable$Layer UNDER_CLOTHES
+dev.malady.wear.Wearable$Layer | public static final dev.malady.wear.Wearable$Layer OVER_CLOTHES
+dev.malady.wear.Wearable$Layer | public static final dev.malady.wear.Wearable$Layer OVER_ARMOR
+dev.malady.wear.Wearable$Layer | public static dev.malady.wear.Wearable$Layer[] values()
+dev.malady.wear.Wearable$Layer | public static dev.malady.wear.Wearable$Layer valueOf(java.lang.String)
+dev.malady.wear.Wearable$Layer | public float thickness()
+dev.malady.wear.Wearable$Layer | public java.lang.String getSerializedName()
+public final class dev.malady.wear.Wearable extends java.lang.Record
+dev.malady.wear.Wearable | public static final com.mojang.serialization.Codec<dev.malady.wear.Wearable> CODEC
+dev.malady.wear.Wearable | public static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, dev.malady.wear.Wearable> STREAM_CODEC
+dev.malady.wear.Wearable | public static final net.minecraft.core.component.DataComponentType<dev.malady.wear.Wearable> COMPONENT
+dev.malady.wear.Wearable | public dev.malady.wear.Wearable(java.util.List<dev.malady.wear.WearSlot>, dev.malady.wear.Wearable$Layer, java.util.Optional<net.minecraft.resources.ResourceLocation>, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent>)
+dev.malady.wear.Wearable | public static dev.malady.wear.Wearable in(dev.malady.wear.WearSlot...)
+dev.malady.wear.Wearable | public dev.malady.wear.Wearable layer(dev.malady.wear.Wearable$Layer)
+dev.malady.wear.Wearable | public dev.malady.wear.Wearable texture(net.minecraft.resources.ResourceLocation)
+dev.malady.wear.Wearable | public dev.malady.wear.Wearable sound(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent>)
+dev.malady.wear.Wearable | public final java.lang.String toString()
+dev.malady.wear.Wearable | public final int hashCode()
+dev.malady.wear.Wearable | public final boolean equals(java.lang.Object)
+dev.malady.wear.Wearable | public java.util.List<dev.malady.wear.WearSlot> slots()
+dev.malady.wear.Wearable | public dev.malady.wear.Wearable$Layer layer()
+dev.malady.wear.Wearable | public java.util.Optional<net.minecraft.resources.ResourceLocation> texture()
+dev.malady.wear.Wearable | public net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound()
+public interface dev.malady.wear.Wearing$Changed
+dev.malady.wear.Wearing$Changed | public abstract void changed(net.minecraft.server.level.ServerPlayer, dev.malady.wear.WearSlot, net.minecraft.world.item.ItemStack, net.minecraft.world.item.ItemStack)
+public final class dev.malady.wear.Wearing
+dev.malady.wear.Wearing | public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> MEASURES_VITALS
+dev.malady.wear.Wearing | public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> COVERS_BREATH
+dev.malady.wear.Wearing | public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> SHADES_EYES
+dev.malady.wear.Wearing | public static final net.fabricmc.fabric.api.event.Event<dev.malady.wear.Wearing$Changed> CHANGED
+dev.malady.wear.Wearing | public static void register()
+dev.malady.wear.Wearing | public static net.minecraft.world.item.ItemStack get(net.minecraft.world.entity.player.Player, dev.malady.wear.WearSlot)
+dev.malady.wear.Wearing | public static java.util.Map<dev.malady.wear.WearSlot, net.minecraft.world.item.ItemStack> all(net.minecraft.world.entity.player.Player)
+dev.malady.wear.Wearing | public static net.minecraft.world.item.ItemStack find(net.minecraft.world.entity.player.Player, java.util.function.Predicate<net.minecraft.world.item.ItemStack>)
+dev.malady.wear.Wearing | public static boolean wears(net.minecraft.world.entity.player.Player, net.minecraft.tags.TagKey<net.minecraft.world.item.Item>)
+dev.malady.wear.Wearing | public static boolean measured(net.minecraft.world.entity.player.Player)
+dev.malady.wear.Wearing | public static boolean fits(net.minecraft.world.item.ItemStack, dev.malady.wear.WearSlot)
+dev.malady.wear.Wearing | public static dev.malady.wear.WearSlot free(net.minecraft.world.entity.player.Player, net.minecraft.world.item.ItemStack)
+dev.malady.wear.Wearing | public static void set(net.minecraft.server.level.ServerPlayer, dev.malady.wear.WearSlot, net.minecraft.world.item.ItemStack)
+dev.malady.wear.Wearing | public static void dropAll(net.minecraft.server.level.ServerPlayer)

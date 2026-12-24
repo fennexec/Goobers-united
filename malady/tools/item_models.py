@@ -284,3 +284,157 @@ for x0, x1 in ((0.3, 0.8), (15.2, 15.7)):
     for y in (5.4, 10.2):
         mask.box((inner[0], y, 13.4), (inner[1], y + 0.5, 13.9), white)
 mask.write(gui=(14, -28, 0), size=1.05, first=0.35)
+
+# ---------------------------------------------------------------- scarf: wound around the neck, one end over the chest; knitted like the wool clothes
+
+def knitted(stripes=()):
+    def paint(x, y, z, side):
+        i, j = int(z if side in ("east", "west") else x), int(z if side in ("up", "down") else y)
+        red = not any(a <= y < b for a, b in stripes)
+        stitch = 0.84 if (i + 2 * (j % 2)) % 4 == 3 else 1
+        return shade("#a63d32" if red else "#e9dfc8", stitch * (0.95 + 0.1 * grain(x, y, z)))
+    return paint
+wool, end = knitted(), knitted(((1, 2), (3, 5), (6, 7)))
+scarf = Item("scarf", 128)
+for y0, y1, r, turn in ((9.6, 13.2, 7.7, 3), (12.6, 16, 7.3, -4)):  # two windings, neither quite straight
+    lean = ("z", turn, (8, (y0 + y1) / 2, 8))
+    scarf.box((8 - r, y0, 8 + r - 2), (8 + r, y1, 8 + r), wool, lean)
+    scarf.box((8 - r, y0, 8 - r), (8 + r, y1, 8 - r + 2), wool, lean)
+    scarf.box((8 - r, y0, 10 - r), (10 - r, y1, 6 + r), wool, lean, sides="east west up down")
+    scarf.box((6 + r, y0, 10 - r), (8 + r, y1, 6 + r), wool, lean, sides="east west up down")
+scarf.box((2.2, 9, 12.6), (7.4, 14, 16.3), wool, ("z", 8, (5, 12, 14)))  # the knot
+scarf.box((2.6, 0, 11), (7, 10, 14.2), end, ("z", 4, (5, 10, 13)))
+scarf.box((5.4, 3, 11), (9.4, 10, 13.6), knitted(((4, 5), (6, 8))), ("z", -7, (7, 10, 13)))
+for i in range(4):
+    scarf.box((2.7 + 1.1 * i, -1.6, 12), (3.5 + 1.1 * i, 0, 13.2), plain("#e9dfc8", 0.08), ("z", 4, (5, 10, 13)))
+scarf.write(gui=(18, -28, 0), size=0.92, first=0.4)
+
+# ---------------------------------------------------------------- sunglasses
+
+def lens(x, y, z, side):
+    if side != "south":
+        return shade("#15171c", 1)
+    i = (x - 1.6) % 6.9
+    streak = 1.9 if 1.2 < i - (y - 6) * 0.5 < 2.1 else 1.5 if 2.7 < i - (y - 6) * 0.5 < 3.2 else 1
+    return shade((52, 40, 38) if y < 7.5 else (30, 28, 34), streak)
+frame = lambda x, y, z, side: shade("#2b2422", (1.5 if side == "up" else 1) * (0.94 + 0.12 * grain(x, y, z)))
+glasses = Item("sunglasses")
+for x in (1.3, 8.7):
+    glasses.box((x, 6, 14.6), (x + 6, 9.6, 15.2), lens)
+    glasses.box((x - 0.4, 9.5, 14.4), (x + 6.4, 10.3, 15.5), frame)
+    glasses.box((x + 0.3, 5.5, 14.5), (x + 5.7, 6, 15.4), frame)
+    glasses.box((x - 0.4, 6, 14.5), (x, 9.5, 15.4), frame)
+    glasses.box((x + 6, 6, 14.5), (x + 6.4, 9.5, 15.4), frame)
+glasses.box((7.2, 8.3, 14.5), (8.8, 9.1, 15.3), frame)
+for x in (0.2, 15.2):
+    glasses.box((x, 8.7, 4.6), (x + 0.6, 9.7, 15.4), frame)
+    glasses.box((x, 7.2, 4), (x + 0.6, 9.2, 5), frame)
+    glasses.box((x - 0.05, 8.9, 13), (x + 0.65, 9.5, 14), plain("#c8a65a", 0.05))
+glasses.write(gui=(14, -28, 0), size=1.05, first=0.35)
+
+# ---------------------------------------------------------------- vessels for water: closed, and open at the mouth
+
+hide = lambda x, y, z, side: shade("#8a5a34", (0.8 if side in ("south", "north") and abs(x - 8) < 0.6 else 1) * (0.7 if grain(x // 2, y // 2, z // 2) > 0.8 else 1) * (0.92 + 0.14 * grain(x, y, z)))
+cork = lambda x, y, z, side: shade("#c79a5b", 0.85 + 0.3 * grain(x, y, z))
+rope = lambda x, y, z, side: shade("#d8c9a2", 0.82 if int(x + y) % 2 else 1.02)
+skin = Item("waterskin")
+for opened in range(2):
+    if opened:
+        skin.frame()
+    skin.box((4.4, 0, 5.4), (11.6, 1.2, 10.6), hide)
+    skin.box((3, 1.2, 4.6), (13, 7, 11.4), hide)
+    skin.box((3.8, 7, 5.2), (12.2, 9.4, 10.8), hide)
+    skin.box((5.4, 9.4, 6), (10.6, 11.4, 10), hide)
+    skin.box((6.4, 11.4, 6.6), (9.6, 12.6, 9.4), rope)
+    skin.box((6.7, 12.6, 6.8), (9.3, 13.8, 9.2), hide)
+    if not opened:
+        skin.box((7.2, 13.8, 7.2), (8.8, 15.4, 8.8), cork)
+    skin.box((11.6, 8, 7.5), (12.4, 13.4, 8.5), rope, ("z", 22, (12, 8, 8)))
+    skin.box((9.6, 12.4, 7.5), (10.6, 13.2, 8.5), rope)
+skin.write(gui=(18, -28, 0), size=1.0)
+
+def tin(x, y, z, side):
+    ring = side in ("south", "north") and 3.1 < math.hypot(x - 8, y - 6) < 3.9
+    return shade("#c9744a", (0.78 if ring else 1.12 if side == "up" else 1) * (1.22 if side == "south" and 0 < x + y - 11 < 1.2 else 1) * (0.95 + 0.1 * grain(x, y, z)))
+strap = lambda x, y, z, side: shade("#5a4334", 0.9 + 0.2 * grain(x, y, z))
+can = Item("canteen")
+for opened in range(2):
+    if opened:
+        can.frame()
+    can.box((2, 3.2, 5.4), (14, 8.8, 10.6), tin)
+    can.box((3.2, 1.6, 5.4), (12.8, 3.2, 10.6), tin)
+    can.box((3.2, 8.8, 5.4), (12.8, 10.4, 10.6), tin)
+    can.box((5, 0.2, 5.4), (11, 1.6, 10.6), tin)
+    can.box((5, 10.4, 5.4), (11, 11.8, 10.6), tin)
+    for x0, x1 in ((1.4, 2), (14, 14.6)):
+        can.box((x0, 3, 7), (x1, 9, 9), strap)
+    can.box((6.6, 11.8, 6.6), (9.4, 13, 9.4), plain("#a85c38"))
+    if not opened:
+        can.box((6.2, 13, 6.2), (9.8, 15, 9.8), lambda x, y, z, side: shade("#5b626c", 0.85 if int(x * 1.5 + z) % 2 and side != "up" else 1.1))
+can.write(gui=(16, -28, 0), size=1.0)
+
+iron = lambda x, y, z, side: shade("#c4c8ce", (0.78 if y < 1.5 or 8.6 < y < 9.4 else 1.1 if side == "up" else 1) * (0.94 + 0.1 * grain(x, y, z)))
+def pail(item, level, colour="#3f86d8", x=8, z=8, y=0, handle=True):
+    """An open bucket, 9 wide and 10 high."""
+    item.box((x - 3.5, y, z - 3.5), (x + 3.5, y + 1, z + 3.5), iron)
+    for x0, z0, x1, z1 in ((-4.5, 3.6, 4.5, 4.5), (-4.5, -4.5, 4.5, -3.6), (-4.5, -3.6, -3.6, 3.6), (3.6, -3.6, 4.5, 3.6)):
+        item.box((x + x0, y + 1, z + z0), (x + x1, y + 10, z + z1), iron)
+    if level:
+        item.box((x - 3.6, y + 1, z - 3.6), (x + 3.6, y + 1.4 + level, z + 3.6), lambda px, py, pz, side: shade(colour, (1.35 if grain(px, 1, pz) > 0.86 else 1.12) + 0.05 * grain(px, py, pz)), sides="up")
+    if handle:
+        for side in (-1, 1):
+            item.box((x + side * 4.9 - 0.4, y + 8, z - 0.4), (x + side * 4.9 + 0.4, y + 14, z + 0.4), plain("#7d8694"))
+        item.box((x - 5.3, y + 13.4, z - 0.4), (x + 5.3, y + 14.2, z + 0.4), plain("#7d8694"))
+bucket = Item("clean_water_bucket")
+for i, level in enumerate((7.4, 7.4, 6, 4, 2)):
+    if i:
+        bucket.frame()
+    pail(bucket, level)
+bucket.write(gui=(32, -35, 0), size=1.0)
+
+# ---------------------------------------------------------------- water filter: a cloth bag with layers in a ring of wood
+
+def layers(x, y, z, side):
+    colour, wild = ("#8c8f94", 0.5) if y > 9 else ("#2c2d31", 0.4) if y > 6.2 else ("#d6c48e", 0.16)
+    return shade(colour, 1 - wild / 2 + wild * grain(x, y, z))
+weave = cloth("#ddd3bd")
+sieve = Item("water_filter")
+sieve.round(5.4, 2, 11, 13, lambda x, y, z, side: shade(WOOD, 0.9 + 0.2 * grain(x, y, z)))
+sieve.round(4.6, 1.6, 9, 13.05, layers)
+sieve.round(4.6, 1.6, 6.2, 9, layers)
+sieve.round(4.2, 1.6, 3.6, 6.2, layers)
+sieve.round(3.4, 1.2, 1.6, 3.6, weave)
+sieve.round(1.8, 0.6, 0.2, 1.6, weave)
+for x in (3.2, 12):
+    sieve.box((x, 3, 7.5), (x + 0.8, 11, 8.5), weave)
+sieve.write(gui=(26, -32, 0), size=1.05)
+
+# ---------------------------------------------------------------- the bucket over a campfire: a block, one below it is the fire
+
+hung = Item("hanging_bucket", 128)
+bark = lambda x, y, z, side: shade("#6b4a2c" if side not in ("east", "west") or abs(y - 12.6) > 1 else WOOD, (0.8 if grain(x * 2, y // 3, z * 2) > 0.7 else 1) * (0.92 + 0.14 * grain(x, y, z)))
+for x in (-1, 15.6):
+    hung.box((x, -16, 7.3), (x + 1.4, 12, 8.7), bark)
+    for angle, z in ((24, 7.9), (-24, 8.1)):  # the fork
+        hung.box((x + 0.1, 10.6, z - 0.6), (x + 1.3, 15, z + 0.6), bark, ("x", angle, (x, 11, z)))
+hung.box((-2.4, 12, 7.4), (18.4, 13.2, 8.6), bark)
+pail(hung, 0, y=-1.5)
+hung.box((7.3, 11.6, 7.1), (8.7, 13.6, 8.9), plain("#7d8694"))
+for colour in ("#6f8a5e", "#3f86d8"):
+    for k in (1, 2, 3):
+        hung.frame()
+        level = 2.2 * k + 1.4
+        hung.box((4.4, 0, 4.4), (11.6, level, 11.6), lambda px, py, pz, side, colour=colour: shade(colour, (1.35 if grain(px, 1, pz) > 0.86 else 1.1) + 0.05 * grain(px, py, pz)), sides="up")
+for folder in ("textures/block", "models/block", "blockstates"):
+    os.makedirs(f"{ASSETS}/{folder}", exist_ok=True)
+hung.image.save(f"{ASSETS}/textures/block/hanging_bucket.png", optimize=True)
+names = ["base"] + [f"{kind}{k}" for kind in ("raw", "clean") for k in (1, 2, 3)]
+for name, elements in zip(names, hung.frames):
+    save(f"models/block/hanging_bucket_{name}", {"ambientocclusion": False, "textures": {"0": "malady:block/hanging_bucket", "particle": "minecraft:block/iron_block"}, "elements": elements})
+parts = []
+for axis, turned in (("x", {}), ("z", {"y": 90})):
+    parts.append({"when": {"axis": axis}, "apply": {"model": "malady:block/hanging_bucket_base", **turned}})
+    for k in (1, 2, 3):
+        for kind, heat in (("raw", "0|1|2|3"), ("clean", "4")):
+            parts.append({"when": {"axis": axis, "water": str(k), "heat": heat}, "apply": {"model": f"malady:block/hanging_bucket_{kind}{k}", **turned}})
+save("blockstates/hanging_bucket", {"multipart": parts})

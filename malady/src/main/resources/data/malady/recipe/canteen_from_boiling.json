@@ -1,0 +1,9 @@
+{
+	"type": "malady:boiling",
+	"category": "food",
+	"cookingtime": 900,
+	"ingredient": "malady:canteen",
+	"result": {
+		"id": "malady:canteen"
+	}
+}

@@ -43,6 +43,7 @@ CLOTHING = {
     "leather_pants": (["minecraft:leather_leggings"], 4, 0.2), "leather_boots": (["minecraft:leather_boots"], 2, 0.1),
     "wool_cap": (["malady:wool_cap"], 4, 0), "wool_coat": (["malady:wool_coat"], 9, 0),
     "wool_trousers": (["malady:wool_trousers"], 5, 0), "wool_boots": (["malady:wool_boots"], 3, 0),
+    "scarf": (["malady:scarf"], 3, 0),
     "metal": ([f"minecraft:{m}_{p}" for m in ("copper", "chainmail", "iron", "golden", "diamond") for p in ("helmet", "chestplate", "leggings", "boots")], 1, 0.08),
     "netherite": ([f"minecraft:netherite_{p}" for p in ("helmet", "chestplate", "leggings", "boots")], 2, 0.1),
     "turtle_helmet": (["minecraft:turtle_helmet"], 1, 0.25), "elytra": (["minecraft:elytra"], 0, 0.1),
@@ -398,6 +399,7 @@ for name, art in ICONS.items():
 # ---------------------------------------------------------------- recipes; for the items themselves see item_models.py
 
 # name: result, count, ingredients; or for a shape: pattern and keys. The first ingredient unlocks it in the recipe book
+WATER_BOTTLE = {"fabric:type": "fabric:components", "base": "minecraft:potion", "components": {"minecraft:potion_contents": {"potion": "minecraft:water"}}}
 RECIPES = {
     "rag": ("rag", 3, ["#minecraft:wool"]),
     "rag_from_string": ("rag", 1, ["string", "string", "string"]),
@@ -413,6 +415,12 @@ RECIPES = {
     "wool_coat": ("wool_coat", 1, (["w w", "wsw", "www"], {"w": "#minecraft:wool", "s": "string"})),
     "wool_trousers": ("wool_trousers", 1, (["wsw", "w w", "w w"], {"w": "#minecraft:wool", "s": "string"})),
     "wool_boots": ("wool_boots", 1, (["w w", "l l"], {"w": "#minecraft:wool", "l": "leather"})),
+    "scarf": ("scarf", 1, (["ww", "sw", " w"], {"w": "#minecraft:wool", "s": "string"})),
+    "sunglasses": ("sunglasses", 1, (["n n", "GnG"], {"n": "iron_nugget", "G": "tinted_glass"})),
+    "waterskin": ("waterskin", 1, ([" s ", "l l", " l "], {"l": "leather", "s": "string"})),
+    "canteen": ("canteen", 1, ([" l ", "c c", " c "], {"c": "copper_ingot", "l": "leather"})),
+    "water_filter": ("water_filter", 1, ["charcoal", "sand", "gravel", "malady:rag"]),
+    "clean_water_bottle_from_filtering": ("clean_water_bottle", 1, ["malady:water_filter", WATER_BOTTLE]),
     "splint": ("splint", 1, (["/r/", "/ /"], {"r": "malady:rag", "/": "stick"})),
     "cold_pack": ("cold_pack", 1, ["leather", "kelp", "malady:clean_water_bottle"]),
     "empty_blood_bag": ("empty_blood_bag", 2, ["paper", "honeycomb", "iron_nugget"]),
@@ -428,7 +436,7 @@ RECIPES = {
     "smart_watch": ("smart_watch", 1, ([" L ", "GRC", " L "], {"C": "nextech:copper_cable", "L": "leather", "G": "glass_pane", "R": "redstone"})),
     "surgical_mask": ("surgical_mask", 2, (["sPs", " P "], {"P": "paper", "s": "string"})),
 }
-full = lambda i: i if ":" in i else f"minecraft:{i}"
+full = lambda i: i if isinstance(i, dict) or ":" in i else f"minecraft:{i}"
 os.makedirs(f"{RES}/data/malady/advancement/recipes", exist_ok=True)
 for name, (result, count, made) in RECIPES.items():
     if isinstance(made, list):

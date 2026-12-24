@@ -42,7 +42,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
-/** Starts the real game: {@code ./gradlew runClientGameTest}, pictures in build/run/clientGameTest/screenshots. MALADY_SCENE=needs takes only a part. */
+/** Starts the real game: {@code ./gradlew runClientGameTest}, pictures in build/run/clientGameTest/screenshots. MALADY_SCENE=needs,items takes only these parts. */
 public final class MaladyPictures implements FabricClientGameTest {
 	private static final int Y = -60;
 	/** For CameraTestMixin. */
@@ -68,35 +68,42 @@ public final class MaladyPictures implements FabricClientGameTest {
 			context.waitTicks(40);
 			context.takeScreenshot("malady-hud");
 
-			String scene = System.getenv("MALADY_SCENE"); // only one part, while working on it
-			if (scene == null || scene.equals("needs")) {
+			String only = System.getenv("MALADY_SCENE"); // some parts, while working on them, or in two games at once
+			java.util.List<String> scenes = only == null ? java.util.List.of() : java.util.List.of(only.split(","));
+			if (scenes.isEmpty() || scenes.contains("needs")) {
 				needs(context, server);
 			}
-			if (scene == null || scene.equals("injuries")) {
+			if (scenes.isEmpty() || scenes.contains("injuries")) {
 				injuries(context, server);
 			}
-			if (scene == null || scene.equals("items")) {
+			if (scenes.isEmpty() || scenes.contains("items")) {
 				items(context, server);
 			}
-			if (scene == null || scene.equals("treatment")) {
+			if (scenes.isEmpty() || scenes.contains("treatment")) {
 				treatment(context, server);
 			}
-			if (scene == null || scene.equals("climate")) {
+			if (scenes.isEmpty() || scenes.contains("climate")) {
 				climate(context, server);
 			}
-			if (scene == null || scene.equals("wear")) {
+			if (scenes.isEmpty() || scenes.contains("wear")) {
 				wear(context, server);
 			}
-			if (scene == null || scene.equals("watch")) {
+			if (scenes.isEmpty() || scenes.contains("watch")) {
 				watch(context, server);
 			}
-			if (scene == null || scene.equals("ducts")) {
+			if (scenes.isEmpty() || scenes.contains("ducts")) {
 				ducts(context, server);
 			}
-			if (scene == null || scene.equals("devices")) {
+			if (scenes.isEmpty() || scenes.contains("water")) {
+				water(context, server);
+			}
+			if (scenes.isEmpty() || scenes.contains("rules")) {
+				rules(context, server);
+			}
+			if (scenes.isEmpty() || scenes.contains("devices")) {
 				devices(context, server);
 			}
-			if (scene != null && !scene.equals("devices")) { // these are looked at again after the world was closed
+			if (!scenes.isEmpty() && !scenes.contains("devices")) { // these are looked at again after the world was closed
 				return;
 			}
 			server.runCommand("tp @p 0.5 " + Y + " 0.5 0 40");
@@ -718,6 +725,45 @@ public final class MaladyPictures implements FabricClientGameTest {
 		context.takeScreenshot("malady-wear-mask-side");
 		look(context, 171.75, Y + 1, 0.9, 110, 12);
 		context.takeScreenshot("malady-wear-watch");
+		wear(server, WearSlots.NECK, new ItemStack(MaladyItems.SCARF));
+		wear(server, WearSlots.EYES, new ItemStack(MaladyItems.SUNGLASSES));
+		context.waitTicks(5);
+		look(context, 170.5, Y + 1.7, 1.9, 180, 8);
+		context.takeScreenshot("malady-wear-scarf-mask");
+		wear(server, WearSlots.FACE, ItemStack.EMPTY);
+		context.waitTicks(5);
+		look(context, 170.5, Y + 1.7, 1.9, 180, 8);
+		context.takeScreenshot("malady-wear-scarf");
+		look(context, 171.9, Y + 1.7, 1.5, 125, 10);
+		context.takeScreenshot("malady-wear-scarf-side");
+		look(context, 171.6, Y + 1.8, -1.1, 35, 10);
+		context.takeScreenshot("malady-wear-scarf-back");
+		for (String[] outfit : new String[][] {{"malady:wool_cap", "malady:wool_coat"}, {"minecraft:iron_helmet", "minecraft:diamond_chestplate"}}) {
+			server.runCommand("item replace entity @p armor.head with " + outfit[0]);
+			server.runCommand("item replace entity @p armor.chest with " + outfit[1]);
+			context.waitTicks(5);
+			look(context, 171.5, Y + 1.7, 1.9, 145, 8);
+			context.takeScreenshot("malady-wear-scarf-" + outfit[1].substring(outfit[1].indexOf(':') + 1));
+		}
+		server.runCommand("item replace entity @p armor.head with minecraft:air");
+		server.runCommand("item replace entity @p armor.chest with minecraft:air");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		server.runCommand("fill 160 " + (Y - 1) + " -10 180 " + (Y - 1) + " 10 minecraft:sand replace #minecraft:dirt");
+		server.runCommand("time set 9500");
+		for (String eyes : new String[] {"sunglasses", "glare"}) {
+			server.runCommand("tp @p 170.5 " + Y + " 0.5 90 -30"); // to the west, where the sun is
+			context.waitTicks(60);
+			context.takeScreenshot("malady-wear-eyes-" + eyes);
+			wear(server, WearSlots.EYES, ItemStack.EMPTY);
+		}
+		server.runCommand("time set 6000");
+		server.runCommand("tp @p 170.5 " + Y + " 0.5 0 0");
+		wear(server, WearSlots.NECK, ItemStack.EMPTY);
+		wear(server, WearSlots.FACE, new ItemStack(MaladyItems.SURGICAL_MASK));
+		context.waitTicks(5);
 		for (int slot = 2; slot < 4; slot++) {
 			int now = slot;
 			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(now));
@@ -767,6 +813,101 @@ public final class MaladyPictures implements FabricClientGameTest {
 			wear(server, slot, ItemStack.EMPTY);
 		}
 		server.runCommand("clear @p");
+		context.waitTicks(5);
+	}
+
+	/** Buckets over campfires, vessels in the hand and at the mouth, and lying on the fire. */
+	private static void water(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
+		server.runCommand("time set 6000");
+		server.runCommand("tp @p 200.5 " + Y + " 0.5 0 25");
+		context.waitTicks(20);
+		String[] states = {"water=3,heat=0", "water=2,heat=3", "water=3,heat=4"};
+		for (int i = 0; i < states.length; i++) {
+			server.runCommand("setblock " + (197 + 3 * i) + " " + Y + " 4 minecraft:campfire");
+			server.runCommand("setblock " + (197 + 3 * i) + " " + (Y + 1) + " 4 malady:hanging_bucket[axis=x," + states[i] + "]");
+		}
+		server.runCommand("setblock 200 " + Y + " 2 minecraft:campfire[facing=south]");
+		String[] things = {"canteen[malady:water={drinks:6,clean:false}]", "waterskin[malady:water={drinks:3,clean:false}]", "clean_water_bucket", "water_filter", "canteen[malady:water={drinks:4,clean:true}]", "waterskin"};
+		for (int i = 0; i < things.length; i++) {
+			server.runCommand("item replace entity @p hotbar." + i + " with malady:" + things[i]);
+		}
+		context.waitTicks(60);
+		context.takeScreenshot("malady-water-fires");
+		look(context, 200.5, Y + 2.6, 1.6, 0, 30);
+		context.takeScreenshot("malady-water-bucket");
+		look(context, 201.9, Y + 1.9, 2.4, 40, 10);
+		context.takeScreenshot("malady-water-bucket-side");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		server.runCommand("tp @p 200.5 " + Y + " 0.5 0 40"); // the canteen on the fire before it
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(10);
+		context.takeScreenshot("malady-water-canteen-fire");
+		server.runCommand("item replace entity @p hotbar.0 with malady:canteen[malady:water={drinks:6,clean:true}]");
+		server.runCommand("tp @p 200.5 " + Y + " 12.5 0 0");
+		context.waitTicks(10);
+		for (int i = 0; i < 4; i++) {
+			int now = i;
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(now));
+			context.waitTicks(12);
+			hold(context, "water-" + now);
+			context.runOnClient(client -> client.options.hideGui = false);
+		}
+		for (int i = 0; i < 3; i++) {
+			int now = i;
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(now));
+			server.runCommand("damage @p 0");
+			server.runCommand("malady body set @p hydration 30");
+			context.waitTicks(12);
+			context.getInput().holdKey(options -> options.keyUse);
+			context.waitTicks(16);
+			hold(context, "water-drink-" + now);
+			context.getInput().releaseKey(options -> options.keyUse);
+			context.waitTicks(4);
+		}
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		context.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+		context.waitTicks(5);
+		double[] at = context.computeOnClient(client -> new double[] {((client.screen.width - 176) / 2 + 16) * (double) client.getWindow().getGuiScale(), ((client.screen.height - 166) / 2 + 150) * (double) client.getWindow().getGuiScale()});
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.waitTicks(3);
+		context.takeScreenshot("malady-water-inventory");
+		context.setScreen(() -> null);
+		server.runCommand("clear @p");
+		context.waitTicks(3);
+	}
+
+	/** Malady's game rules where a world is made, and the illness of another mod: its icon on the screen and on the body screen. */
+	private static void rules(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		context.setScreen(() -> new net.minecraft.client.gui.screens.worldselection.EditGameRulesScreen(
+				new net.minecraft.world.level.GameRules(net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS), rules -> { }));
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			var list = (net.minecraft.client.gui.components.AbstractSelectionList<?>) client.screen.children().stream()
+					.filter(child -> child instanceof net.minecraft.client.gui.components.AbstractSelectionList<?>).findFirst().orElseThrow();
+			list.setScrollAmount(list.maxScrollAmount());
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("malady-rules");
+		context.setScreen(() -> null);
+		server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setAttached(TestIllness.FLU, 2.4f));
+		context.waitTicks(30);
+		context.takeScreenshot("malady-rules-flu");
+		context.setScreen(() -> new dev.malady.client.screen.BodyScreen(net.minecraft.client.Minecraft.getInstance().player));
+		context.waitTicks(5);
+		context.takeScreenshot("malady-rules-flu-body");
+		context.setScreen(() -> null);
+		server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().removeAttached(TestIllness.FLU));
+		server.runCommand("malady body reset @p");
 		context.waitTicks(5);
 	}
 
@@ -944,7 +1085,7 @@ public final class MaladyPictures implements FabricClientGameTest {
 			camera = null;
 			client.options.hideGui = false;
 		});
-		for (String item : new String[] {"central_air", "air_duct", "air_vent", "smart_watch", "surgical_mask"}) {
+		for (String item : new String[] {"central_air", "air_duct", "air_vent", "smart_watch", "surgical_mask", "scarf", "sunglasses"}) {
 			server.runCommand("give @p malady:" + item);
 		}
 		context.waitTicks(5);

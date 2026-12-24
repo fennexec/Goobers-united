@@ -1,1 +1,7 @@
-{"item.malady-test.shirt": "Test Shirt", "item.malady-test.raincoat": "Test Raincoat"}
+{
+	"item.malady-test.shirt": "Test Shirt",
+	"item.malady-test.raincoat": "Test Raincoat",
+	"malady.condition.malady-test.flu.1": "Sniffles",
+	"malady.condition.malady-test.flu.2": "Flu",
+	"malady.condition.malady-test.flu.3": "Bad Flu"
+}

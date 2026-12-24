@@ -1,5 +1,6 @@
 plugins {
 	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'maven-publish'
 }
 
 version = mod_version
@@ -44,9 +45,22 @@ loom.runs {
 		programArgs '--username', 'Healer'
 		environmentVariable 'MALADY_SCENE', 'together'
 	}
+	// The second half of the pictures, to run beside the first: MALADY_SCENE=needs,injuries,items,treatment ./gradlew runClientGameTest runMorePictures --configuration-cache
+	morePictures {
+		client()
+		source sourceSets.gametest
+		runDir 'build/run/morePictures'
+		property 'fabric.client.gametest'
+		property 'fabric.client.gametest.modid', 'malady-test'
+		vmArg '-Xmx2g'
+		environmentVariable 'MALADY_SCENE', 'climate,wear,watch,ducts,water,rules,devices'
+	}
 }
 tasks.matching { it.name == 'runTwoPlayers' }.configureEach {
-	def eula = file('build/run/twoPlayers/eula.txt')
+	mustRunAfter 'runClientGameTest' // that would be four games at once
+}
+tasks.matching { it.name in ['runTwoPlayers', 'runMorePictures'] }.configureEach {
+	def eula = file(it.name == 'runTwoPlayers' ? 'build/run/twoPlayers/eula.txt' : 'build/run/morePictures/eula.txt')
 	doFirst { // as configureTests does with the eula above
 		eula.parentFile.mkdirs()
 		eula.text = 'eula=true\n'
@@ -63,6 +77,7 @@ dependencies {
 
 java {
 	sourceCompatibility = targetCompatibility = JavaVersion.VERSION_21
+	withSourcesJar()
 }
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
@@ -74,3 +89,13 @@ processResources {
 	inputs.property 'version', version
 	filesMatching('fabric.mod.json') { expand 'version': version }
 }
+
+// For mods that build on Malady on this computer: ./gradlew publishToMavenLocal (docs/ADDON_GUIDE.md)
+publishing.publications {
+	mavenJava(MavenPublication) {
+		from components.java
+		artifactId = 'malady'
+	}
+}
+
+apply from: 'gradle/api-check.gradle'

@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"n n",
+		"GnG"
+	],
+	"key": {
+		"n": "minecraft:iron_nugget",
+		"G": "minecraft:tinted_glass"
+	},
+	"result": {
+		"id": "malady:sunglasses",
+		"count": 1
+	}
+}

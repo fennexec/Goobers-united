@@ -34,6 +34,9 @@ public final class Wearing {
 	/** Keeps one's breath from others, and theirs from oneself. */
 	public static final TagKey<Item> COVERS_BREATH = TagKey.create(Registries.ITEM, Malady.id("covers_breath"));
 
+	/** Keeps the sun out of the eyes: no glare, and less of its heat. */
+	public static final TagKey<Item> SHADES_EYES = TagKey.create(Registries.ITEM, Malady.id("shades_eyes"));
+
 	@FunctionalInterface
 	public interface Changed {
 		/** On the server, when something was put on, taken off or changed. */

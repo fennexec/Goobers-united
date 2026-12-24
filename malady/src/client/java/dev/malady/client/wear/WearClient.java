@@ -7,7 +7,9 @@ import dev.malady.food.MaladyItems;
 import dev.malady.injury.Trauma;
 import dev.malady.wear.SmartWatch;
 import dev.malady.wear.WearSlot;
+import dev.malady.wear.WearSlots;
 import dev.malady.wear.Wearable;
+import dev.malady.wear.Wearing;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -57,6 +59,11 @@ public final class WearClient {
 		WearLayer.register();
 		WearRenderer.register(MaladyItems.SMART_WATCH, new WatchRenderer());
 		WearRenderer.register(MaladyItems.SURGICAL_MASK, new ItemOnBody(0, -2.3f, -1.35f, 0.6f));
+		WearRenderer.register(MaladyItems.SCARF, new ItemOnBody(0, 3.7f, 0, 0.7f));
+		WearRenderer glasses = new ItemOnBody(0, -4, -0.45f, 0.64f);
+		WearRenderer overMask = new ItemOnBody(0, -4.1f, -1.05f, 0.66f);
+		WearRenderer.register(MaladyItems.SUNGLASSES, (view, poses, collector, light) ->
+				(Wearing.get(view.player(), WearSlots.FACE).isEmpty() ? glasses : overMask).render(view, poses, collector, light));
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
 			Wearable wearable = stack.get(Wearable.COMPONENT);
 			if (wearable == null) {
@@ -69,6 +76,10 @@ public final class WearClient {
 				lines.add(Component.translatable("malady.watch.open", KEY.getTranslatedKeyMessage()).withStyle(ChatFormatting.DARK_GRAY));
 			} else if (stack.is(MaladyItems.SURGICAL_MASK)) {
 				lines.add(Component.translatable("malady.mask.hint").withStyle(ChatFormatting.DARK_GRAY));
+			} else if (stack.is(MaladyItems.SUNGLASSES)) {
+				lines.add(Component.translatable("malady.sunglasses.hint").withStyle(ChatFormatting.DARK_GRAY));
+			} else if (stack.is(MaladyItems.SCARF)) {
+				lines.add(Component.translatable("malady.scarf.hint").withStyle(ChatFormatting.DARK_GRAY));
 			}
 		});
 	}

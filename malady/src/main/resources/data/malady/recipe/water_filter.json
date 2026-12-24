@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:charcoal",
+		"minecraft:sand",
+		"minecraft:gravel",
+		"malady:rag"
+	],
+	"result": {
+		"id": "malady:water_filter",
+		"count": 1
+	}
+}

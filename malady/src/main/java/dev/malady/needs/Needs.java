@@ -1,8 +1,11 @@
 package dev.malady.needs;
 
 import dev.malady.Malady;
+import dev.malady.api.HealthEvents;
+import dev.malady.api.Rate;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
+import dev.malady.body.BodyRates;
 import dev.malady.body.BodyStat;
 import dev.malady.climate.Climate;
 import dev.malady.injury.Trauma;
@@ -107,25 +110,27 @@ public final class Needs {
 	private static Body step(ServerPlayer player, Body body, Exertion exertion, boolean still) {
 		float hydration = HYDRATION_PER_SECOND * SECONDS + HYDRATION_PER_EXERTION * exertion.amount;
 		float nutrition = NUTRITION_PER_SECOND * SECONDS + NUTRITION_PER_EXERTION * exertion.amount;
+		float hunger = BodyRates.of(player, Rate.HUNGER);
+		float diet = DIET_PER_SECOND * SECONDS * hunger;
 		if (player.hasEffect(MobEffects.HUNGER)) { // food poisoning
 			int strength = player.getEffect(MobEffects.HUNGER).getAmplifier() + 1;
 			hydration += 0.3f * strength * SECONDS;
 			nutrition += 0.2f * strength * SECONDS;
 		}
-		hydration *= Climate.thirstFactor(player, body);
-		nutrition *= Climate.hungerFactor(body);
-		float fatigue = player.isSleeping() ? -SLEEP_PER_SECOND : still ? FATIGUE_PER_SECOND / 2 : FATIGUE_PER_SECOND;
+		hydration *= Climate.thirstFactor(player, body) * BodyRates.of(player, Rate.THIRST);
+		nutrition *= Climate.hungerFactor(body) * hunger;
+		float fatigue = player.isSleeping() ? -SLEEP_PER_SECOND : (still ? FATIGUE_PER_SECOND / 2 : FATIGUE_PER_SECOND) * BodyRates.of(player, Rate.TIRING);
 		Body next = body
 				.add(BodyStat.HYDRATION, -hydration)
 				.add(BodyStat.NUTRITION, -nutrition)
-				.add(BodyStat.PROTEIN, -DIET_PER_SECOND * SECONDS)
-				.add(BodyStat.VITAMINS, -DIET_PER_SECOND * SECONDS)
-				.add(BodyStat.CARBOHYDRATES, -DIET_PER_SECOND * SECONDS)
+				.add(BodyStat.PROTEIN, -diet)
+				.add(BodyStat.VITAMINS, -diet)
+				.add(BodyStat.CARBOHYDRATES, -diet)
 				.add(BodyStat.FATIGUE, fatigue * SECONDS);
 
-		float spent = STAMINA_PER_EXERTION * exertion.amount + exertion.stamina;
-		float recovered = spent > 0 ? 0 : (still ? 10 : 6) * (Condition.LOW_CARBOHYDRATES.severity(next) > 0 ? 0.6f : 1) * SECONDS;
-		float stamina = Math.min(maxStamina(next) * Trauma.staminaFactor(player) * Climate.staminaFactor(next), next.get(BodyStat.STAMINA) - spent + recovered);
+		float spent = (STAMINA_PER_EXERTION * exertion.amount + exertion.stamina) * BodyRates.of(player, Rate.EXHAUSTION);
+		float recovered = exertion.amount + exertion.stamina > 0 ? 0 : (still ? 10 : 6) * (Condition.LOW_CARBOHYDRATES.severity(next) > 0 ? 0.6f : 1) * SECONDS;
+		float stamina = Math.min(maxStamina(next) * Trauma.staminaFactor(player) * Climate.staminaFactor(next) * BodyRates.of(player, Rate.BREATH), next.get(BodyStat.STAMINA) - spent + recovered);
 		return next.with(BodyStat.STAMINA, stamina);
 	}
 
@@ -192,15 +197,17 @@ public final class Needs {
 		if (!active(player)) {
 			return;
 		}
+		BodyRates.update(player);
 		boolean sheltered = !player.level().canSeeSky(player.blockPosition().above());
 		Bodies.update(player, body -> body
 				.with(BodyStat.FATIGUE, sheltered ? 0 : body.get(BodyStat.FATIGUE) * 0.4f)
-				.with(BodyStat.HYDRATION, afterNight(body.get(BodyStat.HYDRATION), 12))
-				.with(BodyStat.NUTRITION, afterNight(body.get(BodyStat.NUTRITION), 8))
+				.with(BodyStat.HYDRATION, afterNight(body.get(BodyStat.HYDRATION), 12 * BodyRates.of(player, Rate.THIRST)))
+				.with(BodyStat.NUTRITION, afterNight(body.get(BodyStat.NUTRITION), 8 * BodyRates.of(player, Rate.HUNGER)))
 				.with(BodyStat.STAMINA, 100));
 		Climate.sleptThroughNight(player, sheltered);
 		Trauma.sleep(player, sheltered ? 600 : 300);
 		player.displayClientMessage(Component.translatable(sheltered ? "malady.sleep.good" : "malady.sleep.bad"), true);
+		HealthEvents.SLEPT.invoker().slept(player, sheltered);
 	}
 
 	/** Nobody dies of thirst in their sleep: a night leaves at least 5. */

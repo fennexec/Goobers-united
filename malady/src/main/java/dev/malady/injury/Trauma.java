@@ -1,9 +1,13 @@
 package dev.malady.injury;
 
 import com.mojang.serialization.Codec;
+import dev.malady.Balance;
 import dev.malady.Malady;
+import dev.malady.api.HealthEvents;
+import dev.malady.api.Rate;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
+import dev.malady.body.BodyRates;
 import dev.malady.body.BodyStat;
 import dev.malady.needs.Condition;
 import dev.malady.needs.Needs;
@@ -120,7 +124,8 @@ public final class Trauma {
 
 	/** What a player feels, 0 to 100. */
 	public static float pain(Player player) {
-		return Math.max(0, injuries(player).pain() - Bodies.get(player).get(BodyStat.PAIN_RELIEF));
+		Body body = Bodies.get(player);
+		return Math.clamp(injuries(player).pain() + body.get(BodyStat.ACHE) - body.get(BodyStat.PAIN_RELIEF), 0, 100);
 	}
 
 	/** Nobody runs on a broken leg. */
@@ -152,7 +157,12 @@ public final class Trauma {
 
 	/** Adds a wound without the damage that would cause it. */
 	public static void injure(ServerPlayer player, Injury injury) {
+		injure(player, injury, null);
+	}
+
+	private static void injure(ServerPlayer player, Injury injury, DamageSource source) {
 		player.setAttached(INJURIES, injuries(player).with(injury));
+		HealthEvents.INJURED.invoker().injured(player, injury, source);
 	}
 
 	/**
@@ -160,17 +170,22 @@ public final class Trauma {
 	 *
 	 * @return whether it kills
 	 */
-	public static boolean hurt(ServerPlayer player, DamageSource source, float damage) {
-		if (source.is(BLEEDING) || source.is(COLLAPSED) || source.is(INFECTION) || damage >= 1000) {
+	public static boolean hurt(ServerPlayer player, DamageSource source, float amount) {
+		if (source.is(BLEEDING) || source.is(COLLAPSED) || source.is(INFECTION) || amount >= 1000) {
 			return true;
 		}
+		float damage = amount * BodyRates.of(player, Rate.DAMAGE);
+		if (damage <= 0) {
+			return false;
+		}
+		float bleeding = BodyRates.of(player, Rate.BLEEDING);
 		boolean relentless = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY); // the void
 		Collapse collapse = collapse(player);
 		if (collapse != null && !relentless) {
 			return collapse.seconds() >= SPARED_SECONDS;
 		}
 		var wounds = Wounds.of(source, damage, player.getRandom());
-		wounds.forEach(wound -> injure(player, wound));
+		wounds.forEach(wound -> injure(player, wound.withBleeding(wound.bleeding() * bleeding), source));
 		float lost = wounds.isEmpty() ? damage * VITALITY_PER_OTHER_DAMAGE : damage * VITALITY_PER_WOUNDING_DAMAGE + Math.max(0, damage - 8) * 5;
 		Bodies.update(player, body -> body.add(BodyStat.VITALITY, -lost));
 		return lost >= KILLED_AT_ONCE || Bodies.get(player).get(BodyStat.VITALITY) <= 0 && (relentless || !fall(player));
@@ -178,7 +193,7 @@ public final class Trauma {
 
 	/** Lets a player collapse, if this is not the end. */
 	private static boolean fall(ServerPlayer player) {
-		if (frail(player)) {
+		if (frail(player) || !Balance.collapses(player.level())) {
 			return false;
 		}
 		boolean unseen = player.getRandom().nextFloat() < UNSEEN_CHANCE;
@@ -194,6 +209,7 @@ public final class Trauma {
 		if (unseen) {
 			player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(48), mob -> mob.getTarget() == player).forEach(mob -> mob.setTarget(null));
 		}
+		HealthEvents.COLLAPSED.invoker().collapsed(player);
 		return true;
 	}
 
@@ -202,7 +218,8 @@ public final class Trauma {
 		return until != null && player.level().getGameTime() < until;
 	}
 
-	private static void wake(ServerPlayer player) {
+	private static void wake(ServerPlayer player, ServerPlayer helper) {
+		boolean lay = collapsed(player);
 		player.removeAttached(COLLAPSE);
 		player.setAttached(FRAIL_UNTIL, player.level().getGameTime() + FRAIL_TICKS);
 		Bodies.update(player, body -> body
@@ -210,6 +227,9 @@ public final class Trauma {
 				.with(BodyStat.BLOOD, Math.max(COLLAPSE_BLOOD + 5, body.get(BodyStat.BLOOD)))
 				.with(BodyStat.STAMINA, 15));
 		player.invulnerableTime = 40;
+		if (lay) {
+			HealthEvents.WOKE.invoker().woke(player, helper);
+		}
 	}
 
 	private static void help(ServerPlayer helper, ServerPlayer patient) {
@@ -220,7 +240,7 @@ public final class Trauma {
 			patient.setAttached(COLLAPSE, new Collapse(collapse.seconds(), collapse.unseen(), done));
 		} else {
 			patient.setAttached(INJURIES, injuries(patient).map(injury -> injury.withBleeding(injury.bleeding() * 0.2f)));
-			wake(patient);
+			wake(patient, helper);
 		}
 	}
 
@@ -242,7 +262,7 @@ public final class Trauma {
 	/** A totem of undying saved the player. */
 	public static void revive(ServerPlayer player) {
 		player.setAttached(INJURIES, injuries(player).map(injury -> injury.withBleeding(0)));
-		wake(player);
+		wake(player, null);
 		player.removeAttached(FRAIL_UNTIL);
 		Bodies.update(player, body -> body.with(BodyStat.VITALITY, 60).with(BodyStat.BLOOD, Math.max(70, body.get(BodyStat.BLOOD))).with(BodyStat.PAIN_RELIEF, 80));
 	}
@@ -267,19 +287,20 @@ public final class Trauma {
 	private static void recover(ServerPlayer player, float rest) {
 		Injuries injuries = injuries(player);
 		Body body = Bodies.get(player);
+		float healing = BodyRates.of(player, Rate.HEALING);
 		boolean natural = player.level().getGameRules().getBoolean(GameRules.RULE_NATURAL_REGENERATION);
-		float strength = !natural ? 0 : rest * (Condition.LOW_PROTEIN.severity(body) > 0 ? 0.5f : 1) * (Needs.canRecover(body) ? 1 : 0.2f);
+		float strength = !natural ? 0 : healing * rest * (Condition.LOW_PROTEIN.severity(body) > 0 ? 0.5f : 1) * (Needs.canRecover(body) ? 1 : 0.2f);
 		float bleeding = injuries.bleeding() / 60;
 		if (!injuries.list().isEmpty()) {
 			// Low vitamins, weak defences. In peaceful nothing gets infected
-			float germs = player.level().getDifficulty() == Difficulty.PEACEFUL ? 0 : 1 + 0.4f * Condition.LOW_VITAMINS.severity(body);
-			var healing = new Injury.Healing(1 / 60f, strength, rest, germs, body.get(BodyStat.ANTIBIOTICS) > 0);
-			player.setAttached(INJURIES, injuries.map(injury -> injury.later(healing)));
+			float germs = player.level().getDifficulty() == Difficulty.PEACEFUL ? 0 : BodyRates.of(player, Rate.INFECTION) * (1 + 0.4f * Condition.LOW_VITAMINS.severity(body));
+			var with = new Injury.Healing(1 / 60f, strength, rest, germs, body.get(BodyStat.ANTIBIOTICS) > 0);
+			player.setAttached(INJURIES, injuries.map(injury -> injury.later(with)));
 		}
 		boolean septic = injuries.infection() >= SEPSIS;
 		boolean vital = Needs.canRecover(body) && natural && !septic;
 		Bodies.update(player, b -> b
-				.add(BodyStat.BLOOD, (vital && bleeding == 0 ? BLOOD_PER_SECOND * rest : 0) - bleeding)
+				.add(BodyStat.BLOOD, (vital && bleeding == 0 ? BLOOD_PER_SECOND * rest * healing : 0) - bleeding)
 				.add(BodyStat.VITALITY, septic ? -SEPSIS_PER_SECOND : vital ? VITALITY_PER_SECOND * strength : 0)
 				.add(BodyStat.ANTIBIOTICS, -ANTIBIOTICS_PER_SECOND)
 				.add(BodyStat.PAIN_RELIEF, -PAIN_RELIEF_PER_SECOND));
@@ -297,6 +318,7 @@ public final class Trauma {
 		}
 		player.setHealth(player.getMaxHealth()); // the body decides, see hurt()
 		boolean lying = collapsed(player);
+		boolean worn = Bodies.get(player).get(BodyStat.VITALITY) <= 0; // by an illness, for example; before a second of healing hides it
 		recover(player, lying || player.isSleeping() ? 2 : Needs.still(player) ? 1.5f : 1);
 		if (player.hasEffect(MobEffects.REGENERATION)) {
 			mend(player, 0.4f * (player.getEffect(MobEffects.REGENERATION).getAmplifier() + 1));
@@ -315,8 +337,8 @@ public final class Trauma {
 			lie(player, blood);
 		} else if (blood < COLLAPSE_BLOOD && !frail(player)) {
 			fall(player);
-		} else if (Bodies.get(player).get(BodyStat.VITALITY) <= 0 && injuries(player).infection() >= SEPSIS && !fall(player)) {
-			die(player, INFECTION);
+		} else if ((worn || Bodies.get(player).get(BodyStat.VITALITY) <= 0) && !fall(player)) {
+			die(player, injuries(player).infection() >= SEPSIS ? INFECTION : COLLAPSED);
 		}
 	}
 
@@ -327,7 +349,7 @@ public final class Trauma {
 		if (seconds < WAKE_SECONDS) {
 			player.setAttached(COLLAPSE, new Collapse(seconds, collapse.unseen(), Math.max(0, collapse.help() - 2)));
 		} else if (blood >= COLLAPSE_BLOOD || player.getRandom().nextFloat() < WAKE_CHANCE_WITHOUT_BLOOD) {
-			wake(player);
+			wake(player, null);
 		} else {
 			die(player, COLLAPSED);
 		}

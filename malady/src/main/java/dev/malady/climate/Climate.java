@@ -1,14 +1,18 @@
 package dev.malady.climate;
 
 import dev.malady.Malady;
+import dev.malady.api.Rate;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
+import dev.malady.body.BodyRates;
 import dev.malady.body.BodyStat;
 import dev.malady.injury.BodyPart;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
+import dev.malady.wear.WearSlots;
+import dev.malady.wear.Wearing;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -89,6 +93,11 @@ public final class Climate {
 		return 3.4f * Mth.clamp((infection - 25) / 60, 0, 1);
 	}
 
+	/** With what other illnesses add to it. */
+	public static float fever(Body body, float infection) {
+		return Math.min(4, fever(infection) + body.get(BodyStat.FEVER));
+	}
+
 	/** 0 to 1: shivering, clumsy, slow. */
 	public static float chill(Body body) {
 		return Mth.clamp((36 - body.get(BodyStat.TEMPERATURE)) / 4, 0, 1);
@@ -147,13 +156,14 @@ public final class Climate {
 		}
 		float warmth = outfit.total() + (player.isSleeping() ? BED_WARMTH : 0);
 		float wetness = wetness(player, Bodies.get(player).get(BodyStat.WETNESS), outfit.dryness(), around);
-		float strain = strain(around.feels(), warmth, wetness);
+		float exposure = BodyRates.of(player, Rate.EXPOSURE);
+		float strain = exposure * strain(around.feels(), warmth, wetness);
 		if (strain > 0 && player.hasEffect(MobEffects.FIRE_RESISTANCE)) {
 			strain *= 0.25f;
 		}
 		tell(player, around.withComfort(Mth.clamp(strain / 25, -1, 1)));
 		float felt = strain;
-		float fever = fever(Trauma.injuries(player).infection());
+		float fever = fever(Bodies.get(player), Trauma.injuries(player).infection());
 		Bodies.update(player, body -> body
 				.with(BodyStat.WETNESS, wetness)
 				.with(BodyStat.TEMPERATURE, core(body.get(BodyStat.TEMPERATURE), felt, fever, body.get(BodyStat.HYDRATION) < 15, 1)));
@@ -163,7 +173,7 @@ public final class Climate {
 			return; // or nobody could be saved, who fell from the cold
 		}
 		if (body.get(BodyStat.TEMPERATURE) < 36.3f) {
-			frostbite(player, outfit, around.feels(), wetness, player.getRandom());
+			frostbite(player, outfit, around.feels(), wetness, exposure, player.getRandom());
 		}
 		harm(player, body.get(BodyStat.TEMPERATURE));
 	}
@@ -230,13 +240,14 @@ public final class Climate {
 		return Math.max(0, 30 - air) * 0.022f * Math.min(wind, 20);
 	}
 
-	/** °C more in the open sun; half with something on the head. */
-	private static float sun(ServerPlayer player, Level level, BlockPos eye) {
+	/** °C more in the open sun; half with something on the head, and a quarter less with shaded eyes. */
+	static float sun(ServerPlayer player, Level level, BlockPos eye) {
 		if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime() || level.isRaining() || !level.canSeeSky(eye)) {
 			return 0;
 		}
 		float height = Math.max(0, Mth.cos(level.getSunAngle(1)));
-		return 6 * height * (player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? 1 : 0.5f);
+		boolean bare = player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && Wearing.get(player, WearSlots.HEAD).isEmpty();
+		return 6 * height * (bare ? 1 : 0.5f) * (Wearing.wears(player, Wearing.SHADES_EYES) ? 0.75f : 1);
 	}
 
 	/** How much of a player is in water, 0 to 1. */
@@ -295,7 +306,7 @@ public final class Climate {
 	}
 
 	/** Hands, feet and face freeze first, where nothing covers them. */
-	private static void frostbite(ServerPlayer player, Clothing.Outfit outfit, float feels, float wetness, RandomSource random) {
+	private static void frostbite(ServerPlayer player, Clothing.Outfit outfit, float feels, float wetness, float exposure, RandomSource random) {
 		BodyPart part = switch (random.nextInt(5)) {
 			case 0 -> BodyPart.HEAD;
 			case 1, 2 -> BodyPart.arm(random);
@@ -306,7 +317,7 @@ public final class Climate {
 			case LEFT_ARM, RIGHT_ARM, TORSO -> outfit.at(EquipmentSlot.CHEST);
 			case LEFT_LEG, RIGHT_LEG -> 1.5f * outfit.at(EquipmentSlot.FEET) + 0.5f * outfit.at(EquipmentSlot.LEGS);
 		};
-		if (random.nextFloat() < frostRisk(feels, covered, wetness)) {
+		if (random.nextFloat() < exposure * frostRisk(feels, covered, wetness)) {
 			Trauma.injure(player, Injury.fresh(InjuryType.FROSTBITE, part, 12));
 		}
 	}
@@ -323,8 +334,8 @@ public final class Climate {
 	public static void sleptThroughNight(ServerPlayer player, boolean sheltered) {
 		Surroundings around = measure(player);
 		float wetness = sheltered ? 0 : Bodies.get(player).get(BodyStat.WETNESS);
-		float strain = strain(around.feels(), Clothing.Outfit.of(player).total() + BED_WARMTH, wetness);
-		float fever = fever(Trauma.injuries(player).infection());
+		float strain = BodyRates.of(player, Rate.EXPOSURE) * strain(around.feels(), Clothing.Outfit.of(player).total() + BED_WARMTH, wetness);
+		float fever = fever(Bodies.get(player), Trauma.injuries(player).infection());
 		Bodies.update(player, body -> body.with(BodyStat.WETNESS, wetness)
 				.with(BodyStat.TEMPERATURE, Mth.clamp(core(body.get(BodyStat.TEMPERATURE), strain, fever, false, 400), 34.5f, 40)));
 	}

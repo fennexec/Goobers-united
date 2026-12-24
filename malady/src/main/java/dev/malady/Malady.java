@@ -2,6 +2,7 @@ package dev.malady;
 
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyCommand;
+import dev.malady.body.BodyRates;
 import dev.malady.climate.Climate;
 import dev.malady.device.Devices;
 import dev.malady.device.HealthApp;
@@ -13,6 +14,7 @@ import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
 import dev.malady.treatment.Kept;
 import dev.malady.treatment.Treating;
+import dev.malady.water.Waters;
 import dev.malady.wear.SmartWatch;
 import dev.malady.wear.Wearing;
 import net.fabricmc.api.ModInitializer;
@@ -32,7 +34,9 @@ public final class Malady implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		Balance.register();
 		Bodies.register();
+		BodyRates.register();
 		Needs.register();
 		Climate.register();
 		Trauma.register();
@@ -42,12 +46,14 @@ public final class Malady implements ModInitializer {
 		Treating.register();
 		Kept.register();
 		MaladyItems.register();
+		Waters.register();
 		SmartWatch.register();
 		Devices.register();
 		HealthApp.register();
 		DynamicRegistries.registerSynced(Nutrition.REGISTRY, Nutrition.CODEC);
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> BodyCommand.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(player -> {
+			BodyRates.tick(player);
 			Drinking.tick(player);
 			Treating.tick(player);
 			Climate.tick(player);

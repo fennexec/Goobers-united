@@ -3,6 +3,7 @@ package dev.malady.device;
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyStat;
 import dev.malady.food.MaladyItems;
+import dev.malady.water.WaterVessel;
 import dev.nextech.api.device.DeviceType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -103,11 +104,40 @@ public final class WaterPurifier extends DeviceBlockEntity {
 
 	@Override
 	protected boolean accepts(ItemStack stack) {
-		return stack.is(Items.WATER_BUCKET) || waterBottle(stack) || stack.is(Items.GLASS_BOTTLE);
+		return stack.is(Items.WATER_BUCKET) || waterBottle(stack) || stack.is(Items.GLASS_BOTTLE) || stack.getItem() instanceof WaterVessel;
 	}
 
 	@Override
 	protected void put(ServerPlayer player, InteractionHand hand, ItemStack stack) {
+		if (stack.getItem() instanceof WaterVessel) {
+			String wrong = WaterVessel.at(new WaterVessel.Tank() {
+				@Override
+				public int room() {
+					return TANK - raw();
+				}
+
+				@Override
+				public int clean() {
+					return WaterPurifier.this.clean();
+				}
+
+				@Override
+				public void pour(int drinks) {
+					fill(raw() + drinks, clean());
+				}
+
+				@Override
+				public void take(int drinks) {
+					fill(raw(), clean() - drinks);
+				}
+			}, player, hand);
+			if (wrong != null) {
+				tell(player, wrong);
+			} else {
+				sound(SoundEvents.BOTTLE_FILL, 1, 0.8f);
+			}
+			return;
+		}
 		if (stack.is(Items.GLASS_BOTTLE)) {
 			if (clean() == 0) {
 				tell(player, "malady.purifier.empty");

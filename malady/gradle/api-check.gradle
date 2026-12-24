@@ -1,0 +1,54 @@
+// The API that other mods build on, written down in api/malady.txt (docs/ADDON_GUIDE.md).
+//   ./gradlew apiCheck   part of `check` and `build`: fails if the API is not what the file says
+//   ./gradlew apiDump    writes the file, after a change that is meant
+abstract class ApiFile extends DefaultTask {
+	@InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getClasses()
+	@Internal abstract RegularFileProperty getWritten()
+	@Input abstract Property<Boolean> getWrites()
+
+	/** Every class of the packages api, and what api uses or docs/ADDON_GUIDE.md names. */
+	static final String NAMES = 'api/\\w+|body/Body(Stat)?|injury/(Injury|Injuries|InjuryType|BodyPart|Care|Dressing)|climate/(Surroundings|Clothing)|food/Nutrition' +
+			'|treatment/Treatment|water/Water|wear/(Wearable|WearSlot|WearSlots|Wearing)|client/wear/(WearRenderer|ItemOnBody)'
+
+	private List<String> read() {
+		def files = []
+		classes.asFileTree.visit { if (!it.directory && it.path ==~ "dev/malady/($NAMES)(\\\$[A-Za-z]\\w*)?\\.class" && !it.path.endsWith('package-info.class')) files << [it.path, it.file.path] }
+		def out = new StringWriter(), err = new StringWriter()
+		int code = java.util.spi.ToolProvider.findFirst('javap').get().run(new PrintWriter(out, true), new PrintWriter(err, true),
+				(['-public', '-constants'] + files.sort { it[0] }.collect { it[1] }) as String[])
+		if (code != 0) throw new GradleException("javap: $err")
+		def lines = [], owner = null
+		out.toString().readLines().findAll { it && it != '}' && !it.startsWith('Compiled from') }.each { line ->
+			if (!line.startsWith(' ')) {
+				owner = line.startsWith('public ') ? (line =~ /(?:class|interface) ([\w.$]+)/)[0][1] : null
+				if (owner) lines << line.replaceAll(/ ?\{$/, '')
+			} else if (owner) {
+				lines << owner + ' | ' + line.trim().replaceAll(/;$/, '')
+			}
+		}
+		lines
+	}
+
+	@TaskAction void run() {
+		def file = written.get().asFile, now = read()
+		if (writes.get()) {
+			file.parentFile.mkdirs()
+			file.setText(now.join('\n') + '\n', 'UTF-8')
+			return
+		}
+		def before = file.exists() ? file.readLines('UTF-8') : []
+		def gone = before - now, added = now - before
+		if (gone || added) {
+			throw new GradleException('The API for other mods changed.\n' + (gone ? '\nGone or changed, which BREAKS other mods:\n' + gone.collect { "  $it\n" }.join() : '')
+					+ (added ? '\nNew:\n' + added.collect { "  $it\n" }.join() : '') + '\nIf this is meant, run ./gradlew apiDump.\n')
+		}
+	}
+}
+def shared = { task ->
+	task.group = 'verification'
+	task.classes.from sourceSets.main.output.classesDirs, sourceSets.client.output.classesDirs
+	task.written = layout.projectDirectory.file('api/malady.txt')
+}
+tasks.register('apiCheck', ApiFile) { shared(it); writes = false; description = 'Fails if the API for other mods differs from api/malady.txt.' }
+tasks.register('apiDump', ApiFile) { shared(it); writes = true; description = 'Writes the API for other mods into api/malady.txt.' }
+tasks.named('check') { dependsOn 'apiCheck' }
