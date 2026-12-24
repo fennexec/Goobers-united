@@ -2,6 +2,7 @@ package dev.malady.client;
 
 import dev.malady.Malady;
 import dev.malady.client.animation.Holding;
+import dev.malady.client.climate.ClimateClient;
 import dev.malady.client.dressing.DressingLayer;
 import dev.malady.client.hud.ConditionHud;
 import dev.malady.client.hud.NutritionTooltip;
@@ -28,6 +29,7 @@ public final class MaladyClient implements ClientModInitializer {
 		ItemTooltipCallback.EVENT.register(NutritionTooltip::add);
 		ClientTickEvents.END_CLIENT_TICK.register(DrinkingClient::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(TraumaClient::tick);
+		ClimateClient.register();
 		DressingLayer.register();
 		Holding.register();
 		PillClient.register();

@@ -140,8 +140,7 @@ public final class Trauma {
 	public static float staminaFactor(Player player) {
 		float breath = 1 - 0.4f * injuries(player).impairment(BodyPart.TORSO);
 		float blood = Math.clamp((Bodies.get(player).get(BodyStat.BLOOD) - 20) / 60, 0.3f, 1);
-		float fever = 1 - 0.5f * Math.clamp((injuries(player).infection() - 25) / 60, 0, 1);
-		return breath * blood * fever * (1 - 0.4f * pain(player) / 100);
+		return breath * blood * (1 - 0.4f * pain(player) / 100);
 	}
 
 	// ------------------------------------------------------------------ being hurt

@@ -11,12 +11,17 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.Consumables;
+import net.minecraft.world.item.equipment.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.EquipmentAssets;
 
+import java.util.Map;
 import java.util.function.Function;
 
 /** Malady's items. */
@@ -41,6 +46,14 @@ public final class MaladyItems {
 	public static final Item PAINKILLERS = register("painkillers", properties -> new Medicine(properties, BodyStat.PAIN_RELIEF, 30, true), pills());
 	public static final Item ANTIBIOTICS = register("antibiotics", properties -> new Medicine(properties, BodyStat.ANTIBIOTICS, 20, false), pills());
 
+	/** Knitted: warm in winter as long as it stays dry. */
+	private static final ArmorMaterial WOOL = new ArmorMaterial(4, Map.of(ArmorType.HELMET, 1, ArmorType.CHESTPLATE, 1, ArmorType.LEGGINGS, 1, ArmorType.BOOTS, 1), 12,
+			SoundEvents.ARMOR_EQUIP_LEATHER, 0, 0, ItemTags.WOOL, ResourceKey.create(EquipmentAssets.ROOT_ID, Malady.id("wool")));
+	public static final Item WOOL_CAP = register("wool_cap", Item::new, new Item.Properties().humanoidArmor(WOOL, ArmorType.HELMET));
+	public static final Item WOOL_COAT = register("wool_coat", Item::new, new Item.Properties().humanoidArmor(WOOL, ArmorType.CHESTPLATE));
+	public static final Item WOOL_TROUSERS = register("wool_trousers", Item::new, new Item.Properties().humanoidArmor(WOOL, ArmorType.LEGGINGS));
+	public static final Item WOOL_BOOTS = register("wool_boots", Item::new, new Item.Properties().humanoidArmor(WOOL, ArmorType.BOOTS));
+
 	private MaladyItems() {
 	}
 
@@ -61,7 +74,8 @@ public final class MaladyItems {
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Malady.id("malady"), FabricItemGroup.builder()
 				.title(Component.translatable("itemGroup.malady")).icon(() -> new ItemStack(BANDAGE))
 				.displayItems((parameters, output) -> {
-					for (Item item : new Item[] {CLEAN_WATER_BOTTLE, RAG, DIRTY_RAG, BANDAGE, DISINFECTANT, TWEEZERS, SUTURE_KIT, SPLINT, BURN_SALVE, PAINKILLERS, ANTIBIOTICS}) {
+					for (Item item : new Item[] {CLEAN_WATER_BOTTLE, RAG, DIRTY_RAG, BANDAGE, DISINFECTANT, TWEEZERS, SUTURE_KIT, SPLINT, BURN_SALVE, PAINKILLERS, ANTIBIOTICS,
+							WOOL_CAP, WOOL_COAT, WOOL_TROUSERS, WOOL_BOOTS}) {
 						output.accept(item);
 					}
 				}).build());

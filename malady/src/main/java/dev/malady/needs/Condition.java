@@ -2,6 +2,7 @@ package dev.malady.needs;
 
 import dev.malady.body.Body;
 import dev.malady.body.BodyStat;
+import dev.malady.climate.Climate;
 import dev.malady.injury.Injuries;
 
 /** What is wrong with a body, as shown by the icons. Worked out from the body on either side; nothing of it is saved. */
@@ -16,6 +17,11 @@ public enum Condition {
 	HUNGRY("hungry", BodyStat.NUTRITION, false, 50, 25, 10),
 	TIRED("tired", BodyStat.FATIGUE, true, 60, 80, 95),
 	WINDED("winded", BodyStat.STAMINA, false, 25, 12, 3),
+	/** Later than the shivering: at 36.3 °C. */
+	COLD("cold", BodyStat.TEMPERATURE, false, 36.3f, 35, 33),
+	/** Without the part that is fever, which has its own icon. */
+	HOT("hot", (body, injuries) -> body.get(BodyStat.TEMPERATURE) - Climate.fever(injuries.infection()), true, 37.8f, 39, 40.2f),
+	WET("wet", BodyStat.WETNESS, true, 25, 55, 85),
 	LOW_PROTEIN("low_protein", BodyStat.PROTEIN, false, 25, 10, 0),
 	LOW_VITAMINS("low_vitamins", BodyStat.VITAMINS, false, 25, 10, 0),
 	LOW_CARBOHYDRATES("low_carbohydrates", BodyStat.CARBOHYDRATES, false, 25, 10, 0);

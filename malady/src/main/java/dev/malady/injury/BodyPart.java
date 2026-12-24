@@ -39,11 +39,11 @@ public enum BodyPart implements StringRepresentable {
 		return TORSO;
 	}
 
-	static BodyPart arm(RandomSource random) {
+	public static BodyPart arm(RandomSource random) {
 		return random.nextBoolean() ? RIGHT_ARM : LEFT_ARM;
 	}
 
-	static BodyPart leg(RandomSource random) {
+	public static BodyPart leg(RandomSource random) {
 		return random.nextBoolean() ? RIGHT_LEG : LEFT_LEG;
 	}
 }

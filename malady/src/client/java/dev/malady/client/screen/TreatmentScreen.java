@@ -2,6 +2,7 @@ package dev.malady.client.screen;
 
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyStat;
+import dev.malady.climate.Climate;
 import dev.malady.client.animation.Wound;
 import dev.malady.client.minigame.Canvas;
 import dev.malady.client.minigame.Minigame;
@@ -163,13 +164,13 @@ public final class TreatmentScreen extends Screen {
 		return false;
 	}
 
-	/** How much the hands shake, 0 to 1: from pain, a hurt arm and tiredness. */
+	/** How much the hands shake, 0 to 1: from pain, a hurt arm, tiredness and cold. */
 	private float tremor() {
 		var body = Bodies.get(minecraft.player);
 		BodyPart hand = rightWorks ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM;
 		float pain = Math.max(0, Trauma.pain(minecraft.player) - 25) / 75;
 		float tired = Math.max(0, body.get(BodyStat.FATIGUE) - 70) / 30;
-		return Mth.clamp(0.6f * pain + 0.5f * Trauma.injuries(minecraft.player).impairment(hand) + 0.4f * tired, 0, 1);
+		return Mth.clamp(0.6f * pain + 0.5f * Trauma.injuries(minecraft.player).impairment(hand) + 0.4f * tired + 0.8f * Climate.chill(body), 0, 1);
 	}
 
 	private void moveHand(float partialTick) {

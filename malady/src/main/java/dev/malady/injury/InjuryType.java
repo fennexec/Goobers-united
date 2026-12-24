@@ -10,7 +10,8 @@ public enum InjuryType implements StringRepresentable {
 	DEEP_WOUND("deep_wound", 20, 3, 40, 0.6f, 2.5f, 6),
 	BITE("bite", 8, 4, 30, 0.4f, 3, 14),
 	BURN("burn", 0, 0, 45, 0.4f, 3, 5),
-	BROKEN_BONE("broken_bone", 0, 0, 60, 1, 0.8f, 0);
+	BROKEN_BONE("broken_bone", 0, 0, 60, 1, 0.8f, 0),
+	FROSTBITE("frostbite", 0, 0, 35, 0.5f, 1.5f, 3);
 
 	public static final StringRepresentable.EnumCodec<InjuryType> CODEC = StringRepresentable.fromEnum(InjuryType::values);
 

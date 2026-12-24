@@ -3,8 +3,12 @@ package dev.malady.client.screen;
 import dev.malady.Malady;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
+import dev.malady.body.BodyStat;
 import dev.malady.client.TreatingClient;
+import dev.malady.client.climate.Settings;
 import dev.malady.client.dressing.WoundLook;
+import dev.malady.climate.Climate;
+import dev.malady.climate.Surroundings;
 import dev.malady.injury.BodyPart;
 import dev.malady.injury.Care;
 import dev.malady.injury.Dressing;
@@ -22,6 +26,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -34,7 +39,9 @@ import java.util.Locale;
 /** Shows a body, one's own or another player's: choose a part, see its wounds, and treat them. The game goes on meanwhile. */
 public final class BodyScreen extends Screen {
 	private static final int WIDTH = 304;
-	private static final int HEIGHT = 208;
+	/** Of the part above the line about the weather. */
+	private static final int BODY = 208;
+	private static final int HEIGHT = BODY + 18;
 	private static final int FIGURE_X = 14;
 	private static final int FIGURE_Y = 32;
 	/** Size of a skin's pixel in the figure. */
@@ -49,7 +56,7 @@ public final class BodyScreen extends Screen {
 	private static final int[][] FIGURE = {{4, 0}, {4, 8}, {0, 8}, {12, 8}, {4, 20}, {8, 20}};
 
 	/** What to do first, if one has what it takes. */
-	private static final Treatment[] ORDER = {Treatment.EXTRACT, Treatment.DISINFECT, Treatment.RINSE, Treatment.SALVE, Treatment.STITCH, Treatment.SPLINT,
+	private static final Treatment[] ORDER = {Treatment.EXTRACT, Treatment.DISINFECT, Treatment.RINSE, Treatment.WARM, Treatment.SALVE, Treatment.STITCH, Treatment.SPLINT,
 			Treatment.BANDAGE, Treatment.RAG, Treatment.PULL_OUT};
 
 	private record Row(int index, Injury injury) {
@@ -193,8 +200,8 @@ public final class BodyScreen extends Screen {
 	@Override
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		Panel.draw(graphics, left, top, WIDTH, HEIGHT);
-		Panel.inset(graphics, left + 8, top + 26, 92, HEIGHT - 34, 0xFF1F2628);
-		for (int line = 10; line < HEIGHT - 34; line += 12) {
+		Panel.inset(graphics, left + 8, top + 26, 92, BODY - 34, 0xFF1F2628);
+		for (int line = 10; line < BODY - 34; line += 12) {
 			graphics.fill(left + 8, top + 26 + line, left + 100, top + 27 + line, 0xFF263032);
 		}
 	}
@@ -217,6 +224,7 @@ public final class BodyScreen extends Screen {
 
 		renderFigure(graphics, injuries, mouseX, mouseY, partialTick);
 		renderConditions(graphics, body, injuries, mouseX, mouseY);
+		renderClimate(graphics, body, mouseX, mouseY);
 
 		List<Row> rows = rows();
 		graphics.drawString(font, name(part), left + LIST_X, top + LIST_Y - 11, Panel.TEXT);
@@ -235,18 +243,22 @@ public final class BodyScreen extends Screen {
 			renderRow(graphics, row, rows.get(row + scroll).injury, mouseX, mouseY);
 		}
 		if (!rows.isEmpty() && rows.size() < ROWS) {
-			graphics.drawWordWrap(font, Component.translatable("malady.body.hint"), left + LIST_X, top + HEIGHT - 26, WIDTH - LIST_X - 8, 0xFF7C766C);
+			graphics.drawWordWrap(font, Component.translatable("malady.body.hint"), left + LIST_X, top + BODY - 26, WIDTH - LIST_X - 8, 0xFF7C766C);
 		}
 	}
 
 	private static String state(Body body, Injuries injuries) {
-		if (injuries.bleeding() > 12 || injuries.infection() >= 70 || Condition.BLOOD_LOSS.severity(body) == 3 || Condition.HURT.severity(body) == 3) {
+		if (injuries.bleeding() > 12 || injuries.infection() >= 70 || Condition.BLOOD_LOSS.severity(body) == 3 || Condition.HURT.severity(body) == 3
+				|| Condition.COLD.severity(body) == 3 || Condition.HOT.severity(body, injuries) == 3) {
 			return "critical";
 		}
 		for (Injury injury : injuries.list()) {
 			if (injury.flow() > 1 || injury.infected() || injury.care().lodged() || injury.care().dirty() || injury.type() == InjuryType.BROKEN_BONE && Treatment.SPLINT.applies(injury)) {
 				return "care";
 			}
+		}
+		if (Condition.COLD.severity(body) == 2 || Condition.HOT.severity(body, injuries) == 2) {
+			return "care";
 		}
 		return injuries.list().isEmpty() ? "fine" : "stable";
 	}
@@ -290,16 +302,18 @@ public final class BodyScreen extends Screen {
 		boolean bleeds = false;
 		boolean infected = false;
 		boolean broken = false;
+		boolean frozen = false;
 		for (Injury injury : injuries.list()) {
 			if (injury.part() == of) {
 				bleeds |= injury.flow() > 0.05f;
 				infected |= injury.infected();
 				broken |= injury.type() == InjuryType.BROKEN_BONE;
+				frozen |= injury.type() == InjuryType.FROSTBITE && !injury.care().closed();
 			}
 		}
 		Box box = box(of);
 		int y = box.y + 1;
-		for (String sign : new String[] {bleeds ? "bleeding" : null, infected ? "infected" : null, broken ? "broken_bone" : null}) {
+		for (String sign : new String[] {bleeds ? "bleeding" : null, infected ? "infected" : null, broken ? "broken_bone" : null, frozen ? "cold" : null}) {
 			if (sign != null) {
 				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Malady.id("condition/" + sign), box.x + (box.width - 12) / 2, y, 12, 12);
 				y += 12;
@@ -331,6 +345,48 @@ public final class BodyScreen extends Screen {
 		}
 	}
 
+	private Box climate() {
+		return new Box(left + 8, top + BODY - 5, WIDTH - 16, 16);
+	}
+
+	/** The temperature of the body and of the air. */
+	private void renderClimate(GuiGraphics graphics, Body body, int mouseX, int mouseY) {
+		Box box = climate();
+		Surroundings around = Climate.around(patient);
+		boolean over = box.has(mouseX, mouseY);
+		Panel.inset(graphics, box.x, box.y, box.width, box.height, over ? 0xFF3A3632 : 0xFF2B2825);
+		float core = body.get(BodyStat.TEMPERATURE);
+		float off = core < 37 ? Mth.clamp((37 - core) / 4, 0, 1) : Mth.clamp((core - 37.2f) / 3, 0, 1);
+		int x = box.x + 6;
+		x = entry(graphics, x, Component.translatable("malady.climate.body", Settings.temperature(core, 1)), ARGB.lerp(off, 0xFFA8C890, core < 37 ? 0xFF80B0FF : 0xFFFF7050));
+		x = entry(graphics, x, Component.translatable("malady.climate.air", Settings.temperature(around.air(), 0)), 0xFFD8D2C4);
+		float comfort = around.comfort();
+		int feeling = ARGB.lerp(Mth.clamp(Math.abs(comfort) * 1.6f, 0, 1), 0xFFD8D2C4, comfort < 0 ? 0xFF70A8FF : 0xFFFF8048);
+		entry(graphics, x, Component.translatable("malady.climate.feels", Settings.temperature(around.feels(), 0)), feeling);
+		if (!around.shelter().equals("outside")) {
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Malady.id("condition/" + around.shelter()), box.x + box.width - 17, box.y, 16, 16);
+		}
+		if (over) {
+			List<Component> lines = new ArrayList<>();
+			lines.add(Component.translatable("malady.climate.shelter." + around.shelter(), around.room()));
+			lines.add(Component.translatable("malady.climate.comfort." + (comfort == 0 ? "fine" : comfort < -0.2f ? "cold" : comfort < 0 ? "cool" : comfort > 0.2f ? "hot" : "warm")).withColor(feeling & 0xFFFFFF));
+			lines.add(Component.translatable("malady.climate.wind", Settings.wind(around.wind())));
+			lines.add(Component.translatable("malady.climate.wet", Math.round(body.get(BodyStat.WETNESS))));
+			lines.add(Component.translatable("malady.climate.unit").withColor(0x9A948A));
+			graphics.setComponentTooltipForNextFrame(font, lines, mouseX, box.y - 44); // above the line
+		}
+	}
+
+	private int entry(GuiGraphics graphics, int x, Component text, int colour) {
+		graphics.drawString(font, text, x, climate().y + 4, colour);
+		return x + font.width(text) + 14;
+	}
+
+	/** Where the line about the weather is, for the pictures. */
+	public int[] findClimate() {
+		return new int[] {climate().x + 40, climate().y + 8};
+	}
+
 	private void renderRow(GuiGraphics graphics, int row, Injury injury, int mouseX, int mouseY) {
 		int x = left + LIST_X;
 		int y = top + LIST_Y + row * ROW;
@@ -355,7 +411,9 @@ public final class BodyScreen extends Screen {
 			int border = treatment == next ? ARGB.lerp(0.5f + 0.5f * Mth.sin(ticks * 0.25f), 0xFF9A8450, GOLD) : over && has ? 0xFFD8D2C4 : 0xFF141210;
 			graphics.fill(box.x - 1, box.y - 1, box.x + 19, box.y + 19, border);
 			graphics.fill(box.x, box.y, box.x + 18, box.y + 18, !has ? 0xFF24211E : over ? 0xFF7A7368 : 0xFF4E4942);
-			if (treatment.item() == null) {
+			if (treatment == Treatment.WARM) {
+				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Malady.id("condition/warm"), box.x + 1, box.y + 1, 16, 16);
+			} else if (treatment.item() == null) {
 				graphics.drawCenteredString(font, treatment == Treatment.UNDRESS ? "×" : "↑", box.x + 9, box.y + 5, Panel.TEXT);
 			} else {
 				graphics.renderItem(new ItemStack(treatment.item()), box.x + 1, box.y + 1);
@@ -398,7 +456,7 @@ public final class BodyScreen extends Screen {
 		add(words, colours, injury.infected(), care.infection() < Injury.SPREADING ? "infected" : "spreading", 0xFF90C850);
 		add(words, colours, care.dirty(), "dirty", 0xFFC8A060);
 		add(words, colours, care.dressed() && !care.dirty(), care.dressing() == Dressing.RAG ? "rag" : "bandaged", good);
-		add(words, colours, care.closed(), injury.type() == InjuryType.BROKEN_BONE ? "splinted" : injury.type() == InjuryType.BURN ? "salved" : "stitched", good);
+		add(words, colours, care.closed(), injury.type() == InjuryType.BROKEN_BONE ? "splinted" : injury.type() == InjuryType.BURN ? "salved" : injury.type() == InjuryType.FROSTBITE ? "warmed" : "stitched", good);
 		add(words, colours, care.cleaned() > 0, care.cleaned() == 1 ? "rinsed" : "disinfected", good);
 		add(words, colours, words.isEmpty(), injury.open() || injury.type() == InjuryType.BROKEN_BONE ? "untreated" : "rest", Panel.FAINT);
 		for (int i = 0; i < words.size(); i++) {
@@ -429,6 +487,11 @@ public final class BodyScreen extends Screen {
 		if (clicked != null) {
 			part = clicked;
 			scroll = 0;
+			return true;
+		}
+		if (climate().has(event.x(), event.y())) {
+			Settings.setFahrenheit(!Settings.fahrenheit());
+			minecraft.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.25f, 1);
 			return true;
 		}
 		List<Row> rows = rows();

@@ -1,6 +1,7 @@
 package dev.malady.client.mixin;
 
 import dev.malady.client.DrinkingClient;
+import dev.malady.client.climate.ClimateClient;
 import dev.malady.client.TraumaPose;
 import dev.malady.client.TreatingClient;
 import dev.malady.client.animation.Wound;
@@ -88,7 +89,7 @@ abstract class CameraMixin {
 			if (tending != null) {
 				setPosition(position.add(0, -tending.stance().kneels() * tending.weight(), 0));
 			}
-			setPosition(position.add(0, TraumaPose.limpDip(player, partialTick), 0));
+			setPosition(position.add(0, TraumaPose.limpDip(player, partialTick) + ClimateClient.tremble(player, partialTick), 0));
 		}
 	}
 }

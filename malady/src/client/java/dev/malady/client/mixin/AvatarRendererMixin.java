@@ -2,6 +2,7 @@ package dev.malady.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.malady.client.DrinkingClient;
+import dev.malady.client.climate.ClimateClient;
 import dev.malady.client.TraumaPose;
 import dev.malady.client.TreatingClient;
 import dev.malady.client.dressing.DressingLayer;
@@ -32,6 +33,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class AvatarRendererMixin {
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
 	private void malady$pose(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo info) {
+		state.isFullyFrozen |= avatar instanceof Player player && ClimateClient.shivers(player);
 		state.setData(DrinkingClient.POSE, avatar instanceof Player player ? DrinkingClient.pose(player, partialTick) : null);
 		WoundLook look = avatar instanceof Player player ? WoundLook.of(player, partialTick) : WoundLook.NONE;
 		state.setData(WoundLook.KEY, look);

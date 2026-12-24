@@ -4,9 +4,16 @@
 	"version": "1",
 	"name": "Malady tests",
 	"environment": "*",
-	"mixins": ["malady-test.mixins.json"],
+	"mixins": [
+		"malady-test.mixins.json"
+	],
 	"entrypoints": {
-		"fabric-gametest": ["dev.malady.test.MaladyGameTests"],
-		"fabric-client-gametest": ["dev.malady.test.MaladyPictures"]
+		"fabric-gametest": [
+			"dev.malady.test.MaladyGameTests",
+			"dev.malady.climate.ClimateGameTests"
+		],
+		"fabric-client-gametest": [
+			"dev.malady.test.MaladyPictures"
+		]
 	}
 }

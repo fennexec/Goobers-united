@@ -1,4 +1,4 @@
-"""Writes Malady's generated files: the nutrition data, the condition icons, recipes, dressings and wounds. Run in the malady folder: python3 tools/assets.py"""
+"""Writes Malady's generated files: the nutrition and clothing data, the condition icons, recipes, dressings, wounds, wool clothes and particles. Run in the malady folder: python3 tools/assets.py"""
 import json, math, os
 from PIL import Image, ImageDraw
 
@@ -37,6 +37,21 @@ def write(name, items, values):
         json.dump(data, f, indent="\t"); f.write("\n")
 for name, (items, *values) in FOODS.items():
     write(name, [f"minecraft:{i}" for i in items], values)
+# What keeps warm: items, °C, and the part of the rain it keeps off
+CLOTHING = {
+    "leather_cap": (["minecraft:leather_helmet"], 3, 0.2), "leather_tunic": (["minecraft:leather_chestplate"], 6, 0.35),
+    "leather_pants": (["minecraft:leather_leggings"], 4, 0.2), "leather_boots": (["minecraft:leather_boots"], 2, 0.1),
+    "wool_cap": (["malady:wool_cap"], 4, 0), "wool_coat": (["malady:wool_coat"], 9, 0),
+    "wool_trousers": (["malady:wool_trousers"], 5, 0), "wool_boots": (["malady:wool_boots"], 3, 0),
+    "metal": ([f"minecraft:{m}_{p}" for m in ("copper", "chainmail", "iron", "golden", "diamond") for p in ("helmet", "chestplate", "leggings", "boots")], 1, 0.08),
+    "netherite": ([f"minecraft:netherite_{p}" for p in ("helmet", "chestplate", "leggings", "boots")], 2, 0.1),
+    "turtle_helmet": (["minecraft:turtle_helmet"], 1, 0.25), "elytra": (["minecraft:elytra"], 0, 0.1),
+}
+os.makedirs(f"{RES}/data/malady/malady/clothing", exist_ok=True)
+for name, (items, warmth, dryness) in CLOTHING.items():
+    with open(f"{RES}/data/malady/malady/clothing/{name}.json", "w") as f:
+        json.dump({"items": items, "warmth": warmth, "dryness": dryness}, f, indent="\t"); f.write("\n")
+
 write("clean_water", ["malady:clean_water_bottle"], (0, 35, 0, 0, 0, 0))
 
 PALETTE = {".": None, "#": "1b1b1f", "w": "f4f4f4", "g": "b9bec7", "b": "3f8fe0", "l": "9fd2ff", "d": "2a5fa8", "y": "f2c14e", "o": "d9822b",
@@ -273,6 +288,109 @@ ICONS = {
 .......oo.......
 .......oo.......
 .......##.......""",
+"cold": """
+.......##.......
+.....#.#w.#.....
+.....#w#w#w#....
+..##..#wlw#..##.
+..#w#..#w#..#w#.
+...#w#.#w#.#w#..
+.##.#w##w##w#.##
+.#wwwwlwwwlwwww#
+.##.#w##w##w#.##
+...#w#.#w#.#w#..
+..#w#..#w#..#w#.
+..##..#wlw#..##.
+.....#w#w#w#....
+.....#.#w.#.....
+.......##.......
+................""",
+"hot": """
+.......#........
+.......#....#...
+..#...###...#...
+...#.#yyy#.#....
+....#yyyyy#.....
+...#yywwyyy#....
+..#yywwyyyyo#...
+###ywwyyyyyo####
+..#yyyyyyyoo#...
+...#yyyyyoo#....
+....#yyooo#.....
+...#.#ooo#.#....
+..#...###...#...
+.#.....#.....#..
+.......#........
+................""",
+"wet": """
+................
+......###.......
+.....#gww##.....
+..###gwwwww#....
+.#gwwwwwwwww##..
+#gwwwwwwwwwwww#.
+#ggwwwwwwwwwww#.
+.#gggggggggggg#.
+..############..
+................
+...#...#...#....
+..#l#.#l#.#l#...
+..#b#.#b#.#b#...
+.#lb##lb##lb#...
+.#bd##bd##bd#...
+..##..##..##....
+""",
+"room": """
+................
+.......##.......
+......#rr#......
+.....#rrrr#.....
+....#rrrrrr#....
+...#rrrrrrrr#...
+..#rrrrrrrrrr#..
+.##############.
+..#tttttttttt#..
+..#t####t###t#..
+..#t#yy#t#n#t#..
+..#t#yy#t#n#t#..
+..#t####t#n#t#..
+..#tttttt#n#t#..
+..############..
+................""",
+"sheltered": """
+................
+.......##.......
+......#gg#......
+.....#gggg#.....
+....#gggggg#....
+...#gggggggg#...
+..#gggggggggg#..
+.##############.
+..#n#......#n#..
+..#n#......#n#..
+..#n#......#n#..
+..#n#......#n#..
+..#n#......#n#..
+..#n#......#n#..
+..###......###..
+................""",
+"warm": """
+...o....o....o..
+..o....o....o...
+..o....o....o...
+...o....o....o..
+...y....y....y..
+..y....y....y...
+................
+....##.##.##....
+.##.#p#p##p#....
+.#p##p#p##p#.##.
+.#pp#pppppp##p#.
+..#ppppppppppp#.
+...#ppppppppp#..
+....#pppppmm#...
+.....#ppmmm#....
+......#####.....""",
 }
 for name, art in ICONS.items():
     draw(f"{RES}/assets/malady/textures/gui/sprites/condition/{name}.png", art.strip("\n").split("\n"))
@@ -291,6 +409,10 @@ RECIPES = {
     "painkillers": ("painkillers", 1, ["poppy", "poppy", "sugar", "paper"]),
     "antibiotics": ("antibiotics", 1, ["brown_mushroom", "bread", "honey_bottle"]),
     "tweezers": ("tweezers", 1, (["# #", " # "], {"#": "iron_nugget"})),
+    "wool_cap": ("wool_cap", 1, (["www", "w w"], {"w": "#minecraft:wool"})),
+    "wool_coat": ("wool_coat", 1, (["w w", "wsw", "www"], {"w": "#minecraft:wool", "s": "string"})),
+    "wool_trousers": ("wool_trousers", 1, (["wsw", "w w", "w w"], {"w": "#minecraft:wool", "s": "string"})),
+    "wool_boots": ("wool_boots", 1, (["w w", "l l"], {"w": "#minecraft:wool", "l": "leather"})),
     "splint": ("splint", 1, (["/r/", "/ /"], {"r": "malady:rag", "/": "stick"})),
 }
 full = lambda i: i if ":" in i else f"minecraft:{i}"
@@ -424,6 +546,18 @@ def burn(size, k):
             return "f6d88a" if grain(i, j) > 0.6 else "e8c468"
         return "7a2a1c" if off < 0.5 else "b5482e" if off < 0.85 else "d98a5a"
     return paint
+def frostbite(size, k):
+    """White and blue skin, black where it is worst; warmed it turns red."""
+    def paint(a, c, i, j, limb):
+        off = math.hypot(a / size, c / min(size, 1.9 if limb else size)) + 0.45 * grain(i // 2, j // 2)
+        if off > 1.2:
+            return None
+        if k and (a / size + 1) / 2 < k / 4:
+            return "c0605a" if off < 0.6 else "d88a7c" if (i + j) % 2 else None
+        if size > 2 and off < 0.45:
+            return "2c2c40" if grain(i, j) > 0.4 else "46466a"
+        return "7d8fc0" if off < 0.6 else "b4c6e4" if off < 0.95 else "e8f0fa" if (i + j) % 2 else None
+    return paint
 def scratch(half):
     def paint(a, c, i, j, limb):
         for line in (-1, 0, 1):
@@ -444,6 +578,7 @@ for size, half in (("small", 1.3), ("large", 2.2)):
         wound(f"deep_wound_{size}_{k}", gash(half * 0.75, 0.75, k))
         wound(f"bite_{size}_{k}", bite(half, k))
         wound(f"burn_{size}_{k}", burn(half * 1.2, k))
+        wound(f"frostbite_{size}_{k}", frostbite(half * 1.25, k))
     wound(f"scratch_{size}_0", scratch(half))
     wound(f"bruise_{size}_0", bruise(half, ("503058", "6a4468", "7e6a50")))
     wound(f"broken_bone_{size}_0", bruise(half * 1.35, ("3e2448", "5c3a60", "8a5a58")))
@@ -460,3 +595,173 @@ for k, length in ((1, 1.7), (2, 3.6)):  # runs down, whichever way the wound lie
                 return "7a1814" if grain(i, j) > 0.4 else "8e1f1a"
         return None
     wound(f"blood_{k}", trickle)
+
+# ---------------------------------------------------------------- wool clothes: icons, and what is seen on the body
+
+WOOL = {"#": "3a2f2a", "c": "e9dfc8", "s": "cdbf9f", "k": "a89a7c", "r": "a63d32", "d": "762822", "b": "5a4334", "n": "7d5d45", ".": None}
+WOOL_ITEMS = {
+"wool_cap": """
+................
+.......##.......
+......#rr#......
+......#rd#......
+.....######.....
+...##ccccss##...
+..#cccccccsss#..
+..#ccsccsccssk#.
+.#rcrrcrrcrdrd#.
+.#ccsccsccssck#.
+.##############.
+#csccsccsccsksk#
+#csccsccsccsksk#
+#csccsccsccsksk#
+.##############.
+................""",
+"wool_coat": """
+................
+..####....####..
+.#ccc######ccs#.
+#ccccsrrrrscccs#
+#cccccsrrscccss#
+#ccs#ccbbccs#ss#
+#rrd#rcrrcrd#rd#
+#ccs#crbbrcs#ss#
+#ccs#rcrrcrd#ss#
+#rrd#cccccsk#rd#
+.###.#cbbcs#.###
+.....#ccccsk#...
+....#cccbbcsk#..
+....#rrrrrrrd#..
+....#ccccccsk#..
+....##########..""",
+"wool_trousers": """
+................
+...##########...
+...#rrrrrrrd#...
+...#ccccccsk#...
+..#cccccccssk#..
+..#ccccssccsk#..
+..#cccs##ccsk#..
+..#cccs##ccsk#..
+..#cccs##ccsk#..
+..#rrrd##rrrd#..
+..#cccs##ccsk#..
+..#cccs##ccsk#..
+..#cccs##ccsk#..
+..#rrrd##rrrd#..
+..######.#####..
+................""",
+"wool_boots": """
+................
+................
+..#####..#####..
+.#cccsk##cccsk#.
+.#rrrrd##rrrrd#.
+..#ccs#..#ccs#..
+..#ccs#..#ccs#..
+..#nnb#..#nnb#..
+.#nnnb#..#nnnb#.
+#nnnnb#..#nnnnb#
+#nnnbb#..#nnnbb#
+#######..#######
+................
+................
+................
+................""",
+}
+PALETTE_BEFORE, PALETTE = PALETTE, WOOL
+for name, art in WOOL_ITEMS.items():
+    draw(f"{RES}/assets/malady/textures/item/{name}.png", art.strip("\n").split("\n"))
+    for path, data in ((f"models/item/{name}", {"parent": "minecraft:item/generated", "textures": {"layer0": f"malady:item/{name}"}}),
+                       (f"items/{name}", {"model": {"type": "minecraft:model", "model": f"malady:item/{name}"}})):
+        with open(f"{RES}/assets/malady/{path}.json", "w") as f:
+            json.dump(data, f, indent="\t"); f.write("\n")
+PALETTE = PALETTE_BEFORE
+
+def knit(x, y):
+    """Wool in plain stitches."""
+    return "s" if grain(x, y) > 0.8 or (x + 2 * (y % 2)) % 4 == 3 else "c"
+def wool(paint_parts, folder):
+    image = Image.new("RGBA", (64, 32))
+    for (u, v, w, h, d), paint in paint_parts:  # a box laid out as Minecraft does: its top and bottom, then right, front, left and back
+        for x in range(2 * w):
+            for y in range(d):
+                c = paint("top" if x < w else "bottom", x % w, y, w, d)
+                if c: image.putpixel((u + d + x, v + y), tuple(bytes.fromhex(WOOL[c])) + (255,))
+        at = u
+        for side, wide in (("right", d), ("front", w), ("left", d), ("back", w)):
+            for x in range(wide):
+                for y in range(h):
+                    c = paint(side, x, y, wide, h)
+                    if c: image.putpixel((at + x, v + d + y), tuple(bytes.fromhex(WOOL[c])) + (255,))
+            at += wide
+    path = f"{RES}/assets/malady/textures/entity/equipment/{folder}"; os.makedirs(path, exist_ok=True)
+    image.save(f"{path}/wool.png")
+def pattern(x, y):
+    """A band of three rows, as on old sweaters."""
+    return "r" if y == 1 or (x + y) % 2 else "c"
+def cap(side, x, y, w, h):
+    if side == "bottom": return None
+    if side == "top": return "r" if 3 <= x <= 4 and 3 <= y <= 4 else knit(x, y)
+    return None if y > 2 else pattern(x, y) if y < 3 else knit(x, y)
+def brim(side, x, y, w, h):
+    return ("c", "s")[x % 2] if side not in ("top", "bottom") and 2 <= y <= 3 else None
+def coat(side, x, y, w, h):
+    if side == "top": return "r"
+    if side == "bottom": return None
+    if y == 0: return "r"
+    if side == "front" and x in (3, 4): return "n" if x == 3 and y in (2, 5, 8) else "k"
+    return pattern(x, y - 3) if 3 <= y <= 5 else "d" if y == 11 else knit(x, y)
+def sleeve(side, x, y, w, h):
+    if side == "top": return knit(x, y)
+    if side == "bottom" or y > 10: return None
+    return pattern(x, y - 3) if 3 <= y <= 5 else "r" if y == 10 else "d" if y == 9 else knit(x, y)
+def boot(side, x, y, w, h):
+    if side == "bottom": return "b"
+    if side == "top" or y < 6: return None
+    return ("c", "s")[x % 2] if y == 6 else "r" if y == 7 else knit(x, y) if y == 8 else "b" if y == 11 else "n"
+def waist(side, x, y, w, h):
+    return None if side in ("top", "bottom") or y < 8 else "r" if y == 8 else knit(x, y)
+def trouser(side, x, y, w, h):
+    return None if side in ("top", "bottom") or y > 10 else "r" if y == 10 else pattern(x, y - 4) if 4 <= y <= 6 else knit(x, y)
+wool([((0, 0, 8, 8, 8), cap), ((32, 0, 8, 8, 8), brim), ((16, 16, 8, 12, 4), coat), ((40, 16, 4, 12, 4), sleeve), ((0, 16, 4, 12, 4), boot)], "humanoid")
+wool([((16, 16, 8, 12, 4), waist), ((0, 16, 4, 12, 4), trouser)], "humanoid_leggings")
+os.makedirs(f"{RES}/assets/malady/equipment", exist_ok=True)
+with open(f"{RES}/assets/malady/equipment/wool.json", "w") as f:
+    json.dump({"layers": {layer: [{"texture": "malady:wool"}] for layer in ("humanoid", "humanoid_leggings")}}, f, indent="\t"); f.write("\n")
+
+# ---------------------------------------------------------------- particles: white, coloured by the game
+
+def particle(name, frames, alpha):
+    path = f"{RES}/assets/malady/textures/particle"; os.makedirs(path, exist_ok=True)
+    for k in range(frames):
+        image = Image.new("RGBA", (16, 16))
+        for x in range(16):
+            for y in range(16):
+                a = alpha(x - 7.5, y - 7.5, k / (frames - 1), k)
+                if a > 0.03: image.putpixel((x, y), (255, 255, 255, round(255 * min(1, a))))
+        image.save(f"{path}/{name}_{k}.png")
+    with open(f"{RES}/assets/malady/particles/{name}.json", "w") as f:
+        json.dump({"textures": [f"malady:{name}_{k}" for k in range(frames)]}, f, indent="\t"); f.write("\n")
+def breath(x, y, t, k):  # a soft ball that falls apart
+    lumps = 0.75 + 0.5 * grain((int(x + 8) >> 1) + 9 * k, int(y + 8) >> 1)
+    return max(0, 1 - math.hypot(x, y) / 7.8) ** 1.3 * (lumps if t < 0.4 else lumps * (1 if grain(int(x + 8) >> 1, (int(y + 8) >> 1) + 60) > t * 0.7 else 0.35))
+def streak(x, y, t, k):  # thin lines along the ground
+    a = 0
+    for n, (at, long) in enumerate(((-3, 5), (0, 7.5), (2, 4), (4, 6))):
+        middle = (grain(n, 90) - 0.5) * 5
+        if abs(y - at) < 0.6:
+            a = max(a, (1 - abs(x - middle) / long) * (0.9 if grain(int(x + 20), n + 8 * k) > 0.25 else 0.4))
+    return a
+os.makedirs(f"{RES}/assets/malady/particles", exist_ok=True)
+particle("breath", 5, breath)
+particle("blown_sand", 4, streak)
+particle("blown_snow", 4, streak)
+
+# ---------------------------------------------------------------- so that wool clothes can be enchanted, and keep powder snow from freezing
+
+for tag, items in (("head_armor", ["cap"]), ("chest_armor", ["coat"]), ("leg_armor", ["trousers"]), ("foot_armor", ["boots"]),
+                   ("freeze_immune_wearables", ["cap", "coat", "trousers", "boots"])):
+    os.makedirs(f"{RES}/data/minecraft/tags/item", exist_ok=True)
+    with open(f"{RES}/data/minecraft/tags/item/{tag}.json", "w") as f:
+        json.dump({"values": [f"malady:wool_{i}" for i in items]}, f); f.write("\n")

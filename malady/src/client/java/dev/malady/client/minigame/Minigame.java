@@ -48,6 +48,7 @@ public abstract class Minigame {
 			case SPLINT -> new SplintGame(injury);
 			case RINSE, DISINFECT, SALVE -> new WipeGame(injury, treatment);
 			case EXTRACT, PULL_OUT -> new PullGame(injury, treatment == Treatment.EXTRACT);
+			case WARM -> new WarmGame(injury);
 			case UNDRESS -> new PeelGame(injury);
 		};
 	}
@@ -129,6 +130,7 @@ public abstract class Minigame {
 	protected final void drawWound(Canvas graphics, Openness open) {
 		switch (injury.type()) {
 			case BURN -> blotch(graphics, 0xFF7A2A1C, 0xFFB5482E, 0xFFD98A5A);
+			case FROSTBITE -> blotch(graphics, 0xFF46466A, 0xFF7D8FC0, 0xFFC4D4EC);
 			case BRUISE, BROKEN_BONE -> blotch(graphics, 0x90503058, 0x80603A5C, 0x606E5A48);
 			case BITE -> {
 				for (int row = -1; row <= 1; row += 2) {

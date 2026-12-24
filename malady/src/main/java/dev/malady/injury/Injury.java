@@ -96,7 +96,7 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 		}
 		float closed = !care.closed() ? 1 : switch (type) {
 			case BROKEN_BONE -> 2.5f + 3 * care.closedWell();
-			case BURN -> 1.5f + 1.2f * care.closedWell();
+			case BURN, FROSTBITE -> 1.5f + 1.2f * care.closedWell();
 			default -> 1.2f + care.closedWell();
 		};
 		float dressed = !care.dressed() || care.dirty() ? 1 : type == InjuryType.BROKEN_BONE ? 2.5f : 1.5f;

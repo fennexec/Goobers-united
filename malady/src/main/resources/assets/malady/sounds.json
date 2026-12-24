@@ -1,6 +1,27 @@
 {
 	"swallow_pill": {
 		"subtitle": "subtitles.malady.swallow_pill",
-		"sounds": ["malady:swallow1", "malady:swallow2", "malady:swallow3"]
+		"sounds": [
+			"malady:swallow1",
+			"malady:swallow2",
+			"malady:swallow3"
+		]
+	},
+	"wind": {
+		"subtitle": "subtitles.malady.wind",
+		"sounds": [
+			{
+				"name": "malady:wind",
+				"stream": true
+			}
+		]
+	},
+	"shiver": {
+		"subtitle": "subtitles.malady.shiver",
+		"sounds": [
+			"malady:shiver1",
+			"malady:shiver2",
+			"malady:shiver3"
+		]
 	}
 }

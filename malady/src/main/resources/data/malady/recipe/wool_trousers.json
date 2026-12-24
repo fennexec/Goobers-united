@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"wsw",
+		"w w",
+		"w w"
+	],
+	"key": {
+		"w": "#minecraft:wool",
+		"s": "minecraft:string"
+	},
+	"result": {
+		"id": "malady:wool_trousers",
+		"count": 1
+	}
+}

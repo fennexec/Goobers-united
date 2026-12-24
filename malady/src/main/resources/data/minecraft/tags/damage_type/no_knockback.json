@@ -1,1 +1,1 @@
-{ "values": ["malady:thirst", "malady:bleeding", "malady:collapse", "malady:infection"] }
+{"values": ["malady:thirst", "malady:bleeding", "malady:collapse", "malady:infection", "malady:hypothermia", "malady:heatstroke"]}

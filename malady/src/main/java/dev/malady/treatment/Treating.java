@@ -206,6 +206,7 @@ public final class Treating {
 			case RINSE, DISINFECT -> SoundEvents.BOTTLE_EMPTY;
 			case SALVE -> SoundEvents.HONEY_BLOCK_SLIDE;
 			case EXTRACT, PULL_OUT -> SoundEvents.SLIME_SQUISH_SMALL;
+			case WARM -> SoundEvents.WOOL_STEP;
 			case STITCH -> SoundEvents.SHEEP_SHEAR;
 			default -> SoundEvents.ARMOR_EQUIP_LEATHER.value();
 		};

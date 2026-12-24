@@ -30,6 +30,9 @@ final class Wounds {
 		if (source.is(DamageTypes.HOT_FLOOR)) {
 			return List.of(Injury.fresh(InjuryType.BURN, BodyPart.leg(random), damage * 6));
 		}
+		if (source.is(DamageTypes.FREEZE)) { // powder snow
+			return List.of(Injury.fresh(InjuryType.FROSTBITE, random.nextInt(3) == 0 ? BodyPart.arm(random) : BodyPart.leg(random), damage * 10));
+		}
 		if (source.is(DamageTypes.LIGHTNING_BOLT)) {
 			return List.of(Injury.fresh(InjuryType.BURN, BodyPart.TORSO, damage * 8), Injury.fresh(InjuryType.BURN, BodyPart.arm(random), damage * 8));
 		}

@@ -20,10 +20,10 @@ public record Injuries(List<Injury> list) {
 		list = List.copyOf(list);
 	}
 
-	/** With one more. Burns, bruises and scratches of a part grow into one, others too when there are very many. */
+	/** With one more. Burns, frostbite, bruises and scratches of a part grow into one, others too when there are very many. */
 	Injuries with(Injury fresh) {
 		boolean merges = fresh.type() == InjuryType.BURN || fresh.type() == InjuryType.BRUISE || fresh.type() == InjuryType.SCRATCH
-				|| fresh.type() == InjuryType.BROKEN_BONE || list.size() >= MOST;
+				|| fresh.type() == InjuryType.BROKEN_BONE || fresh.type() == InjuryType.FROSTBITE || list.size() >= MOST;
 		List<Injury> next = new ArrayList<>(list);
 		if (merges) {
 			for (int i = 0; i < next.size(); i++) {

@@ -4,6 +4,7 @@ import dev.malady.Malady;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
 import dev.malady.body.BodyStat;
+import dev.malady.climate.Climate;
 import dev.malady.injury.Trauma;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -111,6 +112,8 @@ public final class Needs {
 			hydration += 0.3f * strength * SECONDS;
 			nutrition += 0.2f * strength * SECONDS;
 		}
+		hydration *= Climate.thirstFactor(player, body);
+		nutrition *= Climate.hungerFactor(body);
 		float fatigue = player.isSleeping() ? -SLEEP_PER_SECOND : still ? FATIGUE_PER_SECOND / 2 : FATIGUE_PER_SECOND;
 		Body next = body
 				.add(BodyStat.HYDRATION, -hydration)
@@ -122,7 +125,7 @@ public final class Needs {
 
 		float spent = STAMINA_PER_EXERTION * exertion.amount + exertion.stamina;
 		float recovered = spent > 0 ? 0 : (still ? 10 : 6) * (Condition.LOW_CARBOHYDRATES.severity(next) > 0 ? 0.6f : 1) * SECONDS;
-		float stamina = Math.min(maxStamina(next) * Trauma.staminaFactor(player), next.get(BodyStat.STAMINA) - spent + recovered);
+		float stamina = Math.min(maxStamina(next) * Trauma.staminaFactor(player) * Climate.staminaFactor(next), next.get(BodyStat.STAMINA) - spent + recovered);
 		return next.with(BodyStat.STAMINA, stamina);
 	}
 
@@ -195,6 +198,7 @@ public final class Needs {
 				.with(BodyStat.HYDRATION, afterNight(body.get(BodyStat.HYDRATION), 12))
 				.with(BodyStat.NUTRITION, afterNight(body.get(BodyStat.NUTRITION), 8))
 				.with(BodyStat.STAMINA, 100));
+		Climate.sleptThroughNight(player, sheltered);
 		Trauma.sleep(player, sheltered ? 600 : 300);
 		player.displayClientMessage(Component.translatable(sheltered ? "malady.sleep.good" : "malady.sleep.bad"), true);
 	}

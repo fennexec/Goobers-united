@@ -61,6 +61,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scene == null || scene.equals("treatment")) {
 				treatment(context, server);
 			}
+			if (scene == null || scene.equals("climate")) {
+				climate(context, server);
+			}
 			if (scene != null) {
 				return;
 			}
@@ -440,6 +443,176 @@ public final class MaladyPictures implements FabricClientGameTest {
 			context.waitTick();
 		}
 		throw new AssertionError(name + ": never done");
+	}
+
+	/** Cold, heat, rain and wind, wool clothes, the line in the body screen in both units, and warming frozen skin. */
+	private static void climate(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
+		server.runCommand("tp @p 80.5 " + Y + " 0.5 0 5");
+		context.waitTicks(20);
+		context.getInput().pressKey(InputConstants.KEY_H);
+		context.waitTicks(5);
+		hoverClimate(context);
+		context.takeScreenshot("malady-climate-celsius");
+		context.getInput().pressMouse(0);
+		context.waitTicks(3);
+		context.takeScreenshot("malady-climate-fahrenheit");
+		if (!context.computeOnClient(client -> dev.malady.client.climate.Settings.temperature(37, 1).equals("98.6 °F"))) {
+			throw new AssertionError("no Fahrenheit");
+		}
+		context.getInput().pressMouse(0);
+		context.waitTicks(3);
+		if (!context.computeOnClient(client -> dev.malady.client.climate.Settings.temperature(37, 1).equals("37.0 °C"))) {
+			throw new AssertionError("no Celsius");
+		}
+		context.setScreen(() -> null);
+
+		// A cabin with a window, a door and a fire: closed, then with the door open
+		server.runCommand("fill 77 " + (Y - 1) + " -3 83 " + (Y + 3) + " 4 minecraft:spruce_planks hollow");
+		server.runCommand("setblock 80 " + (Y + 1) + " 4 minecraft:glass_pane[east=true,west=true]");
+		server.runCommand("setblock 82 " + Y + " 4 minecraft:spruce_door[facing=north,half=lower]");
+		server.runCommand("setblock 82 " + (Y + 1) + " 4 minecraft:spruce_door[facing=north,half=upper]");
+		server.runCommand("setblock 78 " + Y + " 2 minecraft:campfire");
+		context.waitTicks(45);
+		context.takeScreenshot("malady-room");
+		shelter(context, "room");
+		server.runCommand("setblock 82 " + Y + " 4 minecraft:spruce_door[facing=north,half=lower,open=true]");
+		server.runCommand("setblock 82 " + (Y + 1) + " 4 minecraft:spruce_door[facing=north,half=upper,open=true]");
+		context.waitTicks(45);
+		shelter(context, "sheltered");
+		server.runCommand("fill 77 " + Y + " -3 83 " + (Y + 3) + " 4 minecraft:air");
+		server.runCommand("fill 77 " + (Y - 1) + " -3 83 " + (Y - 1) + " 4 minecraft:grass_block");
+		context.waitTicks(45);
+		shelter(context, "outside");
+
+		// Snow, at night
+		server.runCommand("fillbiome 64 -64 -16 96 -40 16 minecraft:snowy_plains");
+		server.runCommand("fill 64 " + Y + " -16 96 " + Y + " 16 minecraft:snow");
+		server.runCommand("time set 14000");
+		server.runCommand("malady body set @p temperature 33.5");
+		context.waitTicks(60);
+		for (int i = 0; i < 4; i++) {
+			context.waitTicks(9);
+			context.takeScreenshot("malady-cold-" + i);
+		}
+		context.runOnClient(client -> { // breath, as others see it
+			client.options.hideGui = true;
+			client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+			camera = new double[] {client.player.getX() + 1.3, client.player.getY() + 1.7, client.player.getZ() + 1.3, 115, 8};
+		});
+		server.runCommand("time set 13000");
+		server.runCommand("fill 77 " + Y + " -6 77 " + (Y + 4) + " 2 minecraft:spruce_planks");
+		for (int i = 0; i < 8; i++) {
+			context.waitTicks(8);
+			context.takeScreenshot("malady-breath-" + i);
+		}
+		server.runCommand("fill 77 " + Y + " -6 77 " + (Y + 4) + " 2 minecraft:air");
+		server.runCommand("time set 6000");
+		String[] clothes = {"head", "chest", "legs", "feet"};
+		String[] wool = {"cap", "coat", "trousers", "boots"};
+		for (int i = 0; i < 4; i++) {
+			server.runCommand("item replace entity @p armor." + clothes[i] + " with malady:wool_" + wool[i]);
+			server.runCommand("item replace entity @p hotbar." + (i + 1) + " with malady:wool_" + wool[i]);
+		}
+		for (int i = 0; i < 6; i++) {
+			context.waitTicks(11);
+			double angle = i * Math.PI / 3;
+			context.runOnClient(client -> {
+				client.options.hideGui = true;
+				camera = new double[] {client.player.getX() + 2.2 * Math.sin(angle), client.player.getY() + 1.5, client.player.getZ() + 2.2 * Math.cos(angle), 180 - Math.toDegrees(angle), 12};
+			});
+			context.waitTicks(2);
+			context.takeScreenshot("malady-wool-" + i);
+		}
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			client.options.hideGui = false;
+		});
+		context.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+		context.waitTicks(5);
+		context.takeScreenshot("malady-wool-slots");
+		context.setScreen(() -> null);
+		server.runCommand("clear @p");
+
+		// Frozen hands
+		server.runCommand("malady injure @p frostbite right_arm 60");
+		server.runCommand("malady injure @p frostbite left_leg 25");
+		server.runCommand("malady body set @p temperature 37");
+		context.waitTicks(10);
+		context.takeScreenshot("malady-frostbite-own");
+		side(context, true);
+		context.waitTicks(3);
+		context.takeScreenshot("malady-frostbite-side");
+		side(context, false);
+		treat(context, BodyPart.RIGHT_ARM, Treatment.WARM, "warm", false);
+		context.takeScreenshot("malady-body-warmed");
+		context.setScreen(() -> null);
+		server.runCommand("malady body reset @p");
+
+		// Rain, and a storm over sand
+		server.runCommand("fillbiome 64 -64 -16 96 -40 16 minecraft:plains");
+		server.runCommand("weather thunder");
+		server.runCommand("malady body set @p wetness 90");
+		context.waitTicks(120);
+		context.takeScreenshot("malady-wet");
+		side(context, true);
+		context.waitTicks(10);
+		context.takeScreenshot("malady-wet-side");
+		side(context, false);
+		float wind = context.computeOnClient(client -> dev.malady.climate.Climate.around(client.player).wind());
+		if (wind < 4) {
+			throw new AssertionError("a storm without wind: " + wind);
+		}
+		server.runCommand("fillbiome 64 -64 -16 96 -40 16 minecraft:desert");
+		server.runCommand("fill 64 " + Y + " -16 96 " + Y + " 16 minecraft:air");
+		server.runCommand("fill 64 " + (Y - 1) + " -16 96 " + (Y - 1) + " 16 minecraft:sand");
+		context.waitTicks(40);
+		context.takeScreenshot("malady-sandstorm");
+		server.runCommand("weather clear");
+		server.runCommand("time set 8000");
+		server.runCommand("malady body reset @p");
+		context.waitTicks(130); // the rain ends slowly
+		server.runCommand("malady body set @p temperature 40.3");
+		context.waitTicks(20);
+		context.takeScreenshot("malady-hot");
+		context.getInput().pressKey(InputConstants.KEY_H);
+		context.waitTicks(5);
+		hoverClimate(context);
+		context.takeScreenshot("malady-hot-body");
+		context.setScreen(() -> null);
+		float[] now = context.computeOnClient(client -> new float[] {dev.malady.climate.Climate.around(client.player).air(), dev.malady.climate.Climate.around(client.player).feels()});
+		if (now[0] < 38 || now[1] < now[0]) {
+			throw new AssertionError("a desert at noon has " + now[0] + ", feels like " + now[1]);
+		}
+		server.runCommand("time set 6000");
+		server.runCommand("fillbiome 64 -64 -16 96 -40 16 minecraft:plains");
+		server.runCommand("malady body reset @p");
+		context.waitTicks(10);
+	}
+
+	/** Looks up in the body screen where the player is. */
+	private static void shelter(ClientGameTestContext context, String expected) {
+		context.getInput().pressKey(InputConstants.KEY_H);
+		context.waitTicks(5);
+		hoverClimate(context);
+		context.takeScreenshot("malady-shelter-" + expected);
+		String now = context.computeOnClient(client -> dev.malady.climate.Climate.around(client.player).shelter());
+		if (!now.equals(expected)) {
+			throw new AssertionError("this is " + now + ", not " + expected);
+		}
+		context.setScreen(() -> null);
+	}
+
+	private static void hoverClimate(ClientGameTestContext context) {
+		double[] at = context.computeOnClient(client -> {
+			int[] line = ((BodyScreen) client.screen).findClimate();
+			double scale = client.getWindow().getGuiScale();
+			return new double[] {line[0] * scale, line[1] * scale};
+		});
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.waitTicks(3);
 	}
 
 	private static void treatment(ClientGameTestContext context, TestServerContext server) {

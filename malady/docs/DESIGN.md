@@ -71,10 +71,6 @@ Water purifier, medical fridge, patient monitor, sterilizer, and a "Health" lapt
 6. **Devices:** NexTech machines and the laptop app
 7. **Balance and API:** config, and a stable API for Pathogenesis, the later mod about researching diseases
 
-## Interim, until later milestones
-
-- Fever only costs stamina; it raises the temperature with the climate (milestone 5), which also brings frostbite.
-
 ## Needs in numbers (milestone 2)
 
 A Minecraft day has 20 minutes. The constants are at the top of `Needs`; needs stand still in creative mode and in peaceful.
@@ -123,6 +119,7 @@ hand, and always half as good. Walking away or being attacked ends either, and n
 | Bandage, rag | wind the roll up and down until the wound is covered | haste, crooked or needless strips |
 | Rinse, disinfect, salve | wipe over all of it before the bottle is empty | what is left out |
 | Tweezers, by hand | draw the shaft out along its own line | pulling fast or sideways |
+| Warm (frostbite) | hold the hands to it and move slowly over all of it | rubbing |
 | Splint | turn the bone straight, hold still, tie at both marks | jerks, taking long, loose straps |
 | Remove dressing | draw it off slowly | tearing: the wound bleeds again |
 
@@ -156,6 +153,59 @@ dirty from 70 %.
 - From 50 % an infection spreads by itself: disinfect it or take antibiotics. From 85 % it poisons the blood: collapse, then death.
 - Stitching a dirty wound sews the germs in.
 
+## Climate in numbers (milestone 5)
+
+The constants are at the top of `Weather` (a place) and `Climate` (a body). Everything is measured once a second for each player.
+
+| Place, at sea level | Hottest (2:30 pm) | Coldest (2:30 am) |
+|---|---|---|
+| Desert, badlands | 44 °C | -4 °C |
+| Savanna | 33 | 13 |
+| Jungle | 25 | 17 |
+| Plains | 24 | 10 |
+| Taiga | 7 | -6 |
+| Snowy plains | 0 | -14 |
+| Nether 42, soul sand valley 30, End -6 | | |
+
+- **Other biomes**, from mods too, follow from Minecraft's own biome temperature. Above height 80 it gets 0.08 °C colder a block. Rain takes 5 °C, thunder 3 more.
+- **Closed rooms** (`Room`): once a second the air is followed from where a player stands. If it ends at walls everywhere, within 2000 blocks, it is a
+  room: no wind, two thirds of the day's heat and the night's cold stay out, and 3 °C more. Full block faces hold the air: walls, slabs, stairs, glass,
+  panes and closed doors and trapdoors. Open doors, fences, bars, leaves and holes let it out. Block tags `malady:airtight` and `malady:drafty`.
+- **Warm rooms:** every fire, lava or running furnace in a room, also in its walls, warms all of it: a campfire by 10 °C at 75 blocks of air, less in a larger
+  one. Ice cools it, down to 5 °C. The heaters and air conditioners of milestone 6 will work on the same `Room.at(level, pos)`.
+- **Shelter that is not closed** slows the wind and keeps out up to a third of heat and cold. Deep under ground it is the same all year.
+- **Fire:** a campfire or fire gives up to 18 °C, lava 30, a running furnace or magma 9, up to six blocks away and not through walls. Ice cools by 4. Block tags `malady:extreme_heat`, `strong_heat`, `weak_heat`, `cooling`.
+- **Wind** rises and falls between 0 and about 7 m/s, in rain and storms up to 20, and more on mountains. It chills the more the colder it is, and dries.
+- **Sun:** up to 6 °C, half with something on the head.
+- **Wet:** 100 seconds of rain or a few in water soak one's clothes. They dry in five minutes on a mild day, in one or two at a fire.
+- **What a body bears:** 14 to 30 °C in its usual clothes. Warm clothes lower both, the upper end by a third as much. Soaked, clothes lose 70 % of
+  their warmth and it feels 9 °C colder; in the heat being wet helps by 11 °C.
+- **Core temperature** drifts by 0.3 °C for each degree too cold and 0.2 °C for each too hot, most of it within ten minutes, and recovers within a few.
+
+| Clothes | Warmth, whole set | Keeps off rain |
+|---|---|---|
+| Wool (wool, some string, leather for the boots) | 21 °C | no |
+| Leather | 15 | 85 % |
+| Metal | 4 | a third |
+| Netherite | 8 | 40 % |
+
+`data/malady/malady/clothing/*.json`; data packs and mods can add files.
+
+| Core | |
+|---|---|
+| below 36 °C | shivering hands, slower, less stamina, hungrier |
+| below 32 | costs vitality, below 30 twice as fast |
+| above 38 | slower, less stamina, thirstier |
+| above 40.7 | costs vitality, above 41.7 twice as fast |
+
+- Without clothes a snowy night leads to hypothermia in two and a half minutes, a desert at noon to 39 °C in seven. Heat makes thirsty before it shows.
+- Someone who has collapsed is not hurt further by cold or heat. A night's sleep never kills, but a cold bed leaves one cold.
+- **Fever:** an infection from 25 % on raises the temperature, up to 40.4 °C. Fire Resistance takes away three quarters of the heat.
+- **Frostbite** hits face, arms and legs that feel colder than -6 °C, once the body itself is cold, and in powder snow. Treatment: warm it slowly with bare hands.
+- **Seen and heard:** breath in the cold, drifting sand and snow, wind, chattering teeth, dripping clothes, frost or a glow at the edges of the view.
+- The body screen (H) shows the temperature of the body and the air, what it feels like and, with a small house, whether one is in a closed room or only sheltered; a click on it changes between °C and °F
+  (saved in `config/malady-client.json`).
+
 ## For developers
 
 - `Body` is immutable and holds one value per `BodyStat`. Change it only with `Bodies.update`: each change is sent to clients.
@@ -163,7 +213,7 @@ dirty from 70 %.
 - `/malady body get|set|reset <player>` `/malady injure <player> <type> <part> <severity>` and
   `/malady infect <player> <0-100>` for operators.
 - `./gradlew build` runs the server tests, `./gradlew runClientGameTest` takes pictures in the real game.
-- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries` and `treatment`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
+- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries`, `items`, `treatment` and `climate`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
 - Animations: change `art/player.bbmodel` in Blockbench, use "Export Animations to Java", then `python3 tools/import_animations.py <file>`.
 - `./gradlew runTwoPlayers` starts two real games, a healer and a patient on a local server, and treats every part from several sides, with either hand; pictures
   in `build/run/twoPlayers`. `MALADY_ONLY=leg,lying` takes only those scenes.
@@ -176,4 +226,5 @@ dirty from 70 %.
   others see, and the item itself. Bandages and splints take both hands if the other one is free.
 - Minigames: one class each in `client/minigame`, without knowledge of the screen. `Minigame.aim()` is what a steady hand does; the pictures play them with it.
 - The client tells how well a treatment went, and the server believes it, within 0 to 1 and not before a second has passed.
-- Nutrition data, icons, dressings, items and recipes: change `tools/assets.py` and run it.
+- `Surroundings` is what the weather is like for a player, known to all clients that see them; it is not saved.
+- Nutrition and clothing data, icons, dressings, items and recipes: change `tools/assets.py` and run it.

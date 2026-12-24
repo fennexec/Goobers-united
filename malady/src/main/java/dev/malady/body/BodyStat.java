@@ -20,6 +20,8 @@ public enum BodyStat {
 	FATIGUE("fatigue", 0, 100, 0),
 	/** Core temperature, always °C; only the display knows Fahrenheit. */
 	TEMPERATURE("temperature", 20, 45, 37),
+	/** Water in the clothes, %. */
+	WETNESS("wetness", 0, 100, 0),
 	/** Reserves from the diet, %. They start in the middle, so that a new player has time before a poor diet shows. */
 	PROTEIN("protein", 0, 100, 60),
 	VITAMINS("vitamins", 0, 100, 60),

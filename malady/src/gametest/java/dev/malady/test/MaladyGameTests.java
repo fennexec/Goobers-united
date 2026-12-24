@@ -800,7 +800,7 @@ public final class MaladyGameTests {
 	public void allRecipesLoad(GameTestHelper helper) {
 		var recipes = helper.getLevel().getServer().getRecipeManager().getRecipes();
 		long ours = recipes.stream().filter(recipe -> recipe.id().location().getNamespace().equals("malady")).count();
-		check(helper, ours == 14, "3 for water and 11 for medicine, not " + ours);
+		check(helper, ours == 18, "3 for water, 11 for medicine and 4 for clothes, not " + ours);
 		helper.succeed();
 	}
 

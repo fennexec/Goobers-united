@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"w w",
+		"l l"
+	],
+	"key": {
+		"w": "#minecraft:wool",
+		"l": "minecraft:leather"
+	},
+	"result": {
+		"id": "malady:wool_boots",
+		"count": 1
+	}
+}

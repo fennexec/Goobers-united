@@ -2,6 +2,7 @@ package dev.malady;
 
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyCommand;
+import dev.malady.climate.Climate;
 import dev.malady.drinking.Drinking;
 import dev.malady.food.MaladyItems;
 import dev.malady.food.Meals;
@@ -28,6 +29,7 @@ public final class Malady implements ModInitializer {
 	public void onInitialize() {
 		Bodies.register();
 		Needs.register();
+		Climate.register();
 		Trauma.register();
 		Meals.register();
 		Drinking.register();
@@ -38,6 +40,7 @@ public final class Malady implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(player -> {
 			Drinking.tick(player);
 			Treating.tick(player);
+			Climate.tick(player);
 			Needs.tick(player);
 			Trauma.tick(player);
 		}));

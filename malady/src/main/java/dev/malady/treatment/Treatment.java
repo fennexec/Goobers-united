@@ -16,6 +16,7 @@ public enum Treatment {
 	RINSE("rinse", 60, false, () -> MaladyItems.CLEAN_WATER_BOTTLE),
 	DISINFECT("disinfect", 50, false, () -> MaladyItems.DISINFECTANT),
 	SALVE("salve", 60, true, () -> MaladyItems.BURN_SALVE),
+	WARM("warm", 120, true, null),
 	STITCH("stitch", 160, false, () -> MaladyItems.SUTURE_KIT),
 	SPLINT("splint", 140, true, () -> MaladyItems.SPLINT),
 	BANDAGE("bandage", 80, true, () -> MaladyItems.BANDAGE),
@@ -69,6 +70,7 @@ public enum Treatment {
 			case RINSE -> bare && injury.open() && (care.cleaned() < 1 || care.infection() > 10);
 			case DISINFECT -> bare && injury.open() && (care.cleaned() < 2 || care.infection() > 10);
 			case SALVE -> bare && injury.type() == InjuryType.BURN && !care.closed();
+			case WARM -> bare && injury.type() == InjuryType.FROSTBITE && !care.closed();
 			case STITCH -> bare && !care.lodged() && !care.closed() && injury.severity() >= 20
 					&& (injury.type() == InjuryType.LACERATION || injury.type() == InjuryType.DEEP_WOUND || injury.type() == InjuryType.BITE);
 			case SPLINT -> bone && limb && !care.closed();
@@ -95,7 +97,7 @@ public enum Treatment {
 			case PULL_OUT -> injury.withCare(care.withLodged(false)).withBleeding(Math.max(4, bleeding) * (2.6f - 1.1f * well));
 			case RINSE -> injury.withCare(care.withCleaned(well < 0.4f ? 0 : 1, 4 + 10 * well));
 			case DISINFECT -> injury.withCare(care.withCleaned(well < 0.4f ? 1 : 2, 15 + 35 * well));
-			case SALVE, SPLINT -> injury.withCare(care.withClosed(well));
+			case SALVE, SPLINT, WARM -> injury.withCare(care.withClosed(well));
 			case STITCH -> injury.withCare(care.withClosed(well)).withBleeding(bleeding * (0.45f - 0.4f * well));
 			case BANDAGE -> injury.withCare(care.withDressing(Dressing.BANDAGE, well));
 			case RAG -> injury.withCare(care.withDressing(Dressing.RAG, well));

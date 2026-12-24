@@ -4,6 +4,7 @@ import dev.malady.Malady;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
 import dev.malady.body.BodyStat;
+import dev.malady.client.climate.ClimateClient;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Condition;
 import net.minecraft.client.DeltaTracker;
@@ -37,6 +38,7 @@ public final class ConditionHud {
 		long now = client.level.getGameTime();
 		drowse(graphics, body.get(BodyStat.FATIGUE), now + delta.getGameTimeDeltaPartialTick(false));
 
+		ClimateClient.overlay(graphics, body, now % 24000 + delta.getGameTimeDeltaPartialTick(false));
 		TraumaOverlay.render(graphics, client, body, now, delta.getGameTimeDeltaPartialTick(false));
 
 		int right = graphics.guiHeight() / 4;
