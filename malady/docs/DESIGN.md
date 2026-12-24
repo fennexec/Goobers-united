@@ -1,0 +1,85 @@
+# Malady — design
+
+A survival overhaul for Minecraft 1.21.9 (Fabric), in the spirit of Sons of the Forest, Project Zomboid and Casualties Unknown.
+Approved 2026-12-24. Required: Fabric API and NexTech (>= 1.0.0). Works in single-player and multiplayer.
+
+## Core idea
+
+There is no health bar. A player's condition comes from the body's needs and its injuries. **Food and water never heal**; they give the
+body what it needs to recover slowly, and rest speeds that up. An untreated wound gets worse however well one eats.
+Punishing but fair: every danger announces itself, and every injury can be treated without electricity.
+
+## What replaces vanilla
+
+| Vanilla | Malady |
+|---|---|
+| Hearts, regeneration | blood, pain, consciousness, injuries on six body parts |
+| Hunger, saturation | hydration, nutrition, diet |
+| Endless sprinting | stamina |
+| Sleep to skip the night | fatigue; bed quality and safety matter |
+| Experience | gone; enchanting costs lapis, amethyst, diamonds and time, anvils cost lapis; Mending is no longer found or traded |
+| Healing potions, golden apples | limited effects such as pain relief |
+| Death at zero | collapse first: another player can help, or with luck one wakes up weakened |
+
+## Needs
+
+- **Hydration:** drinks, or straight from a water source: the player bends down and sips from the hand. Untreated water is a risk.
+- **Nutrition and diet:** foods give energy plus **protein, vitamins and carbohydrates**. A balanced diet is recommended, not required: a
+  reserve that stays low brings a mild debuff (protein: slower healing, less strength; vitamins: infections; carbohydrates: stamina).
+  Eating the same food over and over gives less and less.
+- **Stamina** falls with sprinting, fighting and mining; tiredness, injuries and hunger lower its limit.
+- **Fatigue** rises while awake; only sleep lowers it, resting slows it.
+
+## Injuries
+
+Parts: head, torso, two arms, two legs. The cause decides the injury.
+
+| Injury | From | Treatment |
+|---|---|---|
+| Scratch, laceration | blades, claws, falling through leaves | clean, bandage; deep ones need stitches |
+| Deep wound | arrows, tridents, explosions | remove what is stuck, stop the bleeding, stitch |
+| Bite | zombies, wolves, spiders | clean at once: high risk of infection |
+| Broken bone | falls, heavy blows | splint, then time and rest |
+| Burn | fire, lava, hot blocks | cool, dress |
+| Frostbite | cold | warm slowly |
+
+A broken leg makes one limp, a hurt arm slows mining and hitting, a head injury blurs sight. Dressings get dirty and need changing.
+
+## Climate
+
+- Air temperature from biome, height, time of day, weather, shelter and heat sources. **Deserts are scorching by day and freezing at night.**
+- **Wind** chills in the open. **Rain** makes one wet slowly, water at once; wet clothes cool.
+- Clothing insulates. Core temperature reacts slowly; far from 37 °C it is dangerous.
+- Shown in **Celsius or Fahrenheit**, a client option. The mod always computes and saves in Celsius.
+
+## Look and animation
+
+No permanent bars: small icons only when something is wrong, sight and sound cues, and a body screen to examine and treat oneself or others.
+Animations, made in Blockbench, in first and third person: drinking from the hand, bandaging, stitching, splinting, limping, collapsing.
+
+## Devices (NexTech)
+
+Water purifier, medical fridge, patient monitor, sterilizer, and a "Health" laptop app. Survival never requires them.
+
+## Milestones
+
+1. **Foundation:** saved and synced body, vanilla bars, hunger and experience gone
+2. **Needs:** hydration, nutrition, diet, stamina, fatigue, sleep, status icons; the drinking animation
+3. **Injuries:** body parts, bleeding, pain, broken bones, collapse, death
+4. **Treatment:** medical items, body screen, treating others, infection; the treatment animations
+5. **Climate:** temperature, wind, wetness, clothing
+6. **Devices:** NexTech machines and the laptop app
+7. **Balance and API:** config, and a stable API for Pathogenesis, the later mod about researching diseases
+
+## Interim, until later milestones
+
+- Hidden vanilla health still decides death, and heals half a heart every 30 seconds (`Bodies.INTERIM_HEAL_TICKS`). Goes in milestone 3.
+- Food can always be eaten and does nothing. Goes in milestone 2.
+- Healing potions and golden apples still work as in vanilla. Goes in milestone 3.
+
+## For developers
+
+- `Body` is immutable and holds one value per `BodyStat`. Change it only with `Bodies.update`: each change is sent to clients.
+- Stat ids are saved in worlds: never rename one. A new stat needs no migration; it starts at its initial value.
+- `/malady body get|set|reset <player>` for operators.
+- `./gradlew build` runs the server tests, `./gradlew runClientGameTest` takes pictures in the real game.

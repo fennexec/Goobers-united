@@ -1,0 +1,13 @@
+{
+	"container.malady.enchant.lapis": "%s Lapis Lazuli",
+	"container.malady.enchant.amethyst": "%s Amethyst Shards",
+	"container.malady.enchant.diamond": "%s Diamond",
+	"container.malady.enchant.time": "Takes %s seconds",
+	"container.malady.enchant.working": "Enchanting: %s%%",
+	"container.malady.anvil.cost": "Lapis Cost: %s",
+	"container.malady.anvil.free": "No Extra Cost",
+	"commands.malady.body.title": "Body of %s:",
+	"commands.malady.body.value": "  %s: %s",
+	"commands.malady.body.set": "Set %s of %s to %s",
+	"commands.malady.body.reset": "Reset the body of %s"
+}

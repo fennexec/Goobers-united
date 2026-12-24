@@ -1,0 +1,92 @@
+package dev.malady.test;
+
+import dev.malady.body.Bodies;
+import dev.malady.body.BodyStat;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+
+/** Starts the real game: {@code ./gradlew runClientGameTest}, pictures in build/run/clientGameTest/screenshots. */
+public final class MaladyPictures implements FabricClientGameTest {
+	private static final int Y = -60;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		TestWorldSave save;
+		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+			save = world.getWorldSave();
+			TestServerContext server = world.getServer();
+			server.runCommand("gamemode survival @p");
+			server.runCommand("item replace entity @p armor.chest with minecraft:iron_chestplate");
+			server.runCommand("damage @p 5");
+			server.runCommand("malady body set @p hydration 42");
+			world.getClientWorld().waitForChunksRender();
+			context.waitTicks(40);
+			checkHydration(context);
+			context.takeScreenshot("malady-hud");
+
+			server.runCommand("tp @p 0.5 " + Y + " 0.5 0 40");
+			server.runCommand("setblock 0 " + Y + " 2 minecraft:enchanting_table");
+			for (int x = -2; x <= 2; x++) {
+				server.runCommand("fill " + x + " " + Y + " 4 " + x + " " + (Y + 1) + " 4 minecraft:bookshelf");
+			}
+			server.runCommand("give @p minecraft:diamond_sword");
+			server.runCommand("give @p minecraft:lapis_lazuli 32");
+			server.runCommand("give @p minecraft:amethyst_shard 3");
+			context.waitTicks(10);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(20);
+			server.runOnServer(s -> {
+				var player = s.getPlayerList().getPlayers().getFirst();
+				var menu = player.containerMenu;
+				for (int slot = 2; slot < menu.slots.size(); slot++) {
+					if (!menu.getSlot(slot).getItem().is(net.minecraft.world.item.Items.AMETHYST_SHARD)) {
+						menu.quickMoveStack(player, slot);
+					}
+				}
+			});
+			context.waitTicks(10);
+			hover(context, 2);
+			context.takeScreenshot("malady-enchanting-cost");
+			server.runOnServer(s -> {
+				var player = s.getPlayerList().getPlayers().getFirst();
+				if (!player.containerMenu.clickMenuButton(player, 1)) {
+					throw new AssertionError("the table did not start");
+				}
+			});
+			context.waitTicks(150);
+			hover(context, 1);
+			context.takeScreenshot("malady-enchanting-progress");
+			context.setScreen(() -> null);
+			context.waitTicks(5);
+		}
+		try (TestSingleplayerContext world = save.open()) {
+			world.getClientWorld().waitForChunksRender();
+			context.waitTicks(20);
+			checkHydration(context); // saved with the world
+		}
+	}
+
+	private static void checkHydration(ClientGameTestContext context) {
+		float hydration = context.computeOnClient(client -> Bodies.get(client.player).get(BodyStat.HYDRATION));
+		if (hydration != 42) {
+			throw new AssertionError("the client knows hydration " + hydration + ", not 42");
+		}
+	}
+
+	/** Puts the mouse on one of the table's offers. */
+	private static void hover(ClientGameTestContext context, int offer) {
+		double[] at = context.computeOnClient(client -> {
+			if (!(client.screen instanceof AbstractContainerScreen<?>)) {
+				throw new AssertionError("no enchanting screen, but " + client.screen);
+			}
+			double scale = client.getWindow().getGuiScale();
+			return new double[] {((client.screen.width - 176) / 2 + 100) * scale, ((client.screen.height - 166) / 2 + 22 + 19 * offer) * scale};
+		});
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.waitTicks(3);
+	}
+}

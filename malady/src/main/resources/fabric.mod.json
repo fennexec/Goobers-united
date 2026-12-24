@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "malady",
+	"version": "${version}",
+	"name": "Malady",
+	"description": "A survival overhaul: no health bar, hunger or experience, but a body to look after.",
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.malady.Malady"],
+		"client": ["dev.malady.client.MaladyClient"]
+	},
+	"mixins": [
+		"malady.mixins.json",
+		{ "config": "malady.client.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.9",
+		"java": ">=21",
+		"fabric-api": "*",
+		"nextech": ">=1.0.0"
+	}
+}
