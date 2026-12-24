@@ -1,0 +1,9 @@
+{
+	"items": [
+		"minecraft:cookie",
+		"minecraft:cake"
+	],
+	"energy": 8,
+	"protein": 1,
+	"carbohydrates": 10
+}

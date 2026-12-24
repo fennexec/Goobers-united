@@ -1,0 +1,9 @@
+{
+	"items": [
+		"minecraft:cooked_chicken",
+		"minecraft:cooked_rabbit"
+	],
+	"energy": 22,
+	"protein": 24,
+	"vitamins": 3
+}

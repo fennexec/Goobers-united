@@ -2,6 +2,6 @@
 	"required": true,
 	"package": "dev.malady.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"mixins": ["AnvilMenuMixin", "EnchantmentMenuMixin", "ExperienceOrbMixin", "FoodDataMixin", "PlayerMixin", "ServerLevelMixin", "ServerPlayerMixin"],
+	"mixins": ["AnvilMenuMixin", "CakeBlockMixin", "ConsumableMixin", "EnchantmentMenuMixin", "ExperienceOrbMixin", "FoodDataMixin", "PlayerMixin", "ServerLevelMixin", "ServerPlayerMixin"],
 	"injectors": { "defaultRequire": 1 }
 }

@@ -9,9 +9,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
-/** Starts the real game: {@code ./gradlew runClientGameTest}, pictures in build/run/clientGameTest/screenshots. */
+/** Starts the real game: {@code ./gradlew runClientGameTest}, pictures in build/run/clientGameTest/screenshots. MALADY_SCENE=needs takes only a part. */
 public final class MaladyPictures implements FabricClientGameTest {
 	private static final int Y = -60;
+	/** For CameraTestMixin. */
+	public static volatile boolean fromTheSide;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -22,12 +24,15 @@ public final class MaladyPictures implements FabricClientGameTest {
 			server.runCommand("gamemode survival @p");
 			server.runCommand("item replace entity @p armor.chest with minecraft:iron_chestplate");
 			server.runCommand("damage @p 5");
-			server.runCommand("malady body set @p hydration 42");
+			server.runCommand("malady body reset @p");
 			world.getClientWorld().waitForChunksRender();
 			context.waitTicks(40);
-			checkHydration(context);
 			context.takeScreenshot("malady-hud");
 
+			needs(context, server);
+			if ("needs".equals(System.getenv("MALADY_SCENE"))) {
+				return; // only this, while working on it
+			}
 			server.runCommand("tp @p 0.5 " + Y + " 0.5 0 40");
 			server.runCommand("setblock 0 " + Y + " 2 minecraft:enchanting_table");
 			for (int x = -2; x <= 2; x++) {
@@ -61,6 +66,8 @@ public final class MaladyPictures implements FabricClientGameTest {
 			hover(context, 1);
 			context.takeScreenshot("malady-enchanting-progress");
 			context.setScreen(() -> null);
+			server.runCommand("gamemode creative @p"); // stops the clock of the body
+			server.runCommand("malady body set @p hydration 42");
 			context.waitTicks(5);
 		}
 		try (TestSingleplayerContext world = save.open()) {
@@ -88,5 +95,52 @@ public final class MaladyPictures implements FabricClientGameTest {
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
 		context.waitTicks(3);
+	}
+
+	/** The icons, and drinking from a pond in first and third person. */
+	private static void needs(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body set @p hydration 20");
+		server.runCommand("malady body set @p nutrition 45");
+		server.runCommand("malady body set @p fatigue 70");
+		server.runCommand("malady body set @p protein 8");
+		server.runCommand("malady body set @p vitamins 20");
+		server.runCommand("malady body set @p carbohydrates 20");
+		context.waitTicks(10);
+		context.takeScreenshot("malady-conditions");
+
+		server.runCommand("fill 20 " + (Y - 1) + " 2 24 " + (Y - 1) + " 6 minecraft:water");
+		server.runCommand("clear @p");
+		server.runCommand("tp @p 22.5 " + Y + " 1.4 0 50");
+		context.waitTicks(20);
+		float before = hydration(context);
+		context.getInput().holdKey(options -> options.keyUse);
+		context.waitTicks(13);
+		context.takeScreenshot("malady-drink-scoop");
+		context.waitTicks(12);
+		context.takeScreenshot("malady-drink-mouth");
+		context.runOnClient(client -> { // as another player sees it, from the side
+			fromTheSide = true;
+			client.options.hideGui = true;
+		});
+		context.waitTicks(15);
+		context.takeScreenshot("malady-drink-side-scoop");
+		context.waitTicks(12);
+		context.takeScreenshot("malady-drink-side-mouth");
+		context.runOnClient(client -> {
+			fromTheSide = false;
+			client.options.hideGui = false;
+		});
+		context.getInput().releaseKey(options -> options.keyUse);
+		context.waitTicks(45);
+		if (hydration(context) < before + 10) {
+			throw new AssertionError("drinking did not help: " + before + " to " + hydration(context));
+		}
+		if (context.computeOnClient(client -> dev.malady.drinking.Drinking.startedAt(client.player)) != null) {
+			throw new AssertionError("still drinking");
+		}
+	}
+
+	private static float hydration(ClientGameTestContext context) {
+		return context.computeOnClient(client -> Bodies.get(client.player).get(BodyStat.HYDRATION));
 	}
 }

@@ -1,0 +1,12 @@
+{
+	"items": [
+		"minecraft:apple",
+		"minecraft:sweet_berries",
+		"minecraft:glow_berries",
+		"minecraft:chorus_fruit"
+	],
+	"energy": 7,
+	"water": 6,
+	"vitamins": 14,
+	"carbohydrates": 4
+}

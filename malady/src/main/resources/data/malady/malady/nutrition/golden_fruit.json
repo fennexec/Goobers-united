@@ -1,0 +1,11 @@
+{
+	"items": [
+		"minecraft:golden_apple",
+		"minecraft:enchanted_golden_apple"
+	],
+	"energy": 16,
+	"water": 6,
+	"protein": 5,
+	"vitamins": 40,
+	"carbohydrates": 8
+}

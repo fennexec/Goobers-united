@@ -1,0 +1,12 @@
+{
+	"items": [
+		"minecraft:mushroom_stew",
+		"minecraft:beetroot_soup",
+		"minecraft:suspicious_stew"
+	],
+	"energy": 22,
+	"water": 15,
+	"protein": 6,
+	"vitamins": 20,
+	"carbohydrates": 10
+}

@@ -73,9 +73,28 @@ Water purifier, medical fridge, patient monitor, sterilizer, and a "Health" lapt
 
 ## Interim, until later milestones
 
-- Hidden vanilla health still decides death, and heals half a heart every 30 seconds (`Bodies.INTERIM_HEAL_TICKS`). Goes in milestone 3.
-- Food can always be eaten and does nothing. Goes in milestone 2.
-- Healing potions and golden apples still work as in vanilla. Goes in milestone 3.
+- Hidden vanilla health still decides death. It heals half a heart every 30 seconds (`Bodies.INTERIM_HEAL_TICKS`), twice as fast at rest, half
+  as fast without protein, and not at all when very thirsty or hungry. Goes in milestone 3.
+- Healing potions and golden apples still heal as in vanilla. Goes in milestone 3.
+- Low vitamins only show an icon: they matter once wounds can become infected (milestone 4).
+
+## Needs in numbers (milestone 2)
+
+A Minecraft day has 20 minutes. The constants are at the top of `Needs`; needs stand still in creative mode and in peaceful.
+
+| | From full to empty | Faster by | When empty |
+|---|---|---|---|
+| Hydration | 25 minutes | sprinting doubles it, food poisoning | half a heart every 8 seconds |
+| Nutrition | 50 minutes | sprinting doubles it, food poisoning | half a heart every 16 seconds |
+| Protein, vitamins, carbohydrates | 100 minutes | | weaker hits and mining; an icon; slower breath |
+| Stamina | 20 seconds of sprinting | hits, mining, jumping | no sprinting until 15 % are back |
+| Fatigue (rises) | 40 minutes awake, half as fast at rest | | half the stamina, slower, eyes fall shut |
+
+- **Water:** a sip from the hand gives 8 % with a 4 % risk of food poisoning; a vanilla water bottle 30 % with 15 %; a **Bottle of Clean Water**
+  (boil a water bottle in a furnace, smoker or on a campfire) 35 % without risk. Sea water makes one thirstier.
+- **Food:** `data/malady/malady/nutrition/*.json`; data packs and mods can add files. The same food among the last eight meals gives 10 % less each
+  time, down to 30 %. Eating far too much makes sick.
+- **Sleep:** a night under a roof removes all fatigue, under the open sky a good half. The tired (40 %) can nap by day in real time.
 
 ## For developers
 
@@ -83,3 +102,6 @@ Water purifier, medical fridge, patient monitor, sterilizer, and a "Health" lapt
 - Stat ids are saved in worlds: never rename one. A new stat needs no migration; it starts at its initial value.
 - `/malady body get|set|reset <player>` for operators.
 - `./gradlew build` runs the server tests, `./gradlew runClientGameTest` takes pictures in the real game.
+- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
+- Animations: change `art/player.bbmodel` in Blockbench, use "Export Animations to Java", then `python3 tools/import_animations.py <file>`.
+- Nutrition data and icons: change `tools/assets.py` and run it.

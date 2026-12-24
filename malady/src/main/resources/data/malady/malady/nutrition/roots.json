@@ -1,0 +1,12 @@
+{
+	"items": [
+		"minecraft:carrot",
+		"minecraft:beetroot",
+		"minecraft:potato"
+	],
+	"energy": 8,
+	"water": 3,
+	"protein": 1,
+	"vitamins": 12,
+	"carbohydrates": 4
+}

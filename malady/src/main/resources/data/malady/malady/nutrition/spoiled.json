@@ -1,0 +1,11 @@
+{
+	"items": [
+		"minecraft:rotten_flesh",
+		"minecraft:spider_eye",
+		"minecraft:poisonous_potato",
+		"minecraft:pufferfish"
+	],
+	"energy": 6,
+	"protein": 3,
+	"risk": 0.8
+}

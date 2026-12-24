@@ -2,6 +2,9 @@
 	"required": true,
 	"package": "dev.malady.client.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"client": ["AnvilScreenMixin", "EnchantmentScreenMixin", "MultiPlayerGameModeMixin"],
+	"client": [
+		"AnvilScreenMixin", "AvatarRendererMixin", "CameraMixin", "EnchantmentScreenMixin", "HumanoidModelMixin", "ItemInHandRendererMixin",
+		"LocalPlayerMixin", "MinecraftMixin", "MultiPlayerGameModeMixin"
+	],
 	"injectors": { "defaultRequire": 1 }
 }

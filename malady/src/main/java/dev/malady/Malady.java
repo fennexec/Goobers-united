@@ -2,12 +2,21 @@ package dev.malady;
 
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyCommand;
+import dev.malady.drinking.Drinking;
+import dev.malady.food.MaladyItems;
+import dev.malady.food.Meals;
+import dev.malady.food.Nutrition;
+import dev.malady.needs.Needs;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.registry.DynamicRegistries;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 
 /** The "main" entrypoint. */
 public final class Malady implements ModInitializer {
@@ -16,8 +25,24 @@ public final class Malady implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Bodies.register();
+		Needs.register();
+		Meals.register();
+		Drinking.register();
+		MaladyItems.register();
+		DynamicRegistries.registerSynced(Nutrition.REGISTRY, Nutrition.CODEC);
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> BodyCommand.register(dispatcher));
-		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(Bodies::tick));
+		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(player -> {
+			Drinking.tick(player);
+			Needs.tick(player);
+		}));
+		AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
+			if (player instanceof ServerPlayer attacker) {
+				Needs.hit(attacker);
+			}
+			return InteractionResult.PASS;
+		});
+		EntitySleepEvents.ALLOW_SLEEP_TIME.register((player, bed, night) -> !night && Needs.mayNap(player) ? InteractionResult.SUCCESS : InteractionResult.PASS);
+		EntitySleepEvents.ALLOW_RESETTING_TIME.register(player -> !player.level().isBrightOutside());
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> clearExperience(handler.player));
 	}
 

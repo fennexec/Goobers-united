@@ -1,0 +1,7 @@
+{
+	"type": "minecraft:smelting",
+	"category": "food",
+	"cookingtime": 200,
+	"ingredient": { "fabric:type": "fabric:components", "base": "minecraft:potion", "components": { "minecraft:potion_contents": { "potion": "minecraft:water" } } },
+	"result": { "id": "malady:clean_water_bottle" }
+}

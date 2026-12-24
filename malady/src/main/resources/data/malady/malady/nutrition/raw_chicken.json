@@ -1,0 +1,9 @@
+{
+	"items": [
+		"minecraft:chicken"
+	],
+	"energy": 8,
+	"protein": 10,
+	"vitamins": 2,
+	"risk": 0.6
+}

@@ -1,6 +1,11 @@
 package dev.malady.client;
 
+import dev.malady.Malady;
+import dev.malady.client.hud.ConditionHud;
+import dev.malady.client.hud.NutritionTooltip;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -16,5 +21,9 @@ public final class MaladyClient implements ClientModInitializer {
 		HudStatusBarHeightRegistry.addLeft(VanillaHudElements.HEALTH_BAR, player -> 0);
 		HudStatusBarHeightRegistry.addLeft(VanillaHudElements.ARMOR_BAR, player -> 0);
 		HudStatusBarHeightRegistry.addRight(VanillaHudElements.FOOD_BAR, player -> 0);
+
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Malady.id("conditions"), ConditionHud::render);
+		ItemTooltipCallback.EVENT.register(NutritionTooltip::add);
+		ClientTickEvents.END_CLIENT_TICK.register(DrinkingClient::tick);
 	}
 }

@@ -1,0 +1,9 @@
+{
+	"items": [
+		"minecraft:cooked_cod",
+		"minecraft:cooked_salmon"
+	],
+	"energy": 20,
+	"protein": 22,
+	"vitamins": 8
+}

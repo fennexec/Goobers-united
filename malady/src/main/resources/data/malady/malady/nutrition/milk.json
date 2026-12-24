@@ -1,0 +1,10 @@
+{
+	"items": [
+		"minecraft:milk_bucket"
+	],
+	"energy": 8,
+	"water": 25,
+	"protein": 12,
+	"vitamins": 5,
+	"carbohydrates": 4
+}

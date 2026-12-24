@@ -1,0 +1,12 @@
+{
+	"items": [
+		"minecraft:cod",
+		"minecraft:salmon",
+		"minecraft:tropical_fish"
+	],
+	"energy": 8,
+	"water": 2,
+	"protein": 12,
+	"vitamins": 5,
+	"risk": 0.15
+}
