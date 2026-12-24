@@ -5,6 +5,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /** Arms that go where they should, whatever the animation says: to the wound of another player, or out to the one who helps. */
@@ -81,8 +83,23 @@ public final class Reaching {
 		head.zRot = Mth.lerp(weight, head.zRot, 0);
 	}
 
+	/**
+	 * Turns an arm with what it holds.
+	 *
+	 * @param way  where the arm points, from the shoulder
+	 * @param tool where the handle in its hand points
+	 */
+	public static void swing(ModelPart arm, Vector3f way, Vector3f tool, float weight) {
+		Vector3f y = new Vector3f(way).normalize();
+		Vector3f z = new Vector3f(tool).sub(new Vector3f(y).mul(y.dot(tool))).normalize().negate(); // an arm that hangs holds it ahead
+		Vector3f turn = new Matrix3f(new Vector3f(y).cross(z), y, z).getNormalizedRotation(new Quaternionf()).getEulerAnglesZYX(new Vector3f());
+		arm.xRot = Mth.rotLerpRad(weight, arm.xRot, turn.x);
+		arm.yRot = Mth.rotLerpRad(weight, arm.yRot, turn.y);
+		arm.zRot = Mth.rotLerpRad(weight, arm.zRot, turn.z);
+	}
+
 	/** Turns an arm so that its palm is at a place; the shoulder gives a little. */
-	static void aim(ModelPart arm, Vector3f place, float weight) {
+	public static void aim(ModelPart arm, Vector3f place, float weight) {
 		Vector3f way = new Vector3f(place).sub(arm.x, arm.y, arm.z);
 		float length = way.length();
 		turn(arm, way, weight);

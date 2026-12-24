@@ -6,6 +6,7 @@ import dev.malady.client.TreatingClient;
 import dev.malady.client.animation.Holding;
 import dev.malady.client.animation.PlayerAnimations;
 import dev.malady.client.animation.Reaching;
+import dev.malady.client.hearth.WorkClient;
 import dev.malady.injury.BodyPart;
 import net.minecraft.client.animation.AnimationDefinition;
 import net.minecraft.client.animation.KeyframeAnimation;
@@ -61,6 +62,13 @@ abstract class HumanoidModelMixin extends EntityModel<HumanoidRenderState> {
 			} else {
 				Reaching.tend((HumanoidModel<?>) (Object) this, tending);
 			}
+		}
+		WorkClient.Pose work = state.getData(WorkClient.KEY);
+		if (work != null) {
+			if (WorkClient.kneels(work)) {
+				malady$tending.computeIfAbsent(PlayerAnimations.TEND_LYING, definition -> definition.bake(root())).apply((long) (work.ticks() * 50), work.weight());
+			}
+			WorkClient.apply((HumanoidModel<?>) (Object) this, work);
 		}
 		Holding.Pose held = state.getData(Holding.KEY);
 		if (held != null) { // a blow is seen through it

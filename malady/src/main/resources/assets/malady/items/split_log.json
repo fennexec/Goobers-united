@@ -1,0 +1,76 @@
+{
+	"model": {
+		"type": "minecraft:select",
+		"property": "minecraft:component",
+		"component": "malady:wood",
+		"cases": [
+			{
+				"when": "minecraft:oak_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_oak"
+				}
+			},
+			{
+				"when": "minecraft:spruce_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_spruce"
+				}
+			},
+			{
+				"when": "minecraft:birch_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_birch"
+				}
+			},
+			{
+				"when": "minecraft:jungle_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_jungle"
+				}
+			},
+			{
+				"when": "minecraft:acacia_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_acacia"
+				}
+			},
+			{
+				"when": "minecraft:dark_oak_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_dark_oak"
+				}
+			},
+			{
+				"when": "minecraft:mangrove_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_mangrove"
+				}
+			},
+			{
+				"when": "minecraft:cherry_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_cherry"
+				}
+			},
+			{
+				"when": "minecraft:pale_oak_log",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/split_log_pale_oak"
+				}
+			}
+		],
+		"fallback": {
+			"type": "minecraft:model",
+			"model": "malady:item/split_log_oak"
+		}
+	}
+}

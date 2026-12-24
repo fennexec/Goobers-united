@@ -189,6 +189,7 @@ final class TwoPlayers {
 				guest.hear(context, "ready");
 				connection.getClientWorld().waitForChunksRender();
 				together(context, server, guest);
+				work(context, server, guest);
 				guest.tell(context, "quit");
 			}
 		} finally {
@@ -347,6 +348,43 @@ final class TwoPlayers {
 			start(context, server, scene, false);
 			finish(context, server, scene, "Healer", guest);
 		}
+	}
+
+	/** One of them fells a tree, with either hand, and drills a fire; the other one watches. */
+	private static void work(ClientGameTestContext context, TestServerContext server, Guest guest) {
+		server.runCommand("malady body reset @a");
+		server.runCommand("tp Patient 0.5 " + Y + " 7 180 5");
+		for (String side : new String[] {"right", "left"}) {
+			hand(context, side);
+			server.runCommand("fill 0 " + Y + " 3 0 " + (Y + 6) + " 3 minecraft:oak_log");
+			server.runCommand("fill -1 " + (Y + 5) + " 2 1 " + (Y + 7) + " 4 minecraft:oak_leaves[distance=1] keep");
+			server.runCommand("tp Healer 0.5 " + Y + " 0.7 0 10");
+			server.runCommand("item replace entity Healer weapon.mainhand with minecraft:wooden_axe");
+			context.waitTicks(20);
+			context.getInput().holdKey(options -> options.keyAttack);
+			context.waitFor(client -> dev.malady.hearth.Work.of(client.player) != null, 40);
+			guest.tell(context, "camera -2.6 " + (Y + 1.6) + " 1.2 -95 8");
+			for (int i = 0; i < 4; i++) {
+				context.takeScreenshot("malady-chops-" + side + i + "-own");
+				guest.tell(context, "picture malady-chops-" + side + i + "-side");
+				context.waitTicks(3);
+			}
+			context.getInput().releaseKey(options -> options.keyAttack);
+			context.waitTicks(25);
+			server.runCommand("fill -1 " + Y + " 2 1 " + (Y + 7) + " 4 minecraft:air");
+		}
+		hand(context, "right");
+		String piece = "{wood:\"minecraft:oak_log\"}";
+		server.runCommand("setblock 0 " + Y + " 2 malady:campfire{wood:[" + piece + "," + piece + "," + piece + "," + piece + "]}");
+		server.runCommand("item replace entity Healer weapon.mainhand with minecraft:stick");
+		server.runCommand("tp Healer 0.5 " + Y + " 0.7 0 45");
+		context.waitTicks(15);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitFor(client -> dev.malady.hearth.Work.of(client.player) != null, 40);
+		context.waitTicks(10);
+		guest.tell(context, "picture malady-drills-side");
+		guest.tell(context, "camera");
+		server.runCommand("setblock 0 " + Y + " 2 minecraft:air");
 	}
 
 	private static void pictures(ClientGameTestContext context, Guest guest, String name, double middle) {

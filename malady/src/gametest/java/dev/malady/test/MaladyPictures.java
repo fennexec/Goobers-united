@@ -97,6 +97,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("water")) {
 				water(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("hearth")) {
+				hearth(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("rules")) {
 				rules(context, server);
 			}
@@ -336,6 +339,19 @@ public final class MaladyPictures implements FabricClientGameTest {
 		context.takeScreenshot("malady-hold-" + name);
 		side(context, true);
 		context.takeScreenshot("malady-hold-" + name + "-side");
+		side(context, false);
+	}
+
+	/** At certain ticks of a player's work, as one sees it oneself or from the side. */
+	private static void moments(ClientGameTestContext context, String name, dev.malady.hearth.Work.Kind kind, boolean fromTheSide, int... ticks) {
+		side(context, fromTheSide);
+		for (int tick : ticks) {
+			context.waitFor(client -> {
+				var doing = dev.malady.hearth.Work.of(client.player);
+				return doing != null && doing.kind() == kind && client.level.getGameTime() - doing.since() == tick;
+			}, 200);
+			context.takeScreenshot("malady-at-" + name + (fromTheSide ? "-side-" : "-") + (tick < 10 ? "0" : "") + tick);
+		}
 		side(context, false);
 	}
 
@@ -814,6 +830,213 @@ public final class MaladyPictures implements FabricClientGameTest {
 		}
 		server.runCommand("clear @p");
 		context.waitTicks(5);
+	}
+
+	/** A tree is chopped and falls, a log is split, a campfire laid; fireplaces with all that belongs to them. */
+	private static void hearth(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
+		server.runCommand("time set 6000");
+		server.runCommand("tp @p 240.5 " + Y + " 0.5 0 10");
+		context.waitTicks(20);
+		server.runCommand("setblock 240 " + (Y - 1) + " 3 minecraft:dirt");
+		// Always the same tree: grown ones have their branches where they like
+		server.runCommand("fill 238 " + (Y + 3) + " 1 242 " + (Y + 4) + " 5 minecraft:oak_leaves[distance=2]");
+		server.runCommand("fill 239 " + (Y + 5) + " 2 241 " + (Y + 6) + " 4 minecraft:oak_leaves[distance=1]");
+		server.runCommand("fill 240 " + Y + " 3 240 " + (Y + 5) + " 3 minecraft:oak_log");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		server.runCommand("item replace entity @p hotbar.0 with minecraft:iron_axe");
+		context.waitTicks(15);
+		context.takeScreenshot("malady-tree");
+		context.getInput().holdKey(options -> options.keyAttack);
+		moments(context, "chop", dev.malady.hearth.Work.Kind.CHOP, false, 2, 5, 7, 8, 9, 13);
+		moments(context, "chop", dev.malady.hearth.Work.Kind.CHOP, true, 2, 6, 8, 9, 11, 14);
+		context.getInput().releaseKey(options -> options.keyAttack);
+		context.waitTicks(20);
+		look(context, 241.6, Y + 1.9, 1.6, 40, 10);
+		context.takeScreenshot("malady-tree-notched");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		context.getInput().holdKey(options -> options.keyAttack);
+		context.waitFor(client -> dev.malady.client.hearth.FallingTrees.count() > 0, 400);
+		context.getInput().releaseKey(options -> options.keyAttack);
+		look(context, 250, Y + 3, 4, 90, 5);
+		for (int i = 0; i < 6; i++) {
+			context.takeScreenshot("malady-tree-falls-" + i);
+			context.waitTicks(9);
+		}
+		context.waitFor(client -> dev.malady.client.hearth.FallingTrees.count() == 0, 200);
+		context.takeScreenshot("malady-tree-fallen");
+		server.runCommand("kill @e[type=item]");
+		server.runCommand("fill 236 " + Y + " 1 246 " + (Y + 8) + " 12 minecraft:air");
+
+		// Splitting
+		server.runCommand("setblock 240 " + Y + " 2 minecraft:oak_log");
+		server.runCommand("tp @p 240.5 " + Y + " 0.9 0 21");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keyAttack);
+		moments(context, "split", dev.malady.hearth.Work.Kind.SPLIT, false, 4, 8, 10, 12, 15);
+		moments(context, "split", dev.malady.hearth.Work.Kind.SPLIT, true, 4, 8, 11);
+		context.waitFor(client -> client.level.getBlockState(new BlockPos(240, Y, 2)).isAir(), 200);
+		context.getInput().releaseKey(options -> options.keyAttack);
+		context.waitTicks(6);
+		context.takeScreenshot("malady-split-done");
+		context.waitTicks(20);
+		server.runCommand("kill @e[type=item]");
+		server.runCommand("tp @p 240.5 " + Y + " 0.9 0 45");
+
+		// A campfire
+		server.runCommand("item replace entity @p hotbar.0 with malady:split_log 2");
+		server.runCommand("item replace entity @p hotbar.1 with malady:split_log[malady:wood=\"minecraft:birch_log\"] 9");
+		server.runCommand("item replace entity @p hotbar.2 with malady:split_log[malady:wood=\"minecraft:dark_oak_log\"] 9");
+		server.runCommand("item replace entity @p hotbar.3 with malady:trowel");
+		server.runCommand("item replace entity @p hotbar.4 with minecraft:stick 9");
+		context.waitTicks(10);
+		hold(context, "split-log");
+		context.getInput().pressKey(options -> options.keyUse);
+		moments(context, "lay", dev.malady.hearth.Work.Kind.LAY, false, 2, 5, 8, 12);
+		context.waitTicks(20);
+		context.takeScreenshot("malady-campfire-1");
+		for (int i = 0; i < 3; i++) {
+			int slot = i == 0 ? 0 : i;
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(slot));
+			context.waitTicks(3);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(24);
+		}
+		context.takeScreenshot("malady-campfire-4");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(4));
+		context.waitTicks(3);
+		context.getInput().pressKey(options -> options.keyUse);
+		moments(context, "drill", dev.malady.hearth.Work.Kind.DRILL, false, 8, 14, 45);
+		moments(context, "drill", dev.malady.hearth.Work.Kind.DRILL, true, 60);
+		context.waitTicks(60);
+		server.runCommand("setblock 240 " + Y + " 2 malady:campfire[lit=true]{wood:[{wood:\"minecraft:oak_log\"},{wood:\"minecraft:birch_log\"},{wood:\"minecraft:oak_log\"},{wood:\"minecraft:dark_oak_log\",burnt:800}],ash:1b}");
+		context.waitTicks(30);
+		context.takeScreenshot("malady-campfire-lit");
+
+		// Fireplaces in a row: with a trowel from the player's hand first
+		server.runCommand("fill 230 " + Y + " 14 250 " + (Y + 3) + " 14 minecraft:stone_bricks");
+		server.runCommand("tp @p 240.5 " + Y + " 11.5 0 20");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(3));
+		context.waitTicks(15);
+		context.getInput().pressKey(options -> options.keyUse);
+		moments(context, "mason", dev.malady.hearth.Work.Kind.MASON, false, 8, 12, 14, 18);
+		moments(context, "mason", dev.malady.hearth.Work.Kind.MASON, true, 23);
+		context.waitTicks(40);
+		context.takeScreenshot("malady-fireplace-fresh");
+		String wood = "wood:[{wood:\"minecraft:oak_log\"},{wood:\"minecraft:birch_log\"},{wood:\"minecraft:oak_log\"},{wood:\"minecraft:spruce_log\"}]";
+		String[][] made = {
+				{"231", "single", "true", "bricks", ""}, {"233", "single", "true", "stone_bricks", ",trim:{id:\"minecraft:gold_ingot\",count:1},mantel:{id:\"minecraft:oak_slab\",count:1}"},
+				{"235", "right_of_two", "true", "deepslate_bricks", ",front:{id:\"minecraft:iron_bars\",count:1}"}, {"236", "left_of_two", "true", "deepslate_bricks", ",front:{id:\"minecraft:iron_bars\",count:1}"},
+				{"239", "right_of_three", "true", "white_concrete", ",mantel:{id:\"minecraft:dark_oak_slab\",count:1}"},
+				{"240", "middle", "true", "white_concrete", ",mantel:{id:\"minecraft:dark_oak_slab\",count:1}"},
+				{"241", "left_of_three", "true", "white_concrete", ",mantel:{id:\"minecraft:dark_oak_slab\",count:1}"},
+				{"244", "right_of_two", "true", "sandstone", ",front:{id:\"minecraft:orange_stained_glass_pane\",count:1},trim:{id:\"minecraft:copper_ingot\",count:1}"},
+				{"245", "left_of_two", "true", "sandstone", ",front:{id:\"minecraft:orange_stained_glass_pane\",count:1},trim:{id:\"minecraft:copper_ingot\",count:1}"},
+				{"247", "single", "true", "bricks", ",front:{id:\"minecraft:light_blue_stained_glass\",count:1}"}, {"249", "single", "true", "bricks", ",open:1b,front:{id:\"minecraft:glass_pane\",count:1}"}};
+		for (String[] each : made) {
+			server.runCommand("setblock " + each[0] + " " + Y + " 14 malady:fireplace[facing=north,part=" + each[1] + ",lit=" + each[2] + "]{material:{Name:\"minecraft:" + each[3] + "\"}," + wood + each[4] + "}");
+		}
+		for (int x : new int[] {231, 233, 235, 236, 239, 241, 244, 249}) {
+			for (int y = 1; y < 6; y++) {
+				server.runCommand("setblock " + x + " " + (Y + y) + " 14 malady:chimney[top=" + (y == 5) + "]{material:{Name:\"minecraft:" + (x < 234 ? "stone_bricks" : x < 237 ? "deepslate_bricks" : x < 243 ? "white_concrete" : "sandstone") + "\"}}");
+			}
+		}
+		for (int y = 0; y < 5; y++) { // this one has its chimney behind it
+			server.runCommand("setblock 247 " + (Y + y) + " 15 malady:chimney[top=" + (y == 4) + "]{material:{Name:\"minecraft:bricks\"}}");
+		}
+		server.runCommand("setblock 247 " + (Y + 1) + " 14 minecraft:potted_poppy");
+		// How wood burns down
+		for (int i = 0; i < 8; i++) {
+			String piece = "{wood:\"minecraft:" + (i % 2 == 0 ? "oak" : "birch") + "_log\",burnt:" + i * 140 + "}";
+			server.runCommand("setblock " + (231 + 2 * i) + " " + Y + " 9 malady:campfire[lit=" + (i == 3 || i == 5) + "]{wood:[" + (i == 7 ? "" : piece + "," + piece + "," + piece + "," + piece) + "],ash:" + (i > 0) + ",charcoal:" + (i == 7 ? 2 : 0) + "}");
+		}
+		context.waitTicks(80);
+		// Chimneys side by side, also around a corner and at a wall
+		for (int[] at : new int[][] {{229, 5}, {230, 5}, {230, 6}, {227, 5}}) {
+			server.runCommand("setblock " + at[0] + " " + Y + " " + at[1] + " malady:chimney{material:{Name:\"minecraft:bricks\"}}");
+		}
+		server.runCommand("setblock 226 " + Y + " 5 minecraft:stone_bricks");
+		look(context, 229.2, Y + 2.6, 2.8, 0, 38);
+		context.takeScreenshot("malady-chimneys-beside");
+		// The doors swing
+		server.runCommand("clear @p");
+		look(context, 245.0, Y + 1.3, 11.9, 0, 18);
+		server.runCommand("tp @p 245.3 " + Y + " 11.8 0 25");
+		context.runOnClient(client -> client.player.setInvisible(true));
+		for (String way : new String[] {"left", "left-shut", "right", "right-shut"}) {
+			server.runCommand("tp @p " + (way.startsWith("left") ? 245.5 : 244.5) + " " + Y + " 11.8 0 25");
+			context.waitTicks(15);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(3);
+			for (int i = 0; i < 4; i++) {
+				context.takeScreenshot("malady-doors-" + way + "-" + i);
+				context.waitTicks(3);
+			}
+		}
+		context.runOnClient(client -> client.player.setInvisible(false));
+		look(context, 233.5, Y + 1.7, 12.4, 0, 28);
+		context.takeScreenshot("malady-mantel-near");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		// The rest of what hands do: glass, charcoal, flint and steel
+		server.runCommand("clear @p");
+		server.runCommand("setblock 238 " + Y + " 4 malady:campfire{wood:[],ash:1b,charcoal:2}");
+		server.runCommand("tp @p 238.5 " + Y + " 2.7 0 45");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		context.waitTicks(10);
+		context.getInput().pressKey(options -> options.keyUse);
+		moments(context, "take", dev.malady.hearth.Work.Kind.TAKE, false, 3, 7, 12);
+		context.waitTicks(15);
+		server.runCommand("setblock 238 " + Y + " 4 malady:campfire{" + wood + "}");
+		server.runCommand("item replace entity @p hotbar.0 with minecraft:flint_and_steel");
+		context.waitTicks(10);
+		context.getInput().pressKey(options -> options.keyUse);
+		moments(context, "strike", dev.malady.hearth.Work.Kind.STRIKE, false, 3, 5, 9, 11);
+		moments(context, "strike", dev.malady.hearth.Work.Kind.STRIKE, true, 16);
+		context.waitTicks(15);
+		server.runCommand("item replace entity @p hotbar.0 with minecraft:red_stained_glass_pane");
+		server.runCommand("tp @p 231.5 " + Y + " 12.3 0 35");
+		context.waitTicks(10);
+		context.getInput().pressKey(options -> options.keyUse);
+		moments(context, "fit", dev.malady.hearth.Work.Kind.FIT, false, 4, 7, 10, 14);
+		context.waitTicks(15);
+		server.runCommand("tp @p 240.5 " + Y + " -6 0 0");
+		context.waitTicks(5);
+		look(context, 233.6, Y + 1.3, 11.3, 0, 6);
+		context.takeScreenshot("malady-fireplaces-left");
+		look(context, 240.5, Y + 1.2, 11.7, 0, 6);
+		context.takeScreenshot("malady-fireplaces-wide");
+		look(context, 247, Y + 1.3, 11.3, 0, 6);
+		context.takeScreenshot("malady-fireplaces-right");
+		look(context, 233, Y + 1.6, 6.8, 0, 30);
+		context.takeScreenshot("malady-burning-1");
+		look(context, 235.5, Y + 1.6, 6.8, 0, 30);
+		context.takeScreenshot("malady-burning-2");
+		look(context, 243, Y + 1.6, 6.8, 0, 30);
+		context.takeScreenshot("malady-burning-3");
+		look(context, 240, Y + 8, 0, 0, 15);
+		context.takeScreenshot("malady-chimneys");
+		server.runCommand("time set 14500");
+		look(context, 240.5, Y + 1.4, 9.8, 0, 4);
+		context.waitTicks(25);
+		context.takeScreenshot("malady-fireplace-night");
+		server.runCommand("time set 6000");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		server.runCommand("clear @p");
+		context.waitTicks(3);
 	}
 
 	/** Buckets over campfires, vessels in the hand and at the mouth, and lying on the fire. */

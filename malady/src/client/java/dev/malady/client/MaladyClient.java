@@ -5,6 +5,7 @@ import dev.malady.client.animation.Holding;
 import dev.malady.client.climate.ClimateClient;
 import dev.malady.client.device.DeviceClient;
 import dev.malady.client.dressing.DressingLayer;
+import dev.malady.client.hearth.HearthClient;
 import dev.malady.client.wear.WearClient;
 import dev.malady.client.hud.ConditionHud;
 import dev.malady.client.hud.NutritionTooltip;
@@ -33,6 +34,7 @@ public final class MaladyClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(TraumaClient::tick);
 		ClimateClient.register();
 		DeviceClient.register();
+		HearthClient.register();
 		DressingLayer.register();
 		WearClient.register();
 		Holding.register();

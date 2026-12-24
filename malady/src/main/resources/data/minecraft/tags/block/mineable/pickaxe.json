@@ -8,6 +8,8 @@
 		"malady:air_conditioner",
 		"malady:central_air",
 		"malady:air_duct",
-		"malady:air_vent"
+		"malady:air_vent",
+		"malady:fireplace",
+		"malady:chimney"
 	]
 }

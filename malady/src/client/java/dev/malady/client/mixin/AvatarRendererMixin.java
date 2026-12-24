@@ -7,6 +7,7 @@ import dev.malady.client.TraumaPose;
 import dev.malady.client.TreatingClient;
 import dev.malady.client.dressing.DressingLayer;
 import dev.malady.client.dressing.WoundLook;
+import dev.malady.client.hearth.WorkClient;
 import dev.malady.client.wear.WearLayer;
 import dev.malady.client.animation.Holding;
 import dev.malady.client.animation.Reaching;
@@ -40,6 +41,8 @@ abstract class AvatarRendererMixin {
 		state.setData(WoundLook.KEY, look);
 		state.setData(WearLayer.KEY, avatar instanceof Player player ? WearLayer.look(player, partialTick, false) : null);
 		state.arrowCount = Math.max(0, state.arrowCount - look.stuck().size()); // those are seen in their wounds
+		WorkClient.Pose work = avatar instanceof Player player ? WorkClient.pose(player, partialTick) : null;
+		state.setData(WorkClient.KEY, work);
 		TreatingClient.Pose tending = avatar instanceof Player player ? TreatingClient.pose(player, partialTick) : null;
 		AvatarRenderer<?> self = (AvatarRenderer<?>) (Object) this;
 		TreatingClient.Offered offered = avatar instanceof Player player && !Trauma.collapsed(player) ? TreatingClient.offered(player, partialTick) : null;
@@ -51,7 +54,7 @@ abstract class AvatarRendererMixin {
 			tending = tending.inModel(Wound.inModel(self, state, tending.place()), tending.handPlace() == null ? null : Wound.inModel(self, state, tending.handPlace()));
 		}
 		state.setData(TreatingClient.POSE, tending);
-		Holding.Pose held = avatar instanceof Player player && offered == null && !state.isFallFlying && state.swimAmount == 0
+		Holding.Pose held = avatar instanceof Player player && offered == null && work == null && !state.isFallFlying && state.swimAmount == 0
 				? Holding.pose(player, player.getMainHandItem(), partialTick) : null;
 		state.setData(Holding.KEY, held);
 		if (held != null && !held.pill().isEmpty()) {

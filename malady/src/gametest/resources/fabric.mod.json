@@ -16,6 +16,7 @@
 			"dev.malady.test.MaladyGameTests",
 			"dev.malady.test.ApiGameTests",
 			"dev.malady.water.WaterGameTests",
+			"dev.malady.hearth.HearthGameTests",
 			"dev.malady.test.BalanceGameTests",
 			"dev.malady.climate.ClimateGameTests",
 			"dev.malady.device.DeviceGameTests",

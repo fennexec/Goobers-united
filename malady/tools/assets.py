@@ -421,6 +421,7 @@ RECIPES = {
     "canteen": ("canteen", 1, ([" l ", "c c", " c "], {"c": "copper_ingot", "l": "leather"})),
     "water_filter": ("water_filter", 1, ["charcoal", "sand", "gravel", "malady:rag"]),
     "clean_water_bottle_from_filtering": ("clean_water_bottle", 1, ["malady:water_filter", WATER_BOTTLE]),
+    "trowel": ("trowel", 1, (["i", "s"], {"i": "iron_ingot", "s": "stick"})),
     "splint": ("splint", 1, (["/r/", "/ /"], {"r": "malady:rag", "/": "stick"})),
     "cold_pack": ("cold_pack", 1, ["leather", "kelp", "malady:clean_water_bottle"]),
     "empty_blood_bag": ("empty_blood_bag", 2, ["paper", "honeycomb", "iron_nugget"]),

@@ -10,6 +10,8 @@ import dev.malady.drinking.Drinking;
 import dev.malady.food.MaladyItems;
 import dev.malady.food.Meals;
 import dev.malady.food.Nutrition;
+import dev.malady.hearth.Hearths;
+import dev.malady.hearth.Work;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
 import dev.malady.treatment.Kept;
@@ -47,6 +49,7 @@ public final class Malady implements ModInitializer {
 		Kept.register();
 		MaladyItems.register();
 		Waters.register();
+		Hearths.register();
 		SmartWatch.register();
 		Devices.register();
 		HealthApp.register();
@@ -55,6 +58,7 @@ public final class Malady implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(player -> {
 			BodyRates.tick(player);
 			Drinking.tick(player);
+			Work.tick(player);
 			Treating.tick(player);
 			Climate.tick(player);
 			Needs.tick(player);

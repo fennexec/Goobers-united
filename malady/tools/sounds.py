@@ -121,3 +121,85 @@ def steady(seconds, seed, low_cut, hum, air, flutter):
 save("device_hum", steady(4.25, 1, 0.05, ((50, 0.5), (100, 1), (150, 0.35), (200, 0.3), (300, 0.12)), 0.5, 0.05), 0.45)
 save("device_fan", steady(4.25, 2, 0.12, ((112, 0.05), (224, 0.03)), 1.6, 0.3), 0.5)
 save("sterilizer_steam", steady(4.25, 3, 0.55, ((60, 0.06),), 1.2, 0.2), 0.45)
+
+# ---------------------------------------------------------------- trees
+
+def knock(seed, pitch):
+    """An axe in green wood: a click of the edge, the hollow knock of the trunk, and splinters."""
+    noise = random.Random(seed)
+    samples = [0.0] * int(RATE * 0.4)
+    low = 0.0
+    for i in range(len(samples)):
+        t = i / RATE
+        low += 0.35 * (noise.uniform(-1, 1) - low)
+        click = low * math.exp(-t * 130) * 2.2
+        body = sum(loud * math.sin(math.tau * pitch * k * t) * math.exp(-t * decay) for k, loud, decay in ((1, 1, 26), (2.41, 0.55, 38), (4.3, 0.25, 60)))
+        chips = 0.25 * low * math.exp(-t * 14) * (1 if noise.random() < 0.3 else 0.2)
+        samples[i] = (click + body + chips) * min(1, t * 1500)
+    return samples
+for k, pitch in enumerate((150, 138, 163), 1):
+    save(f"chop{k}", knock(20 + k, pitch), 0.75)
+
+def creak(seconds, seed):
+    """Fibres that tear one after another, faster and faster, over a groan."""
+    noise = random.Random(seed)
+    samples = [0.0] * int(RATE * seconds)
+    at = 0.05
+    while at < seconds - 0.12:
+        far = at / seconds
+        pitch, loud, start = noise.uniform(260, 900) * (1.2 - 0.5 * far), noise.uniform(0.2, 0.7) * (0.5 + far), int(at * RATE)
+        for i in range(int(0.07 * RATE)):
+            t = i / RATE
+            samples[start + i] += loud * math.exp(-t * 75) * (math.sin(math.tau * pitch * t) + 0.8 * noise.uniform(-1, 1)) * min(1, t * 2500)
+        at += noise.expovariate(1) * 0.11 * (1.15 - far) + 0.006
+    phase = 0.0
+    for i in range(len(samples)):
+        t = i / RATE
+        phase += math.tau * (95 - 28 * t / seconds + 9 * math.sin(t * 7)) / RATE
+        teeth = max(0, math.sin(phase)) ** 6
+        samples[i] += 0.45 * teeth * math.sin(phase * 5.3) * math.sin(math.pi * min(1, t / seconds)) ** 0.7
+    return samples
+save("tree_creak", creak(2.4, 31), 0.7)
+
+def crash(seconds, seed):
+    """The trunk hits the ground, bounces once, and the branches rustle after it."""
+    noise = random.Random(seed)
+    samples = []
+    low = lower = high = phase = 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        raw = noise.uniform(-1, 1)
+        low += 0.06 * (raw - low)
+        lower += 0.06 * (low - lower)
+        high += 0.5 * (raw - high)
+        phase += math.tau * (38 + 50 * math.exp(-t * 9)) / RATE
+        thump = 1.5 * math.sin(phase) * math.exp(-t * 7) + 9 * lower * math.exp(-t * 9)
+        again = 5 * lower * math.exp(-(t - 0.32) * 12) if t > 0.32 else 0
+        leaves = 0.32 * (raw - high) * math.exp(-t * 2.3) * min(1, t * 14) * (0.6 + 0.4 * math.sin(t * 31) * math.sin(t * 13))
+        samples.append((thump + again + leaves) * min(1, t * 700) * min(1, (seconds - t) * 6))
+    return samples
+save("tree_fall", crash(2.2, 32), 0.9)
+
+# ---------------------------------------------------------------- fireplace
+
+def slide(seconds, seed):
+    """A pane of glass on a felted track: a soft roll as loud as the pane is fast, and a quiet tap where it stops."""
+    noise = random.Random(seed)
+    samples = []
+    low = lower = deep = 0.0
+    for i in range(int(RATE * (seconds + 0.22))):
+        t = i / RATE
+        far = min(1, t / seconds)
+        fast = 4 * far * (1 - far)
+        low += (0.05 + 0.05 * fast) * (noise.uniform(-1, 1) - low)
+        lower += 0.09 * (low - lower)
+        deep += 0.008 * (lower - deep)
+        roll = 5 * (lower - deep) * fast * (0.85 + 0.15 * math.sin(math.tau * 17 * t))
+        after = t - seconds + 0.02
+        tap = 0.0
+        if after > 0:
+            tap = min(1, after * 900) * (0.4 * math.sin(math.tau * 190 * after) * math.exp(-after * 45)
+                    + 0.09 * math.sin(math.tau * 1480 * after) * math.exp(-after * 38) + 0.05 * math.sin(math.tau * 2310 * after) * math.exp(-after * 55))
+        samples.append((roll + tap) * min(1, (seconds + 0.22 - t) * 40))
+    return samples
+save("glass_slide", slide(0.65, 41), 0.5)

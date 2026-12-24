@@ -53,7 +53,7 @@ loom.runs {
 		property 'fabric.client.gametest'
 		property 'fabric.client.gametest.modid', 'malady-test'
 		vmArg '-Xmx2g'
-		environmentVariable 'MALADY_SCENE', 'climate,wear,watch,ducts,water,rules,devices'
+		environmentVariable 'MALADY_SCENE', 'climate,wear,watch,ducts,water,hearth,rules,devices'
 	}
 }
 tasks.matching { it.name == 'runTwoPlayers' }.configureEach {

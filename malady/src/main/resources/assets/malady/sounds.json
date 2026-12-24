@@ -59,5 +59,37 @@
 		"sounds": [
 			"malady:sterilizer_done"
 		]
+	},
+	"chop": {
+		"subtitle": "subtitles.malady.chop",
+		"sounds": [
+			"malady:chop1",
+			"malady:chop2",
+			"malady:chop3"
+		]
+	},
+	"tree_creak": {
+		"subtitle": "subtitles.malady.tree_creak",
+		"sounds": [
+			{
+				"name": "malady:tree_creak",
+				"attenuation_distance": 40
+			}
+		]
+	},
+	"tree_fall": {
+		"subtitle": "subtitles.malady.tree_fall",
+		"sounds": [
+			{
+				"name": "malady:tree_fall",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"glass_slide": {
+		"subtitle": "subtitles.malady.glass_slide",
+		"sounds": [
+			"malady:glass_slide"
+		]
 	}
 }

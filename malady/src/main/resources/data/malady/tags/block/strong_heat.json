@@ -1,1 +1,7 @@
-{"values": ["#minecraft:campfires", "#minecraft:fire"]}
+{
+	"values": [
+		"#minecraft:campfires",
+		"#minecraft:fire",
+		"malady:fireplace"
+	]
+}

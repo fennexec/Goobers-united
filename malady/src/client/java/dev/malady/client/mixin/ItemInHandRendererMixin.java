@@ -6,6 +6,7 @@ import dev.malady.client.TreatingClient;
 import dev.malady.client.animation.FirstPersonSip;
 import dev.malady.client.animation.FirstPersonTend;
 import dev.malady.client.animation.Holding;
+import dev.malady.client.hearth.WorkClient;
 import dev.malady.client.screen.TreatmentScreen;
 import dev.malady.injury.BodyPart;
 import net.minecraft.client.Minecraft;
@@ -47,6 +48,15 @@ abstract class ItemInHandRendererMixin {
 	}
 
 	@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
+	private void malady$work(float partialTick, PoseStack poses, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo info) {
+		WorkClient.Pose work = WorkClient.pose(player, partialTick);
+		if (work != null && !player.isInvisible()) {
+			WorkClient.inView(poses, work, player.getMainHandItem(), (arm, placed) -> renderPlayerArm(placed, collector, light, 0, 0, arm),
+					placed -> renderItem(player, player.getMainHandItem(), ItemDisplayContext.NONE, placed, collector, light));
+		}
+	}
+
+	@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
 	private void malady$tend(float partialTick, PoseStack poses, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo info) {
 		TreatingClient.Pose pose = TreatingClient.pose(player, partialTick);
 		TreatingClient.Offered offered = pose == null ? TreatingClient.offered(player, partialTick) : null;
@@ -80,7 +90,7 @@ abstract class ItemInHandRendererMixin {
 			PoseStack poses, SubmitNodeCollector collector, int light, CallbackInfo info) {
 		TreatingClient.Offered offered = TreatingClient.offered(player, partialTick);
 		HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-		if (TreatingClient.pose(player, partialTick) != null || offered != null && offered.arm() == (arm == HumanoidArm.RIGHT ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM)) {
+		if (WorkClient.pose(player, partialTick) != null || TreatingClient.pose(player, partialTick) != null || offered != null && offered.arm() == (arm == HumanoidArm.RIGHT ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM)) {
 			info.cancel();
 			return;
 		}

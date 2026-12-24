@@ -120,6 +120,7 @@ public final class MaladyItems {
 							WOOL_CAP, WOOL_COAT, WOOL_TROUSERS, WOOL_BOOTS}) {
 						output.accept(item);
 					}
+					dev.malady.hearth.Hearths.items().forEach(output::accept);
 					Devices.items().forEach(output::accept);
 				}).build());
 	}

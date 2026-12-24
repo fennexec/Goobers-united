@@ -5,6 +5,7 @@ import dev.malady.client.climate.ClimateClient;
 import dev.malady.client.TraumaPose;
 import dev.malady.client.TreatingClient;
 import dev.malady.client.animation.Wound;
+import dev.malady.client.hearth.WorkClient;
 import dev.malady.client.screen.TreatmentScreen;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -84,6 +85,10 @@ abstract class CameraMixin {
 			DrinkingClient.Pose pose = DrinkingClient.pose(player, partialTick);
 			if (pose != null) {
 				setPosition(position.add(0, -0.6 * pose.weight() + 0.08 * DrinkingClient.atMouth(pose), 0));
+			}
+			WorkClient.Pose work = WorkClient.pose(player, partialTick);
+			if (work != null) {
+				setPosition(position.add(0, -WorkClient.eyes(work), 0));
 			}
 			TreatingClient.Pose tending = TreatingClient.pose(player, partialTick);
 			if (tending != null) {

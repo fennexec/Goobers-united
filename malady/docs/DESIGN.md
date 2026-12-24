@@ -71,6 +71,7 @@ Also slots for things to wear besides armor, open to other mods, with a smart wa
 5. **Climate:** temperature, wind, wetness, clothing
 6. **Devices:** NexTech machines and the laptop app
 7. **Balance and API:** config, and a stable API for Pathogenesis, the later mod about researching diseases
+8. **Wood and fire:** felling trees, splitting logs, campfires laid by hand, fireplaces with chimneys
 
 ## Needs in numbers (milestone 2)
 
@@ -307,8 +308,37 @@ Everything is in `dev.malady.wear`, and `dev.malady.client.wear` for the looks. 
 
 **For other mods**, above all Pathogenesis: [ADDON_GUIDE.md](ADDON_GUIDE.md).
 
+## Wood and fire (milestone 8)
+
+Nothing here but the trowel is crafted: it is made where it stands, with the hands. Each step is a `Work`: it takes its time, everyone sees it, and it counts only when
+the hands get there; walking away or changing the item stops it.
+
+- **Felling:** an axe chops at logs that carry leaves which have grown there. Every blow cuts a real hole into the trunk where it hits, 3 to 8 blows by the axe (iron 6), more for
+  trunks of four. Then everything above the cut falls away from the player as one piece, hurts who stands there (3 to 16 with the distance from the stump; a helmet helps),
+  and its logs and what leaves drop lie along where it fell. The stump stays. Walls and beams of logs, and hedges, break as ever; so does a single log of a tree while sneaking.
+- **Splitting:** a log that stands alone on the ground, hit from above twice, falls into four split logs of its wood. One is fuel for half an item in a furnace.
+- **Campfire:** kneel down and lay four split logs, one by one; a hand takes them off again. Flint and steel (three strikes) or a fire charge light it, or a stick, drilled for 5 seconds
+  (works 60 % of the time, 15 % in the rain, and is used up). It burns 3 minutes for each piece; wood can be added meanwhile.
+  Everything that works over Minecraft's campfire works over it: food, hanging buckets, warmth. The recipe of Minecraft's campfire is off; the one with soul fire is not.
+- **Burning:** all pieces char together, little by little: brown first, then black patches that grow, with glowing cracks as long as there is fire. The uppermost is gone first.
+  Every second piece leaves charcoal, which an empty hand takes out of the ash when the fire is out. What is hardly singed can still be taken as wood.
+- **Fireplace:** a trowel used on the side of a block of stone, bricks, concrete and the like (tag `malady:fireplace_materials`) opens a fireplace there that keeps its look.
+  Up to three beside each other become one, with one pile of wood and one fire over the whole width. It takes four split logs per block and burns 16 minutes when it is full,
+  half as long again behind closed doors.
+- **Chimney:** the trowel makes one from each block above a fireplace, up to the open sky; one is enough for a wide fireplace, and all of them smoke. It can be behind the fireplace as well, so that
+  there is room above it: use the trowel on the blocks behind, or on the front of the fireplace again and again, which goes up block by block. Without a way out the fire goes out after 12 seconds.
+- **Ornaments**, put on by hand: glass, clear or dyed, panes or blocks, are two sliding doors (the one that is grabbed, left or right, slides over to the other, always within the block), iron bars a screen (both over the whole width, one item per block), a wooden slab a
+  mantel, a copper, iron or gold ingot the metal at the sides. The doors are bare sheets of glass: metal is only at their outer sides, black or that of the ingot. Another ornament of the same kind
+  replaces what is there. Sneaking with an empty hand takes off what one points at: the mantel at the top, the metal at the sides, doors or screen in the middle (out of open doors the wood comes
+  first). The trowel does the same, and then turns fireplace and chimney back into the block they were.
+- Chimneys beside each other share one rim around all of them.
+
 ## For developers
 
+- Wood and fire: `hearth`. The doors of a fireplace are drawn by `DoorRenderer`, because they slide; everything else of it is in the chunk. Trees fall by `TreeFall`, which is the same on the server and all clients, so that only its beginning is sent. The blocks are drawn from their block entities by
+  `client/hearth/Drawings`; items, tags and data come from `tools/hearth.py`,
+  also the moving pictures of the fire: one for each width. The block at the left end of a fireplace keeps the wood and draws the fire of all.
+- `FirstPersonWork` is one's own hands at work, in moments between which they move; `WorkClient` the same for how others see it.
 - `Body` is immutable and holds one value per `BodyStat`. Change it only with `Bodies.update`: each change is sent to clients.
 - Stat ids are saved in worlds: never rename one. A new stat needs no migration; it starts at its initial value.
 - `/malady body get|set|reset <player>` `/malady injure <player> <type> <part> <severity>` and
