@@ -7,6 +7,7 @@ import dev.malady.client.TraumaPose;
 import dev.malady.client.TreatingClient;
 import dev.malady.client.dressing.DressingLayer;
 import dev.malady.client.dressing.WoundLook;
+import dev.malady.client.wear.WearLayer;
 import dev.malady.client.animation.Holding;
 import dev.malady.client.animation.Reaching;
 import dev.malady.client.animation.Wound;
@@ -37,6 +38,7 @@ abstract class AvatarRendererMixin {
 		state.setData(DrinkingClient.POSE, avatar instanceof Player player ? DrinkingClient.pose(player, partialTick) : null);
 		WoundLook look = avatar instanceof Player player ? WoundLook.of(player, partialTick) : WoundLook.NONE;
 		state.setData(WoundLook.KEY, look);
+		state.setData(WearLayer.KEY, avatar instanceof Player player ? WearLayer.look(player, partialTick, false) : null);
 		state.arrowCount = Math.max(0, state.arrowCount - look.stuck().size()); // those are seen in their wounds
 		TreatingClient.Pose tending = avatar instanceof Player player ? TreatingClient.pose(player, partialTick) : null;
 		AvatarRenderer<?> self = (AvatarRenderer<?>) (Object) this;
@@ -80,10 +82,12 @@ abstract class AvatarRendererMixin {
 	@Inject(method = "renderRightHand", at = @At("TAIL"))
 	private void malady$rightDressing(PoseStack poses, SubmitNodeCollector collector, int light, ResourceLocation skin, boolean sleeve, CallbackInfo info) {
 		DressingLayer.submitOwnArm(poses, collector, light, true);
+		WearLayer.submitOwnArm(poses, collector, light, true);
 	}
 
 	@Inject(method = "renderLeftHand", at = @At("TAIL"))
 	private void malady$leftDressing(PoseStack poses, SubmitNodeCollector collector, int light, ResourceLocation skin, boolean sleeve, CallbackInfo info) {
 		DressingLayer.submitOwnArm(poses, collector, light, false);
+		WearLayer.submitOwnArm(poses, collector, light, false);
 	}
 }

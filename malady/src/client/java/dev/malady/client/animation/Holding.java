@@ -6,6 +6,8 @@ import dev.malady.Malady;
 import dev.malady.client.TreatingClient;
 import dev.malady.food.MaladyItems;
 import dev.malady.injury.Trauma;
+import dev.malady.treatment.CareItem;
+import dev.malady.treatment.Kept;
 import dev.malady.treatment.Medicine;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.Minecraft;
@@ -38,7 +40,8 @@ public final class Holding {
 
 	private enum Kind {
 		BANDAGE(46, true), RAG(40, false), DISINFECTANT(50, false), TWEEZERS(30, false), SUTURE_KIT(60, false), SPLINT(44, true), BURN_SALVE(24, false),
-		PAINKILLERS(28, false), ANTIBIOTICS(50, false), WATER(50, false);
+		PAINKILLERS(28, false), ANTIBIOTICS(50, false), WATER(50, false),
+		BLOOD_BAG(40, false), COLD_PACK(40, false);
 
 		/** How long one plays with it. */
 		final int ticks;
@@ -58,7 +61,8 @@ public final class Holding {
 	private static final Map<Item, Kind> KINDS = Map.ofEntries(Map.entry(MaladyItems.BANDAGE, Kind.BANDAGE), Map.entry(MaladyItems.RAG, Kind.RAG),
 			Map.entry(MaladyItems.DIRTY_RAG, Kind.RAG), Map.entry(MaladyItems.DISINFECTANT, Kind.DISINFECTANT), Map.entry(MaladyItems.TWEEZERS, Kind.TWEEZERS),
 			Map.entry(MaladyItems.SUTURE_KIT, Kind.SUTURE_KIT), Map.entry(MaladyItems.SPLINT, Kind.SPLINT), Map.entry(MaladyItems.BURN_SALVE, Kind.BURN_SALVE),
-			Map.entry(MaladyItems.PAINKILLERS, Kind.PAINKILLERS), Map.entry(MaladyItems.ANTIBIOTICS, Kind.ANTIBIOTICS), Map.entry(MaladyItems.CLEAN_WATER_BOTTLE, Kind.WATER));
+			Map.entry(MaladyItems.PAINKILLERS, Kind.PAINKILLERS), Map.entry(MaladyItems.ANTIBIOTICS, Kind.ANTIBIOTICS), Map.entry(MaladyItems.CLEAN_WATER_BOTTLE, Kind.WATER),
+			Map.entry(MaladyItems.EMPTY_BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.COLD_PACK, Kind.COLD_PACK));
 
 	/**
 	 * What the hands do at a moment.
@@ -152,6 +156,9 @@ public final class Holding {
 		}
 		float phase = ticks < FIRST ? 0 : Math.min(1, (ticks - FIRST) % EVERY / kind.ticks);
 		boolean both = kind.bothHands && player.getOffhandItem().isEmpty();
+		if (use >= 0 && (kind == Kind.BLOOD_BAG || kind == Kind.COLD_PACK)) {
+			return new Pose(kind, care(kind, use, CareItem.patient(player) != player), 1, player.getMainArm() == HumanoidArm.RIGHT, false);
+		}
 		return new Pose(kind, use >= 0 ? kind != Kind.WATER && player.getOffhandItem().isEmpty() ? takePill(kind, use) : swallow(kind, use) : play(kind, phase, ticks, both), smooth(0, RAISE_TICKS, ticks), player.getMainArm() == HumanoidArm.RIGHT, both);
 	}
 
@@ -208,8 +215,28 @@ public final class Holding {
 				hand.y += 0.025f * in * wave(p * 5 + 0.25f);
 			}
 			case ANTIBIOTICS -> turn.y = 180 * in;
+			case BLOOD_BAG -> turn.z = 10 * in * wave(p * 2); // dangles
+			case COLD_PACK -> { // kneads it
+				turn.x = 20 * in * wave(p * 3);
+				hand.y += 0.02f * in * wave(p * 3);
+			}
 		}
 		return new Move(hand, turn, throwUp, 0, pull, frame, null);
+	}
+
+	/** Holds blood up so that it runs, or an empty bag low; presses a cold pack to the forehead, or to someone else. */
+	private static Move care(Kind kind, float u, boolean other) {
+		float in = smooth(0, 0.2f, u) * (1 - smooth(0.88f, 1, u));
+		Vector3f hand = new Vector3f(other ? -0.12f * in : 0, 0, other ? -0.22f * in : 0);
+		Vector3f turn = new Vector3f();
+		if (kind == Kind.BLOOD_BAG) {
+			hand.y = 0.14f * in;
+			turn.z = 5 * in * wave(u * 3);
+			return new Move(hand, turn, 0, 0, 0, 0, null);
+		}
+		turn.x = 15 * in;
+		hand.y = (other ? 0.1f : 0.06f) * in + 0.012f * in * wave(u * 3);
+		return new Move(hand, turn, 0, other ? 0 : in, 0, 0, null);
 	}
 
 	private static Move swallow(Kind kind, float u) {
@@ -402,6 +429,10 @@ public final class Holding {
 
 	private static int frame(ItemStack stack, ItemOwner owner) {
 		Kind kind = KINDS.get(stack.getItem());
+		Minecraft client = Minecraft.getInstance();
+		if (kind == Kind.COLD_PACK) {
+			return client.level != null && Kept.left(stack, client.level.getGameTime()) > 0 ? 1 : 0;
+		}
 		int gone = kind == Kind.ANTIBIOTICS ? Medicine.PILLS - Medicine.left(stack) : 0;
 		if (kind == null || owner == null || !(owner.asLivingEntity() instanceof Player player)) {
 			return gone;

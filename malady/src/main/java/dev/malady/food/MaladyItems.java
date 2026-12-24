@@ -2,6 +2,11 @@ package dev.malady.food;
 
 import dev.malady.Malady;
 import dev.malady.body.BodyStat;
+import dev.malady.device.Devices;
+import dev.malady.treatment.CareItem;
+import dev.malady.wear.SmartWatch;
+import dev.malady.wear.WearSlots;
+import dev.malady.wear.Wearable;
 import dev.malady.treatment.Medicine;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.core.Registry;
@@ -46,6 +51,12 @@ public final class MaladyItems {
 	public static final Item PAINKILLERS = register("painkillers", properties -> new Medicine(properties, BodyStat.PAIN_RELIEF, 30, true), pills());
 	public static final Item ANTIBIOTICS = register("antibiotics", properties -> new Medicine(properties, BodyStat.ANTIBIOTICS, 20, false), pills());
 
+	public static final Item EMPTY_BLOOD_BAG = register("empty_blood_bag", properties -> new CareItem(properties, CareItem.Use.DRAW), new Item.Properties().stacksTo(16));
+	/** Spoils outside a medical fridge. */
+	public static final Item BLOOD_BAG = register("blood_bag", properties -> new CareItem(properties, CareItem.Use.GIVE), new Item.Properties().stacksTo(1));
+	/** Has to be chilled in a medical fridge. */
+	public static final Item COLD_PACK = register("cold_pack", properties -> new CareItem(properties, CareItem.Use.COOL), new Item.Properties().stacksTo(1));
+
 	/** Knitted: warm in winter as long as it stays dry. */
 	private static final ArmorMaterial WOOL = new ArmorMaterial(4, Map.of(ArmorType.HELMET, 1, ArmorType.CHESTPLATE, 1, ArmorType.LEGGINGS, 1, ArmorType.BOOTS, 1), 12,
 			SoundEvents.ARMOR_EQUIP_LEATHER, 0, 0, ItemTags.WOOL, ResourceKey.create(EquipmentAssets.ROOT_ID, Malady.id("wool")));
@@ -53,6 +64,13 @@ public final class MaladyItems {
 	public static final Item WOOL_COAT = register("wool_coat", Item::new, new Item.Properties().humanoidArmor(WOOL, ArmorType.CHESTPLATE));
 	public static final Item WOOL_TROUSERS = register("wool_trousers", Item::new, new Item.Properties().humanoidArmor(WOOL, ArmorType.LEGGINGS));
 	public static final Item WOOL_BOOTS = register("wool_boots", Item::new, new Item.Properties().humanoidArmor(WOOL, ArmorType.BOOTS));
+
+	/** Reads the vital signs of whoever wears it, for patient monitors and laptops. */
+	public static final Item SMART_WATCH = register("smart_watch", SmartWatch::new, new Item.Properties()
+			.component(Wearable.COMPONENT, Wearable.in(WearSlots.LEFT_WRIST, WearSlots.RIGHT_WRIST)));
+	/** Keeps one's breath out of the wounds one treats. */
+	public static final Item SURGICAL_MASK = register("surgical_mask", Item::new, new Item.Properties().stacksTo(16)
+			.component(Wearable.COMPONENT, Wearable.in(WearSlots.FACE).sound(SoundEvents.ARMOR_EQUIP_LEATHER)));
 
 	private MaladyItems() {
 	}
@@ -75,9 +93,11 @@ public final class MaladyItems {
 				.title(Component.translatable("itemGroup.malady")).icon(() -> new ItemStack(BANDAGE))
 				.displayItems((parameters, output) -> {
 					for (Item item : new Item[] {CLEAN_WATER_BOTTLE, RAG, DIRTY_RAG, BANDAGE, DISINFECTANT, TWEEZERS, SUTURE_KIT, SPLINT, BURN_SALVE, PAINKILLERS, ANTIBIOTICS,
+							COLD_PACK, EMPTY_BLOOD_BAG, BLOOD_BAG, SMART_WATCH, SURGICAL_MASK,
 							WOOL_CAP, WOOL_COAT, WOOL_TROUSERS, WOOL_BOOTS}) {
 						output.accept(item);
 					}
+					Devices.items().forEach(output::accept);
 				}).build());
 	}
 }

@@ -8,6 +8,8 @@ import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
 import dev.malady.treatment.Treating;
 import dev.malady.treatment.Treatment;
+import dev.malady.wear.WearSlots;
+import dev.malady.wear.Wearing;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -17,6 +19,7 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -252,6 +255,46 @@ final class TwoPlayers {
 		}
 	}
 
+	/** The healer wears a mask and puts a watch on the unconscious patient; both see it. */
+	private static void clothes(ClientGameTestContext context, TestServerContext server, Guest guest) {
+		server.runCommand("malady body reset Patient");
+		server.runCommand("tp Healer 0.5 " + Y + " 0.5 0 45");
+		server.runCommand("tp Patient 0.5 " + Y + " 2.1 90 0");
+		server.runCommand("item replace entity Healer hotbar.7 with malady:surgical_mask");
+		server.runCommand("item replace entity Healer hotbar.8 with malady:smart_watch 1");
+		server.runCommand("malady body set Patient vitality 3");
+		server.runCommand("damage Patient 4 minecraft:generic");
+		context.waitFor(client -> client.level.players().stream().anyMatch(Trauma::collapsed));
+		context.waitTicks(20);
+		for (int slot = 7; slot < 9; slot++) {
+			int now = slot;
+			if (slot == 7) {
+				server.runCommand("tp Healer 0.5 " + Y + " 0.5 180 0"); // looks at nobody
+			} else {
+				server.runCommand("tp Healer 0.5 " + Y + " 0.5 0 45");
+			}
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(now));
+			context.waitTicks(10);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+		}
+		context.runOnClient(client -> { // the attachments of both are known here
+			var patient = client.level.players().stream().filter(each -> each != client.player).findFirst().orElseThrow();
+			if (!Wearing.wears(client.player, Wearing.COVERS_BREATH) || !Wearing.wears(patient, Wearing.MEASURES_VITALS) || Wearing.wears(client.player, Wearing.MEASURES_VITALS)) {
+				throw new AssertionError("healer " + Wearing.all(client.player) + ", patient " + Wearing.all(patient));
+			}
+		});
+		context.takeScreenshot("malady-clothes-patient");
+		server.runCommand("malady body reset Patient");
+		server.runCommand("tp Healer 0.5 " + Y + " 0.5 0 5");
+		server.runCommand("tp Patient 0.5 " + Y + " 2.4 180 0");
+		context.waitTicks(30);
+		context.takeScreenshot("malady-clothes-watch");
+		guest.tell(context, "picture malady-clothes-mask");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		server.runOnServer(s -> s.getPlayerList().getPlayers().forEach(player -> WearSlots.REGISTRY.forEach(slot -> Wearing.set(player, slot, ItemStack.EMPTY))));
+	}
+
 	/** Treating oneself, seen by the other from the front. */
 	private static final Scene[] ALONE = {
 			new Scene("own-left-arm", InjuryType.LACERATION, BodyPart.LEFT_ARM, Treatment.STITCH, 0, 0, false, false),
@@ -270,6 +313,7 @@ final class TwoPlayers {
 		server.runCommand("give Healer malady:splint 30");
 		guest.tell(context, "camera");
 		wounds(context, server, guest);
+		clothes(context, server, guest);
 		String only = System.getenv("MALADY_ONLY"); // scenes, while working on them
 		for (Scene scene : SCENES) {
 			if (only != null && !List.of(only.split(",")).contains(scene.name)) {

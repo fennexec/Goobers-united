@@ -180,10 +180,10 @@ public final class Climate {
 		BlockPos eye = BlockPos.containing(player.getEyePosition());
 		Room room = Room.at(level, eye);
 		float open = room != null ? 0 : Weather.open(level, player.getEyePosition());
-		float fire = Weather.heat(level, player.getEyePosition());
+		float fire = Weather.heat(level, player.getEyePosition(), room != null);
 		float air = Weather.air(level, eye, open, room != null);
 		if (room != null) {
-			fire = inRoom(air, fire, room.warming());
+			fire = inRoom(air, fire, room.warming()) + room.conditioning(level);
 		}
 		air += fire;
 		float wind = Weather.wind(level, eye.getY()) * open;
@@ -207,6 +207,15 @@ public final class Climate {
 		}
 		// In steps, so that it is not sent again for nothing
 		return new Surroundings(Math.round(air * 4) / 4f, Math.round(feels * 4) / 4f, Math.round(wind * 4) / 4f, drying, open, room == null ? 0 : room.volume(), 0);
+	}
+
+	/** The air at a place, °C, as a thermometer there shows it: with what warms the whole room, but not the fire beside it. */
+	public static float air(Level level, BlockPos pos, Room room) {
+		if (room == null) {
+			return Weather.air(level, pos, Weather.open(level, net.minecraft.world.phys.Vec3.atCenterOf(pos)), false);
+		}
+		float air = Weather.air(level, pos, 0, true);
+		return air + inRoom(air, 0, room.warming()) + room.conditioning(level);
 	}
 
 	/** °C from the fire beside one and the warmth of the whole room together. Ice does not cool a room below 5 °C. */

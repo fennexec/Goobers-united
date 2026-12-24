@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"malady:air_duct",
+		"minecraft:iron_bars"
+	],
+	"result": {
+		"id": "malady:air_vent",
+		"count": 2
+	}
+}

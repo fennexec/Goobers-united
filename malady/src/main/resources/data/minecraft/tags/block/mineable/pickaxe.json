@@ -1,0 +1,13 @@
+{
+	"values": [
+		"malady:water_purifier",
+		"malady:sterilizer",
+		"malady:medical_fridge",
+		"malady:patient_monitor",
+		"malady:room_heater",
+		"malady:air_conditioner",
+		"malady:central_air",
+		"malady:air_duct",
+		"malady:air_vent"
+	]
+}

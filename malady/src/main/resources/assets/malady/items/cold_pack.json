@@ -1,0 +1,19 @@
+{
+	"model": {
+		"type": "minecraft:range_dispatch",
+		"property": "malady:frame",
+		"fallback": {
+			"type": "minecraft:model",
+			"model": "malady:item/cold_pack"
+		},
+		"entries": [
+			{
+				"threshold": 1,
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/cold_pack_1"
+				}
+			}
+		]
+	}
+}

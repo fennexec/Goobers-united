@@ -1,0 +1,19 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"III",
+		"SPS",
+		"ICI"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"S": "minecraft:snow_block",
+		"P": "minecraft:piston",
+		"C": "nextech:copper_cable"
+	},
+	"result": {
+		"id": "malady:air_conditioner",
+		"count": 1
+	}
+}

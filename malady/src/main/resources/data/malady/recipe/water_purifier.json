@@ -1,0 +1,20 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"GKG",
+		"GBG",
+		"ICI"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"G": "minecraft:glass",
+		"K": "#minecraft:coals",
+		"B": "minecraft:bucket",
+		"C": "nextech:copper_cable"
+	},
+	"result": {
+		"id": "malady:water_purifier",
+		"count": 1
+	}
+}

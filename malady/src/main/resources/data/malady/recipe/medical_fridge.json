@@ -1,0 +1,20 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"ISI",
+		"GHG",
+		"ICI"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"S": "minecraft:snow_block",
+		"G": "minecraft:glass",
+		"H": "minecraft:chest",
+		"C": "nextech:copper_cable"
+	},
+	"result": {
+		"id": "malady:medical_fridge",
+		"count": 1
+	}
+}

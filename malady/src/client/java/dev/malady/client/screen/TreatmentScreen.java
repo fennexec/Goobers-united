@@ -265,10 +265,11 @@ public final class TreatmentScreen extends Screen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int screenX, int screenY, float partialTick) {
+	public void render(GuiGraphics graphics, int screenX, int screenY, float sinceLast) {
 		mouseX = screenX;
 		mouseY = screenY;
-		super.render(graphics, screenX, screenY, partialTick);
+		super.render(graphics, screenX, screenY, sinceLast);
+		float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false); // the game only tells the time since the last frame
 		moveHand(partialTick);
 		graphics.drawString(font, title, left() + 8, top() + 8, Panel.TEXT);
 		Component where = Component.translatable("malady.part." + part.getSerializedName());

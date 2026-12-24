@@ -207,8 +207,9 @@ public final class BodyScreen extends Screen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		super.render(graphics, mouseX, mouseY, partialTick);
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float sinceLast) {
+		super.render(graphics, mouseX, mouseY, sinceLast);
+		float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false); // the game only tells the time since the last frame
 		Injuries injuries = Trauma.injuries(patient);
 		Body body = Bodies.get(patient);
 		graphics.drawString(font, title, left + 8, top + 6, Panel.TEXT);

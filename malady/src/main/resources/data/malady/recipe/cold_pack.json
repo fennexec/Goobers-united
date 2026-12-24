@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:leather",
+		"minecraft:kelp",
+		"malady:clean_water_bottle"
+	],
+	"result": {
+		"id": "malady:cold_pack",
+		"count": 1
+	}
+}

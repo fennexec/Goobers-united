@@ -23,5 +23,41 @@
 			"malady:shiver2",
 			"malady:shiver3"
 		]
+	},
+	"monitor_beep": {
+		"subtitle": "subtitles.malady.monitor_beep",
+		"sounds": [
+			"malady:monitor_beep"
+		]
+	},
+	"monitor_alarm": {
+		"subtitle": "subtitles.malady.monitor_alarm",
+		"sounds": [
+			"malady:monitor_alarm"
+		]
+	},
+	"device_hum": {
+		"subtitle": "subtitles.malady.device_hum",
+		"sounds": [
+			"malady:device_hum"
+		]
+	},
+	"device_fan": {
+		"subtitle": "subtitles.malady.device_fan",
+		"sounds": [
+			"malady:device_fan"
+		]
+	},
+	"sterilizer_steam": {
+		"subtitle": "subtitles.malady.sterilizer_steam",
+		"sounds": [
+			"malady:sterilizer_steam"
+		]
+	},
+	"sterilizer_done": {
+		"subtitle": "subtitles.malady.sterilizer_done",
+		"sounds": [
+			"malady:sterilizer_done"
+		]
 	}
 }

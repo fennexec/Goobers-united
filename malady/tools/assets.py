@@ -414,6 +414,19 @@ RECIPES = {
     "wool_trousers": ("wool_trousers", 1, (["wsw", "w w", "w w"], {"w": "#minecraft:wool", "s": "string"})),
     "wool_boots": ("wool_boots", 1, (["w w", "l l"], {"w": "#minecraft:wool", "l": "leather"})),
     "splint": ("splint", 1, (["/r/", "/ /"], {"r": "malady:rag", "/": "stick"})),
+    "cold_pack": ("cold_pack", 1, ["leather", "kelp", "malady:clean_water_bottle"]),
+    "empty_blood_bag": ("empty_blood_bag", 2, ["paper", "honeycomb", "iron_nugget"]),
+    "water_purifier": ("water_purifier", 1, (["GKG", "GBG", "ICI"], {"I": "iron_ingot", "G": "glass", "K": "#minecraft:coals", "B": "bucket", "C": "nextech:copper_cable"})),
+    "sterilizer": ("sterilizer", 1, (["III", "GFI", "ICI"], {"I": "iron_ingot", "G": "glass", "F": "furnace", "C": "nextech:copper_cable"})),
+    "medical_fridge": ("medical_fridge", 1, (["ISI", "GHG", "ICI"], {"I": "iron_ingot", "S": "snow_block", "G": "glass", "H": "chest", "C": "nextech:copper_cable"})),
+    "patient_monitor": ("patient_monitor", 1, (["QGQ", "ICI", " R "], {"I": "iron_ingot", "Q": "quartz", "G": "glass_pane", "C": "nextech:copper_cable", "R": "redstone"})),
+    "room_heater": ("room_heater", 1, (["III", "ccc", "ICI"], {"I": "iron_ingot", "c": "copper_ingot", "C": "nextech:copper_cable"})),
+    "air_conditioner": ("air_conditioner", 1, (["III", "SPS", "ICI"], {"I": "iron_ingot", "S": "snow_block", "P": "piston", "C": "nextech:copper_cable"})),
+    "central_air": ("central_air", 1, (["IFI", "SPS", "ICI"], {"I": "iron_ingot", "F": "furnace", "S": "snow_block", "P": "piston", "C": "nextech:copper_cable"})),
+    "air_duct": ("air_duct", 12, (["III", "   ", "III"], {"I": "iron_ingot"})),
+    "air_vent": ("air_vent", 2, ["malady:air_duct", "iron_bars"]),
+    "smart_watch": ("smart_watch", 1, ([" L ", "GRC", " L "], {"C": "nextech:copper_cable", "L": "leather", "G": "glass_pane", "R": "redstone"})),
+    "surgical_mask": ("surgical_mask", 2, (["sPs", " P "], {"P": "paper", "s": "string"})),
 }
 full = lambda i: i if ":" in i else f"minecraft:{i}"
 os.makedirs(f"{RES}/data/malady/advancement/recipes", exist_ok=True)

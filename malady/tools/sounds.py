@@ -86,3 +86,38 @@ def shiver(seed):
     return samples
 for k in (1, 2, 3):
     save(f"shiver{k}", shiver(k), 0.6)
+
+# ---------------------------------------------------------------- devices
+
+def tones(seconds, *parts):
+    """Pure tones: start, length, pitch, loudness, and how fast they die away."""
+    samples = [0.0] * int(RATE * seconds)
+    for at, length, pitch, loud, decay in parts:
+        for i in range(int(length * RATE)):
+            t = i / RATE
+            shape = min(1, t * 250, (length - t) * 120) * math.exp(-decay * t)
+            samples[int(at * RATE) + i] += loud * shape * (math.sin(math.tau * pitch * t) + 0.12 * math.sin(math.tau * 2 * pitch * t))
+    return samples
+save("monitor_beep", tones(0.14, (0, 0.11, 960, 1, 4)), 0.5)
+save("monitor_alarm", tones(1.0, *((at, 0.13, pitch, 1, 1) for at, pitch in ((0, 880), (0.17, 880), (0.34, 1175), (0.6, 880), (0.77, 1175)))), 0.6)
+save("sterilizer_done", tones(1.6, (0, 0.5, 1319, 1, 6), (0.22, 1.3, 1760, 1, 4), (0.22, 1.3, 2637, 0.3, 6)), 0.6)
+
+def steady(seconds, seed, low_cut, hum, air, flutter):
+    """A sound that goes round without a seam: what comes after its end fades into its beginning. The hum has to fit in whole waves."""
+    noise = random.Random(seed)
+    low = high = 0.0
+    tones, airs = [], []
+    whole, fade = RATE * 4, int(RATE * (seconds - 4))
+    for i in range(whole + fade):
+        t = i / RATE
+        low += low_cut * (noise.uniform(-1, 1) - low)
+        high += 0.02 * (low - high)
+        tone = sum(loud * math.sin(math.tau * pitch * t) for pitch, loud in hum)
+        tones.append(tone * (1 + flutter * math.sin(math.tau * 6.25 * t)))
+        airs.append(air * (low - high))
+    for i in range(fade):
+        airs[i] = math.sqrt(i / fade) * airs[i] + math.sqrt(1 - i / fade) * airs[whole + i]
+    return [tone + air for tone, air in zip(tones[:whole], airs)]
+save("device_hum", steady(4.25, 1, 0.05, ((50, 0.5), (100, 1), (150, 0.35), (200, 0.3), (300, 0.12)), 0.5, 0.05), 0.45)
+save("device_fan", steady(4.25, 2, 0.12, ((112, 0.05), (224, 0.03)), 1.6, 0.3), 0.5)
+save("sterilizer_steam", steady(4.25, 3, 0.55, ((60, 0.06),), 1.2, 0.2), 0.45)

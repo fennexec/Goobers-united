@@ -59,7 +59,8 @@ Animations, made in Blockbench, in first and third person: drinking from the han
 
 ## Devices (NexTech)
 
-Water purifier, medical fridge, patient monitor, sterilizer, and a "Health" laptop app. Survival never requires them.
+Water purifier, sterilizer, medical fridge, patient monitor, room heater, air conditioner, central air with ducts and vents, and a "Health" laptop app. Survival never requires them.
+Also slots for things to wear besides armor, open to other mods, with a smart watch and a surgical mask.
 
 ## Milestones
 
@@ -172,7 +173,7 @@ The constants are at the top of `Weather` (a place) and `Climate` (a body). Ever
   room: no wind, two thirds of the day's heat and the night's cold stay out, and 3 °C more. Full block faces hold the air: walls, slabs, stairs, glass,
   panes and closed doors and trapdoors. Open doors, fences, bars, leaves and holes let it out. Block tags `malady:airtight` and `malady:drafty`.
 - **Warm rooms:** every fire, lava or running furnace in a room, also in its walls, warms all of it: a campfire by 10 °C at 75 blocks of air, less in a larger
-  one. Ice cools it, down to 5 °C. The heaters and air conditioners of milestone 6 will work on the same `Room.at(level, pos)`.
+  one. Ice cools it, down to 5 °C. Heaters and air conditioners work on the same `Room.at(level, pos)`, see milestone 6.
 - **Shelter that is not closed** slows the wind and keeps out up to a third of heat and cold. Deep under ground it is the same all year.
 - **Fire:** a campfire or fire gives up to 18 °C, lava 30, a running furnace or magma 9, up to six blocks away and not through walls. Ice cools by 4. Block tags `malady:extreme_heat`, `strong_heat`, `weak_heat`, `cooling`.
 - **Wind** rises and falls between 0 and about 7 m/s, in rain and storms up to 20, and more on mountains. It chills the more the colder it is, and dries.
@@ -206,6 +207,65 @@ The constants are at the top of `Weather` (a place) and `Climate` (a body). Ever
 - The body screen (H) shows the temperature of the body and the air, what it feels like and, with a small house, whether one is in a closed room or only sheltered; a click on it changes between °C and °F
   (saved in `config/malady-client.json`).
 
+## Devices in numbers (milestone 6)
+
+They take energy from NexTech's grid (a generator gives 128 FE/t). Using one with an empty hand does what it is for, **sneaking and using it switches it on
+or off**. The laptop's Devices app has the same switch and a redstone setting, automations can watch and set the features below, comparators read them.
+
+| Device | FE/t | Does | Features for automations |
+|---|---|---|---|
+| Water Purifier | 32 | makes a bottle of clean water in 10 seconds. Two tanks of 4 bottles; filled with bottles or a bucket (3), or by itself from a water source beside or under it. Glass bottles fill at it, an empty hand drinks 35 % | levels `clean`, `raw` |
+| Sterilizer | 48 | 4 kinds of things, 8 of each, in 20 seconds: dirty rags become clean, and rags, bandages, tweezers and suture kits **sterile**. Starts 2 seconds after it was filled; taking things out early spoils it. Hoppers fill it, and take out from below | state `cycle`, level `progress`, event `finished` |
+| Medical Fridge | 12 | 18 places. Blood does not age in it, cold packs get cold in half a minute | state `inside`, level `stock` |
+| Patient Monitor | 8 | shows pulse, oxygen, temperature, blood and vitality of a player within 16 blocks **who wears a charged smart watch**: whoever has collapsed, else sleeps, else is nearest. Beeps with the heart, sounds an alarm; use it to mute | state `patient`, levels `blood`, `vitality`, setting `sound`, event `alarm` |
+| Room Heater | up to 64 | holds 17, 20 or 23 °C in a closed room | setting `target`, states `air`, `room` |
+| Air Conditioner | 8 | hangs on a wall and cools a closed room to 18, 21 or 24 °C, **with cold from a central air unit** through a duct behind it | the same, and state `supply` |
+| Central Air Unit | up to 128 | heats and cools all rooms its ducts reach to 18, 21 or 24 °C | settings `target`, `mode` (auto, heat, cool), state `work` |
+
+- **Warming a room takes time.** A device gives at most 3000 °C times blocks of air: 29 °C in a cabin of 75 blocks, 9 °C in a hall of 300, 3 °C in one of 1000;
+  several add up. Two thirds of it are there after two minutes, and it goes as slowly when it is switched off, but within seconds once a door is open. The thermostat takes only the
+  energy it needs. In the open a heater warms only who stands beside it, as a furnace does.
+- **Ducts** join by themselves, to each other, to vents and to every side of a central unit but its front. Straight through a wall they fill the hole, and no air gets past
+  one anywhere, so rooms stay closed. A **vent** sits on the end or the side of a duct and is opened and closed by hand. Every room is measured by itself and gets what it needs, so one can
+  be heated while another is cooled. On `auto` a unit cools only what is more than 2 °C over the target. A vent gives as much as a room heater, a unit as much as three; what is missing is missing
+  everywhere alike. Units on the same ducts share the work, and the first that is switched on decides. At most 1024 ducts; what is not loaded does not count.
+- **Hidden ducts:** sneaking, a duct goes into the full block it is used on; or a full block is placed over a duct. From outside the block looks as ever. Who holds a duct, a vent, an air
+  conditioner or a central unit sees all hidden ducts within 24 blocks through the walls. When the block is broken, the duct is there as a block again. They are saved with the chunk
+  (`malady:hidden_ducts`), not in glass, slabs or blocks with contents, at most 4096 in a chunk.
+- **An air conditioner** has a thermostat of its own, but makes no cold: it takes it from the central unit's power like a vent. Without a duct, with a unit that is off or that only heats, it stands
+  still and its display says why. Vents in the same room do not warm it above what its air conditioner is set to.
+- **Sterile** things are used first. They clean the wound like rinsing does, besides what they do anyway. Tools lose it with the first use.
+- **Blood bags:** an empty one (paper, honeycomb, iron nugget) takes 20 % blood from whom one looks at, or from oneself, if they have at least 80 %; a full one gives it back
+  to anyone. It is fresh for 10 minutes outside a fridge. Spoiled blood gives half and costs 30 % vitality.
+- **Cold packs** (leather, kelp, clean water) stay cold for 5 minutes. Used, they take 0.8 °C off a fever or heatstroke and dull pain by 15 %, and have to be chilled again.
+- **Health app:** one's own body (its vital signs only with a charged smart watch) with what each wound needs, the patients at one's monitors, the rooms with their thermostats, and the supplies. Laptops are told when a patient
+  gets critical and when a fridge with fresh blood has no energy.
+
+## Things to wear (milestone 6)
+
+Slots beside the inventory, in survival and creative, for what is worn besides armor: head, eyes, face, neck and both wrists. Two more, under and over all clothes, appear as soon as a mod adds
+something for them. Things are put on with the mouse, with shift and click, or by using them from the hand; on someone unconscious or asleep by using them on that player. Everyone sees them.
+They are saved with the player and fall on death like the rest.
+
+- **Smart watch** (left or right wrist): shows the time and the pulse on the arm, and sends the vital signs to patient monitors and the Health app. Without one, neither knows anything.
+  **J** opens it, with pages for the time, needs (hydration, food, rest, stamina), nutrition (protein, vitamins, carbohydrates), vital signs, injuries and climate; arrow keys, A and D, the wheel,
+  1 to 6 or clicks turn them. Its battery (96,000 FE) lasts two hours of wearing, six days of the game; at 10 % it beeps, empty it is dark and measures nothing. NexTech's Charging Pad fills it in
+  about 20 seconds.
+- **Surgical mask** (face): whoever wears it does not breathe into the wounds they treat: 6 % less infection with each treatment of an open wound.
+
+### For other mods
+
+Everything is in `dev.malady.wear`, and `dev.malady.client.wear` for the looks. `TestClothes` in the game tests is a complete example.
+
+- An item becomes wearable with the component `malady:wearable`: `new Item.Properties().component(Wearable.COMPONENT, Wearable.in(WearSlots.HEAD))`. It says which slots, and the layer: `under_clothes`,
+  `over_clothes` or `over_armor`.
+- How it looks: either a texture in the layout of a skin (`.texture(id)`, in `textures/entity/wear/`), which is drawn around the parts of the body that belong to the slot; or a `WearRenderer`,
+  for which `ItemOnBody` draws the model of the item itself.
+- `Wearing.measured` tells whether something that works measures a player: things with the component `malady:charge` (FE) work only while there is some.
+- `Wearing.get`, `all`, `find` and `wears` read on both sides, `Wearing.set` changes on the server, `Wearing.CHANGED` tells.
+- New slots are registered in `WearSlots.REGISTRY`, with an icon in `textures/gui/sprites/wear/` and a name `malady.wear.slot.<namespace>.<path>`.
+- What it does can be said with data alone: the item tags `malady:measures_vitals` and `malady:covers_breath`, and warmth and dryness in `malady/clothing` as for armor.
+
 ## For developers
 
 - `Body` is immutable and holds one value per `BodyStat`. Change it only with `Bodies.update`: each change is sent to clients.
@@ -213,7 +273,7 @@ The constants are at the top of `Weather` (a place) and `Climate` (a body). Ever
 - `/malady body get|set|reset <player>` `/malady injure <player> <type> <part> <severity>` and
   `/malady infect <player> <0-100>` for operators.
 - `./gradlew build` runs the server tests, `./gradlew runClientGameTest` takes pictures in the real game.
-- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries`, `items`, `treatment` and `climate`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
+- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries`, `items`, `treatment`, `climate`, `wear`, `watch`, `ducts` and `devices`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
 - Animations: change `art/player.bbmodel` in Blockbench, use "Export Animations to Java", then `python3 tools/import_animations.py <file>`.
 - `./gradlew runTwoPlayers` starts two real games, a healer and a patient on a local server, and treats every part from several sides, with either hand; pictures
   in `build/run/twoPlayers`. `MALADY_ONLY=leg,lying` takes only those scenes.
@@ -228,3 +288,8 @@ The constants are at the top of `Weather` (a place) and `Climate` (a body). Ever
 - The client tells how well a treatment went, and the server believes it, within 0 to 1 and not before a second has passed.
 - `Surroundings` is what the weather is like for a player, known to all clients that see them; it is not saved.
 - Nutrition and clothing data, icons, dressings, items and recipes: change `tools/assets.py` and run it.
+- Devices: one block entity each in `device`, all on `DeviceBlockEntity` (energy, switch, redstone, saving). Their types, with the features, are in `MaladyPlugin`, the `nextech`
+  entrypoint; ids and feature values are saved in worlds, never rename one. Only NexTech's public API is used.
+- Blocks are made by `tools/device_models.py`: every part is a model, put together by the blockstate. Doors, things inside and screens are drawn by `client/device`.
+- Something else that warms or cools a room implements `AirSource` in its block entity.
+- `Vitals` works out what instruments read from a body. `Kept` holds until when blood is fresh and packs are cold, as a game time, so that nothing has to tick.

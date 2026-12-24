@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"III",
+		"ccc",
+		"ICI"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"c": "minecraft:copper_ingot",
+		"C": "nextech:copper_cable"
+	},
+	"result": {
+		"id": "malady:room_heater",
+		"count": 1
+	}
+}

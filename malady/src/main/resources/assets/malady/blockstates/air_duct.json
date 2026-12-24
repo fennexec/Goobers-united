@@ -1,0 +1,88 @@
+{
+	"multipart": [
+		{
+			"apply": {
+				"model": "malady:block/air_duct_base"
+			}
+		},
+		{
+			"when": {
+				"south": "true"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_arm"
+			}
+		},
+		{
+			"when": {
+				"west": "true"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_arm",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"north": "true"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_arm",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"east": "true"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_arm",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"up": "true"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_arm",
+				"x": 90
+			}
+		},
+		{
+			"when": {
+				"down": "true"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_arm",
+				"x": 270
+			}
+		},
+		{
+			"when": {
+				"through": "z"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_wall"
+			}
+		},
+		{
+			"when": {
+				"through": "x"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_wall",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"through": "y"
+			},
+			"apply": {
+				"model": "malady:block/air_duct_wall",
+				"x": 90
+			}
+		}
+	]
+}

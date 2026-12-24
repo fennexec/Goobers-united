@@ -1,0 +1,68 @@
+{
+	"ambientocclusion": false,
+	"textures": {
+		"0": "malady:block/water_purifier",
+		"particle": "malady:block/water_purifier_particle"
+	},
+	"elements": [
+		{
+			"from": [
+				1.8,
+				3.5,
+				5.3
+			],
+			"to": [
+				6.3,
+				12.899999999999999,
+				13.7
+			],
+			"faces": {
+				"north": {
+					"uv": [
+						7.625,
+						4.75,
+						8.25,
+						6.0
+					],
+					"texture": "#0"
+				},
+				"south": {
+					"uv": [
+						8.25,
+						4.75,
+						8.875,
+						6.0
+					],
+					"texture": "#0"
+				},
+				"east": {
+					"uv": [
+						8.875,
+						4.75,
+						10.0,
+						6.0
+					],
+					"texture": "#0"
+				},
+				"west": {
+					"uv": [
+						10.0,
+						4.75,
+						11.125,
+						6.0
+					],
+					"texture": "#0"
+				},
+				"up": {
+					"uv": [
+						11.125,
+						4.75,
+						11.75,
+						5.875
+					],
+					"texture": "#0"
+				}
+			}
+		}
+	]
+}

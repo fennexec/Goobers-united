@@ -9,6 +9,7 @@ import dev.malady.injury.Dressing;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
+import dev.malady.wear.Wearing;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -219,13 +220,14 @@ public final class Treating {
 		}
 		Treatment treatment = active.treatment;
 		Injury before = Trauma.injuries(patient).list().get(index);
-		take(player, treatment);
+		boolean sterile = take(player, treatment);
 		if (treatment == Treatment.UNDRESS) {
 			give(player, new ItemStack(before.care().dressing() == Dressing.RAG ? MaladyItems.DIRTY_RAG : Items.AIR));
 		} else if (treatment == Treatment.EXTRACT || treatment == Treatment.PULL_OUT) {
 			patient.setArrowCount(Math.max(0, patient.getArrowCount() - 1));
 		}
-		Trauma.change(patient, injuries -> injuries.with(index, treatment.apply(before, session.well)));
+		Injury ready = Wearing.wears(player, Wearing.COVERS_BREATH) ? unbreathed(before) : before;
+		Trauma.change(patient, injuries -> injuries.with(index, treatment.apply(sterile ? sterilized(ready) : ready, session.well)));
 		if (treatment.painful()) {
 			Bodies.update(patient, body -> body.add(BodyStat.PAIN_RELIEF, -PAIN * (1.5f - session.well)));
 		}
@@ -243,26 +245,44 @@ public final class Treating {
 		return -1;
 	}
 
-	private static void take(ServerPlayer player, Treatment treatment) {
-		if (treatment.item() == null || player.hasInfiniteMaterials()) {
-			return;
+	/** Nothing sterile brings germs into a wound, and it takes some with it. */
+	private static Injury sterilized(Injury injury) {
+		return injury.open() ? injury.withCare(injury.care().withCleaned(1, 12)) : injury;
+	}
+
+	/** Whoever wears a mask does not breathe into the wound. */
+	private static Injury unbreathed(Injury injury) {
+		return injury.open() ? injury.withCare(injury.care().withCleaned(0, 6)) : injury;
+	}
+
+	/** Uses up what a treatment takes, something sterile first. Tells whether it was sterile. */
+	private static boolean take(ServerPlayer player, Treatment treatment) {
+		if (treatment.item() == null) {
+			return false;
 		}
 		var inventory = player.getInventory();
+		ItemStack used = ItemStack.EMPTY;
 		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
 			ItemStack stack = inventory.getItem(slot);
-			if (stack.is(treatment.item())) {
-				if (stack.isDamageableItem()) {
-					stack.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
-				} else {
-					stack.shrink(1);
-				}
-				inventory.setChanged();
-				break;
+			if (stack.is(treatment.item()) && (used.isEmpty() || stack.has(Kept.STERILE) && !used.has(Kept.STERILE))) {
+				used = stack;
 			}
 		}
+		boolean sterile = used.has(Kept.STERILE);
+		if (player.hasInfiniteMaterials()) {
+			return sterile;
+		}
+		if (used.isDamageableItem()) {
+			used.remove(Kept.STERILE);
+			used.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
+		} else {
+			used.shrink(1);
+		}
+		inventory.setChanged();
 		if (treatment == Treatment.RINSE) {
 			give(player, new ItemStack(Items.GLASS_BOTTLE));
 		}
+		return sterile;
 	}
 
 	private static void give(ServerPlayer player, ItemStack stack) {

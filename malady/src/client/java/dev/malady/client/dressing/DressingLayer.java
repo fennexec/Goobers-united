@@ -26,6 +26,7 @@ import net.minecraft.world.entity.player.PlayerModelType;
 /** Draws wounds, bandages, rags and splints on players, and on one's own arms in first person. */
 public final class DressingLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	private static final float PIXEL = 1 / 16f;
+	private static final float THICKNESS = 0.32f;
 
 	private final DressingModel wide;
 	private final DressingModel slim;
@@ -40,8 +41,8 @@ public final class DressingLayer extends RenderLayer<AvatarRenderState, PlayerMo
 
 	@SuppressWarnings("unchecked")
 	public static void register() {
-		EntityModelLayerRegistry.registerModelLayer(DressingModel.WIDE, () -> DressingModel.create(false));
-		EntityModelLayerRegistry.registerModelLayer(DressingModel.SLIM, () -> DressingModel.create(true));
+		EntityModelLayerRegistry.registerModelLayer(DressingModel.WIDE, () -> DressingModel.create(false, THICKNESS));
+		EntityModelLayerRegistry.registerModelLayer(DressingModel.SLIM, () -> DressingModel.create(true, THICKNESS));
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof AvatarRenderer<?> avatar) {
 				helper.register(new DressingLayer((RenderLayerParent<AvatarRenderState, PlayerModel>) (Object) avatar, context.getModelSet()));

@@ -1,0 +1,19 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"III",
+		"GFI",
+		"ICI"
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"G": "minecraft:glass",
+		"F": "minecraft:furnace",
+		"C": "nextech:copper_cable"
+	},
+	"result": {
+		"id": "malady:sterilizer",
+		"count": 1
+	}
+}

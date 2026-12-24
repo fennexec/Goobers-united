@@ -1,0 +1,86 @@
+{
+	"ambientocclusion": false,
+	"textures": {
+		"0": "malady:block/air_conditioner",
+		"particle": "malady:block/air_conditioner_particle"
+	},
+	"elements": [
+		{
+			"from": [
+				1,
+				7.6,
+				1.8
+			],
+			"to": [
+				15,
+				7.9,
+				5.6
+			],
+			"faces": {
+				"north": {
+					"uv": [
+						8.875,
+						0.875,
+						10.625,
+						1.0
+					],
+					"texture": "#0"
+				},
+				"south": {
+					"uv": [
+						10.625,
+						0.875,
+						12.375,
+						1.0
+					],
+					"texture": "#0"
+				},
+				"east": {
+					"uv": [
+						12.375,
+						0.875,
+						12.875,
+						1.0
+					],
+					"texture": "#0"
+				},
+				"west": {
+					"uv": [
+						12.875,
+						0.875,
+						13.375,
+						1.0
+					],
+					"texture": "#0"
+				},
+				"up": {
+					"uv": [
+						13.375,
+						0.875,
+						15.125,
+						1.375
+					],
+					"texture": "#0"
+				},
+				"down": {
+					"uv": [
+						0.0,
+						1.375,
+						1.75,
+						1.875
+					],
+					"texture": "#0"
+				}
+			},
+			"rotation": {
+				"axis": "x",
+				"angle": 45,
+				"origin": [
+					8,
+					7.75,
+					1.8
+				]
+			}
+		}
+	]
+}

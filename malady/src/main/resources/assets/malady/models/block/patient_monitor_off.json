@@ -1,0 +1,77 @@
+{
+	"ambientocclusion": false,
+	"textures": {
+		"0": "malady:block/patient_monitor",
+		"particle": "malady:block/patient_monitor_particle"
+	},
+	"elements": [
+		{
+			"from": [
+				2.2,
+				3.6,
+				10
+			],
+			"to": [
+				3.2,
+				4.6,
+				10.25
+			],
+			"faces": {
+				"north": {
+					"uv": [
+						3.25,
+						2.375,
+						3.375,
+						2.5
+					],
+					"texture": "#0"
+				},
+				"south": {
+					"uv": [
+						3.25,
+						2.375,
+						3.375,
+						2.5
+					],
+					"texture": "#0"
+				},
+				"east": {
+					"uv": [
+						3.25,
+						2.375,
+						3.375,
+						2.5
+					],
+					"texture": "#0"
+				},
+				"west": {
+					"uv": [
+						3.25,
+						2.375,
+						3.375,
+						2.5
+					],
+					"texture": "#0"
+				},
+				"up": {
+					"uv": [
+						3.25,
+						2.375,
+						3.375,
+						2.5
+					],
+					"texture": "#0"
+				},
+				"down": {
+					"uv": [
+						3.25,
+						2.375,
+						3.375,
+						2.5
+					],
+					"texture": "#0"
+				}
+			}
+		}
+	]
+}

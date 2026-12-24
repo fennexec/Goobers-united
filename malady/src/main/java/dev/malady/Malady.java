@@ -3,13 +3,18 @@ package dev.malady;
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyCommand;
 import dev.malady.climate.Climate;
+import dev.malady.device.Devices;
+import dev.malady.device.HealthApp;
 import dev.malady.drinking.Drinking;
 import dev.malady.food.MaladyItems;
 import dev.malady.food.Meals;
 import dev.malady.food.Nutrition;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
+import dev.malady.treatment.Kept;
 import dev.malady.treatment.Treating;
+import dev.malady.wear.SmartWatch;
+import dev.malady.wear.Wearing;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
@@ -31,10 +36,15 @@ public final class Malady implements ModInitializer {
 		Needs.register();
 		Climate.register();
 		Trauma.register();
+		Wearing.register();
 		Meals.register();
 		Drinking.register();
 		Treating.register();
+		Kept.register();
 		MaladyItems.register();
+		SmartWatch.register();
+		Devices.register();
+		HealthApp.register();
 		DynamicRegistries.registerSynced(Nutrition.REGISTRY, Nutrition.CODEC);
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> BodyCommand.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(player -> {
@@ -43,6 +53,7 @@ public final class Malady implements ModInitializer {
 			Climate.tick(player);
 			Needs.tick(player);
 			Trauma.tick(player);
+			SmartWatch.tick(player);
 		}));
 		AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
 			if (player instanceof ServerPlayer attacker) {

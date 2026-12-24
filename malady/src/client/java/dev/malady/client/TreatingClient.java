@@ -111,7 +111,8 @@ public final class TreatingClient {
 	}
 
 	public static final RenderStateDataKey<Pose> POSE = RenderStateDataKey.create(() -> "malady treating");
-	private static final KeyMapping KEY = new KeyMapping("key.malady.body", InputConstants.KEY_H, KeyMapping.Category.register(Malady.id("malady")));
+	public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Malady.id("malady"));
+	private static final KeyMapping KEY = new KeyMapping("key.malady.body", InputConstants.KEY_H, CATEGORY);
 
 	private static final class Blend {
 		Treating.Active last;

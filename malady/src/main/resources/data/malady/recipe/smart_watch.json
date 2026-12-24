@@ -1,0 +1,19 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		" L ",
+		"GRC",
+		" L "
+	],
+	"key": {
+		"C": "nextech:copper_cable",
+		"L": "minecraft:leather",
+		"G": "minecraft:glass_pane",
+		"R": "minecraft:redstone"
+	},
+	"result": {
+		"id": "malady:smart_watch",
+		"count": 1
+	}
+}

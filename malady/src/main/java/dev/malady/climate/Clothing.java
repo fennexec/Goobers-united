@@ -3,6 +3,7 @@ package dev.malady.climate;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.malady.Malady;
+import dev.malady.wear.Wearing;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
@@ -62,6 +63,13 @@ public record Clothing(HolderSet<Item> items, float warmth, float dryness) {
 				var clothing = Clothing.of(player.getItemBySlot(slot), player.level().registryAccess());
 				if (clothing.isPresent()) {
 					warmth.put(slot, clothing.get().warmth);
+					dryness += clothing.get().dryness;
+				}
+			}
+			for (var worn : Wearing.all(player).entrySet()) { // counts together with the armor there
+				var clothing = Clothing.of(worn.getValue(), player.level().registryAccess());
+				if (clothing.isPresent()) {
+					warmth.merge(worn.getKey().warms(), clothing.get().warmth, Float::sum);
 					dryness += clothing.get().dryness;
 				}
 			}

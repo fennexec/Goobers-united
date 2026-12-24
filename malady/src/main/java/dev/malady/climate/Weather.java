@@ -143,7 +143,7 @@ public final class Weather {
 	}
 
 	/** How open a place is to the wind, 0 in a closed room to 1 on a plain. */
-	static float open(Level level, Vec3 eye) {
+	public static float open(Level level, Vec3 eye) {
 		BlockPos pos = BlockPos.containing(eye);
 		int sky = level.getBrightness(LightLayer.SKY, pos);
 		if (sky == 0) {
@@ -165,13 +165,17 @@ public final class Weather {
 	private record Source(BlockPos pos, float warmth) {
 	}
 
-	/** °C added by fires, lava and running furnaces near by; less by ice. What is behind a wall does not count. */
-	static float heat(Level level, Vec3 eye) {
+	/**
+	 * °C added by fires, lava and running furnaces near by; less by ice. What is behind a wall does not count.
+	 *
+	 * @param room whether it is in a closed room; there an {@link AirSource} warms all the air instead
+	 */
+	static float heat(Level level, Vec3 eye, boolean room) {
 		List<Source> sources = new ArrayList<>();
 		BlockPos middle = BlockPos.containing(eye.add(0, -0.7, 0));
 		for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-HEAT_REACH, -3, -HEAT_REACH), middle.offset(HEAT_REACH, 3, HEAT_REACH))) {
 			float strength = level.isLoaded(pos) ? strength(level.getBlockState(pos)) : 0;
-			if (strength != 0) {
+			if (strength != 0 && !(room && level.getBlockEntity(pos) instanceof AirSource)) {
 				double distance = Math.sqrt(eye.add(0, -0.7, 0).distanceToSqr(Vec3.atCenterOf(pos)));
 				float near = Mth.clamp(1 - ((float) distance - 1.5f) / HEAT_REACH, 0, 1);
 				if (near > 0) {

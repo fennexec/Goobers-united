@@ -6,7 +6,21 @@ import dev.malady.body.BodyStat;
 import dev.malady.client.minigame.Minigame;
 import dev.malady.client.screen.BodyScreen;
 import dev.malady.client.screen.TreatmentScreen;
+import dev.malady.client.screen.WatchScreen;
+import dev.malady.device.AirVent;
+import dev.malady.device.DeviceBlock;
+import dev.malady.device.CentralAir;
+import dev.malady.device.ClimateDevice;
+import dev.malady.device.Devices;
+import dev.malady.device.MedicalFridge;
+import dev.malady.device.Sterilizer;
+import dev.malady.device.WaterPurifierBlock;
+import dev.malady.food.MaladyItems;
 import dev.malady.injury.BodyPart;
+import dev.malady.treatment.Kept;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemStack;
 import dev.malady.injury.Care;
 import dev.malady.injury.Injuries;
 import dev.malady.injury.Injury;
@@ -15,6 +29,12 @@ import dev.malady.injury.Trauma;
 import dev.malady.treatment.Medicine;
 import dev.malady.treatment.Treating;
 import dev.malady.treatment.Treatment;
+import dev.malady.device.HiddenDucts;
+import dev.malady.wear.SmartWatch;
+import dev.malady.wear.WearMenu;
+import dev.malady.wear.WearSlot;
+import dev.malady.wear.WearSlots;
+import dev.malady.wear.Wearing;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -64,10 +84,24 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scene == null || scene.equals("climate")) {
 				climate(context, server);
 			}
-			if (scene != null) {
+			if (scene == null || scene.equals("wear")) {
+				wear(context, server);
+			}
+			if (scene == null || scene.equals("watch")) {
+				watch(context, server);
+			}
+			if (scene == null || scene.equals("ducts")) {
+				ducts(context, server);
+			}
+			if (scene == null || scene.equals("devices")) {
+				devices(context, server);
+			}
+			if (scene != null && !scene.equals("devices")) { // these are looked at again after the world was closed
 				return;
 			}
 			server.runCommand("tp @p 0.5 " + Y + " 0.5 0 40");
+			context.waitTicks(20); // from far away: nothing can be placed before it is loaded
+			world.getClientWorld().waitForChunksRender();
 			server.runCommand("setblock 0 " + Y + " 2 minecraft:enchanting_table");
 			for (int x = -2; x <= 2; x++) {
 				server.runCommand("fill " + x + " " + Y + " 4 " + x + " " + (Y + 1) + " 4 minecraft:bookshelf");
@@ -75,6 +109,7 @@ public final class MaladyPictures implements FabricClientGameTest {
 			server.runCommand("give @p minecraft:diamond_sword");
 			server.runCommand("give @p minecraft:lapis_lazuli 32");
 			server.runCommand("give @p minecraft:amethyst_shard 3");
+			context.waitFor(client -> client.level.getBlockState(new BlockPos(0, Y, 2)).is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE)); // it comes from far away
 			context.waitTicks(10);
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTicks(20);
@@ -108,6 +143,18 @@ public final class MaladyPictures implements FabricClientGameTest {
 			world.getClientWorld().waitForChunksRender();
 			context.waitTicks(20);
 			checkHydration(context); // saved with the world
+			world.getServer().runOnServer(s -> {
+				if (!(s.overworld().getBlockEntity(new BlockPos(125, Y, 7)) instanceof MedicalFridge fridge) || !fridge.getItem(0).is(MaladyItems.BLOOD_BAG)
+						|| !(s.overworld().getBlockEntity(new BlockPos(129, Y, 7)) instanceof ClimateDevice heater) || heater.target() != 23) {
+					throw new AssertionError("the devices were not saved");
+				}
+				if (!HiddenDucts.at(s.overworld(), new BlockPos(125, Y + 2, 8)) || !HiddenDucts.at(s.overworld(), new BlockPos(125, Y + 3, 8))) {
+					throw new AssertionError("the hidden ducts were not saved");
+				}
+				if (!Wearing.get(s.getPlayerList().getPlayers().getFirst(), WearSlots.LEFT_WRIST).is(MaladyItems.SMART_WATCH)) {
+					throw new AssertionError("the watch was not saved");
+				}
+			});
 		}
 	}
 
@@ -590,6 +637,543 @@ public final class MaladyPictures implements FabricClientGameTest {
 		server.runCommand("fillbiome 64 -64 -16 96 -40 16 minecraft:plains");
 		server.runCommand("malady body reset @p");
 		context.waitTicks(10);
+	}
+
+	private static void wear(TestServerContext server, WearSlot slot, ItemStack stack) {
+		server.runOnServer(s -> Wearing.set(s.getPlayerList().getPlayers().getFirst(), slot, stack));
+	}
+
+	/** Clicks a slot of the open inventory by its number in the player's own menu. */
+	private static void click(ClientGameTestContext context, int slot, boolean creative) {
+		double[] at = context.computeOnClient(client -> {
+			var place = ((AbstractContainerScreen<?>) client.screen).getMenu().slots.get(slot);
+			double scale = client.getWindow().getGuiScale();
+			return new double[] {((client.screen.width - (creative ? 195 : 176)) / 2 + place.x + 8) * scale, ((client.screen.height - (creative ? 136 : 166)) / 2 + place.y + 8) * scale};
+		});
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.waitTicks(2);
+		context.getInput().pressMouse(0);
+		context.waitTicks(3);
+	}
+
+	private static int slot(ClientGameTestContext context, WearSlot slot) {
+		return context.computeOnClient(client -> client.player.inventoryMenu.slots.stream().filter(each -> each instanceof WearMenu.Place place && place.slot() == slot).findFirst().orElseThrow().index);
+	}
+
+	private static void worn(TestServerContext server, WearSlot slot, net.minecraft.world.item.Item item) {
+		server.runOnServer(s -> {
+			ItemStack is = Wearing.get(s.getPlayerList().getPlayers().getFirst(), slot);
+			if (!is.is(item)) {
+				throw new AssertionError(slot.id() + " has " + is + ", not " + item);
+			}
+		});
+	}
+
+	/** Things to wear: put on with the mouse and from the hand, seen from all sides, with armor and without. */
+	private static void wear(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
+		server.runCommand("item replace entity @p armor.chest with minecraft:air");
+		server.runCommand("time set 6000");
+		server.runCommand("tp @p 170.5 " + Y + " 0.5 0 0");
+		context.waitTicks(20);
+		String[] things = {"malady:smart_watch", "malady:surgical_mask", "malady-test:shirt", "malady-test:raincoat"};
+		for (int i = 0; i < things.length; i++) {
+			server.runCommand("item replace entity @p hotbar." + i + " with " + things[i]);
+		}
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyInventory);
+		context.waitTicks(5);
+		click(context, slot(context, WearSlots.LEFT_WRIST), false);
+		context.takeScreenshot("malady-wear-empty");
+		click(context, 36, false);
+		click(context, slot(context, WearSlots.FACE), false); // a watch does not go there
+		click(context, slot(context, WearSlots.LEFT_WRIST), false);
+		worn(server, WearSlots.LEFT_WRIST, MaladyItems.SMART_WATCH);
+		worn(server, WearSlots.FACE, net.minecraft.world.item.Items.AIR);
+		context.runOnClient(client -> client.gameMode.handleInventoryMouseClick(client.player.inventoryMenu.containerId, 37, 0, // as the screen does it with shift
+				net.minecraft.world.inventory.ClickType.QUICK_MOVE, client.player));
+		context.waitTicks(3);
+		worn(server, WearSlots.FACE, MaladyItems.SURGICAL_MASK);
+		context.takeScreenshot("malady-wear-inventory");
+		double[] book = context.computeOnClient(client -> new double[] {((client.screen.width - 176) / 2 + 114) * (double) client.getWindow().getGuiScale(), (client.screen.height / 2 - 13) * (double) client.getWindow().getGuiScale()});
+		context.getInput().setCursorPos(book[0], book[1]);
+		context.getInput().pressMouse(0);
+		context.waitTicks(5);
+		context.takeScreenshot("malady-wear-recipe-book");
+		context.runOnClient(client -> {
+			if (!WearMenu.covered) {
+				throw new AssertionError("the recipe book did not open");
+			}
+		});
+		double[] open = context.computeOnClient(client -> new double[] {((177 + (client.screen.width - 176 - 200) / 2) + 114) * (double) client.getWindow().getGuiScale()});
+		context.getInput().setCursorPos(open[0], book[1]);
+		context.getInput().pressMouse(0);
+		context.waitTicks(3);
+		context.setScreen(() -> null);
+
+		look(context, 170.5, Y + 1.7, 1.9, 180, 8);
+		context.takeScreenshot("malady-wear-mask");
+		look(context, 171.9, Y + 1.7, 1.5, 125, 10);
+		context.takeScreenshot("malady-wear-mask-side");
+		look(context, 171.75, Y + 1, 0.9, 110, 12);
+		context.takeScreenshot("malady-wear-watch");
+		for (int slot = 2; slot < 4; slot++) {
+			int now = slot;
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(now));
+			context.waitTicks(3);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			look(context, 171.7, Y + 1.6, 2.7, 150, 12);
+			context.takeScreenshot("malady-wear-" + (slot == 2 ? "shirt" : "raincoat"));
+		}
+		worn(server, WearSlots.UNDERWEAR, dev.malady.wear.TestClothes.SHIRT);
+		worn(server, WearSlots.OUTERWEAR, dev.malady.wear.TestClothes.RAINCOAT);
+		server.runCommand("item replace entity @p armor.chest with minecraft:diamond_chestplate");
+		server.runCommand("item replace entity @p armor.head with minecraft:iron_helmet");
+		context.waitTicks(5);
+		look(context, 171.7, Y + 1.6, 2.7, 150, 12);
+		context.takeScreenshot("malady-wear-over-armor");
+		wear(server, WearSlots.OUTERWEAR, ItemStack.EMPTY);
+		context.waitTicks(5);
+		context.takeScreenshot("malady-wear-under-armor");
+		wear(server, WearSlots.RIGHT_WRIST, new ItemStack(MaladyItems.SMART_WATCH));
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		context.waitTicks(10);
+		context.takeScreenshot("malady-wear-first-person");
+
+		server.runCommand("item replace entity @p armor.chest with minecraft:air");
+		server.runCommand("item replace entity @p armor.head with minecraft:air");
+		wear(server, WearSlots.LEFT_WRIST, ItemStack.EMPTY);
+		server.runCommand("item replace entity @p hotbar.0 with malady:smart_watch");
+		server.runCommand("gamemode creative @p");
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyInventory);
+		context.waitTicks(5);
+		double[] tab = context.computeOnClient(client -> new double[] {((client.screen.width - 195) / 2 + 182) * (double) client.getWindow().getGuiScale(), ((client.screen.height - 136) / 2 + 150) * (double) client.getWindow().getGuiScale()});
+		context.getInput().setCursorPos(tab[0], tab[1]);
+		context.getInput().pressMouse(0);
+		context.waitTicks(5);
+		click(context, 36, true);
+		click(context, slot(context, WearSlots.LEFT_WRIST), true);
+		worn(server, WearSlots.LEFT_WRIST, MaladyItems.SMART_WATCH);
+		context.takeScreenshot("malady-wear-creative");
+		context.setScreen(() -> null);
+		server.runCommand("gamemode survival @p");
+		for (WearSlot slot : WearSlots.REGISTRY) {
+			wear(server, slot, ItemStack.EMPTY);
+		}
+		server.runCommand("clear @p");
+		context.waitTicks(5);
+	}
+
+	/** The watch close up: opened with its key, its pages turned with keys, wheel and clicks; then without energy. */
+	private static void watch(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
+		server.runCommand("time set 2400");
+		server.runCommand("tp @p 170.5 " + Y + " 0.5 0 0");
+		String[] stats = {"hydration 42", "nutrition 71", "fatigue 35", "stamina 88", "protein 64", "vitamins 8", "carbohydrates 22"};
+		for (String stat : stats) {
+			server.runCommand("malady body set @p " + stat);
+		}
+		context.waitTicks(20);
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_J);
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			if (client.screen != null) {
+				throw new AssertionError("a screen without a watch: " + client.screen);
+			}
+		});
+		ItemStack used = new ItemStack(MaladyItems.SMART_WATCH);
+		used.set(SmartWatch.CHARGE, 60_000L);
+		wear(server, WearSlots.LEFT_WRIST, used);
+		context.waitTicks(5);
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_J);
+		context.waitTicks(8);
+		context.takeScreenshot("malady-watch-home");
+		for (WatchScreen.Page page : WatchScreen.Page.values()) {
+			if (page == WatchScreen.Page.HOME) {
+				continue;
+			}
+			if (page == WatchScreen.Page.INJURIES) {
+				context.takeScreenshot("malady-watch-no-injuries");
+				server.runCommand("malady injure @p laceration left_arm 45");
+				server.runCommand("malady injure @p broken_bone right_leg 60");
+				server.runCommand("malady injure @p scratch head 20");
+				context.waitTicks(5);
+			}
+			if (page.ordinal() % 2 == 0) {
+				context.getInput().scroll(-1);
+			} else {
+				context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT);
+			}
+			context.waitTicks(10);
+			page(context, page);
+			context.takeScreenshot("malady-watch-" + page.name().toLowerCase(java.util.Locale.ROOT));
+		}
+		context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE);
+		context.waitTicks(8);
+		page(context, WatchScreen.Page.HOME);
+		double[] tile = context.computeOnClient(client -> new double[] {(client.screen.width / 2 - 64 + 6 + 24 + 10) * (double) client.getWindow().getGuiScale(), (client.screen.height / 2 - 78 + 118) * (double) client.getWindow().getGuiScale()});
+		context.getInput().setCursorPos(tile[0], tile[1]);
+		context.getInput().pressMouse(0);
+		context.waitTicks(8);
+		page(context, WatchScreen.Page.FOOD);
+		ItemStack empty = used.copy();
+		empty.set(SmartWatch.CHARGE, 0L);
+		wear(server, WearSlots.LEFT_WRIST, empty);
+		context.waitTicks(5);
+		context.takeScreenshot("malady-watch-empty");
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_J);
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			if (client.screen != null) {
+				throw new AssertionError("the key does not close it");
+			}
+		});
+		look(context, 171.75, Y + 1, 0.9, 110, 12);
+		context.takeScreenshot("malady-watch-arm-empty");
+		wear(server, WearSlots.LEFT_WRIST, used);
+		context.waitTicks(5);
+		context.takeScreenshot("malady-watch-arm");
+		wear(server, WearSlots.LEFT_WRIST, ItemStack.EMPTY);
+		server.runCommand("malady body reset @p");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+	}
+
+	private static void page(ClientGameTestContext context, WatchScreen.Page page) {
+		context.runOnClient(client -> {
+			if (!(client.screen instanceof WatchScreen screen) || screen.page() != page) {
+				throw new AssertionError("not " + page + " but " + (client.screen instanceof WatchScreen screen ? screen.page() : client.screen));
+			}
+		});
+	}
+
+	/** Two rooms behind glass, kept by one unit: its duct goes up, along the ceiling and through the wall. */
+	private static void ducts(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("clear @p");
+		server.runCommand("time set 6000");
+		server.runCommand("tp @p 156.5 " + Y + " 2.5 0 0");
+		context.waitTicks(30);
+		server.runCommand("fill 150 " + (Y - 1) + " 0 162 " + (Y + 4) + " 6 minecraft:smooth_quartz hollow");
+		server.runCommand("fill 156 " + Y + " 1 156 " + (Y + 3) + " 5 minecraft:smooth_quartz");
+		server.runCommand("fill 151 " + Y + " 0 161 " + (Y + 3) + " 0 minecraft:glass");
+		server.runCommand("fill 151 " + (Y + 4) + " 2 161 " + (Y + 4) + " 2 minecraft:sea_lantern");
+		server.runCommand("fill 152 " + (Y + 1) + " 4 152 " + (Y + 3) + " 4 malady:air_duct");
+		server.runCommand("fill 153 " + (Y + 3) + " 4 160 " + (Y + 3) + " 4 malady:air_duct");
+		server.runCommand("setblock 154 " + (Y + 2) + " 4 malady:air_vent[facing=down]");
+		server.runCommand("setblock 160 " + (Y + 2) + " 4 malady:air_vent[facing=down]");
+		server.runCommand("setblock 158 " + (Y + 3) + " 3 malady:air_vent[facing=north]");
+		server.runCommand("setblock 153 " + Y + " 4 nextech:generator");
+		place(server, "malady:central_air", 152, Y, 4, Direction.UP);
+		// Behind it into the wall, and inside of the wall to an air conditioner in the other room
+		server.runCommand("setblock 152 " + Y + " 5 malady:air_duct");
+		server.runCommand("setblock 160 " + (Y + 1) + " 5 nextech:generator");
+		place(server, "malady:air_conditioner", 159, Y + 1, 5, Direction.NORTH);
+		server.runOnServer(s -> {
+			for (int x = 152; x <= 159; x++) {
+				HiddenDucts.put(s.overworld(), new BlockPos(x, Y, 6));
+			}
+			HiddenDucts.put(s.overworld(), new BlockPos(159, Y + 1, 6));
+		});
+		server.runCommand("clear @p");
+		server.runCommand("tp @p 156.5 " + Y + " -9 0 0");
+		context.waitTicks(20);
+		context.waitTicks(30);
+		look(context, 159, Y + 1.7, 2.6, 0, 5);
+		context.takeScreenshot("malady-ducts-conditioner-without");
+		server.runCommand("nextech energy fuel 153 " + Y + " 4 2000000");
+		server.runCommand("nextech energy fuel 160 " + (Y + 1) + " 5 2000000");
+		server.runOnServer(s -> ((ClimateDevice) s.overworld().getBlockEntity(new BlockPos(159, Y + 1, 5))).set("target", "low"));
+		server.runOnServer(s -> ((CentralAir) s.overworld().getBlockEntity(new BlockPos(152, Y, 4))).set("target", "low"));
+		context.waitTicks(80);
+		look(context, 156.5, Y + 2.2, -4.6, 0, 6);
+		context.takeScreenshot("malady-ducts");
+		look(context, 153, Y + 1.4, 1.6, 20, 12);
+		context.takeScreenshot("malady-ducts-unit");
+		look(context, 154.4, Y + 2.2, 1.7, -30, -15);
+		context.takeScreenshot("malady-ducts-wall");
+		look(context, 159, Y + 2, 1.4, 5, -20);
+		context.takeScreenshot("malady-ducts-vents");
+		look(context, 159, Y + 1.7, 2.6, 0, 5);
+		context.takeScreenshot("malady-ducts-conditioner");
+		// Silence as soon as the unit is switched off, everywhere
+		server.runCommand("tp @p 156.5 " + Y + " -4 0 0");
+		context.waitTicks(30);
+		BlockPos[] heard = {new BlockPos(152, Y, 4), new BlockPos(159, Y + 1, 5), new BlockPos(160, Y + 2, 4), new BlockPos(154, Y + 2, 4)};
+		for (boolean on : new boolean[] {true, false, true}) {
+			server.runOnServer(s -> ((CentralAir) s.overworld().getBlockEntity(heard[0])).setEnabled(on));
+			context.waitTicks(on ? 60 : 8);
+			context.runOnClient(client -> {
+				for (BlockPos pos : heard) {
+					var state = client.level.getBlockState(pos);
+					boolean runs = state.is(Devices.AIR_VENT) ? state.getValue(AirVent.FLOW) != AirVent.Flow.NONE : state.getValue(DeviceBlock.LIT);
+					if (dev.malady.client.device.DeviceLoops.plays(pos) != runs || !on && runs || on && !runs && pos == heard[0]) {
+						throw new AssertionError("the unit is " + (on ? "on" : "off") + ", wrong at " + pos + " " + state);
+					}
+				}
+			});
+		}
+		server.runCommand("setblock 155 " + Y + " 6 minecraft:air");
+		server.runCommand("item replace entity @p hotbar.0 with malady:air_duct");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		server.runCommand("tp @p 156.5 " + Y + " -6 0 0");
+		context.waitTicks(15);
+		look(context, 156, Y + 2.2, -3.6, 0, 8);
+		context.takeScreenshot("malady-ducts-hidden");
+		context.runOnClient(client -> {
+			if (dev.malady.client.device.HiddenDuctRenderer.count() < 16) {
+				throw new AssertionError("hidden ducts shown: " + dev.malady.client.device.HiddenDuctRenderer.count());
+			}
+		});
+		server.runCommand("clear @p");
+		server.runOnServer(s -> {
+			var unit = (CentralAir) s.overworld().getBlockEntity(new BlockPos(152, Y, 4));
+			if (unit.vents() != 4 || unit.working() == 0) {
+				throw new AssertionError("the unit has " + unit.vents() + " vents and works " + unit.working());
+			}
+		});
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		for (String item : new String[] {"central_air", "air_duct", "air_vent", "smart_watch", "surgical_mask"}) {
+			server.runCommand("give @p malady:" + item);
+		}
+		context.waitTicks(5);
+		context.takeScreenshot("malady-ducts-items");
+		context.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+		context.waitTicks(5);
+		context.takeScreenshot("malady-ducts-slots");
+		context.setScreen(() -> null);
+		for (int slot = 3; slot < 5; slot++) {
+			int now = slot;
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(now));
+			context.waitTicks(12);
+			context.takeScreenshot("malady-ducts-hand-" + slot);
+		}
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		server.runCommand("clear @p");
+	}
+
+	/** A small clinic with every device, first without energy and then with it. */
+	private static void devices(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
+		server.runCommand("time set 6000");
+		server.runCommand("tp @p 126.5 " + Y + " 1.5 0 5");
+		context.waitTicks(20);
+		server.runCommand("fill 119 " + (Y - 1) + " -1 133 " + (Y + 4) + " 8 minecraft:smooth_quartz hollow");
+		server.runCommand("fill 120 " + (Y + 4) + " 1 132 " + (Y + 4) + " 6 minecraft:sea_lantern");
+		server.runCommand("fill 120 " + (Y - 1) + " 0 132 " + (Y - 1) + " 7 minecraft:polished_andesite");
+		for (int x : new int[] {121, 123, 125, 129}) {
+			server.runCommand("setblock " + x + " " + (Y - 1) + " 7 nextech:generator");
+		}
+		server.runCommand("setblock 127 " + Y + " 7 nextech:generator");
+		server.runCommand("setblock 131 " + Y + " 7 nextech:generator");
+		place(server, "malady:water_purifier", 121, Y, 7, Direction.UP);
+		place(server, "malady:sterilizer", 123, Y, 7, Direction.UP);
+		place(server, "malady:medical_fridge", 125, Y, 7, Direction.UP);
+		place(server, "malady:patient_monitor", 127, Y + 1, 7, Direction.UP);
+		place(server, "malady:room_heater", 129, Y, 7, Direction.UP);
+		place(server, "nextech:laptop", 131, Y + 1, 7, Direction.UP);
+		place(server, "malady:air_conditioner", 125, Y + 2, 7, Direction.NORTH);
+		server.runCommand("setblock 124 " + (Y + 2) + " 7 nextech:generator"); // the duct is behind it
+		server.runCommand("setblock 125 " + (Y + 2) + " 8 minecraft:smooth_quartz");
+		server.runCommand("setblock 125 " + (Y + 3) + " 9 malady:air_duct");
+		server.runCommand("setblock 125 " + (Y + 1) + " 9 minecraft:smooth_quartz"); // to stand on
+		place(server, "malady:central_air", 125, Y + 2, 9, Direction.UP);
+		server.runCommand("setblock 126 " + (Y + 2) + " 9 nextech:generator");
+		server.runOnServer(s -> {
+			HiddenDucts.put(s.overworld(), new BlockPos(125, Y + 2, 8));
+			HiddenDucts.put(s.overworld(), new BlockPos(125, Y + 3, 8));
+		});
+		server.runCommand("clear @p");
+		server.runCommand("tp @p 125.5 " + Y + " 2.8 0 5");
+		context.waitTicks(45);
+		look(context, 125.5, Y + 2.2, 1.4, 0, 12);
+		context.takeScreenshot("malady-devices-off");
+		for (String at : new String[] {"121 " + (Y - 1) + " 7", "123 " + (Y - 1) + " 7", "125 " + (Y - 1) + " 7", "129 " + (Y - 1) + " 7", "127 " + Y + " 7", "131 " + Y + " 7", "124 " + (Y + 2) + " 7", "126 " + (Y + 2) + " 9"}) {
+			server.runCommand("nextech energy fuel " + at + " 2000000");
+		}
+		server.runOnServer(s -> {
+			var level = s.overworld();
+			var player = s.getPlayerList().getPlayers().getFirst();
+			var purifier = level.getBlockEntity(new BlockPos(121, Y, 7));
+			level.setBlockAndUpdate(purifier.getBlockPos(), purifier.getBlockState().setValue(WaterPurifierBlock.RAW, 3).setValue(WaterPurifierBlock.CLEAN, 2));
+			var sterilizer = (Sterilizer) level.getBlockEntity(new BlockPos(123, Y, 7));
+			sterilizer.setItem(0, new ItemStack(MaladyItems.DIRTY_RAG, 4));
+			sterilizer.setItem(1, new ItemStack(MaladyItems.TWEEZERS));
+			sterilizer.setItem(2, new ItemStack(MaladyItems.BANDAGE, 2));
+			var fridge = (MedicalFridge) level.getBlockEntity(new BlockPos(125, Y, 7));
+			ItemStack blood = new ItemStack(MaladyItems.BLOOD_BAG);
+			blood.set(Kept.UNTIL, level.getGameTime() + 9000);
+			fridge.setItem(0, blood);
+			fridge.setItem(1, blood.copy());
+			fridge.setItem(2, new ItemStack(MaladyItems.COLD_PACK));
+			fridge.setItem(3, new ItemStack(MaladyItems.ANTIBIOTICS));
+			fridge.setItem(4, new ItemStack(MaladyItems.CLEAN_WATER_BOTTLE, 6));
+			fridge.setItem(5, new ItemStack(MaladyItems.PAINKILLERS));
+			var heater = (ClimateDevice) level.getBlockEntity(new BlockPos(129, Y, 7));
+			heater.set("target", "high");
+			((ClimateDevice) level.getBlockEntity(new BlockPos(125, Y + 2, 7))).set("target", "low"); // against each other, to see both at work
+			player.getInventory().setChanged();
+		});
+		context.waitTicks(30);
+		look(context, 123.6, Y + 1.5, 4.9, 0, 32);
+		context.takeScreenshot("malady-devices-sterilizer-filled");
+		context.waitTicks(70);
+		look(context, 125.5, Y + 2.2, 1.4, 0, 12);
+		context.takeScreenshot("malady-devices-on");
+		String[] names = {"purifier", "sterilizer", "fridge", "monitor", "heater", "conditioner"};
+		double[][] spots = {{122, Y + 1, 5.9, 25, 24}, {124, Y + 0.95, 5.9, 22, 22}, {126.1, Y + 1.1, 5.8, 25, 24}, {127.9, Y + 1.8, 6, 18, 10}, {130, Y + 0.95, 6, 25, 20}, {126, Y + 2.6, 6.3, 20, -5}};
+		for (int i = 0; i < names.length; i++) {
+			look(context, spots[i]);
+			context.takeScreenshot("malady-device-" + names[i]);
+		}
+		// Its door swings while someone looks into it
+		look(context, 126.3, Y + 1.7, 5, 28, 25);
+		server.runOnServer(s -> ((MedicalFridge) s.overworld().getBlockEntity(new BlockPos(125, Y, 7))).startOpen(s.getPlayerList().getPlayers().getFirst()));
+		context.waitTicks(4);
+		context.takeScreenshot("malady-device-fridge-opening");
+		context.waitTicks(12);
+		context.takeScreenshot("malady-device-fridge-open");
+		server.runOnServer(s -> ((MedicalFridge) s.overworld().getBlockEntity(new BlockPos(125, Y, 7))).stopOpen(s.getPlayerList().getPlayers().getFirst()));
+		// Someone who is dying, with a watch that tells it
+		wear(server, WearSlots.LEFT_WRIST, new ItemStack(MaladyItems.SMART_WATCH));
+		server.runCommand("malady body set @p blood 50");
+		server.runCommand("malady body set @p temperature 34.6");
+		server.runCommand("tp @p 127.5 " + Y + " 4.5 0 5");
+		context.waitTicks(40);
+		look(context, 127.5, Y + 1.6, 6.05, 0, 3);
+		context.takeScreenshot("malady-device-monitor-critical");
+		context.waitTicks(200);
+		look(context, 123.6, Y + 1.5, 4.9, 0, 32);
+		context.takeScreenshot("malady-devices-sterilizer-done");
+		var temperatures = context.computeOnClient(client -> {
+			ClimateDevice heater = (ClimateDevice) client.level.getBlockEntity(new BlockPos(129, Y, 7));
+			return new float[] {heater.air(), dev.malady.climate.Climate.around(client.player).air()};
+		});
+		if (Math.abs(temperatures[0] - temperatures[1]) > 1.5f) {
+			throw new AssertionError("the heater shows " + temperatures[0] + ", the player feels " + temperatures[1]);
+		}
+
+		// The laptop
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		server.runCommand("malady injure @p laceration left_arm 45");
+		server.runCommand("malady injure @p broken_bone right_leg 60");
+		server.runCommand("tp @p 131.5 " + Y + " 5.4 0 15");
+		context.waitTicks(20);
+		for (int i = 0; i < 3 && context.computeOnClient(client -> client.screen == null); i++) { // the first use may only switch it on
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(40);
+		}
+		click(context, "Apps");
+		context.takeScreenshot("malady-laptop-apps");
+		click(context, "Health");
+		context.waitTicks(25);
+		context.takeScreenshot("malady-health-me");
+		for (String tab : new String[] {"Patients", "Rooms", "Supplies"}) {
+			click(context, tab);
+			context.waitTicks(25);
+			context.takeScreenshot("malady-health-" + tab.toLowerCase(java.util.Locale.ROOT));
+		}
+		click(context, "Apps");
+		click(context, "Devices");
+		context.waitTicks(25);
+		context.takeScreenshot("malady-laptop-devices");
+		context.setScreen(() -> null);
+		server.runCommand("malady body reset @p");
+
+		// Blood bags and cold packs
+		server.runCommand("tp @p 128.5 " + Y + " 2.5 0 -5");
+		server.runCommand("give @p malady:empty_blood_bag 2");
+		server.runCommand("give @p malady:blood_bag[malady:keeps_until=1000000L]");
+		server.runCommand("give @p malady:cold_pack[malady:keeps_until=1000000L]");
+		server.runCommand("give @p malady:cold_pack");
+		server.runCommand("give @p malady:rag[malady:sterile={}]");
+		for (var item : Devices.items()) {
+			server.runCommand("give @p " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item));
+		}
+		server.runCommand("malady body set @p blood 70");
+		context.waitTicks(10);
+		for (int slot = 0; slot < 3; slot++) {
+			int now = slot + (slot > 0 ? 0 : 1);
+			boolean pack = slot == 2;
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(pack ? 2 : now));
+			context.waitTicks(12);
+			String name = pack ? "pack" : slot == 0 ? "blood" : null;
+			if (name == null) {
+				continue;
+			}
+			context.getInput().holdKey(options -> options.keyUse);
+			context.waitTicks(20);
+			context.takeScreenshot("malady-hold-" + name);
+			side(context, true);
+			context.waitTicks(2);
+			context.takeScreenshot("malady-hold-" + name + "-side");
+			side(context, false);
+			context.waitTicks(pack ? 0 : 70);
+			context.getInput().releaseKey(options -> options.keyUse);
+			context.waitTicks(5);
+		}
+		context.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+		context.waitTicks(5);
+		context.takeScreenshot("malady-device-slots");
+		context.setScreen(() -> null);
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		context.waitTicks(5);
+	}
+
+	private static void look(ClientGameTestContext context, double... spot) {
+		context.runOnClient(client -> {
+			client.options.hideGui = true;
+			camera = spot;
+		});
+		context.waitTicks(3);
+	}
+
+	/** Places a block from an item, as the player does, so that it is theirs; onto the side of the block behind or under it. */
+	private static void place(TestServerContext server, String item, int x, int y, int z, Direction side) {
+		server.runOnServer(s -> {
+			var player = s.getPlayerList().getPlayers().getFirst();
+			player.snapTo(x + 0.5, Y, z - 2.5, 0, 20);
+			player.setShiftKeyDown(true);
+			ItemStack stack = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.ResourceLocation.parse(item)));
+			player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+			BlockPos on = new BlockPos(x, y, z).relative(side.getOpposite());
+			player.gameMode.useItemOn(player, player.level(), stack, net.minecraft.world.InteractionHand.MAIN_HAND,
+					new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(on).relative(side, 0.5), side, on, false));
+			player.setShiftKeyDown(false);
+			if (s.overworld().getBlockState(new BlockPos(x, y, z)).isAir()) {
+				throw new AssertionError("not placed: " + item);
+			}
+		});
+	}
+
+	/** Clicks the last button with a text on it. */
+	private static void click(ClientGameTestContext context, String text) {
+		double[] at = context.computeOnClient(client -> {
+			var button = client.screen.children().stream().filter(w -> w instanceof net.minecraft.client.gui.components.AbstractWidget b && b.visible && b.getMessage().getString().equals(text))
+					.map(w -> (net.minecraft.client.gui.components.AbstractWidget) w).reduce((a, b) -> b).orElseThrow(() -> new AssertionError("no button " + text));
+			double scale = client.getWindow().getGuiScale();
+			return new double[] {(button.getX() + button.getWidth() / 2.0) * scale, (button.getY() + button.getHeight() / 2.0) * scale};
+		});
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.waitTick();
+		context.getInput().pressMouse(0);
+		context.waitTicks(5);
 	}
 
 	/** Looks up in the body screen where the player is. */

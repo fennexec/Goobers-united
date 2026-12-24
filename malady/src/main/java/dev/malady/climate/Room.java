@@ -34,6 +34,8 @@ public final class Room {
 	private static final float WALLS = 30;
 	private static final float WARMEST = 25;
 	private static final float COOLEST = -12;
+	private static final float MOST_HEATED = 40;
+	private static final float MOST_COOLED = -40;
 
 	/** Holds air though it is not a full block: glass panes. */
 	private static final TagKey<Block> AIRTIGHT = TagKey.create(Registries.BLOCK, Malady.id("airtight"));
@@ -44,11 +46,13 @@ public final class Room {
 
 	private final LongSet air;
 	private final float heat;
+	private final List<BlockPos> devices;
 	private final long foundAt;
 
-	private Room(LongSet air, float heat, long foundAt) {
+	private Room(LongSet air, float heat, List<BlockPos> devices, long foundAt) {
 		this.air = air;
 		this.heat = heat;
+		this.devices = devices;
 		this.foundAt = foundAt;
 	}
 
@@ -63,7 +67,23 @@ public final class Room {
 
 	/** °C by which the fires in it warm the air everywhere in it, or ice cools it. The larger, the less. */
 	public float warming() {
-		return Mth.clamp(heat * SPREAD / (volume() + WALLS), COOLEST, WARMEST);
+		return Mth.clamp(heat * SPREAD / size(), COOLEST, WARMEST);
+	}
+
+	/** °C by which the {@link AirSource}s in it have warmed it so far, or cooled it. */
+	public float conditioning(Level level) {
+		float sum = 0;
+		for (BlockPos pos : devices) {
+			if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof AirSource source) {
+				sum += source.heat();
+			}
+		}
+		return Mth.clamp(sum / size(), MOST_COOLED, MOST_HEATED);
+	}
+
+	/** What it takes to warm it by 1 °C, in °C times blocks: the air and its walls. */
+	public float size() {
+		return volume() + WALLS;
 	}
 
 	/** The room around a place, or null if it is not closed. For the server; at most a second old. */
@@ -123,10 +143,17 @@ public final class Room {
 		}
 		walls.addAll(air); // a furnace in the wall warms as well
 		float heat = 0;
-		for (long pos : walls) {
-			heat += Weather.strength(level.getBlockState(BlockPos.of(pos)));
+		List<BlockPos> devices = new ArrayList<>();
+		for (long each : walls) {
+			BlockPos pos = BlockPos.of(each);
+			BlockState state = level.getBlockState(pos);
+			if (state.hasBlockEntity() && level.getBlockEntity(pos) instanceof AirSource) {
+				devices.add(pos);
+			} else {
+				heat += Weather.strength(state);
+			}
 		}
-		return new Room(air, heat, level.getGameTime());
+		return new Room(air, heat, devices, level.getGameTime());
 	}
 
 	/** Whether no air at all is in a block. */

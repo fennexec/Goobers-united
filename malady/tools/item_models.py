@@ -2,103 +2,7 @@
 
 A model is a list of boxes in the usual 16 x 16 x 16 space, the front to the south. Items with moving parts have several models ("frames"), and
 dev.malady.client.animation.Holding says which one is seen. The models open in Blockbench, but this script writes over them."""
-import json, math, os
-from PIL import Image
-
-ASSETS = "src/main/resources/assets/malady"
-SIZE = 64
-
-def rgb(colour):
-    return tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
-def shade(colour, by):
-    return tuple(max(0, min(255, round(c * by))) for c in (rgb(colour) if isinstance(colour, str) else colour))
-def grain(*at):
-    h = 7
-    for a in at:
-        h = (h * 374761393 + int(math.floor(a * 4)) * 668265263) & 0xffffffff
-        h = ((h ^ h >> 13) * 1274126177) & 0xffffffff
-    return ((h ^ h >> 16) & 1023) / 1023
-
-def plain(colour, rough=0.06):
-    """A paint: gives a colour for a place in the model and the side it is seen from."""
-    return lambda x, y, z, side: shade(colour, 1 + rough * (2 * grain(x, y, z) - 1))
-
-class Item:
-    def __init__(self, name):
-        self.name, self.frames = name, []
-        self.image, self.faces, self.row, self.at, self.high = Image.new("RGBA", (SIZE, SIZE)), {}, 0, 0, 0
-        self.frame()
-
-    def frame(self):
-        self.frames.append([])
-        return self
-
-    def place(self, pixels, w, h):
-        """Puts the picture of a side on the texture; equal ones share a place."""
-        key = (w, h, tuple(pixels))
-        if key not in self.faces:
-            if self.at + w > SIZE:
-                self.row, self.at, self.high = self.row + self.high, 0, 0
-            assert self.row + h <= SIZE, f"the texture of {self.name} is full"
-            for i, p in enumerate(pixels):
-                self.image.putpixel((self.at + i % w, self.row + i // w), p if len(p) == 4 else p + (255,))
-            self.faces[key] = (self.at, self.row)
-            self.at, self.high = self.at + w, max(self.high, h)
-        return self.faces[key]
-
-    def box(self, a, b, paint, turn=None, sides="north south east west up down"):
-        """turn: axis, angle up to 45, origin"""
-        (x0, y0, z0), (x1, y1, z1) = a, b
-        faces = {}
-        for side in sides.split():
-            # where the picture's u and v run in the model, seen from outside
-            start, u, v = {
-                "south": ((x0, y1, z1), (x1 - x0, 0, 0), (0, y0 - y1, 0)), "north": ((x1, y1, z0), (x0 - x1, 0, 0), (0, y0 - y1, 0)),
-                "east": ((x1, y1, z1), (0, 0, z0 - z1), (0, y0 - y1, 0)), "west": ((x0, y1, z0), (0, 0, z1 - z0), (0, y0 - y1, 0)),
-                "up": ((x0, y1, z0), (x1 - x0, 0, 0), (0, 0, z1 - z0)), "down": ((x0, y0, z1), (x1 - x0, 0, 0), (0, 0, z0 - z1))}[side]
-            w, h = (max(1, math.ceil(abs(sum(d)) - 0.01)) for d in (u, v))
-            pixels = [paint(*(start[k] + u[k] * (i + 0.5) / w + v[k] * (j + 0.5) / h for k in range(3)), side) for j in range(h) for i in range(w)]
-            left, top = self.place(pixels, w, h)
-            s = 16 / SIZE
-            faces[side] = {"uv": [left * s, top * s, (left + w) * s, (top + h) * s], "texture": "#0"}
-        element = {"from": list(a), "to": list(b), "faces": faces}
-        if turn:
-            element["rotation"] = {"axis": turn[0], "angle": turn[1], "origin": list(turn[2])}
-        self.frames[-1].append(element)
-
-    def round(self, r, cut, y0, y1, paint, x=8, z=8):
-        """An upright body with eight sides, more or less."""
-        inner = r - cut
-        self.box((x - r, y0, z - inner), (x + r, y1, z + inner), paint)
-        self.box((x - inner, y0, z + inner), (x + inner, y1, z + r), paint, sides="south east west up down")
-        self.box((x - inner, y0, z - r), (x + inner, y1, z - inner), paint, sides="north east west up down")
-
-    def write(self, gui=(24, -32, 0), size=1.0, hand=0.32, lift=1.5, slots=False):
-        for folder in ("textures/item", "models/item", "items"):
-            os.makedirs(f"{ASSETS}/{folder}", exist_ok=True)
-        self.image.save(f"{ASSETS}/textures/item/{self.name}.png", optimize=True)
-        show = lambda turn, move, scale: {"rotation": list(turn), "translation": list(move), "scale": [scale] * 3}
-        display = {"gui": show(gui, (0, 0, 0), size), "ground": show((0, 0, 0), (0, 2, 0), 0.5), "fixed": show((0, 180, 0), (0, 0, 0), 0.9),
-                   "head": show((0, 180, 0), (0, 13, 7), 1), "on_shelf": show((0, 180, 0), (0, 0, 0), 0.9),
-                   "thirdperson_righthand": show((0, 0, 0), (0, lift, 0), hand), "thirdperson_lefthand": show((0, 0, 0), (0, lift, 0), hand),
-                   "firstperson_righthand": show((0, -15, 0), (0, 3, 0), 0.6), "firstperson_lefthand": show((0, -15, 0), (0, 3, 0), 0.6)}
-        names = [self.name + (f"_{i}" if i else "") for i in range(len(self.frames))]
-        for name, elements in zip(names, self.frames):
-            save(f"models/item/{name}", {"gui_light": "side", "textures": {"0": f"malady:item/{self.name}", "particle": f"malady:item/{self.name}"},
-                                         "elements": elements, "display": display})
-        model = lambda name: {"type": "minecraft:model", "model": f"malady:item/{name}"}
-        chosen = model(names[0])
-        if len(names) > 1:  # nothing moves in the slots, unless it says how much is left
-            chosen = {"type": "minecraft:range_dispatch", "property": "malady:frame", "fallback": model(names[0]),
-                      "entries": [{"threshold": i, "model": model(name)} for i, name in enumerate(names) if i]}
-            if not slots:
-                chosen = {"type": "minecraft:select", "property": "minecraft:display_context", "cases": [{"when": "gui", "model": model(names[0])}], "fallback": chosen}
-        save(f"items/{self.name}", {"model": chosen})
-
-def save(path, data):
-    with open(f"{ASSETS}/{path}.json", "w") as out:
-        json.dump(data, out, indent="\t")
-        out.write("\n")
+from modelling import *
 
 IRON, STEEL, WOOD, RED = "#d8dce2", "#9aa2ae", "#b08250", "#c23a32"
 
@@ -292,3 +196,91 @@ for i, level in enumerate((9, 9, 6.5, 4, 0)):
     bottle.round(2, 0.5, 10.5, 13, glass)
     bottle.round(2.5, 0.5, 13, 14, lambda x, y, z, side: (220, 240, 246, 170))
 bottle.write()
+
+# ---------------------------------------------------------------- blood bags: a pouch with a hanger and a tube
+
+def pouch(full):
+    def paint(x, y, z, side):
+        if side == "south" and 5.5 <= x < 10.5 and 6 <= y < 11:  # the label
+            return shade("#3fa7a0", 1) if (7.4 < x < 8.6 and 7 <= y < 10 or 8 <= y < 9 and 6.4 < x < 9.6) else shade("#f4f2ea", 0.97)
+        rim = x < 4.8 or x > 11.2 or y > 13.4 or y < 3.7
+        if full and not rim and y < 12.5:
+            return shade("#8e1420", (1.35 if y > 11.8 else 1) * (0.92 + 0.14 * grain(x, y, z)))
+        return shade("#dfe6e6", 0.88 + 0.12 * grain(x, y, z)) if rim else (214, 228, 230, 150)
+    return paint
+for name, full in (("blood_bag", True), ("empty_blood_bag", False)):
+    bag = Item(name)
+    tube = plain("#a3202c" if full else "#cfd8d8", 0.08)
+    bag.box((4, 3, 7 if full else 7.5), (12, 14, 9.4 if full else 8.5), pouch(full))
+    bag.box((6, 14, 7.8), (6.8, 15.6, 8.4), plain("#c9d0d0"))
+    bag.box((9.2, 14, 7.8), (10, 15.6, 8.4), plain("#c9d0d0"))
+    bag.box((6, 15.6, 7.8), (10, 16.2, 8.4), plain("#c9d0d0"))
+    bag.box((7.6, 0.4, 7.8), (8.2, 3, 8.4), tube)
+    bag.box((8.2, 0.4, 7.8), (12.4, 1, 8.4), tube)
+    bag.box((12.4, 0.4, 7.8), (13, 7, 8.4), tube)
+    bag.box((12.5, 7, 7.9), (12.9, 9.5, 8.3), steel)
+    bag.write(gui=(12, -28, -8), size=1.05)
+
+# ---------------------------------------------------------------- cold pack: warm, and white with frost
+
+pack = Item("cold_pack")
+for cold in range(2):
+    if cold:
+        pack.frame()
+    def gel(x, y, z, side, cold=cold):
+        seam = side in ("north", "south") and (x < 2.8 or x > 13.2 or y < 4.8 or y > 11.2)
+        if side == "south" and (abs(x - 8) < 0.8 and abs(y - 8) < 2.2 or abs(y - 8) < 0.8 and abs(x - 8) < 2.2):
+            return shade("#ffffff", 1)
+        if cold and grain(x, y, z) > (0.45 if seam else 0.8):  # frost, thickest along the seam
+            return shade("#dff1fb", 1)
+        return shade("#86c4ec" if cold else "#3f8fc4", (0.8 if seam else 1) * (0.94 + 0.1 * grain(x, y, z)))
+    pack.box((2, 4, 7), (14, 12, 9), gel)
+    pack.box((3.4, 5.2, 6.4), (12.6, 10.8, 9.6), gel)
+pack.write(gui=(22, -30, 0), slots=True)
+
+# ---------------------------------------------------------------- smart watch: a strap to put an arm through; the pulse is written on it by WatchRenderer
+
+watch = Item("smart_watch")
+rubber = lambda x, y, z, side: shade("#454d59", (0.8 if side in ("east", "west", "north") and int(z + x) % 3 == 0 else 1) * (0.94 + 0.12 * grain(x, y, z)))
+def blank(x, y, z, side):
+    return shade("#15181c", 1) if side != "south" else rgb("#1b2229")
+def face(x, y, z, side):  # a heart's trace in the lower half
+    if side != "south":
+        return shade("#15181c", 1)
+    line = {7: 8.1, 8: 5.1}.get(int(x), 6.1)  # a pixel a unit, their middles at .1
+    return rgb("#4be07c") if abs(y - line) < 0.4 or int(x) == 7 and 6 < y < 8 else rgb("#1b2229")
+for front in (face, blank):  # the second is for the wrist, where the time is written on it, and for an empty battery
+    if front is blank:
+        watch.frame()
+    watch.box((1.4, 5.7, 2.6), (2.3, 10.3, 13), rubber)
+    watch.box((13.7, 5.7, 2.6), (14.6, 10.3, 13), rubber)
+    watch.box((1.4, 5.7, 1.7), (14.6, 10.3, 2.6), rubber)
+    watch.box((1.4, 5.7, 13), (14.6, 10.3, 13.9), rubber)
+    watch.box((6.6, 5.2, 1.2), (9.4, 10.8, 2.9), plain("#aab2bc", 0.05))  # the buckle
+    watch.box((4, 4, 13.4), (12, 12, 15), lambda x, y, z, side: shade("#c4cad2", (1.12 if side == "up" else 0.8 if side == "down" else 1) * (0.97 + 0.05 * grain(x, y, z))))
+    watch.box((12, 7.4, 13.9), (12.6, 9.4, 14.7), plain("#3fa7a0", 0.05))
+    watch.box((4.6, 4.6, 15), (11.4, 11.4, 15.2), front, glow=9)
+watch.write(gui=(16, -24, 0), size=1.1, first=0.3)
+bright, dark = ({"type": "minecraft:model", "model": f"malady:item/smart_watch{end}"} for end in ("", "_1"))
+save("items/smart_watch", {"model": {"type": "minecraft:select", "property": "minecraft:component", "component": "malady:charge", "cases": [{"when": 0, "model": dark}],
+                                     "fallback": {"type": "minecraft:select", "property": "minecraft:display_context", "cases": [{"when": "none", "model": dark}], "fallback": bright}}})
+
+# ---------------------------------------------------------------- surgical mask: three pleats, a wire over the nose, loops for the ears
+
+mask = Item("surgical_mask")
+paper = lambda x, y, z, side: shade("#8fcbd0", (0.86 if side == "south" and int(y * 2) % 5 == 0 else 1.06 if side == "up" else 1) * (0.97 + 0.05 * grain(x, y, z)))
+white = plain("#f1f5f5", 0.03)
+mask.box((1.4, 4.6, 13.3), (14.6, 11, 13.9), paper)
+mask.box((2.4, 5.2, 13.9), (13.6, 10.6, 14.5), paper)
+mask.box((4, 5.8, 14.5), (12, 10.2, 15.2), paper)
+mask.box((1.4, 11, 13.3), (14.6, 11.7, 14.2), white)
+mask.box((5.6, 11.1, 14.2), (10.4, 11.6, 14.7), plain("#c9d0d8", 0.04))
+mask.box((2, 4, 13.3), (14, 4.6, 14), white)
+for x0, x1 in ((0.3, 0.8), (15.2, 15.7)):
+    mask.box((x0, 10.2, 6.8), (x1, 10.7, 13.9), white)
+    mask.box((x0, 5.4, 6.8), (x1, 5.9, 13.9), white)
+    mask.box((x0, 5.9, 6.3), (x1, 10.2, 6.8), white)
+    inner = (x1, 1.4) if x0 < 8 else (14.6, x0)
+    for y in (5.4, 10.2):
+        mask.box((inner[0], y, 13.4), (inner[1], y + 0.5, 13.9), white)
+mask.write(gui=(14, -28, 0), size=1.05, first=0.35)

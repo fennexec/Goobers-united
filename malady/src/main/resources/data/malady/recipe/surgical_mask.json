@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"sPs",
+		" P "
+	],
+	"key": {
+		"P": "minecraft:paper",
+		"s": "minecraft:string"
+	},
+	"result": {
+		"id": "malady:surgical_mask",
+		"count": 2
+	}
+}

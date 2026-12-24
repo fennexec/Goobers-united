@@ -1,0 +1,20 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"QGQ",
+		"ICI",
+		" R "
+	],
+	"key": {
+		"I": "minecraft:iron_ingot",
+		"Q": "minecraft:quartz",
+		"G": "minecraft:glass_pane",
+		"C": "nextech:copper_cable",
+		"R": "minecraft:redstone"
+	},
+	"result": {
+		"id": "malady:patient_monitor",
+		"count": 1
+	}
+}

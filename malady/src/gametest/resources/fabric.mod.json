@@ -8,9 +8,14 @@
 		"malady-test.mixins.json"
 	],
 	"entrypoints": {
+		"main": [
+			"dev.malady.wear.TestClothes"
+		],
 		"fabric-gametest": [
 			"dev.malady.test.MaladyGameTests",
-			"dev.malady.climate.ClimateGameTests"
+			"dev.malady.climate.ClimateGameTests",
+			"dev.malady.device.DeviceGameTests",
+			"dev.malady.wear.WearGameTests"
 		],
 		"fabric-client-gametest": [
 			"dev.malady.test.MaladyPictures"

@@ -168,20 +168,20 @@ public final class ClimateGameTests {
 			var level = helper.getLevel();
 			check(helper, Weather.open(level, eye) == 0, "no wind in a room: " + Weather.open(level, eye));
 			check(helper, Weather.open(level, above) > 0.6f, "but above it: " + Weather.open(level, above));
-			check(helper, Weather.heat(level, eye) == 0, "no fire");
+			check(helper, Weather.heat(level, eye, false) == 0, "no fire");
 			helper.setBlock(new BlockPos(3, 2, 3), Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, false));
-			check(helper, Weather.heat(level, eye) == 0, "a fire that is out");
+			check(helper, Weather.heat(level, eye, false) == 0, "a fire that is out");
 			helper.setBlock(new BlockPos(3, 2, 3), Blocks.CAMPFIRE);
-			float warm = Weather.heat(level, eye);
+			float warm = Weather.heat(level, eye, false);
 			check(helper, warm > 12, "a campfire: " + warm);
 			helper.setBlock(new BlockPos(3, 2, 3), Blocks.AIR);
 			helper.setBlock(new BlockPos(5, 3, 2), Blocks.LAVA);
-			check(helper, Weather.heat(level, eye) == 0, "not through a wall");
+			check(helper, Weather.heat(level, eye, false) == 0, "not through a wall");
 			helper.setBlock(new BlockPos(4, 3, 2), Blocks.AIR);
-			check(helper, Weather.heat(level, eye) > 15, "but through a hole in it");
+			check(helper, Weather.heat(level, eye, false) > 15, "but through a hole in it");
 			helper.setBlock(new BlockPos(5, 3, 2), Blocks.AIR);
 			helper.setBlock(new BlockPos(3, 2, 3), Blocks.PACKED_ICE);
-			check(helper, Weather.heat(level, eye) < 0, "ice cools");
+			check(helper, Weather.heat(level, eye, false) < 0, "ice cools");
 			helper.succeed();
 		});
 	}

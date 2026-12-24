@@ -8,7 +8,8 @@
 	"environment": "*",
 	"entrypoints": {
 		"main": ["dev.malady.Malady"],
-		"client": ["dev.malady.client.MaladyClient"]
+		"client": ["dev.malady.client.MaladyClient"],
+		"nextech": ["dev.malady.device.MaladyPlugin"]
 	},
 	"mixins": [
 		"malady.mixins.json",

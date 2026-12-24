@@ -1,0 +1,32 @@
+{
+	"ambientocclusion": false,
+	"textures": {
+		"0": "malady:block/patient_monitor",
+		"particle": "malady:block/patient_monitor_particle"
+	},
+	"elements": [
+		{
+			"from": [
+				2,
+				5,
+				9.2
+			],
+			"to": [
+				14,
+				13,
+				9.25
+			],
+			"faces": {
+				"south": {
+					"uv": [
+						3.5,
+						2.375,
+						5.0,
+						3.375
+					],
+					"texture": "#0"
+				}
+			}
+		}
+	]
+}

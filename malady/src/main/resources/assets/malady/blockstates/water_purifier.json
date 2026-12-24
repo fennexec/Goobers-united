@@ -1,0 +1,464 @@
+{
+	"multipart": [
+		{
+			"when": {
+				"facing": "south"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_base"
+			}
+		},
+		{
+			"when": {
+				"facing": "south"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_glass"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"raw": "1"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw1"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"raw": "2"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw2"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"raw": "3"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw3"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"raw": "4"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw4"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"clean": "1"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean1"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"clean": "2"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean2"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"clean": "3"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean3"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"clean": "4"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean4"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"lit": "false"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_off"
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"lit": "true"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_on"
+			}
+		},
+		{
+			"when": {
+				"facing": "west"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_base",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_glass",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"raw": "1"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw1",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"raw": "2"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw2",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"raw": "3"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw3",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"raw": "4"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw4",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"clean": "1"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean1",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"clean": "2"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean2",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"clean": "3"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean3",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"clean": "4"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean4",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"lit": "false"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_off",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"lit": "true"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_on",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "north"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_base",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_glass",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"raw": "1"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw1",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"raw": "2"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw2",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"raw": "3"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw3",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"raw": "4"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw4",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"clean": "1"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean1",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"clean": "2"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean2",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"clean": "3"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean3",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"clean": "4"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean4",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"lit": "false"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_off",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"lit": "true"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_on",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "east"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_base",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_glass",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"raw": "1"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw1",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"raw": "2"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw2",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"raw": "3"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw3",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"raw": "4"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_raw4",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"clean": "1"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean1",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"clean": "2"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean2",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"clean": "3"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean3",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"clean": "4"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_clean4",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"lit": "false"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_off",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"lit": "true"
+			},
+			"apply": {
+				"model": "malady:block/water_purifier_on",
+				"y": 270
+			}
+		}
+	]
+}

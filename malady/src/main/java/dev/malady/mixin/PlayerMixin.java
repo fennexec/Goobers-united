@@ -4,8 +4,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.malady.injury.Trauma;
+import dev.malady.wear.Wearing;
 import dev.malady.needs.Needs;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -44,6 +47,14 @@ abstract class PlayerMixin {
 			original.call(self, health);
 		} else if (Trauma.hurt(player, source, damage)) {
 			original.call(self, 0f);
+		}
+	}
+
+	/** With the rest of the inventory. */
+	@Inject(method = "dropEquipment", at = @At("TAIL"))
+	private void malady$dropWorn(ServerLevel level, CallbackInfo info) {
+		if ((Object) this instanceof ServerPlayer player && !level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+			Wearing.dropAll(player);
 		}
 	}
 

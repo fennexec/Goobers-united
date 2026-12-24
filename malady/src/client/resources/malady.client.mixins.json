@@ -3,8 +3,8 @@
 	"package": "dev.malady.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"AbstractClientPlayerMixin", "AnvilScreenMixin", "AvatarRendererMixin", "CameraMixin", "EnchantmentScreenMixin", "GameRendererAccessor", "HumanoidModelMixin", "ItemInHandLayerMixin", "ItemInHandRendererMixin",
-		"LivingEntityRendererInvoker", "LocalPlayerMixin", "MinecraftMixin", "MultiPlayerGameModeMixin"
+		"AbstractClientPlayerMixin", "AbstractRecipeBookScreenMixin", "AnvilScreenMixin", "AvatarRendererMixin", "CameraMixin", "CreativeModeInventoryScreenMixin", "EnchantmentScreenMixin", "GameRendererAccessor", "HumanoidModelMixin", "InventoryScreenMixin", "ItemInHandLayerMixin", "ItemInHandRendererMixin",
+		"LivingEntityRendererInvoker", "LevelRendererMixin", "LocalPlayerMixin", "MinecraftMixin", "MultiPlayerGameModeMixin"
 	],
 	"injectors": { "defaultRequire": 1 }
 }
