@@ -1,5 +1,10 @@
 package dev.malady.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import dev.malady.client.agility.FirstPersonAgility;
+import dev.malady.client.agility.HandSwing;
+import dev.malady.injury.Trauma;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.malady.client.DrinkingClient;
 import dev.malady.client.TreatingClient;
@@ -14,6 +19,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,6 +27,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -57,6 +64,13 @@ abstract class ItemInHandRendererMixin {
 	}
 
 	@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
+	private void malady$agility(float partialTick, PoseStack poses, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo info) {
+		if (!player.isInvisible() && !Trauma.collapsed(player)) {
+			FirstPersonAgility.inView(poses, player, partialTick, (arm, placed) -> renderPlayerArm(placed, collector, light, 0, 0, arm));
+		}
+	}
+
+	@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
 	private void malady$tend(float partialTick, PoseStack poses, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo info) {
 		TreatingClient.Pose pose = TreatingClient.pose(player, partialTick);
 		TreatingClient.Offered offered = pose == null ? TreatingClient.offered(player, partialTick) : null;
@@ -84,13 +98,51 @@ abstract class ItemInHandRendererMixin {
 		}
 	}
 
+	/** Hands swing with the steps. The other one is seen as well while running, though Minecraft shows it only if it holds something. */
+	@WrapMethod(method = "renderArmWithItem")
+	private void malady$swing(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing, ItemStack stack, float equip, PoseStack poses,
+			SubmitNodeCollector collector, int light, Operation<Void> original) {
+		if (!(player instanceof LocalPlayer self) || stack.has(DataComponents.MAP_ID)) {
+			original.call(player, partialTick, pitch, hand, swing, stack, equip, poses, collector, light);
+			return;
+		}
+		HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+		boolean right = arm == HumanoidArm.RIGHT;
+		DrinkingClient.Pose drinks = DrinkingClient.pose(player, partialTick);
+		boolean main = hand == InteractionHand.MAIN_HAND;
+		if (stack.isEmpty() && (!main || swing == 0) && drinks == null && HandSwing.runs(self, main, partialTick) > (main && HandSwing.stillUp() ? 0.5f : 0.02f) && malady$isFree(self, arm, partialTick)) {
+			poses.pushPose();
+			HandSwing.place(poses, self, right, main, partialTick);
+			renderPlayerArm(poses, collector, light, 0, 0, arm);
+			poses.popPose();
+			return;
+		}
+		if (stack.isEmpty() && !main) {
+			return;
+		}
+		poses.pushPose();
+		HandSwing.apply(poses, self, right, stack.isEmpty(), swing > 0 ? 1 : drinks == null ? 0 : drinks.weight(), partialTick);
+		original.call(player, partialTick, pitch, hand, swing, stack, equip, poses, collector, light);
+		poses.popPose();
+	}
+
+	/** Whether the other hand has nothing to do, for itself or with what the main hand holds. */
+	@Unique
+	private static boolean malady$isFree(LocalPlayer player, HumanoidArm arm, float partialTick) {
+		ItemStack main = player.getMainHandItem();
+		Holding.Pose held = Holding.pose(player, main, partialTick);
+		return !player.isInvisible() && !player.isScoping() && !player.isUsingItem() && !main.has(DataComponents.MAP_ID) && !main.has(DataComponents.CHARGED_PROJECTILES) && (held == null || !held.bothArms())
+				&& !FirstPersonAgility.busy(player, arm, partialTick) && WorkClient.pose(player, partialTick) == null && TreatingClient.pose(player, partialTick) == null
+				&& TreatingClient.offered(player, partialTick) == null;
+	}
+
 	/** The hands are busy. */
 	@Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
 	private void malady$busy(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing, ItemStack stack, float equip,
 			PoseStack poses, SubmitNodeCollector collector, int light, CallbackInfo info) {
 		TreatingClient.Offered offered = TreatingClient.offered(player, partialTick);
 		HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-		if (WorkClient.pose(player, partialTick) != null || TreatingClient.pose(player, partialTick) != null || offered != null && offered.arm() == (arm == HumanoidArm.RIGHT ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM)) {
+		if (player instanceof LocalPlayer self && FirstPersonAgility.busy(self, arm, partialTick) || WorkClient.pose(player, partialTick) != null || TreatingClient.pose(player, partialTick) != null || offered != null && offered.arm() == (arm == HumanoidArm.RIGHT ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM)) {
 			info.cancel();
 			return;
 		}

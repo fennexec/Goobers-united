@@ -1,5 +1,9 @@
 package dev.malady.client.mixin;
 
+import dev.malady.client.agility.AgilityClient;
+import dev.malady.client.agility.AgilityPose;
+import dev.malady.client.agility.Hanging;
+import dev.malady.client.agility.Running;
 import dev.malady.client.DrinkingClient;
 import dev.malady.client.TraumaPose;
 import dev.malady.client.TreatingClient;
@@ -44,6 +48,11 @@ abstract class HumanoidModelMixin extends EntityModel<HumanoidRenderState> {
 
 	@Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V", at = @At("TAIL"))
 	private void malady$animate(HumanoidRenderState state, CallbackInfo info) {
+		Running.Pose running = state.getData(Running.KEY);
+		if (running != null) { // everything else goes on top of it
+			AgilityPose.run((HumanoidModel<?>) (Object) this, running, state);
+			AgilityPose.jump((HumanoidModel<?>) (Object) this, running, state);
+		}
 		DrinkingClient.Pose pose = state.getData(DrinkingClient.POSE);
 		if (pose != null) {
 			if (malady$drink == null) {
@@ -78,6 +87,21 @@ abstract class HumanoidModelMixin extends EntityModel<HumanoidRenderState> {
 		if (offer != null) {
 			Reaching.offer((HumanoidModel<?>) (Object) this, offer);
 		}
+		if (running != null) {
+			AgilityPose.slide((HumanoidModel<?>) (Object) this, running, state);
+		}
+		Hanging.InModel hanging = state.getData(Hanging.KEY);
+		if (hanging != null) {
+			AgilityPose.hang((HumanoidModel<?>) (Object) this, hanging);
+		}
+		AgilityPose.Hold over = state.getData(AgilityClient.OVER);
+		if (over != null) {
+			AgilityPose.apply((HumanoidModel<?>) (Object) this, over);
+		}
+		AgilityClient.Crawl crawl = state.getData(AgilityClient.CRAWL);
+		if (crawl != null) {
+			AgilityPose.crawl((HumanoidModel<?>) (Object) this, crawl, state);
+		}
 		TraumaPose trauma = state.getData(TraumaPose.KEY);
 		if (trauma == null || trauma == TraumaPose.NONE) {
 			return;
@@ -89,7 +113,7 @@ abstract class HumanoidModelMixin extends EntityModel<HumanoidRenderState> {
 		}
 		if (trauma.fallen() >= 0) {
 			malady$collapse.apply((long) (trauma.fallen() * 50), 1);
-		} else if (!state.isPassenger && state.swimAmount == 0) {
+		} else if (!state.isPassenger && state.swimAmount == 0 && crawl == null && over == null && hanging == null) {
 			// One step cycle of Minecraft's legs, 2 pi / 0.6662, is the second the animation lasts
 			(trauma.limp() == BodyPart.RIGHT_LEG ? malady$limpRight : malady$limpLeft)
 					.applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.12f, 2);

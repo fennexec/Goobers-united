@@ -3,6 +3,8 @@ package dev.malady.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.malady.agility.Agility;
+import dev.malady.agility.Pace;
 import dev.malady.injury.Trauma;
 import dev.malady.wear.Wearing;
 import dev.malady.needs.Needs;
@@ -35,7 +37,7 @@ abstract class PlayerMixin {
 	@Inject(method = "causeFoodExhaustion", at = @At("HEAD"), cancellable = true)
 	private void malady$exertion(float amount, CallbackInfo info) {
 		if ((Object) this instanceof ServerPlayer player) {
-			Needs.exert(player, amount);
+			Needs.exert(player, amount * Pace.effort(player));
 		}
 		info.cancel();
 	}
@@ -65,10 +67,10 @@ abstract class PlayerMixin {
 		}
 	}
 
-	/** Lies on the ground: small, and with the eyes low. */
+	/** Lies on the ground, crawls or slides: small, and with the eyes low. */
 	@Inject(method = "getDesiredPose", at = @At("HEAD"), cancellable = true)
 	private void malady$lying(CallbackInfoReturnable<Pose> info) {
-		if (Trauma.collapsed((Player) (Object) this)) {
+		if (Trauma.collapsed((Player) (Object) this) || Agility.crawls((Player) (Object) this) || Agility.sliding((Player) (Object) this) != null) {
 			info.setReturnValue(Pose.SWIMMING);
 		}
 	}

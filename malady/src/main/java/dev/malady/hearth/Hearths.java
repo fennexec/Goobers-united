@@ -102,6 +102,7 @@ public final class Hearths {
 	public static void register() {
 		Work.register();
 		Felling.register();
+		OldCampfires.register();
 		FuelRegistryEvents.BUILD.register((builder, context) -> builder.add(SPLIT_LOG, 100));
 	}
 

@@ -115,6 +115,16 @@ final class Drawings {
 				.wood(Boxes.of(log), inside(log), length, thick, piece.burnt() / (float) Fuel.WHOLE, fire, number);
 	}
 
+	/** What lies on other pieces sinks as they shrink. */
+	private static float worn(List<Fuel.Piece> below) {
+		return (float) below.stream().mapToDouble(piece -> Boxes.worn(piece.burnt() / (float) Fuel.WHOLE)).average().orElse(1);
+	}
+
+	/** How many pieces' worth of fire there is: it dies down over the second half. */
+	private static float fire(List<Fuel.Piece> pieces) {
+		return (float) pieces.stream().mapToDouble(piece -> Math.min(1, 2 - 2 * piece.burnt() / (double) Fuel.WHOLE)).sum();
+	}
+
 	/** What lies in the ash, a few lumps at most. */
 	private static void charcoal(Boxes boxes, int many, float x, float y, float z, float wide, float deep) {
 		RandomSource random = RandomSource.create(77);
@@ -142,10 +152,10 @@ final class Drawings {
 		for (int i = 0; i < pieces.size(); i++) {
 			float beside = i % 2 == 0 ? 4.2f : 11.8f;
 			boolean lower = i < 2;
-			piece(boxes, pieces.get(i), lower ? 8 : beside, lower ? 0.02f : 3.4f, lower ? beside : 8, lower ? 0 : 90, 14, 3.6f, lit, i);
+			piece(boxes, pieces.get(i), lower ? 8 : beside, lower ? 0.02f : 0.02f + 3.38f * worn(pieces.subList(0, 2)), lower ? beside : 8, lower ? 0 : 90, 14, 3.6f, lit, i);
 		}
 		if (lit) {
-			float strong = 0.55f + 0.45f * pieces.size() / Fuel.MOST;
+			float strong = 0.45f + 0.55f * fire(pieces) / Fuel.MOST;
 			float r = 5.4f * strong;
 			boxes.flames("blaze", 8 - r, 8 - r, 8 + r, 8 + r, 0.6f, 25 * strong, false);
 			boxes.flames("blaze", 8 - r, 8 + r, 8 + r, 8 - r, 0.6f, 23 * strong, true);
@@ -257,7 +267,7 @@ final class Drawings {
 		if (part.rightEnd()) {
 			boxes.box(16 - SIDE, FLOOR, 3, 16, LINTEL, 16, Direction.WEST);
 		}
-		if (look.ash() || lit || part.length > 1 && !look.pieces().isEmpty()) {
+		if (look.ash() || lit) {
 			boxes.paint("malady:ash_bed").shade(lit ? 0.7f : 0.95f);
 			boxes.box(left == 0 ? 0 : left + 0.6f, FLOOR, 4, right == 16 ? 16 : right - 0.6f, FLOOR + 0.3f, 15, Direction.UP, Direction.SOUTH, Direction.EAST, Direction.WEST);
 		}
@@ -290,13 +300,14 @@ final class Drawings {
 		}
 		List<Fuel.Piece> pieces = look.pieces();
 		float[][] pile = PILES[blocks - 1];
+		float worn = worn(pieces);
 		for (int i = 0; i < Math.min(pieces.size(), pile.length); i++) {
 			float[] at = pile[i];
-			piece(boxes, pieces.get(i), middle + at[0], grate + at[1], at[2], at[3], blocks == 1 ? 11 : 11.8f, 3, lit, i);
+			piece(boxes, pieces.get(i), middle + at[0], grate + at[1] * worn, at[2], at[3], blocks == 1 ? 11 : 11.8f, 3, lit, i);
 		}
 		if (lit) {
-			float full = Math.min(1, pieces.size() / (float) (Fuel.MOST * blocks));
-			float strong = 0.62f + 0.38f * full;
+			float full = Math.min(1, fire(pieces) / (Fuel.MOST * blocks));
+			float strong = 0.5f + 0.5f * full;
 			float half = wide / 2 * (0.7f + 0.3f * full);
 			float high = LINTEL - FLOOR - 0.4f;
 			String name = "fire_" + blocks;

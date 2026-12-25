@@ -224,15 +224,12 @@ public final class HearthGameTests {
 					while (fire.fuel().size() == 4) { // all of them, little by little
 						if (fire.fuel().burn(3600) && fire.fuel().size() == 4) {
 							int burnt = fire.fuel().pieces().getLast().burnt();
-							check(helper, burnt > before && burnt - before < 60 && fire.fuel().pieces().getFirst().burnt() > 0, "gradually: " + before + ", " + burnt);
+							check(helper, burnt > before && burnt - before < 60 && fire.fuel().pieces().stream().allMatch(piece -> piece.burnt() == burnt), "all alike: " + fire.fuel().pieces());
 							before = burnt;
 						}
 						ticks++;
 					}
-					while (fire.fuel().size() > 0 && ticks < 20000) {
-						fire.fuel().burn(3600);
-						ticks++;
-					}
+					check(helper, fire.fuel().size() == 0, "and gone together");
 					check(helper, Math.abs(ticks - 14400) < 50, "12 minutes: " + ticks);
 					helper.runAfterDelay(3, () -> {
 						check(helper, !helper.getBlockState(pos).getValue(CampfireSite.LIT) && fire.fuel().ash(), "out, only ash");
@@ -536,6 +533,53 @@ public final class HearthGameTests {
 			useAt(helper, player, rightPos, Direction.NORTH, -0.3, 0.5);
 			check(helper, !left.closed() && left.rightDoor() && right.rightDoor(), "the right one");
 			remove(player);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void ashLiesUnderAWholeFireplace(GameTestHelper helper) {
+		List<Fireplace.Entity> row = java.util.stream.IntStream.of(3, 2, 1).mapToObj(x -> fireplace(helper, new BlockPos(x, 2, 3), Direction.NORTH)).toList();
+		row.getFirst().fuel().add(new ItemStack(Hearths.SPLIT_LOG));
+		check(helper, row.stream().noneMatch(each -> ((Fireplace.Look) each.getRenderData()).ash()), "none before it burns");
+		for (Fireplace.Entity each : row) {
+			helper.getLevel().setBlockAndUpdate(each.getBlockPos(), each.getBlockState().setValue(Fireplace.LIT, true));
+		}
+		helper.runAfterDelay(60, () -> {
+			check(helper, row.stream().allMatch(each -> ((Fireplace.Look) each.getRenderData()).ash()), "under all three");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void minecraftsCampfiresBecomeOurs(GameTestHelper helper) {
+		BlockPos soul = new BlockPos(1, 2, 1);
+		BlockPos out = new BlockPos(3, 2, 1);
+		BlockPos generated = new BlockPos(5, 2, 1);
+		helper.setBlock(soul, Blocks.SOUL_CAMPFIRE);
+		helper.getBlockEntity(soul, net.minecraft.world.level.block.entity.CampfireBlockEntity.class).placeFood(helper.getLevel(), null, new ItemStack(Items.BEEF));
+		helper.setBlock(out, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireSite.LIT, false));
+		helper.getLevel().setBlock(helper.absolutePos(generated), Blocks.CAMPFIRE.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE);
+		helper.runAfterDelay(5, () -> {
+			check(helper, helper.getBlockState(generated).is(Blocks.CAMPFIRE), "as from a structure");
+			OldCampfires.search(helper.getLevel(), helper.getLevel().getChunkAt(helper.absolutePos(generated)));
+		});
+		helper.runAfterDelay(10, () -> {
+			for (BlockPos pos : List.of(soul, out, generated)) {
+				CampfireSite.Entity fire = helper.getBlockEntity(pos, CampfireSite.Entity.class);
+				check(helper, fire.fuel().size() == 4 && helper.getBlockState(pos).getValue(CampfireSite.LIT) == !pos.equals(out), "of split logs: " + helper.getBlockState(pos));
+			}
+			check(helper, helper.getBlockEntity(soul, CampfireSite.Entity.class).getItems().getFirst().is(Items.BEEF), "with what cooks on it");
+			var recipes = helper.getLevel().getServer().getRecipeManager();
+			check(helper, recipes.getRecipes().stream().noneMatch(recipe -> recipe.id().location().getPath().matches("(soul_)?campfire")), "no recipes");
+			var villager = helper.spawn(EntityType.VILLAGER, new BlockPos(3, 2, 3));
+			for (var listings : net.minecraft.world.entity.npc.VillagerTrades.TRADES.get(net.minecraft.world.entity.npc.VillagerProfession.FISHERMAN).values()) {
+				for (var listing : listings) {
+					var offer = listing.getOffer(villager, villager.getRandom());
+					check(helper, offer == null || !offer.getResult().is(Items.CAMPFIRE), "nobody sells them");
+				}
+			}
+			villager.discard();
 			helper.succeed();
 		});
 	}

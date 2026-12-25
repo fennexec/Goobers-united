@@ -1,5 +1,9 @@
 package dev.malady.client.mixin;
 
+import dev.malady.client.agility.AgilityClient;
+import dev.malady.client.agility.FirstPersonAgility;
+import org.joml.Quaternionf;
+import org.spongepowered.asm.mixin.Final;
 import dev.malady.client.DrinkingClient;
 import dev.malady.client.climate.ClimateClient;
 import dev.malady.client.TraumaPose;
@@ -34,6 +38,10 @@ abstract class CameraMixin {
 
 	@Shadow
 	private boolean detached;
+
+	@Shadow
+	@Final
+	private Quaternionf rotation;
 
 	@Shadow
 	protected abstract void setRotation(float yaw, float pitch);
@@ -76,6 +84,13 @@ abstract class CameraMixin {
 	@Shadow
 	protected abstract void setPosition(Vec3 position);
 
+	@Inject(method = "setup", at = @At("HEAD"))
+	private void malady$turnAround(BlockGetter level, Entity entity, boolean third, boolean mirrored, float partialTick, CallbackInfo info) {
+		if (entity instanceof LocalPlayer player) {
+			AgilityClient.turnAround(player, partialTick);
+		}
+	}
+
 	@Inject(method = "setup", at = @At("TAIL"))
 	private void malady$bend(BlockGetter level, Entity entity, boolean third, boolean mirrored, float partialTick, CallbackInfo info) {
 		if (Minecraft.getInstance().screen instanceof TreatmentScreen screen && entity == Minecraft.getInstance().player && malady$lookAtWork(level, screen, (LocalPlayer) entity, partialTick)) {
@@ -93,6 +108,11 @@ abstract class CameraMixin {
 			TreatingClient.Pose tending = TreatingClient.pose(player, partialTick);
 			if (tending != null) {
 				setPosition(position.add(0, -tending.stance().kneels() * tending.weight(), 0));
+			}
+			if (player instanceof LocalPlayer self) {
+				setPosition(position.add(0, -FirstPersonAgility.low(self, partialTick), 0));
+				float[] lean = FirstPersonAgility.lean(self, partialTick);
+				rotation.rotateX(-lean[1] * Mth.DEG_TO_RAD).rotateZ(lean[0] * Mth.DEG_TO_RAD);
 			}
 			setPosition(position.add(0, TraumaPose.limpDip(player, partialTick) + ClimateClient.tremble(player, partialTick), 0));
 		}

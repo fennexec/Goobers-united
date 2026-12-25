@@ -1,5 +1,7 @@
 package dev.malady.client;
 
+import dev.malady.client.agility.AgilityClient;
+import dev.malady.client.hud.QuietHotbar;
 import dev.malady.Malady;
 import dev.malady.client.animation.Holding;
 import dev.malady.client.climate.ClimateClient;
@@ -32,6 +34,8 @@ public final class MaladyClient implements ClientModInitializer {
 		ItemTooltipCallback.EVENT.register(NutritionTooltip::add);
 		ClientTickEvents.END_CLIENT_TICK.register(DrinkingClient::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(TraumaClient::tick);
+		AgilityClient.register();
+		QuietHotbar.register();
 		ClimateClient.register();
 		DeviceClient.register();
 		HearthClient.register();

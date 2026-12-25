@@ -86,6 +86,16 @@ final class TwoPlayers {
 					case "picture" -> context.takeScreenshot(order[1]);
 					case "camera" -> camera(context, order);
 					case "hand" -> hand(context, order[1]);
+					case "watch" -> watch(context, order[1]);
+					case "hangs" -> context.waitFor(client -> client.level.players().stream().anyMatch(each -> {
+						var pose = each == client.player ? null : dev.malady.client.agility.Hanging.of(each, 1);
+						return pose != null && (order[1].equals("leaps") ? pose.leap() >= 1 : pose.weight() == 1);
+					}), 100);
+					case "slides" -> context.waitFor(client -> client.level.players().stream().anyMatch(each -> {
+						var pose = each == client.player ? null : dev.malady.client.agility.Running.of(each, 1);
+						return pose != null && pose.slide() > 0.5f;
+					}), 60);
+					case "crawls" -> context.waitFor(client -> client.level.players().stream().anyMatch(each -> each != client.player && dev.malady.client.agility.AgilityClient.crawl(each, 1) != null), 100);
 					case "live" -> context.runOnClient(client -> {
 						var healer = client.level.players().stream().filter(each -> each != client.player).findFirst().orElseThrow();
 						var work = Treating.work(healer);
@@ -114,6 +124,19 @@ final class TwoPlayers {
 			MaladyPictures.camera = at;
 			client.options.hideGui = at != null;
 		});
+	}
+
+	/** Pictures of the other one going over something, as soon as it is seen. */
+	private static void watch(ClientGameTestContext context, String name) {
+		for (int i = 0; i < 5; i++) {
+			float from = 2 + 3.5f * i;
+			context.waitFor(client -> {
+				var other = client.level.players().stream().filter(each -> each != client.player).findFirst().orElseThrow();
+				var over = dev.malady.client.agility.AgilityClient.over(other, 1);
+				return over != null && over.ticks() >= Math.min(from, over.move().ticks());
+			}, 200);
+			context.takeScreenshot("malady-" + name + "-seen-" + i);
+		}
 	}
 
 	private static void hand(ClientGameTestContext context, String hand) {
@@ -190,6 +213,7 @@ final class TwoPlayers {
 				connection.getClientWorld().waitForChunksRender();
 				together(context, server, guest);
 				work(context, server, guest);
+				moves(context, server, guest);
 				guest.tell(context, "quit");
 			}
 		} finally {
@@ -352,7 +376,8 @@ final class TwoPlayers {
 
 	/** One of them fells a tree, with either hand, and drills a fire; the other one watches. */
 	private static void work(ClientGameTestContext context, TestServerContext server, Guest guest) {
-		server.runCommand("malady body reset @a");
+		server.runCommand("malady body reset Healer");
+		server.runCommand("malady body reset Patient");
 		server.runCommand("tp Patient 0.5 " + Y + " 7 180 5");
 		for (String side : new String[] {"right", "left"}) {
 			hand(context, side);
@@ -385,6 +410,92 @@ final class TwoPlayers {
 		guest.tell(context, "picture malady-drills-side");
 		guest.tell(context, "camera");
 		server.runCommand("setblock 0 " + Y + " 2 minecraft:air");
+	}
+
+	/** One climbs a wall and crawls, the other one sees it. */
+	private static void moves(ClientGameTestContext context, TestServerContext server, Guest guest) {
+		var input = context.getInput();
+		System.out.println("STAMINA before the moves: " + context.computeOnClient(client -> dev.malady.body.Bodies.get(client.player).get(dev.malady.body.BodyStat.STAMINA)));
+		server.runCommand("malady body reset Healer");
+		server.runCommand("malady body reset Patient");
+		server.runCommand("clear Healer");
+		server.runCommand("tp Patient -4 " + Y + " 2 -90 5");
+		server.runCommand("fill 0 " + Y + " 3 3 " + (Y + 1) + " 5 minecraft:stone_bricks");
+		server.runCommand("tp Healer 0.5 " + Y + " 2.4 0 0");
+		context.waitTicks(20);
+		guest.tell(context, "camera -2.6 " + (Y + 1.7) + " 2.0 -75 0");
+		guest.out.println("watch climb");
+		context.waitTicks(5);
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keyJump);
+		guest.hear(context, "ok");
+		input.releaseKey(options -> options.keyJump);
+		input.releaseKey(options -> options.keyUp);
+		server.runCommand("fill 0 " + Y + " 3 3 " + (Y + 1) + " 5 minecraft:air");
+		server.runCommand("tp Healer 0.5 " + Y + " 0.5 0 10");
+		context.waitTicks(15);
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z);
+		input.holdKey(options -> options.keyUp);
+		guest.tell(context, "crawls");
+		context.waitTicks(15);
+		guest.tell(context, "camera -1.4 " + (Y + 1.1) + " 1.6 -80 24");
+		for (int i = 0; i < 3; i++) {
+			guest.tell(context, "picture malady-crawl-seen-" + i);
+			context.waitTicks(3);
+		}
+		input.releaseKey(options -> options.keyUp);
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z);
+		// Slides past the other one
+		System.out.println("STAMINA before the slide: " + context.computeOnClient(client -> dev.malady.body.Bodies.get(client.player).get(dev.malady.body.BodyStat.STAMINA)));
+		server.runCommand("tp Healer 0.5 " + Y + " -9 0 5");
+		context.waitTicks(15);
+		guest.tell(context, "camera -3.4 " + (Y + 1.4) + " 1.5 -90 12");
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keySprint);
+		context.waitFor(client -> client.player.getZ() > -1.5, 100);
+		input.holdKeyFor(options -> options.keyShift, 2);
+		context.waitFor(client -> dev.malady.agility.Agility.sliding(client.player) != null, 10);
+		if (!context.computeOnClient(client -> dev.malady.agility.Agility.sliding(client.player).fast())) {
+			throw new AssertionError("slides out of a sprint");
+		}
+		guest.tell(context, "slides");
+		for (int i = 0; i < 3; i++) {
+			guest.tell(context, "picture malady-slide-seen-" + i);
+			context.waitTicks(2);
+		}
+		input.releaseKey(options -> options.keySprint);
+		input.releaseKey(options -> options.keyUp);
+		context.waitTicks(30);
+		// Hangs for longer than a server lets anyone float
+		server.runCommand("fill -1 " + Y + " 3 3 " + (Y + 2) + " 5 minecraft:stone_bricks");
+		server.runCommand("tp Healer 0.5 " + Y + " 2.0 0 0");
+		context.waitTicks(15);
+		guest.tell(context, "camera -2.8 " + (Y + 2) + " 0.6 -58 0");
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keyJump);
+		input.holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
+		guest.tell(context, "hangs on");
+		input.releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
+		input.releaseKey(options -> options.keyUp);
+		input.releaseKey(options -> options.keyJump);
+		guest.tell(context, "picture malady-hang-seen-0");
+		input.holdKey(options -> options.keyLeft);
+		for (int i = 1; i < 4; i++) {
+			context.waitTicks(3);
+			guest.tell(context, "picture malady-hang-seen-" + i);
+		}
+		context.waitTicks(100);
+		input.releaseKey(options -> options.keyLeft);
+		guest.tell(context, "hangs on");
+		input.holdKey(options -> options.keyJump);
+		guest.tell(context, "hangs leaps");
+		for (int i = 4; i < 7; i++) {
+			guest.tell(context, "picture malady-hang-seen-" + i);
+		}
+		input.releaseKey(options -> options.keyJump);
+		context.waitTicks(20);
+		server.runCommand("fill -1 " + Y + " 3 3 " + (Y + 2) + " 5 minecraft:air");
+		guest.tell(context, "camera");
 	}
 
 	private static void pictures(ClientGameTestContext context, Guest guest, String name, double middle) {

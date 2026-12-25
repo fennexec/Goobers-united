@@ -1,5 +1,6 @@
 package dev.malady;
 
+import dev.malady.agility.Agility;
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyCommand;
 import dev.malady.body.BodyRates;
@@ -45,6 +46,7 @@ public final class Malady implements ModInitializer {
 		Wearing.register();
 		Meals.register();
 		Drinking.register();
+		Agility.register();
 		Treating.register();
 		Kept.register();
 		MaladyItems.register();
@@ -59,6 +61,7 @@ public final class Malady implements ModInitializer {
 			BodyRates.tick(player);
 			Drinking.tick(player);
 			Work.tick(player);
+			Agility.tick(player);
 			Treating.tick(player);
 			Climate.tick(player);
 			Needs.tick(player);

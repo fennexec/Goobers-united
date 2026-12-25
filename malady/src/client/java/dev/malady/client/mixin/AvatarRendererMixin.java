@@ -1,5 +1,9 @@
 package dev.malady.client.mixin;
 
+import dev.malady.client.agility.AgilityClient;
+import dev.malady.client.agility.AgilityPose;
+import dev.malady.client.agility.Hanging;
+import dev.malady.client.agility.Running;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.malady.client.DrinkingClient;
 import dev.malady.client.climate.ClimateClient;
@@ -54,7 +58,7 @@ abstract class AvatarRendererMixin {
 			tending = tending.inModel(Wound.inModel(self, state, tending.place()), tending.handPlace() == null ? null : Wound.inModel(self, state, tending.handPlace()));
 		}
 		state.setData(TreatingClient.POSE, tending);
-		Holding.Pose held = avatar instanceof Player player && offered == null && work == null && !state.isFallFlying && state.swimAmount == 0
+		Holding.Pose held = avatar instanceof Player player && offered == null && work == null && AgilityClient.over(player, partialTick) == null && Hanging.of(player, partialTick) == null && !state.isFallFlying && state.swimAmount == 0
 				? Holding.pose(player, player.getMainHandItem(), partialTick) : null;
 		state.setData(Holding.KEY, held);
 		if (held != null && !held.pill().isEmpty()) {
@@ -71,7 +75,43 @@ abstract class AvatarRendererMixin {
 						tending.rightWorks() ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND, avatar);
 			}
 		}
+		Hanging.Pose hanging = avatar instanceof Player player && !Trauma.collapsed(player) ? Hanging.of(player, partialTick) : null;
+		if (hanging != null) { // to the wall, or away from it; the head looks where it likes
+			float head = state.bodyRot + state.yRot;
+			if (hanging.leap() >= 0) {
+				state.bodyRot = Mth.rotLerp((float) Mth.smoothstep(Mth.clamp((11 - hanging.leap()) / 4, 0, 1)), state.bodyRot,
+						hanging.yaw() + 180 * (float) Mth.smoothstep(Mth.clamp(hanging.leap() / 6, 0, 1)));
+			} else {
+				state.bodyRot = Mth.rotLerp(hanging.weight(), state.bodyRot, hanging.yaw());
+			}
+			state.yRot = Mth.clamp(Mth.wrapDegrees(head - state.bodyRot), -75, 75);
+		}
+		state.setData(Hanging.KEY, hanging == null ? null : new Hanging.InModel(hanging, state.ageInTicks, Wound.inModel(self, state, hanging.left()), Wound.inModel(self, state, hanging.right())));
+		AgilityClient.Over over = avatar instanceof Player player && !Trauma.collapsed(player) ? AgilityClient.over(player, partialTick) : null;
+		if (over != null) { // the body goes where the way goes, the head stays
+			float head = state.bodyRot + state.yRot;
+			state.bodyRot = Mth.rotLerp(over.weight(), state.bodyRot, over.move().yaw());
+			state.yRot = Mth.clamp(Mth.wrapDegrees(head - state.bodyRot), -75, 75);
+		}
+		state.setData(AgilityClient.OVER, over == null ? null : new AgilityPose.Hold(over, Wound.inModel(self, state, over.move().hand(over.ticks(), -0.27f)), Wound.inModel(self, state, over.move().hand(over.ticks(), 0.27f))));
+		AgilityClient.Crawl crawl = avatar instanceof Player player && !Trauma.collapsed(player) ? AgilityClient.crawl(player, partialTick) : null;
+		state.setData(AgilityClient.CRAWL, crawl);
+		Running.Pose running = avatar instanceof Player player && !Trauma.collapsed(player) ? Running.of(player, partialTick) : null;
+		if (running != null && running.slide() > 0) {
+			float head = state.bodyRot + state.yRot;
+			state.bodyRot = Mth.rotLerp(running.slide(), state.bodyRot, running.yaw());
+			state.yRot = Mth.clamp(Mth.wrapDegrees(head - state.bodyRot), -75, 75);
+		}
+		if (crawl != null || avatar instanceof Player player && Running.hidesSwimming(player)) { // not Minecraft's swimming
+			state.isCrouching = false;
+			state.swimAmount = 0;
+			state.isVisuallySwimming = false;
+			state.pose = Pose.STANDING;
+		}
 		TraumaPose pose = avatar instanceof Player player ? TraumaPose.of(player, partialTick) : TraumaPose.NONE;
+		// Who limps does not run, and the other movements have legs of their own
+		state.setData(Running.KEY, running == null || pose.limp() != null || over != null || hanging != null || crawl != null ? running == null || running.slide() == 0 ? null
+				: running.onlySlide() : running);
 		state.setData(TraumaPose.KEY, pose);
 		if (pose.fallen() >= 0) { // the animation lays the body down, not Minecraft's swimming
 			state.swimAmount = 0;

@@ -1,5 +1,6 @@
 package dev.malady.climate;
 
+import dev.malady.agility.Pace;
 import dev.malady.Malady;
 import dev.malady.api.Rate;
 import dev.malady.body.Bodies;
@@ -200,7 +201,7 @@ public final class Climate {
 		float drying = 0.1f + 0.012f * Math.max(0, air) + 0.02f * wind + 0.03f * Math.max(0, fire);
 		float feels = air - chillOfWind(air, wind) + sun(player, level, eye);
 		if (player.isSprinting()) {
-			feels += 4;
+			feels += Pace.sprints(player) ? 6 : 4;
 		}
 		float under = under(player);
 		if (under > 0) {

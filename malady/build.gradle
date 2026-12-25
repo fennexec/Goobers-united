@@ -53,8 +53,11 @@ loom.runs {
 		property 'fabric.client.gametest'
 		property 'fabric.client.gametest.modid', 'malady-test'
 		vmArg '-Xmx2g'
-		environmentVariable 'MALADY_SCENE', 'climate,wear,watch,ducts,water,hearth,rules,devices'
+		environmentVariable 'MALADY_SCENE', 'climate,wear,watch,ducts,water,hearth,agility,running,rules,devices'
 	}
+}
+loom.runs.named('clientGameTest') {
+	vmArg '-Xmx2g' // else a quarter of all memory
 }
 tasks.matching { it.name == 'runTwoPlayers' }.configureEach {
 	mustRunAfter 'runClientGameTest' // that would be four games at once

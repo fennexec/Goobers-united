@@ -100,6 +100,12 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("hearth")) {
 				hearth(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("agility")) {
+				agility(context, server);
+			}
+			if (scenes.isEmpty() || scenes.contains("running")) {
+				running(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("rules")) {
 				rules(context, server);
 			}
@@ -959,6 +965,17 @@ public final class MaladyPictures implements FabricClientGameTest {
 			server.runCommand("setblock " + (231 + 2 * i) + " " + Y + " 9 malady:campfire[lit=" + (i == 3 || i == 5) + "]{wood:[" + (i == 7 ? "" : piece + "," + piece + "," + piece + "," + piece) + "],ash:" + (i > 0) + ",charcoal:" + (i == 7 ? 2 : 0) + "}");
 		}
 		context.waitTicks(80);
+		// Burning down: fresh, half, nearly gone, out; and ash under a whole fireplace
+		int[] burnt = {0, 350, 700, 960};
+		for (int i = 0; i < 4; i++) {
+			String each = "{wood:\"minecraft:oak_log\",burnt:" + burnt[i] + "}";
+			server.runCommand("setblock " + (222 + 2 * i) + " " + Y + " 0 malady:campfire[lit=true]{ash:1b,wood:[" + String.join(",", java.util.Collections.nCopies(4, each)) + "]}");
+			server.runCommand("setblock " + (222 + 2 * i) + " " + Y + " -4 malady:fireplace[facing=north,lit=true]{material:{Name:\"minecraft:bricks\"},ash:1b,wood:[" + String.join(",", java.util.Collections.nCopies(4, each)) + "]}");
+		}
+		look(context, 225.5, Y + 2.2, -3 + 0.2, 0, 38);
+		context.takeScreenshot("malady-burning-campfires");
+		look(context, 225.5, Y + 1.0, -7, 0, 10);
+		context.takeScreenshot("malady-burning-fireplaces");
 		// Chimneys side by side, also around a corner and at a wall
 		for (int[] at : new int[][] {{229, 5}, {230, 5}, {230, 6}, {227, 5}}) {
 			server.runCommand("setblock " + at[0] + " " + Y + " " + at[1] + " malady:chimney{material:{Name:\"minecraft:bricks\"}}");
@@ -1037,6 +1054,420 @@ public final class MaladyPictures implements FabricClientGameTest {
 		});
 		server.runCommand("clear @p");
 		context.waitTicks(3);
+	}
+
+	private static void overAt(ClientGameTestContext context, String name, int... ticks) {
+		context.waitFor(client -> dev.malady.client.agility.AgilityClient.over(client.player, 1) != null, 60);
+		for (int tick : ticks) {
+			context.waitFor(client -> {
+				var over = dev.malady.client.agility.AgilityClient.over(client.player, 1);
+				return over == null || over.ticks() >= tick; // over: a picture takes some time as well
+			}, 100);
+			context.takeScreenshot("malady-" + name + "-" + (tick < 10 ? "0" : "") + tick);
+		}
+	}
+
+	private static void isAt(ClientGameTestContext context, String what, java.util.function.Predicate<net.minecraft.world.phys.Vec3> where) {
+		String at = context.computeOnClient(client -> where.test(client.player.position()) ? null : client.player.position().toString());
+		if (at != null) {
+			throw new AssertionError(what + ": " + at);
+		}
+	}
+
+	private static boolean slides(net.minecraft.client.Minecraft client) {
+		return dev.malady.agility.Agility.sliding(client.player) != null;
+	}
+
+	/** Jogging, sprinting, and sliding out of both; through a gap, and to an edge. */
+	private static void running(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("clear @p");
+		server.runCommand("fill 296 " + Y + " 0 305 " + (Y + 4) + " 16 minecraft:air"); // what the scene before has left
+		server.runCommand("time set noon");
+		paces(context, server);
+		for (String how : new String[] {"jog", "sprint", "sprint-own"}) {
+			boolean fast = !how.equals("jog");
+			boolean own = how.endsWith("own");
+			server.runCommand("malady body reset @p");
+			server.runCommand("tp @p 300.5 " + Y + " 0.5 0 12");
+			context.waitTicks(15);
+			input.holdKey(options -> options.keyUp);
+			input.holdKey(options -> fast ? options.keySprint : dev.malady.client.agility.Keys.JOG);
+			context.waitTicks(24);
+			if (!own) {
+				for (int i = 0; i < 6; i++) {
+					double z = context.computeOnClient(client -> client.player.getZ());
+					look(context, 298.3, Y + 1.0, z + 0.4, -90, 0);
+					context.takeScreenshot("malady-run-" + how + "-" + i);
+					context.waitTicks(1);
+				}
+				double z = context.computeOnClient(client -> client.player.getZ());
+				look(context, 300.5, Y + 1.2, z + 2.9, 180, 4);
+				context.takeScreenshot("malady-run-" + how + "-front");
+			}
+			double from = context.computeOnClient(client -> client.player.getZ());
+			if (!own) {
+				look(context, 297.5, Y + 1.3, from + (fast ? 2.6 : 1.4), -90, 12);
+			}
+			input.holdKey(options -> options.keyShift);
+			context.waitFor(MaladyPictures::slides, 10);
+			for (int i = 0; i < 6; i++) {
+				context.takeScreenshot("malady-slide-" + how + "-" + i);
+				context.waitTicks(fast ? 3 : 2);
+			}
+			context.waitFor(client -> !slides(client), 40);
+			input.releaseKey(options -> options.keyUp);
+			input.releaseKey(options -> options.keyShift);
+			input.releaseKey(options -> options.keySprint);
+			input.releaseKey(options -> dev.malady.client.agility.Keys.JOG);
+			context.takeScreenshot("malady-slide-" + how + "-end");
+			isAt(context, "slid from " + from, at -> at.z - from > (fast ? 3.8 : 1.8) && at.z - from < (fast ? 7 : 4));
+			context.runOnClient(client -> {
+				camera = null;
+				client.options.hideGui = false;
+			});
+			context.waitTicks(10);
+		}
+		for (String how : new String[] {"stand", "walk", "jog", "sprint", "own-jog", "own-sprint"}) {
+			boolean own = how.startsWith("own");
+			server.runCommand("malady body reset @p");
+			server.runCommand("tp @p 300.5 " + Y + " 0.5 0 8");
+			context.waitTicks(15);
+			if (!how.equals("stand")) {
+				input.holdKey(options -> options.keyUp);
+			}
+			if (how.endsWith("sprint")) {
+				input.holdKey(options -> options.keySprint);
+			} else if (how.endsWith("jog")) {
+				input.holdKey(options -> dev.malady.client.agility.Keys.JOG);
+			}
+			context.waitTicks(20);
+			input.holdKeyFor(options -> options.keyJump, 2);
+			for (int i = 0; i < 7; i++) {
+				if (!own) {
+					double z = context.computeOnClient(client -> client.player.getZ());
+					look(context, 297.6, Y + 1.5, z + 0.3, -90, 4);
+				}
+				context.takeScreenshot("malady-jump-" + how + "-" + i);
+				context.waitTicks(2);
+			}
+			input.releaseKey(options -> options.keySprint);
+			input.releaseKey(options -> dev.malady.client.agility.Keys.JOG);
+			input.releaseKey(options -> options.keyUp);
+			context.runOnClient(client -> {
+				camera = null;
+				client.options.hideGui = false;
+			});
+		}
+		// One's own hands, empty and with a tool; the hotbar goes away and comes back
+		for (String how : new String[] {"walk", "jog", "sprint", "tool-jog", "tool-sprint"}) {
+			server.runCommand("malady body reset @p");
+			server.runCommand("item replace entity @p hotbar.0 with minecraft:" + (how.startsWith("tool") ? "iron_pickaxe" : "air"));
+			server.runCommand("tp @p 300.5 " + Y + " 0.5 0 5");
+			context.waitTicks(20);
+			context.takeScreenshot("malady-hands-" + how + "-still");
+			input.holdKey(options -> options.keyUp);
+			if (how.endsWith("sprint")) {
+				input.holdKey(options -> options.keySprint);
+			} else if (how.endsWith("jog")) {
+				input.holdKey(options -> dev.malady.client.agility.Keys.JOG);
+			}
+			context.waitTicks(20);
+			for (int i = 0; i < 6; i++) {
+				context.waitTicks(1);
+				context.takeScreenshot("malady-hands-" + how + "-" + i);
+			}
+			input.releaseKey(options -> options.keySprint);
+			input.releaseKey(options -> dev.malady.client.agility.Keys.JOG);
+			input.releaseKey(options -> options.keyUp);
+		}
+		context.waitFor(client -> dev.malady.client.hud.QuietHotbar.hidden(), 120);
+		context.takeScreenshot("malady-hotbar-hidden");
+		input.pressKey(options -> options.keyHotbarSlots[3]);
+		context.waitTicks(6);
+		if (context.computeOnClient(client -> dev.malady.client.hud.QuietHotbar.hidden())) {
+			throw new AssertionError("the hotbar comes back");
+		}
+		context.takeScreenshot("malady-hotbar-back");
+		context.waitTicks(20);
+		input.pressKey(options -> options.keyAttack);
+		for (int i = 0; i < 10; i++) {
+			context.waitTicks(1);
+			context.takeScreenshot("malady-hands-blow-" + i);
+		}
+		input.pressKey(options -> options.keyHotbarSlots[0]);
+		server.runCommand("clear @p");
+		// Under a block, and not over an edge
+		server.runCommand("malady body reset @p");
+		server.runCommand("fill 299 " + (Y + 1) + " 9 301 " + (Y + 2) + " 9 minecraft:stone_bricks");
+		server.runCommand("tp @p 300.5 " + Y + " 0.5 0 5");
+		context.waitTicks(15);
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keySprint);
+		context.waitFor(client -> client.player.getZ() > 6.4, 100);
+		input.holdKeyFor(options -> options.keyShift, 2); // only for a moment
+		context.waitFor(client -> client.player.getZ() > 8.6, 30);
+		context.takeScreenshot("malady-slide-under");
+		context.waitFor(client -> client.player.getZ() > 10.4 && client.player.getPose() == net.minecraft.world.entity.Pose.STANDING, 40);
+		input.releaseKey(options -> options.keyUp);
+		input.releaseKey(options -> options.keySprint);
+		server.runCommand("fill 299 " + (Y + 1) + " 9 301 " + (Y + 2) + " 9 minecraft:air");
+		server.runCommand("fill 299 " + Y + " 0 301 " + (Y + 3) + " 8 minecraft:stone_bricks");
+		server.runCommand("tp @p 300.5 " + (Y + 4) + " 0.5 0 5");
+		context.waitTicks(15);
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keySprint);
+		context.waitFor(client -> client.player.getZ() > 6.4, 100);
+		input.holdKeyFor(options -> options.keyShift, 2);
+		context.waitFor(MaladyPictures::slides, 10);
+		input.releaseKey(options -> options.keyUp);
+		input.releaseKey(options -> options.keySprint);
+		context.waitTicks(40);
+		isAt(context, "stops at the edge", at -> at.y > Y + 3.9);
+		server.runCommand("tp @p 300.5 " + Y + " -3.5 0 5");
+		server.runCommand("fill 299 " + Y + " 0 301 " + (Y + 3) + " 8 minecraft:air");
+	}
+
+	/** Ahead alone is a walk, with Shift a jog, with Ctrl a sprint, and letting go is a walk again; sneaking is on another key. */
+	private static void paces(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		var jog = dev.malady.client.agility.Keys.JOG;
+		context.runOnClient(client -> {
+			var options = client.options;
+			expect(options.keyShift.getDefaultKey().getValue() == com.mojang.blaze3d.platform.InputConstants.KEY_C, "sneaking is on C");
+			var own = options.keyShift.getDefaultKey();
+			options.keyShift.setKey(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT)); // as saved by who played before
+			options.keySaveHotbarActivator.setKey(own);
+			dev.malady.client.agility.Keys.makeRoom(options);
+			expect(options.keyShift.isDefault() && options.keySaveHotbarActivator.isDefault() && !options.keySaveHotbarActivator.same(options.keyShift), "old keys make room");
+			var mouse = com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(4);
+			options.keyShift.setKey(mouse);
+			dev.malady.client.agility.Keys.makeRoom(options);
+			expect(options.keyShift.same(options.keyShift) && !options.keyShift.isDefault(), "chosen keys stay");
+			options.keyShift.setKey(own);
+			net.minecraft.client.KeyMapping.resetMapping();
+		});
+		server.runCommand("malady body reset @p");
+		server.runCommand("tp @p 300.5 " + Y + " 0.5 0 12");
+		context.waitTicks(15);
+		input.holdKey(options -> options.keyUp);
+		pace(context, "walk", 4.317);
+		context.takeScreenshot("malady-pace-walk");
+		input.holdKey(options -> jog);
+		pace(context, "jog", 5.612);
+		input.holdKey(options -> options.keySprint);
+		pace(context, "sprint", 7.015);
+		input.releaseKey(options -> options.keySprint);
+		pace(context, "jog again", 5.612);
+		input.releaseKey(options -> jog);
+		pace(context, "walk again", 4.317);
+		input.holdKey(options -> options.keyShift);
+		context.waitTicks(4);
+		expect(context.computeOnClient(client -> client.player.isCrouching() && !slides(client)), "sneaks out of a walk");
+		input.releaseKey(options -> options.keyShift);
+		input.releaseKey(options -> options.keyUp);
+		context.waitTicks(5);
+	}
+
+	private static void pace(ClientGameTestContext context, String how, double wanted) {
+		context.waitTicks(14);
+		double from = context.computeOnClient(client -> client.player.getZ());
+		context.waitTicks(10);
+		double speed = (context.computeOnClient(client -> client.player.getZ()) - from) * 2;
+		System.out.println("PACE " + how + ": " + speed);
+		expect(Math.abs(speed - wanted) < 0.15, how + " at " + speed + " blocks a second");
+	}
+
+	private static void expect(boolean ok, String what) {
+		if (!ok) {
+			throw new AssertionError(what);
+		}
+	}
+
+	private static dev.malady.client.agility.Hanging.Pose hangs(net.minecraft.client.Minecraft client) {
+		return dev.malady.client.agility.Hanging.of(client.player, 1);
+	}
+
+	/** Jumps at a wall of three blocks, holds on, goes to both sides, and up, down or off. */
+	private static void hanging(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("fill 296 " + Y + " 6 305 " + (Y + 1) + " 9 minecraft:air");
+		server.runCommand("fill 299 " + Y + " 6 302 " + (Y + 2) + " 9 minecraft:stone_bricks");
+		for (String how : new String[] {"up", "off", "drop", "own-up", "own-off"}) {
+			boolean own = how.startsWith("own");
+			server.runCommand("malady body reset @p");
+			server.runCommand("tp @p 300.5 " + Y + " 5.0 0 " + (own ? -20 : 0));
+			if (!own) {
+				look(context, 296.6, Y + 2.4, 3.6, -62, 8);
+			}
+			context.waitTicks(10);
+			input.holdKey(options -> options.keyUp);
+			input.holdKey(options -> options.keyJump);
+			context.waitTicks(3);
+			input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
+			context.waitFor(client -> hangs(client) != null, 40);
+			for (int i = 0; i < 4; i++) {
+				context.waitTicks(2);
+				context.takeScreenshot("malady-hang-" + how + "-catch-" + i);
+			}
+			context.waitTicks(15); // both keys are still down, and nothing happens
+			isAt(context, "hangs", at -> Math.abs(at.y - Y - 3 + dev.malady.agility.Hang.LENGTH) < 0.05);
+			input.releaseKey(options -> options.keyUp);
+			input.releaseKey(options -> options.keyJump);
+			context.takeScreenshot("malady-hang-" + how + "-still");
+			boolean left = how.endsWith("up");
+			if (left) {
+				input.holdKey(options -> options.keyLeft);
+			} else {
+				input.holdKey(options -> options.keyRight);
+			}
+			for (int i = 0; i < 4; i++) {
+				context.waitTicks(3);
+				context.takeScreenshot("malady-hang-" + how + "-along-" + i);
+			}
+			context.waitTicks(40);
+			input.releaseKey(options -> options.keyLeft);
+			input.releaseKey(options -> options.keyRight);
+			isAt(context, "at the end of the edge", at -> left ? at.x > 302.4 && at.x < 303 : at.x < 299.6 && at.x > 299); // left of who looks south is east
+			context.waitTicks(3);
+			if (left) {
+				input.holdKey(options -> options.keyUp);
+				overAt(context, "hang-" + how, 1, 4, 8, 12, 16, 19);
+				context.waitTicks(8);
+				input.releaseKey(options -> options.keyUp);
+				isAt(context, "up", at -> at.y > Y + 2.95 && at.z > 6);
+			} else if (how.equals("drop")) {
+				input.holdKey(options -> options.keyDown);
+				context.waitTicks(20);
+				input.releaseKey(options -> options.keyDown);
+				isAt(context, "down", at -> at.y < Y + 0.05);
+			} else {
+				input.holdKey(options -> options.keyJump);
+				for (int i = 0; i < 6; i++) {
+					context.waitTicks(2);
+					context.takeScreenshot("malady-hang-" + how + "-leap-" + i);
+				}
+				input.releaseKey(options -> options.keyJump);
+				context.waitTicks(20);
+				isAt(context, "away from the wall", at -> at.y < Y + 0.05 && at.z < 4.6);
+				float yaw = context.computeOnClient(client -> Math.abs(net.minecraft.util.Mth.wrapDegrees(client.player.getYRot())));
+				if (yaw < 175) {
+					throw new AssertionError("turned around: " + yaw);
+				}
+			}
+			context.runOnClient(client -> {
+				camera = null;
+				client.options.hideGui = false;
+			});
+		}
+		server.runCommand("fill 299 " + Y + " 6 302 " + (Y + 2) + " 9 minecraft:air");
+	}
+
+	/** With the real keys: over a fence and a block, up a wall, and on the floor through a hole. */
+	private static void agility(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		server.runCommand("time set noon");
+		server.runCommand("tp @p 300.5 " + Y + " 0.5 0 15");
+		context.waitTicks(30);
+		for (String row : new String[] {"oak_fence", "stone_bricks"}) {
+			server.runCommand("fill 296 " + Y + " 6 305 " + Y + " 6 minecraft:air");
+			server.runCommand("fill 299 " + Y + " 6 302 " + Y + " 6 minecraft:" + row);
+			for (boolean own : new boolean[] {false, true}) {
+				server.runCommand("malady body reset @p");
+				server.runCommand("tp @p 300.5 " + Y + " 0.5 0 " + (own ? 25 : 10));
+				if (!own) {
+					look(context, 298.0, Y + 1.5, 5.9, -82, 8);
+				}
+				context.waitTicks(10);
+				input.holdKey(options -> options.keyUp);
+				input.holdKey(options -> options.keySprint);
+				context.waitFor(client -> client.player.getZ() > 4.5, 100);
+				input.holdKey(options -> options.keyJump);
+				overAt(context, "vault-" + row + (own ? "-own" : ""), 2, 4, 6, 8, 10, 11, 12, 13, 14, 15, 16);
+				input.releaseKey(options -> options.keyJump);
+				context.waitTicks(8);
+				input.releaseKey(options -> options.keySprint);
+				input.releaseKey(options -> options.keyUp);
+				context.waitTicks(6);
+				isAt(context, "over the " + row, at -> at.z > 7.2 && at.y < Y + 0.1);
+				context.runOnClient(client -> {
+					camera = null;
+					client.options.hideGui = false;
+				});
+			}
+		}
+		server.runCommand("fill 296 " + Y + " 6 305 " + (Y + 1) + " 9 minecraft:stone_bricks");
+		for (boolean own : new boolean[] {false, true}) {
+			server.runCommand("malady body reset @p");
+			server.runCommand("tp @p 300.5 " + Y + " 5.3 0 " + (own ? -10 : 0));
+			if (!own) {
+				server.runCommand("fill 296 " + Y + " 6 299 " + (Y + 1) + " 9 minecraft:air");
+				look(context, 297.2, Y + 1.7, 5.0, -78, 0);
+			}
+			context.waitTicks(10);
+			input.holdKey(options -> options.keyUp);
+			input.holdKey(options -> options.keyJump);
+			overAt(context, "climb" + (own ? "-own" : ""), 2, 4, 7, 10, 13, 16, 18, 20);
+			context.waitTicks(6);
+			input.releaseKey(options -> options.keyUp);
+			context.waitTicks(4);
+			isAt(context, "on the wall", at -> at.z > 5.9 && Math.abs(at.y - Y - 2) < 0.05); // and no jump, though the key is still down
+			input.releaseKey(options -> options.keyJump);
+			context.runOnClient(client -> {
+				camera = null;
+				client.options.hideGui = false;
+			});
+		}
+		hanging(context, server);
+		// On the floor, first beside a wall with a hole, then through it
+		server.runCommand("fill 296 " + Y + " 6 305 " + (Y + 1) + " 9 minecraft:air");
+		server.runCommand("fill 299 " + (Y + 1) + " 8 301 " + (Y + 1) + " 9 minecraft:stone_bricks");
+		server.runCommand("item replace entity @p hotbar.0 with minecraft:torch");
+		for (boolean own : new boolean[] {false, true}) {
+			server.runCommand("tp @p 300.5 " + Y + " 3.5 0 " + (own ? 12 : 0));
+			context.waitTicks(10);
+			if (!own) {
+				look(context, 298.2, Y + 1.1, 4.0, -90, 22);
+			}
+			input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z);
+			for (int i = 0; i < 3; i++) {
+				context.waitTicks(3);
+				context.takeScreenshot("malady-crawl-down" + (own ? "-own-" : "-") + i);
+			}
+			context.waitTicks(15);
+			context.takeScreenshot("malady-crawl-still" + (own ? "-own" : ""));
+			input.holdKey(options -> options.keyUp);
+			context.waitTicks(4);
+			for (int i = 0; i < 6; i++) {
+				context.waitTicks(2);
+				context.takeScreenshot("malady-crawl-go" + (own ? "-own-" : "-") + i);
+			}
+			if (!own) {
+				look(context, 300.5, Y + 0.7, 8.6, 180, 8);
+				context.takeScreenshot("malady-crawl-front");
+				look(context, 299.0, Y + 2.2, 3.4, -50, 48);
+				context.takeScreenshot("malady-crawl-above");
+			}
+			context.waitTicks(60);
+			context.waitFor(client -> client.player.getZ() > 8.9, 200);
+			context.takeScreenshot("malady-crawl-hole" + (own ? "-own" : ""));
+			input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z); // there is no room yet
+			context.waitTicks(3);
+			isAt(context, "still low", at -> true);
+			context.waitFor(client -> client.player.getZ() > 10.6, 200);
+			input.releaseKey(options -> options.keyUp);
+			context.waitTicks(15);
+			if (context.computeOnClient(client -> client.player.getPose() != net.minecraft.world.entity.Pose.STANDING)) {
+				throw new AssertionError("gets up behind it");
+			}
+			context.runOnClient(client -> {
+				camera = null;
+				client.options.hideGui = false;
+			});
+		}
+		server.runCommand("clear @p");
 	}
 
 	/** Buckets over campfires, vessels in the hand and at the mouth, and lying on the fire. */

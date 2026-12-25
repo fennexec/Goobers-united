@@ -201,6 +201,7 @@ public final class Fireplace extends Masonry {
 			if (fuel.burn((closed() ? TICKS_PER_PIECE * 3 / 2 : TICKS_PER_PIECE) / all.size())) {
 				changed();
 			}
+			soil(all);
 			if (fuel.size() == 0) {
 				goOut(level, all);
 				return;
@@ -341,13 +342,25 @@ public final class Fireplace extends Masonry {
 		}
 		Entity hearth = members.getFirst();
 		for (Entity other : members) {
-			if (other != hearth && (other.fuel.size() > 0 || other.fuel.charcoal() > 0)) {
+			if (other != hearth && (other.fuel.size() > 0 || other.fuel.charcoal() > 0 || other.fuel.ash() && !hearth.fuel.ash())) {
 				hearth.fuel.absorb(other.fuel);
 				other.changed();
 				hearth.changed();
 			}
 		}
 		return hearth;
+	}
+
+	/** The ash lies under all of them. */
+	private static void soil(List<Entity> members) {
+		if (members.stream().anyMatch(each -> each.fuel.ash())) {
+			for (Entity each : members) {
+				if (!each.fuel.ash()) {
+					each.fuel.soil();
+					each.changed();
+				}
+			}
+		}
 	}
 
 	private static List<BlockPos> outlets(Level level, List<Entity> members) {
@@ -400,6 +413,7 @@ public final class Fireplace extends Masonry {
 		}
 		// One fire for all
 		Entity hearth = hearth(members);
+		soil(members);
 		burn(first.getLevel(), members, hearth.fuel.size() > 0 && members.stream().anyMatch(each -> each.getBlockState().getValue(LIT)));
 	}
 

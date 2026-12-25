@@ -245,7 +245,7 @@ final class Boxes {
 	 * @param seed  so that no two look the same
 	 */
 	void wood(Paint bark, Paint inside, float length, float thick, float burnt, boolean fire, int seed) {
-		float thin = thick * (1 - 0.35f * burnt * burnt) / 2;
+		float thin = thick * worn(burnt) / 2;
 		TextureAtlasSprite rind = bark.sprite(Direction.NORTH);
 		TextureAtlasSprite wood = inside.sprite(Direction.NORTH);
 		RandomSource random = RandomSource.create(seed * 341873128712L + 5);
@@ -295,6 +295,11 @@ final class Boxes {
 				quad(sprite("malady:char_" + black), corners(side, -length / 2 - 0.02f, 0, -thin, length / 2 + 0.02f, thin * 2, thin), quarter);
 			}
 		}
+	}
+
+	/** How thick a piece still is: it shrinks slowly, and falls in at the end. */
+	static float worn(float burnt) {
+		return 1 - 0.3f * burnt * burnt - 0.35f * (float) Math.pow(burnt, 6);
 	}
 
 	/** From fresh wood over light and dark brown to nearly black. */

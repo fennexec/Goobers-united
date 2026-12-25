@@ -11,14 +11,14 @@ import net.minecraft.world.level.storage.ValueOutput;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The split logs in a fire. All of them char little by little while it burns; the one that was laid last is gone first. Every second one leaves charcoal. */
+/** The split logs in a fire. All of them burn down together, at the same rate, so that those laid together are gone together. Every second one leaves charcoal. */
 public final class Fuel {
 	/** For a campfire, and for each block of a fireplace. */
 	public static final int MOST = 4;
 	/** Burnt down. */
 	public static final int WHOLE = 1000;
-	/** In how many steps the uppermost one is seen to burn down. */
-	private static final int STEPS = 24;
+	/** In how many steps they are seen to burn down. */
+	private static final int STEPS = 100;
 	/** What is hardly singed can be used again. */
 	private static final int SINGED = 100;
 
@@ -35,8 +35,6 @@ public final class Fuel {
 	private final List<Piece> pieces = new ArrayList<>();
 	/** Since the last step. */
 	private int ticks;
-	/** Steps that the uppermost one has burnt. */
-	private int steps;
 	/** Pieces that have burnt down since the last charcoal. */
 	private int gone;
 	private int charcoal;
@@ -59,13 +57,13 @@ public final class Fuel {
 		return List.copyOf(pieces);
 	}
 
-	/** Below those that burn already. */
 	void add(ItemStack stack) {
-		int at = 0;
-		while (at < pieces.size() && pieces.get(at).burnt == 0) {
-			at++;
-		}
-		pieces.add(at, new Piece(SplitLog.wood(stack), 0));
+		pieces.add(new Piece(SplitLog.wood(stack), 0));
+	}
+
+	/** Something has burnt beside this. */
+	void soil() {
+		ash = true;
 	}
 
 	boolean holds() {
@@ -76,7 +74,6 @@ public final class Fuel {
 	ItemStack take() {
 		for (int i = pieces.size() - 1; i >= 0; i--) {
 			if (pieces.get(i).good()) {
-				steps = i == pieces.size() - 1 ? 0 : steps;
 				return SplitLog.of(pieces.remove(i).wood);
 			}
 		}
@@ -101,36 +98,31 @@ public final class Fuel {
 		ash |= other.ash;
 		other.pieces.clear();
 		other.charcoal = 0;
-		other.steps = 0;
 	}
 
-	/** One tick of fire. True if it looks different now. */
+	/**
+	 * One tick of fire. True if it looks different now.
+	 *
+	 * @param ticksPerPiece what one is worth: four that burn together last four times as long
+	 */
 	boolean burn(int ticksPerPiece) {
-		if (pieces.isEmpty() || ++ticks < ticksPerPiece / STEPS) {
+		if (pieces.isEmpty() || ++ticks < ticksPerPiece * pieces.size() / STEPS) {
 			return false;
 		}
 		ticks = 0;
 		ash = true;
-		for (int i = 0; i < pieces.size(); i++) { // each evenly over all the time it has left
-			Piece piece = pieces.get(i);
-			int left = (pieces.size() - i) * STEPS - steps;
-			pieces.set(i, new Piece(piece.wood, piece.burnt + Math.round((WHOLE - piece.burnt) / (float) left)));
-		}
-		if (++steps >= STEPS) {
-			steps = 0;
-			pieces.removeLast();
-			if (++gone >= 2) {
-				gone = 0;
-				charcoal++;
-			}
-		}
+		pieces.replaceAll(piece -> new Piece(piece.wood, Math.min(WHOLE, piece.burnt + WHOLE / STEPS)));
+		int before = pieces.size();
+		pieces.removeIf(piece -> piece.burnt >= WHOLE);
+		gone += before - pieces.size();
+		charcoal += gone / 2;
+		gone %= 2;
 		return true;
 	}
 
 	void save(ValueOutput output) {
 		output.store("wood", Piece.CODEC.listOf(), pieces());
 		output.putInt("burning", ticks);
-		output.putInt("steps", steps);
 		output.putInt("gone", gone);
 		output.putInt("charcoal", charcoal);
 		output.putBoolean("ash", ash);
@@ -140,7 +132,6 @@ public final class Fuel {
 		pieces.clear();
 		input.read("wood", Piece.CODEC.listOf()).ifPresent(pieces::addAll);
 		ticks = input.getIntOr("burning", 0);
-		steps = Math.clamp(input.getIntOr("steps", 0), 0, STEPS - 1);
 		gone = input.getIntOr("gone", 0);
 		charcoal = Math.clamp(input.getIntOr("charcoal", 0), 0, 64);
 		ash = input.getBooleanOr("ash", false);

@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.blockview.v2.RenderDataBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -90,6 +91,14 @@ public final class CampfireSite extends CampfireBlock {
 			stack.consume(1, player);
 			level.playSound(null, worldPosition, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.8f, 1.1f + 0.05f * fuel.size());
 			Hearths.stir((ServerLevel) level, Vec3.atBottomCenterOf(worldPosition).add(0, 0.3, 0), getBlockState().getValue(LIT), fuel.ash());
+			changed();
+		}
+
+		/** As one that Minecraft made, see {@link OldCampfires}. */
+		void fill(ResourceLocation wood) {
+			while (fuel.size() < Fuel.MOST) {
+				fuel.add(SplitLog.of(wood));
+			}
 			changed();
 		}
 

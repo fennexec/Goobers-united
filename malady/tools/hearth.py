@@ -188,8 +188,8 @@ data("minecraft/tags/block/mineable/axe", {"values": ["malady:notched_log", "mal
 data("minecraft/tags/damage_type/damages_helmet", {"values": ["malady:falling_tree"]})
 data("malady/tags/block/strong_heat", {"values": ["#minecraft:campfires", "#minecraft:fire", "malady:fireplace"]})
 data("malady/damage_type/falling_tree", {"exhaustion": 0.1, "message_id": "malady.falling_tree", "scaling": "never"})
-# Campfires are laid by hand
-data("minecraft/recipe/campfire", {"fabric:load_conditions": [{"condition": "fabric:not", "value": {"condition": "fabric:true"}}],
-                                   "type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": ["minecraft:stick"], "result": {"id": "minecraft:campfire"}})
-data("minecraft/advancement/recipes/decorations/campfire", {"fabric:load_conditions": [{"condition": "fabric:not", "value": {"condition": "fabric:true"}}],
-                                                            "criteria": {"never": {"trigger": "minecraft:impossible"}}})
+# Campfires are laid by hand: Minecraft's own are gone, see OldCampfires
+NEVER = [{"condition": "fabric:not", "value": {"condition": "fabric:true"}}]
+for name in ("campfire", "soul_campfire"):
+    data(f"minecraft/recipe/{name}", {"fabric:load_conditions": NEVER, "type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": ["minecraft:stick"], "result": {"id": f"minecraft:{name}"}})
+    data(f"minecraft/advancement/recipes/decorations/{name}", {"fabric:load_conditions": NEVER, "criteria": {"never": {"trigger": "minecraft:impossible"}}})

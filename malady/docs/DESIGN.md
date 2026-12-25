@@ -72,6 +72,7 @@ Also slots for things to wear besides armor, open to other mods, with a smart wa
 6. **Devices:** NexTech machines and the laptop app
 7. **Balance and API:** config, and a stable API for Pathogenesis, the later mod about researching diseases
 8. **Wood and fire:** felling trees, splitting logs, campfires laid by hand, fireplaces with chimneys
+9. **Moving:** vaulting, climbing, hanging on edges, sliding, crawling, and how jogging and sprinting look
 
 ## Needs in numbers (milestone 2)
 
@@ -82,7 +83,7 @@ A Minecraft day has 20 minutes. The constants are at the top of `Needs`; needs s
 | Hydration | 25 minutes | sprinting doubles it, food poisoning | 5 % vitality every 8 seconds |
 | Nutrition | 50 minutes | sprinting doubles it, food poisoning | 5 % vitality every 16 seconds |
 | Protein, vitamins, carbohydrates | 100 minutes | | weaker hits and mining; an icon; slower breath |
-| Stamina | 20 seconds of sprinting | hits, mining, jumping | no sprinting until 15 % are back |
+| Stamina | 20 seconds of sprinting, a minute of jogging | hits, mining, jumping | no sprinting until 15 % are back |
 | Fatigue (rises) | 40 minutes awake, half as fast at rest | | half the stamina, slower, eyes fall shut |
 
 - **Water:** a sip from the hand gives 8 % with a 4 % risk of food poisoning; a vanilla water bottle 30 % with 15 %; a **Bottle of Clean Water**
@@ -318,9 +319,10 @@ the hands get there; walking away or changing the item stops it.
   and its logs and what leaves drop lie along where it fell. The stump stays. Walls and beams of logs, and hedges, break as ever; so does a single log of a tree while sneaking.
 - **Splitting:** a log that stands alone on the ground, hit from above twice, falls into four split logs of its wood. One is fuel for half an item in a furnace.
 - **Campfire:** kneel down and lay four split logs, one by one; a hand takes them off again. Flint and steel (three strikes) or a fire charge light it, or a stick, drilled for 5 seconds
-  (works 60 % of the time, 15 % in the rain, and is used up). It burns 3 minutes for each piece; wood can be added meanwhile.
-  Everything that works over Minecraft's campfire works over it: food, hanging buckets, warmth. The recipe of Minecraft's campfire is off; the one with soul fire is not.
-- **Burning:** all pieces char together, little by little: brown first, then black patches that grow, with glowing cracks as long as there is fire. The uppermost is gone first.
+  (works 60 % of the time, 15 % in the rain, and is used up). Four burn for 12 minutes; wood can be added meanwhile.
+  Everything that works over Minecraft's campfire works over it: food, hanging buckets, warmth. Minecraft's own campfires are gone, also those with soul fire: no recipes, not in
+  the creative inventory, fishermen sell four split logs instead, and any that is placed, generated or in an older world becomes one of ours with four split logs.
+- **Burning:** all pieces burn at the same rate, and those laid together are gone together: brown first, then black patches that grow, with glowing cracks as long as there is fire. They get thinner, and over the second half the flames sink.
   Every second piece leaves charcoal, which an empty hand takes out of the ash when the fire is out. What is hardly singed can still be taken as wood.
 - **Fireplace:** a trowel used on the side of a block of stone, bricks, concrete and the like (tag `malady:fireplace_materials`) opens a fireplace there that keeps its look.
   Up to three beside each other become one, with one pile of wood and one fire over the whole width. It takes four split logs per block and burns 16 minutes when it is full,
@@ -332,6 +334,41 @@ the hands get there; walking away or changing the item stops it.
   replaces what is there. Sneaking with an empty hand takes off what one points at: the mantel at the top, the metal at the sides, doors or screen in the middle (out of open doors the wood comes
   first). The trowel does the same, and then turns fireplace and chimney back into the block they were.
 - Chimneys beside each other share one rim around all of them.
+
+## Moving (milestone 9)
+
+`agility/`. The jump key does it, walking ahead on the ground; if there is nothing to go over, it is a jump as ever.
+
+- **Paces** (`Pace`, `Keys`): ahead alone is a walk (4.3 blocks a second), with Shift a jog (5.6, Minecraft's sprint), with Ctrl a sprint (7.0), each only as long
+  as the key is held. A sprint empties stamina in 20 seconds, a jog in about a minute. Sneaking is on C for that, and saving a creative hotbar on V instead
+  of C; saved options are only changed where two of these would share a key. While flying, swimming, riding or on a ladder Shift still sneaks. A sprint
+  is a second modifier of the walking speed on top of Minecraft's, so that everybody knows of it.
+- **Vaulting**: while jogging or sprinting, over whatever is 0.6 to 1.5 blocks high (blocks, fences, walls) and up to about two blocks deep, with one hand on
+  it. The hand stays on it, sliding along, until the feet are down on the other side; then the run goes on. Costs 5 stamina.
+- **Climbing**: onto ledges 1.3 to 2.5 blocks high, so two blocks, or a block with a fence on it, if there is room to stand up there. Costs 12
+  stamina. Not with an arm that is broken or as badly hurt (impairment 0.6), and neither of them with broken legs.
+- **Hanging**: in the air, Enter (pressed or held) takes hold of an edge that is 1.35 to 2.15 blocks above the feet; so a wall of three blocks is caught
+  with a jump. W pulls up if there is room to stand (9 stamina), S lets go, A and D go along the edge as far as it goes (not around corners), and the jump
+  key jumps off and turns around by 180° (5 stamina). Keys that were down while catching have to be let go first. Hanging takes 0.12 stamina a tick, about
+  40 seconds with all of it; without any left, or with a broken arm, one falls. It breaks a fall, unless one falls faster than 0.9 blocks a tick. The
+  hands do nothing else meanwhile. `Hang` finds the edge: something solid under both hands, 0.15 blocks of room above it, and room for the body. Tops of
+  fences and walls are no such edge.
+- **Sliding**: the sneak key while sprinting (about 5 blocks) or jogging (about 2.5 blocks). One is as low as when crawling, so it goes through gaps one block high; without room to stand behind them one crawls on. Further on ice. The
+  view steers a little, jumping jumps out of it, S stops it, and it never goes over an edge. The key can be pressed shortly before landing. Costs 3
+  stamina, and is not possible with broken legs. A client slides at once and tells the server, which lowers the player there as well.
+- **Jogging and sprinting** are animations of their own in third person; a walk is Minecraft's (`Running`, `AgilityPose.run`): upright and loose, or
+  bent ahead with few but long steps and pumping arms; head and body stay level.
+  Jumps have poses as well: a knee drawn up while standing, a leap while running, and a dip when landing. In first person both hands swing with the same steps, straight
+  ahead in a jog and to the middle in a sprint (`HandSwing`, not without view bobbing). An empty hand hangs down out of sight unless it runs or
+  hits something; what is held stays in view. Limping, sneaking and everything else goes before it.
+- The **hotbar** goes down out of sight 3 seconds after the last change of slot or items or use of one (`QuietHotbar`), and comes back with the next.
+- **Crawling**: Z goes down on the floor and gets up again, the jump key gets up as well. One stays down as long as there is no room to stand, and
+  water, riding or flying ends it.
+- `Move` finds the way by looking for room, not for certain blocks, so it works with blocks of other mods. The whole way is checked with the size of a
+  standing player before it begins. As with all movement in Minecraft, the player's own computer moves them; the server checks who is able to, takes the
+  stamina, and tells everybody else.
+- Own animations for all of it (`AgilityPose`, `FirstPersonAgility`): hands are put where the edge really is. Crawling is not the swimming animation,
+  also where Minecraft itself makes one crawl; swimming in water stays as it is. The view leans a little, unless view bobbing is off.
 
 ## For developers
 

@@ -37,7 +37,7 @@ public final class Needs {
 	private static final float DIET_PER_SECOND = 100 / 6000f;
 	private static final float FATIGUE_PER_SECOND = 100 / 2400f;
 
-	// Per unit of exertion: sprinting, 0.56 units a second, doubles hunger and thirst and empties stamina in 20 seconds
+	// Per unit of exertion: a sprint, 0.56 units a second, doubles hunger and thirst and empties stamina in 20 seconds
 	private static final float HYDRATION_PER_EXERTION = 0.12f;
 	private static final float NUTRITION_PER_EXERTION = 0.06f;
 	private static final float STAMINA_PER_EXERTION = 9;
@@ -71,6 +71,11 @@ public final class Needs {
 	/** A hit at something. */
 	public static void hit(ServerPlayer player) {
 		player.getAttachedOrCreate(EXERTION).stamina += STAMINA_PER_HIT;
+	}
+
+	/** An effort that takes some stamina at once. */
+	public static void strain(ServerPlayer player, float stamina) {
+		player.getAttachedOrCreate(EXERTION).stamina += stamina;
 	}
 
 	/** Whether there is breath to sprint; known on both sides. */
