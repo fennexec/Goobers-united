@@ -401,7 +401,9 @@ send "forceload add 10000 10000 10063 10063"; sleep 3
 # The 64 touching batteries are one bank, so one grid node (docs/BATTERY_BANKS.md §2): 4240 nodes: 4096 cables,
 # 64 generators, 64 lamps, 15 older ones and the bank. Cable blocks become hidden cables, so 202 device hosts remain.
 send "fill 10000 110 10000 10063 110 10063 nextech:copper_cable"
-send "fill 10000 111 10000 10063 111 10000 nextech:generator"
+# Neighbours face opposite ways, so they stay 64 single generators: placed all at once the same way round, they would
+# become twin generators in the order of their random ids, and the number of nodes would differ from run to run.
+for i in $(seq 0 63); do send "setblock $((10000 + i)) 111 10000 nextech:generator[facing=$([ $((i % 2)) -eq 0 ] && echo north || echo south)]"; done
 send "fill 10000 111 10031 10063 111 10031 nextech:battery"
 send "fill 10000 111 10063 10063 111 10063 nextech:electric_lamp"
 sleep 15
