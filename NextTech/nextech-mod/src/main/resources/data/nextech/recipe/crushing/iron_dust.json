@@ -1,8 +1,0 @@
-{
-  "type": "nextech:crushing",
-  "ingredient": "#c:raw_materials/iron",
-  "result": {
-    "id": "nextech:iron_dust",
-    "count": 2
-  }
-}
