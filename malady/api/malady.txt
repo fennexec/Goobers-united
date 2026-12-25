@@ -104,6 +104,19 @@ dev.malady.body.BodyStat | public java.lang.String id()
 dev.malady.body.BodyStat | public float min()
 dev.malady.body.BodyStat | public float max()
 dev.malady.body.BodyStat | public float initial()
+public final class dev.malady.client.api.Hands$Gait extends java.lang.Record
+dev.malady.client.api.Hands$Gait | public static final dev.malady.client.api.Hands$Gait STILL
+dev.malady.client.api.Hands$Gait | public dev.malady.client.api.Hands$Gait(float, float, float, float)
+dev.malady.client.api.Hands$Gait | public final java.lang.String toString()
+dev.malady.client.api.Hands$Gait | public final int hashCode()
+dev.malady.client.api.Hands$Gait | public final boolean equals(java.lang.Object)
+dev.malady.client.api.Hands$Gait | public float run()
+dev.malady.client.api.Hands$Gait | public float sprint()
+dev.malady.client.api.Hands$Gait | public float phase()
+dev.malady.client.api.Hands$Gait | public float air()
+public final class dev.malady.client.api.Hands
+dev.malady.client.api.Hands | public static boolean busy(net.minecraft.world.entity.player.Player, net.minecraft.world.entity.HumanoidArm, float)
+dev.malady.client.api.Hands | public static dev.malady.client.api.Hands$Gait gait(net.minecraft.world.entity.player.Player, float)
 public final class dev.malady.client.wear.ItemOnBody extends java.lang.Record implements dev.malady.client.wear.WearRenderer
 dev.malady.client.wear.ItemOnBody | public static final dev.malady.client.wear.WearRenderer WRIST
 dev.malady.client.wear.ItemOnBody | public dev.malady.client.wear.ItemOnBody(float, float, float, float)

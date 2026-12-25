@@ -8,7 +8,7 @@ abstract class ApiFile extends DefaultTask {
 
 	/** Every class of the packages api, and what api uses or docs/ADDON_GUIDE.md names. */
 	static final String NAMES = 'api/\\w+|body/Body(Stat)?|injury/(Injury|Injuries|InjuryType|BodyPart|Care|Dressing|ForeignBody|Lodged)|climate/(Surroundings|Clothing)|food/Nutrition' +
-			'|treatment/Treatment|water/Water|wear/(Wearable|WearSlot|WearSlots|Wearing)|client/wear/(WearRenderer|ItemOnBody)'
+			'|treatment/Treatment|water/Water|wear/(Wearable|WearSlot|WearSlots|Wearing)|client/wear/(WearRenderer|ItemOnBody)|client/api/Hands'
 
 	private List<String> read() {
 		def files = []
