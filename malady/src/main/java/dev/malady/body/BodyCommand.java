@@ -2,12 +2,17 @@ package dev.malady.body;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.malady.injury.BodyPart;
+import dev.malady.injury.ForeignBody;
 import dev.malady.injury.Injuries;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
+import dev.malady.injury.Lodged;
 import dev.malady.injury.Trauma;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -44,18 +49,26 @@ public final class BodyCommand {
 		for (InjuryType type : InjuryType.values()) {
 			var typed = literal(type.getSerializedName());
 			for (BodyPart part : BodyPart.values()) {
-				typed.then(literal(part.getSerializedName()).then(argument("severity", FloatArgumentType.floatArg(5, 100)).executes(context -> {
-					ServerPlayer player = EntityArgument.getPlayer(context, "player");
-					Trauma.injure(player, Injury.fresh(type, part, FloatArgumentType.getFloat(context, "severity")));
-					context.getSource().sendSuccess(() -> Component.translatable("commands.malady.injure", player.getDisplayName()), true);
-					return 1;
-				})));
+				var severity = argument("severity", FloatArgumentType.floatArg(5, 100)).executes(context -> injure(context, type, part, Lodged.NOTHING));
+				for (ForeignBody stuck : ForeignBody.values()) { // and with something still in it
+					severity.then(literal(stuck.id().toString()).then(argument("count", IntegerArgumentType.integer(1, Lodged.MOST))
+							.executes(context -> injure(context, type, part, Lodged.of(stuck, IntegerArgumentType.getInteger(context, "count"))))));
+				}
+				typed.then(literal(part.getSerializedName()).then(severity));
 			}
 			injure.then(typed);
 		}
 		dispatcher.register(literal("malady").requires(source -> source.hasPermission(2)).then(body).then(literal("injure").then(injure))
 				.then(literal("infect").then(argument("player", EntityArgument.player()).then(argument("infection", FloatArgumentType.floatArg(0, 100))
 						.executes(context -> infect(context.getSource(), EntityArgument.getPlayer(context, "player"), FloatArgumentType.getFloat(context, "infection")))))));
+	}
+
+	private static int injure(CommandContext<CommandSourceStack> context, InjuryType type, BodyPart part, Lodged stuck) throws CommandSyntaxException {
+		ServerPlayer player = EntityArgument.getPlayer(context, "player");
+		Injury injury = Injury.fresh(type, part, FloatArgumentType.getFloat(context, "severity"));
+		Trauma.injure(player, injury.withCare(injury.care().withStuck(stuck)));
+		context.getSource().sendSuccess(() -> Component.translatable("commands.malady.injure", player.getDisplayName()), true);
+		return 1;
 	}
 
 	private static int get(CommandSourceStack source, ServerPlayer player) {
@@ -65,7 +78,7 @@ public final class BodyCommand {
 			source.sendSuccess(() -> Component.translatable("commands.malady.body.value", stat.id(), format(body.get(stat))), false);
 		}
 		for (Injury injury : Trauma.injuries(player).list()) {
-			source.sendSuccess(() -> Component.translatable("commands.malady.body.injury", Component.translatable("malady.injury." + injury.type().getSerializedName()),
+			source.sendSuccess(() -> Component.translatable("commands.malady.body.injury", injury.type().title(),
 					Component.translatable("malady.part." + injury.part().getSerializedName()), format(injury.severity()), format(injury.flow()), format(injury.care().infection())), false);
 		}
 		return 1;

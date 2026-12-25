@@ -47,7 +47,8 @@ public abstract class Minigame {
 			case BANDAGE, RAG -> new WrapGame(injury, treatment == Treatment.RAG);
 			case SPLINT -> new SplintGame(injury);
 			case RINSE, DISINFECT, SALVE, POULTICE, HERB_SALVE -> new WipeGame(injury, treatment);
-			case EXTRACT, PULL_OUT -> new PullGame(injury, treatment == Treatment.EXTRACT);
+			case EXTRACT, PULL_OUT -> injury.care().stuck().body().shape().small() ? new PickGame(injury, treatment == Treatment.EXTRACT)
+					: new PullGame(injury, treatment == Treatment.EXTRACT);
 			case WARM -> new WarmGame(injury);
 			case UNDRESS -> new PeelGame(injury);
 		};
@@ -128,10 +129,10 @@ public abstract class Minigame {
 
 	/** The wound itself, in blocky pixels of 3. */
 	protected final void drawWound(Canvas graphics, Openness open) {
-		switch (injury.type()) {
+		switch (injury.type().look()) {
 			case BURN -> blotch(graphics, 0xFF7A2A1C, 0xFFB5482E, 0xFFD98A5A);
 			case FROSTBITE -> blotch(graphics, 0xFF46466A, 0xFF7D8FC0, 0xFFC4D4EC);
-			case BRUISE, BROKEN_BONE -> blotch(graphics, 0x90503058, 0x80603A5C, 0x606E5A48);
+			case BRUISE -> blotch(graphics, 0x90503058, 0x80603A5C, 0x606E5A48);
 			case BITE -> {
 				for (int row = -1; row <= 1; row += 2) {
 					for (int i = -3; i <= 3; i++) {
@@ -143,7 +144,7 @@ public abstract class Minigame {
 				}
 				gash(graphics, x -> 0.5f * open.at(x));
 			}
-			case SCRATCH -> {
+			case SCRATCHES -> {
 				for (int line = -1; line <= 1; line++) {
 					for (int px = MIDDLE_X - half; px < MIDDLE_X + half; px += 3) {
 						if (noise(px, line) > 0.15f) {
@@ -153,12 +154,16 @@ public abstract class Minigame {
 					}
 				}
 			}
-			case LACERATION, DEEP_WOUND -> gash(graphics, open);
+			case HOLE -> {
+				blotch(graphics, 0x90602830, 0x60703A40, 0x30804A44);
+				round(graphics, open);
+			}
+			case CUT, DEEP_CUT -> gash(graphics, open);
 		}
 	}
 
 	private void gash(Canvas graphics, Openness open) {
-		boolean deep = injury.type() == InjuryType.DEEP_WOUND;
+		boolean deep = injury.type().look() == InjuryType.Look.DEEP_CUT;
 		int reach = deep ? half * 2 / 3 : half;
 		for (int px = MIDDLE_X - reach; px < MIDDLE_X + reach; px += 3) {
 			float along = (px - MIDDLE_X) / (float) reach;
@@ -171,6 +176,23 @@ public abstract class Minigame {
 			int dark = Math.round(height * 0.55f);
 			if (dark > 0) {
 				graphics.fill(px, middle - dark, px + 3, middle + dark, noise(px, 5) > 0.4f ? 0xFF4E0D0C : 0xFF641412);
+			}
+		}
+	}
+
+	/** One hole; stitches draw it shut from both ends. */
+	private void round(Canvas graphics, Openness open) {
+		int reach = 12 + half / 6;
+		int middle = Math.round(cut(MIDDLE_X));
+		for (int px = MIDDLE_X - reach - 3; px < MIDDLE_X + reach + 3; px += 3) {
+			float along = Math.min(1, Math.abs(px + 1.5f - MIDDLE_X) / reach);
+			float height = reach * Mth.sqrt(1 - along * along) * open.at(px) + noise(px, 3) * 2;
+			int red = Math.max(1, Math.round(height));
+			graphics.fill(px, middle - red - 3, px + 3, middle + red + 3, 0x90B0503E);
+			graphics.fill(px, middle - red, px + 3, middle + red, 0xFF8E1F1A);
+			int dark = Math.round(height * 0.7f);
+			if (dark > 1 && along < 0.75f) {
+				graphics.fill(px, middle - dark, px + 3, middle + dark, noise(px, 5) > 0.5f ? 0xFF2E0807 : 0xFF3C0B0A);
 			}
 		}
 	}

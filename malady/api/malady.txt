@@ -42,8 +42,11 @@ public interface dev.malady.api.HealthEvents$Treated
 dev.malady.api.HealthEvents$Treated | public abstract void treated(net.minecraft.server.level.ServerPlayer, net.minecraft.server.level.ServerPlayer, dev.malady.treatment.Treatment, dev.malady.injury.Injury, dev.malady.injury.Injury)
 public interface dev.malady.api.HealthEvents$Woke
 dev.malady.api.HealthEvents$Woke | public abstract void woke(net.minecraft.server.level.ServerPlayer, net.minecraft.server.level.ServerPlayer)
+public interface dev.malady.api.HealthEvents$WoundsAsked
+dev.malady.api.HealthEvents$WoundsAsked | public abstract java.util.List<dev.malady.injury.Injury> wounds(net.minecraft.server.level.ServerPlayer, net.minecraft.world.damagesource.DamageSource, float)
 public final class dev.malady.api.HealthEvents
 dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$RatesAsked> RATES
+dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$WoundsAsked> WOUNDS
 dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Injured> INJURED
 dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Treated> TREATED
 dev.malady.api.HealthEvents | public static final net.fabricmc.fabric.api.event.Event<dev.malady.api.HealthEvents$Consumed> CONSUMED
@@ -179,6 +182,8 @@ dev.malady.injury.BodyPart | public static final net.minecraft.util.StringRepres
 dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart[] values()
 dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart valueOf(java.lang.String)
 dev.malady.injury.BodyPart | public java.lang.String getSerializedName()
+dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart hit(net.minecraft.util.RandomSource)
+dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart at(net.minecraft.world.entity.player.Player, net.minecraft.world.phys.Vec3)
 dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart arm(net.minecraft.util.RandomSource)
 dev.malady.injury.BodyPart | public static dev.malady.injury.BodyPart leg(net.minecraft.util.RandomSource)
 public final class dev.malady.injury.Care extends java.lang.Record
@@ -186,19 +191,23 @@ dev.malady.injury.Care | public static final dev.malady.injury.Care NONE
 dev.malady.injury.Care | public static final float DIRTY = 70.0f
 dev.malady.injury.Care | public static final com.mojang.serialization.Codec<dev.malady.injury.Care> CODEC
 dev.malady.injury.Care | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.injury.Care> STREAM_CODEC
+dev.malady.injury.Care | public dev.malady.injury.Care(dev.malady.injury.Lodged, int, boolean, dev.malady.injury.Dressing, float, float, float, float)
 dev.malady.injury.Care | public dev.malady.injury.Care(boolean, int, boolean, dev.malady.injury.Dressing, float, float, float, float)
+dev.malady.injury.Care | public boolean lodged()
 dev.malady.injury.Care | public boolean dressed()
 dev.malady.injury.Care | public int stains()
 dev.malady.injury.Care | public boolean dirty()
 dev.malady.injury.Care | public dev.malady.injury.Care withLodged(boolean)
+dev.malady.injury.Care | public dev.malady.injury.Care withStuck(dev.malady.injury.Lodged)
 dev.malady.injury.Care | public dev.malady.injury.Care withCleaned(int, float)
 dev.malady.injury.Care | public dev.malady.injury.Care withClosed(float)
 dev.malady.injury.Care | public dev.malady.injury.Care withDressing(dev.malady.injury.Dressing, float)
 dev.malady.injury.Care | public dev.malady.injury.Care withInfection(float)
+dev.malady.injury.Care | public dev.malady.injury.Care reopened()
 dev.malady.injury.Care | public final java.lang.String toString()
 dev.malady.injury.Care | public final int hashCode()
 dev.malady.injury.Care | public final boolean equals(java.lang.Object)
-dev.malady.injury.Care | public boolean lodged()
+dev.malady.injury.Care | public dev.malady.injury.Lodged stuck()
 dev.malady.injury.Care | public int cleaned()
 dev.malady.injury.Care | public boolean closed()
 dev.malady.injury.Care | public dev.malady.injury.Dressing dressing()
@@ -214,6 +223,27 @@ dev.malady.injury.Dressing | public static final net.minecraft.util.StringRepres
 dev.malady.injury.Dressing | public static dev.malady.injury.Dressing[] values()
 dev.malady.injury.Dressing | public static dev.malady.injury.Dressing valueOf(java.lang.String)
 dev.malady.injury.Dressing | public java.lang.String getSerializedName()
+public final class dev.malady.injury.ForeignBody$Shape extends java.lang.Enum<dev.malady.injury.ForeignBody$Shape>
+dev.malady.injury.ForeignBody$Shape | public static final dev.malady.injury.ForeignBody$Shape SHAFT
+dev.malady.injury.ForeignBody$Shape | public static final dev.malady.injury.ForeignBody$Shape SLUG
+dev.malady.injury.ForeignBody$Shape | public static final dev.malady.injury.ForeignBody$Shape SHARD
+dev.malady.injury.ForeignBody$Shape | public static dev.malady.injury.ForeignBody$Shape[] values()
+dev.malady.injury.ForeignBody$Shape | public static dev.malady.injury.ForeignBody$Shape valueOf(java.lang.String)
+dev.malady.injury.ForeignBody$Shape | public boolean small()
+public final class dev.malady.injury.ForeignBody extends java.lang.Record
+dev.malady.injury.ForeignBody | public static final dev.malady.injury.ForeignBody ARROW
+dev.malady.injury.ForeignBody | public dev.malady.injury.ForeignBody(net.minecraft.resources.ResourceLocation, dev.malady.injury.ForeignBody$Shape, float, int)
+dev.malady.injury.ForeignBody | public static dev.malady.injury.ForeignBody register(net.minecraft.resources.ResourceLocation, dev.malady.injury.ForeignBody$Shape, float, int)
+dev.malady.injury.ForeignBody | public static dev.malady.injury.ForeignBody[] values()
+dev.malady.injury.ForeignBody | public static dev.malady.injury.ForeignBody byId(java.lang.String)
+dev.malady.injury.ForeignBody | public net.minecraft.network.chat.Component title()
+dev.malady.injury.ForeignBody | public final java.lang.String toString()
+dev.malady.injury.ForeignBody | public final int hashCode()
+dev.malady.injury.ForeignBody | public final boolean equals(java.lang.Object)
+dev.malady.injury.ForeignBody | public net.minecraft.resources.ResourceLocation id()
+dev.malady.injury.ForeignBody | public dev.malady.injury.ForeignBody$Shape shape()
+dev.malady.injury.ForeignBody | public float pain()
+dev.malady.injury.ForeignBody | public int colour()
 public final class dev.malady.injury.Injuries extends java.lang.Record
 dev.malady.injury.Injuries | public static final dev.malady.injury.Injuries NONE
 dev.malady.injury.Injuries | public static final com.mojang.serialization.Codec<dev.malady.injury.Injuries> CODEC
@@ -236,6 +266,8 @@ dev.malady.injury.Injury | public static final net.minecraft.network.codec.Strea
 dev.malady.injury.Injury | public dev.malady.injury.Injury(dev.malady.injury.InjuryType, dev.malady.injury.BodyPart, float, float, dev.malady.injury.Care)
 dev.malady.injury.Injury | public static dev.malady.injury.Injury fresh(dev.malady.injury.InjuryType, dev.malady.injury.BodyPart, float)
 dev.malady.injury.Injury | public dev.malady.injury.Injury lodged()
+dev.malady.injury.Injury | public dev.malady.injury.Injury lodged(dev.malady.injury.ForeignBody, int)
+dev.malady.injury.Injury | public boolean leftInside()
 dev.malady.injury.Injury | public dev.malady.injury.Injury withBleeding(float)
 dev.malady.injury.Injury | public dev.malady.injury.Injury withCare(dev.malady.injury.Care)
 dev.malady.injury.Injury | public float flow()
@@ -249,7 +281,37 @@ dev.malady.injury.Injury | public dev.malady.injury.BodyPart part()
 dev.malady.injury.Injury | public float severity()
 dev.malady.injury.Injury | public float bleeding()
 dev.malady.injury.Injury | public dev.malady.injury.Care care()
-public final class dev.malady.injury.InjuryType extends java.lang.Enum<dev.malady.injury.InjuryType> implements net.minecraft.util.StringRepresentable
+public final class dev.malady.injury.InjuryType$Closing extends java.lang.Enum<dev.malady.injury.InjuryType$Closing>
+dev.malady.injury.InjuryType$Closing | public static final dev.malady.injury.InjuryType$Closing NONE
+dev.malady.injury.InjuryType$Closing | public static final dev.malady.injury.InjuryType$Closing STITCHES
+dev.malady.injury.InjuryType$Closing | public static final dev.malady.injury.InjuryType$Closing BURN_SALVE
+dev.malady.injury.InjuryType$Closing | public static final dev.malady.injury.InjuryType$Closing WARMTH
+dev.malady.injury.InjuryType$Closing | public static final dev.malady.injury.InjuryType$Closing SPLINT
+dev.malady.injury.InjuryType$Closing | public static dev.malady.injury.InjuryType$Closing[] values()
+dev.malady.injury.InjuryType$Closing | public static dev.malady.injury.InjuryType$Closing valueOf(java.lang.String)
+public final class dev.malady.injury.InjuryType$Look extends java.lang.Enum<dev.malady.injury.InjuryType$Look>
+dev.malady.injury.InjuryType$Look | public static final dev.malady.injury.InjuryType$Look BRUISE
+dev.malady.injury.InjuryType$Look | public static final dev.malady.injury.InjuryType$Look BURN
+dev.malady.injury.InjuryType$Look | public static final dev.malady.injury.InjuryType$Look FROSTBITE
+dev.malady.injury.InjuryType$Look | public static final dev.malady.injury.InjuryType$Look BITE
+dev.malady.injury.InjuryType$Look | public static final dev.malady.injury.InjuryType$Look SCRATCHES
+dev.malady.injury.InjuryType$Look | public static final dev.malady.injury.InjuryType$Look CUT
+dev.malady.injury.InjuryType$Look | public static final dev.malady.injury.InjuryType$Look DEEP_CUT
+dev.malady.injury.InjuryType$Look | public static final dev.malady.injury.InjuryType$Look HOLE
+dev.malady.injury.InjuryType$Look | public static dev.malady.injury.InjuryType$Look[] values()
+dev.malady.injury.InjuryType$Look | public static dev.malady.injury.InjuryType$Look valueOf(java.lang.String)
+public final class dev.malady.injury.InjuryType$Properties
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties()
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties bleeding(float, float)
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties pain(float)
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties impairment(float)
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties healing(float)
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties germs(float)
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties closedBy(dev.malady.injury.InjuryType$Closing)
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties merges()
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties look(dev.malady.injury.InjuryType$Look)
+dev.malady.injury.InjuryType$Properties | public dev.malady.injury.InjuryType$Properties looksLike(dev.malady.injury.InjuryType)
+public final class dev.malady.injury.InjuryType implements net.minecraft.util.StringRepresentable
 dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType BRUISE
 dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType SCRATCH
 dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType LACERATION
@@ -258,10 +320,31 @@ dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType 
 dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType BURN
 dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType BROKEN_BONE
 dev.malady.injury.InjuryType | public static final dev.malady.injury.InjuryType FROSTBITE
-dev.malady.injury.InjuryType | public static final net.minecraft.util.StringRepresentable$EnumCodec<dev.malady.injury.InjuryType> CODEC
+dev.malady.injury.InjuryType | public static final com.mojang.serialization.Codec<dev.malady.injury.InjuryType> CODEC
+dev.malady.injury.InjuryType | public static dev.malady.injury.InjuryType register(net.minecraft.resources.ResourceLocation, dev.malady.injury.InjuryType$Properties)
 dev.malady.injury.InjuryType | public static dev.malady.injury.InjuryType[] values()
 dev.malady.injury.InjuryType | public static dev.malady.injury.InjuryType valueOf(java.lang.String)
+dev.malady.injury.InjuryType | public static dev.malady.injury.InjuryType byId(java.lang.String)
+dev.malady.injury.InjuryType | public net.minecraft.resources.ResourceLocation id()
 dev.malady.injury.InjuryType | public java.lang.String getSerializedName()
+dev.malady.injury.InjuryType | public net.minecraft.network.chat.Component title()
+dev.malady.injury.InjuryType | public java.lang.String toString()
+dev.malady.injury.InjuryType | public dev.malady.injury.InjuryType$Closing closing()
+dev.malady.injury.InjuryType | public dev.malady.injury.InjuryType$Look look()
+dev.malady.injury.InjuryType | public net.minecraft.resources.ResourceLocation pictures()
+dev.malady.injury.InjuryType | public boolean bone()
+public final class dev.malady.injury.Lodged extends java.lang.Record
+dev.malady.injury.Lodged | public static final int MOST = 12
+dev.malady.injury.Lodged | public static final dev.malady.injury.Lodged NOTHING
+dev.malady.injury.Lodged | public dev.malady.injury.Lodged(dev.malady.injury.ForeignBody, int, int)
+dev.malady.injury.Lodged | public static dev.malady.injury.Lodged of(dev.malady.injury.ForeignBody, int)
+dev.malady.injury.Lodged | public dev.malady.injury.Lodged take(boolean)
+dev.malady.injury.Lodged | public final java.lang.String toString()
+dev.malady.injury.Lodged | public final int hashCode()
+dev.malady.injury.Lodged | public final boolean equals(java.lang.Object)
+dev.malady.injury.Lodged | public dev.malady.injury.ForeignBody body()
+dev.malady.injury.Lodged | public int count()
+dev.malady.injury.Lodged | public int missed()
 public final class dev.malady.treatment.Treatment extends java.lang.Enum<dev.malady.treatment.Treatment>
 dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment EXTRACT
 dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment PULL_OUT

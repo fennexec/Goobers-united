@@ -10,11 +10,13 @@
 	"entrypoints": {
 		"main": [
 			"dev.malady.wear.TestClothes",
-			"dev.malady.test.TestIllness"
+			"dev.malady.test.TestIllness",
+			"dev.malady.test.TestFirearms"
 		],
 		"fabric-gametest": [
 			"dev.malady.test.MaladyGameTests",
 			"dev.malady.test.ApiGameTests",
+			"dev.malady.test.FirearmGameTests",
 			"dev.malady.water.WaterGameTests",
 			"dev.malady.hearth.HearthGameTests",
 			"dev.malady.herbs.HerbGameTests",

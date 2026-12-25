@@ -4,8 +4,10 @@ import dev.malady.Malady;
 import dev.malady.client.TreatingClient;
 import dev.malady.injury.BodyPart;
 import dev.malady.injury.Dressing;
+import dev.malady.injury.ForeignBody;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
+import dev.malady.injury.Lodged;
 import dev.malady.injury.Trauma;
 import dev.malady.treatment.Treatment;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
@@ -24,16 +26,21 @@ public record WoundLook(List<Layer> layers, List<Stuck> stuck) {
 	}
 
 	/**
-	 * An arrow in a wound.
+	 * Something in a wound.
 	 *
 	 * @param second whether it is in the second wound of the part
-	 * @param out    how far it is drawn out, 0 to 1
+	 * @param out    how far one of them is drawn out, 0 to 1
 	 */
-	public record Stuck(BodyPart part, boolean second, float out) {
+	public record Stuck(BodyPart part, boolean second, Lodged what, float out) {
 	}
 
 	public static final WoundLook NONE = new WoundLook(List.of(), List.of());
 	public static final RenderStateDataKey<WoundLook> KEY = RenderStateDataKey.create(() -> "malady wounds");
+
+	/** Arrows that are seen in their wounds. */
+	public int arrows() {
+		return stuck.stream().filter(each -> each.what.body() == ForeignBody.ARROW).mapToInt(each -> each.what.count()).sum();
+	}
 
 	static WoundLook of(AvatarRenderState state) {
 		WoundLook look = state.getData(KEY);
@@ -83,11 +90,11 @@ public record WoundLook(List<Layer> layers, List<Stuck> stuck) {
 		float progress = seen.live == null ? 0 : seen.live.progress();
 		String place = seen.second ? "_b" : "_a";
 		if (!seen.hidden()) {
-			boolean bone = injury.type() == InjuryType.BROKEN_BONE;
+			boolean bone = injury.type().bone();
 			boolean closes = treatment == Treatment.STITCH || treatment == Treatment.SALVE || treatment == Treatment.HERB_SALVE || treatment == Treatment.WARM;
-			int closed = injury.type() == InjuryType.SCRATCH || injury.type() == InjuryType.BRUISE || bone ? 0 : care.closed() ? 4 : closes ? (int) (progress * 4) : 0;
+			int closed = injury.type().closing() == InjuryType.Closing.NONE || bone ? 0 : care.closed() ? 4 : closes ? (int) (progress * 4) : 0;
 			String size = injury.severity() < 30 ? "_small_" : "_large_";
-			layers.add(new Layer(part, wound(injury.type().getSerializedName() + size + closed + place)));
+			layers.add(new Layer(part, injury.type().pictures().withPath(path -> "textures/entity/wound/" + path + size + closed + place + ".png")));
 			float flow = injury.flow() * (treatment == Treatment.STITCH ? 1 - progress : 1);
 			if (flow > 1.5f) {
 				layers.add(new Layer(part, wound("blood_" + (flow > 7 ? 2 : 1) + place)));
@@ -103,10 +110,10 @@ public record WoundLook(List<Layer> layers, List<Stuck> stuck) {
 				}
 			}
 			if (care.lodged()) {
-				stuck.add(new Stuck(part, seen.second, treatment == Treatment.EXTRACT || treatment == Treatment.PULL_OUT ? progress : 0));
+				stuck.add(new Stuck(part, seen.second, care.stuck(), treatment == Treatment.EXTRACT || treatment == Treatment.PULL_OUT ? progress : 0));
 			}
 		}
-		if (injury.type() == InjuryType.BROKEN_BONE && care.closed()) {
+		if (injury.type().bone() && care.closed()) {
 			layers.add(new Layer(part, dressing("splint")));
 		} else if (treatment == Treatment.SPLINT && progress >= 0.5f) { // first the bone is set
 			layers.add(new Layer(part, dressing(progress < 0.75f ? "splint_1" : "splint_2")));

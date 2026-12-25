@@ -1,6 +1,10 @@
 {
 	"item.malady-test.shirt": "Test Shirt",
 	"item.malady-test.raincoat": "Test Raincoat",
+	"malady.injury.malady-test.gunshot": "Gunshot Wound",
+	"malady.injury.malady-test.shrapnel_wound": "Shrapnel Wound",
+	"malady.foreign_body.malady-test.bullet": "bullet inside",
+	"malady.foreign_body.malady-test.shrapnel": "shrapnel inside",
 	"malady.condition.malady-test.flu.1": "Sniffles",
 	"malady.condition.malady-test.flu.2": "Flu",
 	"malady.condition.malady-test.flu.3": "Bad Flu"

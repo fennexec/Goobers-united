@@ -1,7 +1,7 @@
 # Building a mod on Malady
 
-For mods that add illnesses, medicine, food or clothes: Pathogenesis is the first. A complete example is `TestIllness` in the game tests, a flu
-in fifty lines; `TestClothes` does the same for clothes.
+For mods that add illnesses, medicine, food, clothes or weapons: Pathogenesis is the first. Complete examples are in the game tests: `TestIllness`, a flu
+in fifty lines, `TestClothes`, and `TestFirearms` with bullets and shrapnel.
 
 ## Set up
 
@@ -17,15 +17,16 @@ Only this is stable. It is written down in `api/malady.txt`, and Malady's own bu
 | Use | For |
 |---|---|
 | `dev.malady.api.Health` | reading and changing bodies and wounds |
-| `dev.malady.api.HealthEvents` | being told: injured, treated, consumed, drank from water, collapsed, woke, slept; and changing how a body works |
+| `dev.malady.api.HealthEvents` | being asked which wounds a damage leaves; being told: injured, treated, consumed, drank from water, collapsed, woke, slept; and changing how a body works |
 | `dev.malady.api.Rate`, `Rates` | what can be changed there |
 | `dev.malady.api.Ailment` | an icon of your own at the edge of the screen and on the body screen |
 | `body.Body`, `BodyStat` | the values of a body |
 | `injury.Injury`, `Injuries`, `InjuryType`, `BodyPart`, `Care`, `Dressing`, `treatment.Treatment` | wounds and what was done for them |
+| `injury.ForeignBody`, `Lodged` | things that are stuck in wounds |
 | `climate.Surroundings`, `climate.Clothing`, `food.Nutrition` | the weather around a player, and data about items |
 | `wear.Wearable`, `Wearing`, `WearSlot`, `WearSlots`; on the client `client.wear.WearRenderer`, `ItemOnBody` | things to wear, see docs/DESIGN.md |
 
-Enums may get new values: give every `switch` a `default`.
+Enums may get new values: give every `switch` a `default`. `InjuryType` is no enum, as mods add to it: compare with `==`.
 
 ## An illness
 
@@ -50,6 +51,34 @@ Enums may get new values: give every `switch` a `default`.
 - **How it is seen:** `Ailment.register(id, Ailment.Side.NEED, player -> level)`, level 0 to 3, with a sprite `textures/gui/sprites/condition/<path>.png`
   and the translations `malady.condition.<namespace>.<path>.1` to `.3`.
 - Ask `Health.active(player)` before an illness goes on: in creative and peaceful it should stand still.
+
+## A weapon and its wounds
+
+Register all of this in your `ModInitializer`, on both sides. Ids are saved in worlds: never rename one.
+
+- **A kind of wound:**
+  ```java
+  static final InjuryType GUNSHOT = InjuryType.register(id("gunshot"), new InjuryType.Properties()
+  		.bleeding(20, 2.5f).pain(45).impairment(0.6f).healing(1.4f).germs(6)     // all for the worst case, severity 100
+  		.closedBy(InjuryType.Closing.STITCHES)                                   // or BURN_SALVE, WARMTH, SPLINT (a broken bone), NONE
+  		.look(InjuryType.Look.HOLE)                                              // from near, while it is treated by hand
+  		.looksLike(InjuryType.DEEP_WOUND));                                      // on the body; leave it out to bring your own textures
+  ```
+  For comparison: the worst deep wound bleeds 20 and hurts 40. Rinsing, disinfecting and bandaging work on every wound with germs. Its name is
+  `malady.injury.<namespace>.<path>`. For textures of your own see `InjuryType.register`; `wound(...)` in `tools/assets.py` paints Malady's.
+- **Something stuck in it:** `ForeignBody.register(id("shrapnel"), ForeignBody.Shape.SHARD, 5, 0x9AA0A8)`: a `SHARD`, a `SLUG` such as a bullet, or a
+  `SHAFT` such as an arrow, with the pain of each and its colour. Its name is `malady.foreign_body.<namespace>.<path>`.
+  `Injury.fresh(...).lodged(SHRAPNEL, 3)` puts three in, 12 at most. Nothing can be closed or bandaged before all are out, one at a time.
+- **Which wounds your damage leaves:** make a damage type of your own and answer `HealthEvents.WOUNDS`; return null for all that is not yours.
+  ```java
+  HealthEvents.WOUNDS.register((player, source, damage) -> source.is(SHOT)
+  		? List.of(Injury.fresh(GUNSHOT, BodyPart.at(player, source.getSourcePosition()), damage * 7).lodged(BULLET, 1)) : null);
+  ```
+  `BodyPart.at` tells what a hit at some place in the world hits, `BodyPart.hit` chooses by chance. Severity 5 to 100. A bullet that goes through leaves two
+  wounds with nothing in them. Each point of damage costs 3.5 % vitality besides.
+- **To try it:** `/malady injure <player> <type> <part> <severity> [<foreign body> <count>]`.
+
+When a mod is taken out of a world, its wounds disappear and all others stay.
 
 ## With data alone
 

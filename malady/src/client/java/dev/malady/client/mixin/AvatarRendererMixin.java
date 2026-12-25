@@ -46,7 +46,7 @@ abstract class AvatarRendererMixin {
 		WoundLook look = avatar instanceof Player player ? WoundLook.of(player, partialTick) : WoundLook.NONE;
 		state.setData(WoundLook.KEY, look);
 		state.setData(WearLayer.KEY, avatar instanceof Player player ? WearLayer.look(player, partialTick, false) : null);
-		state.arrowCount = Math.max(0, state.arrowCount - look.stuck().size()); // those are seen in their wounds
+		state.arrowCount = Math.max(0, state.arrowCount - look.arrows()); // those are seen in their wounds
 		WorkClient.Pose work = avatar instanceof Player player ? WorkClient.pose(player, partialTick) : null;
 		TreatingClient.Pose tending = avatar instanceof Player player ? TreatingClient.pose(player, partialTick) : null;
 		AvatarRenderer<?> self = (AvatarRenderer<?>) (Object) this;

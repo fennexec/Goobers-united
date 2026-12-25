@@ -619,6 +619,13 @@ for k, length in ((1, 1.7), (2, 3.6)):  # runs down, whichever way the wound lie
         return None
     wound(f"blood_{k}", trickle)
 
+metal = Image.new("RGBA", (16, 16))  # splinters and bullets, tinted by the game
+for j in range(16):
+    for i in range(16):
+        v = 200 + round(55 * grain(i, j + 90))
+        metal.putpixel((i, j), (v, v, v, 255))
+metal.save(f"{RES}/assets/malady/textures/entity/wound/metal.png", optimize=True)
+
 # ---------------------------------------------------------------- wool clothes: icons, and what is seen on the body
 
 WOOL = {"#": "3a2f2a", "c": "e9dfc8", "s": "cdbf9f", "k": "a89a7c", "r": "a63d32", "d": "762822", "b": "5a4334", "n": "7d5d45", ".": None}

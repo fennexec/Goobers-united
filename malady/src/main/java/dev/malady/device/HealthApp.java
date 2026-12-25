@@ -158,7 +158,7 @@ public final class HealthApp implements LaptopApp {
 		for (Injury injury : injuries.subList(0, Math.min(12, injuries.size()))) {
 			Treatment next = next(injury);
 			page.line(List.of(new Text(word("malady.part." + injury.part().getSerializedName()) + ": ", Tone.DIM),
-					new Text(word("malady.injury." + injury.type().getSerializedName()), injury.infected() || injury.flow() > 5 ? Tone.BAD : Tone.WARN),
+					new Text(injury.type().title().getString(), injury.infected() || injury.flow() > 5 ? Tone.BAD : Tone.WARN),
 					new Text(injury.infected() ? " infected" : "", Tone.BAD),
 					new Text(next == null ? "  heals with time" : "  do: " + word("malady.treat." + next.id()), next == null ? Tone.DIM : Tone.ACCENT)), List.of());
 		}

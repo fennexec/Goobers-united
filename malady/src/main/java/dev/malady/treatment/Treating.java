@@ -7,6 +7,7 @@ import dev.malady.body.BodyStat;
 import dev.malady.food.MaladyItems;
 import dev.malady.injury.BodyPart;
 import dev.malady.injury.Dressing;
+import dev.malady.injury.ForeignBody;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
@@ -225,7 +226,9 @@ public final class Treating {
 		if (treatment == Treatment.UNDRESS) {
 			give(player, new ItemStack(before.care().dressing() == Dressing.RAG ? MaladyItems.DIRTY_RAG : Items.AIR));
 		} else if (treatment == Treatment.EXTRACT || treatment == Treatment.PULL_OUT) {
-			patient.setArrowCount(Math.max(0, patient.getArrowCount() - 1));
+			if (before.care().stuck().body() == ForeignBody.ARROW) {
+				patient.setArrowCount(Math.max(0, patient.getArrowCount() - 1));
+			}
 		}
 		Injury ready = Wearing.wears(player, Wearing.COVERS_BREATH) ? unbreathed(before) : before;
 		Injury after = treatment.apply(sterile ? sterilized(ready) : ready, session.well);

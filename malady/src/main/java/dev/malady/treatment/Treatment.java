@@ -27,6 +27,9 @@ public enum Treatment {
 	POULTICE("poultice", 60, true, () -> Herbs.YARROW_POULTICE),
 	HERB_SALVE("herb_salve", 60, true, () -> Herbs.CALENDULA_SALVE);
 
+	/** Whoever takes out a small thing worse than this overlooks another one. In a hurry it always is. */
+	private static final float CAREFUL = 0.6f;
+
 	private final String id;
 	private final int ticks;
 	private final boolean wraps;
@@ -67,17 +70,17 @@ public enum Treatment {
 	public boolean applies(Injury injury) {
 		var care = injury.care();
 		boolean bare = !care.dressed();
-		boolean bone = injury.type() == InjuryType.BROKEN_BONE;
+		boolean bone = injury.type().bone();
+		InjuryType.Closing closing = injury.type().closing();
 		boolean limb = injury.part() != BodyPart.HEAD && injury.part() != BodyPart.TORSO;
 		return switch (this) {
-			case EXTRACT, PULL_OUT -> care.lodged();
+			case EXTRACT, PULL_OUT -> care.lodged() || bare && injury.leftInside();
 			case RINSE -> bare && injury.open() && (care.cleaned() < 1 || care.infection() > 10);
 			case DISINFECT -> bare && injury.open() && (care.cleaned() < 2 || care.infection() > 10);
 			case POULTICE -> bare && injury.open() && !care.lodged() && (care.cleaned() < 1 || care.infection() > 10 || injury.bleeding() > 2);
-			case SALVE, HERB_SALVE -> bare && injury.type() == InjuryType.BURN && !care.closed();
-			case WARM -> bare && injury.type() == InjuryType.FROSTBITE && !care.closed();
-			case STITCH -> bare && !care.lodged() && !care.closed() && injury.severity() >= 20
-					&& (injury.type() == InjuryType.LACERATION || injury.type() == InjuryType.DEEP_WOUND || injury.type() == InjuryType.BITE);
+			case SALVE, HERB_SALVE -> bare && closing == InjuryType.Closing.BURN_SALVE && !care.closed();
+			case WARM -> bare && closing == InjuryType.Closing.WARMTH && !care.closed();
+			case STITCH -> bare && !care.lodged() && !care.closed() && injury.severity() >= 20 && closing == InjuryType.Closing.STITCHES;
 			case SPLINT -> bone && limb && !care.closed();
 			case BANDAGE, RAG -> bare && !care.lodged() && (injury.open() || bone && !limb);
 			case UNDRESS -> care.dressed();
@@ -98,8 +101,8 @@ public enum Treatment {
 		var care = injury.care();
 		float bleeding = injury.bleeding();
 		return switch (this) {
-			case EXTRACT -> injury.withCare(care.withLodged(false)).withBleeding(Math.max(4, bleeding) * (2 - 0.9f * well));
-			case PULL_OUT -> injury.withCare(care.withLodged(false)).withBleeding(Math.max(4, bleeding) * (2.6f - 1.1f * well));
+			case EXTRACT -> taken(injury, well >= CAREFUL, 2 - 0.9f * well);
+			case PULL_OUT -> taken(injury, false, 2.6f - 1.1f * well);
 			case RINSE -> injury.withCare(care.withCleaned(well < 0.4f ? 0 : 1, 4 + 10 * well));
 			case DISINFECT -> injury.withCare(care.withCleaned(well < 0.4f ? 1 : 2, 15 + 35 * well));
 			case POULTICE -> injury.withCare(care.withCleaned(well < 0.4f ? 0 : 1, 6 + 12 * well)).withBleeding(bleeding * (1 - 0.5f * well));
@@ -110,5 +113,13 @@ public enum Treatment {
 			case RAG -> injury.withCare(care.withDressing(Dressing.RAG, well));
 			case UNDRESS -> injury.withCare(care.withDressing(Dressing.NONE, 1)).withBleeding(injury.open() ? bleeding + 3 * (1 - well) : bleeding);
 		};
+	}
+
+	/** One less in it. The wound opens again; it bleeds most when the last one is gone, which held some of the blood back. */
+	private static Injury taken(Injury injury, boolean careful, float bleedsMore) {
+		var care = injury.care().lodged() ? injury.care() : injury.care().reopened();
+		var left = care.stuck().take(careful);
+		float bleeding = Math.max(4, injury.bleeding());
+		return injury.withCare(care.withStuck(left)).withBleeding(left.count() > 0 ? bleeding + bleedsMore - 1 : bleeding * bleedsMore);
 	}
 }

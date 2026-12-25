@@ -2,8 +2,10 @@ package dev.malady.client.dressing;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.malady.Malady;
 import dev.malady.client.animation.Wound;
 import dev.malady.injury.BodyPart;
+import dev.malady.injury.ForeignBody;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.minecraft.client.Minecraft;
@@ -20,8 +22,14 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelType;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
 
 /** Draws wounds, bandages, rags and splints on players, and on one's own arms in first person. */
 public final class DressingLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
@@ -31,6 +39,10 @@ public final class DressingLayer extends RenderLayer<AvatarRenderState, PlayerMo
 	private final DressingModel wide;
 	private final DressingModel slim;
 	private final ModelPart arrow;
+	private final ModelPart shard = box(0.25f, 0.65f, 0.6f);
+	private final ModelPart slug = box(0.9f, 0.9f, 0.9f);
+	/** Plain metal, tinted in the colour of the thing. */
+	private static final ResourceLocation SMALL = Malady.id("textures/entity/wound/metal.png");
 
 	private DressingLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent, EntityModelSet models) {
 		super(parent);
@@ -65,6 +77,11 @@ public final class DressingLayer extends RenderLayer<AvatarRenderState, PlayerMo
 		for (WoundLook.Stuck stuck : look.stuck()) {
 			poses.pushPose();
 			Wound.part(getParentModel(), stuck.part()).translateAndRotate(poses);
+			if (stuck.what().body().shape().small()) {
+				submitSmall(poses, collector, light, stuck);
+				poses.popPose();
+				continue;
+			}
 			var at = Wound.middle(stuck.part());
 			boolean limb = stuck.part() != BodyPart.HEAD && stuck.part() != BodyPart.TORSO;
 			if (stuck.second()) {
@@ -77,6 +94,40 @@ public final class DressingLayer extends RenderLayer<AvatarRenderState, PlayerMo
 			collector.submitModelPart(arrow, poses, RenderType.entityCutoutNoCull(TippableArrowRenderer.NORMAL_ARROW_LOCATION), light, OverlayTexture.NO_OVERLAY, null);
 			poses.popPose();
 		}
+	}
+
+	/** Splinters stick out of the wound here and there; a bullet is only seen as it comes out. */
+	private void submitSmall(PoseStack poses, SubmitNodeCollector collector, int light, WoundLook.Stuck stuck) {
+		boolean shards = stuck.what().body().shape() == ForeignBody.Shape.SHARD;
+		boolean limb = stuck.part() != BodyPart.HEAD && stuck.part() != BodyPart.TORSO;
+		int count = Math.min(stuck.what().count(), 5);
+		for (int i = shards ? 0 : count - 1; i < count; i++) {
+			float out = i == count - 1 ? stuck.out() : 0;
+			if (!shards && out == 0) {
+				return;
+			}
+			var at = Wound.middle(stuck.part());
+			if (stuck.second()) {
+				at.add(limb ? 0 : 2, 3, 0);
+			}
+			if (shards) { // along the wound, which runs down a limb and across the rest
+				float along = (i - (count - 1) / 2f) * 0.9f;
+				float across = i % 2 == 0 ? 0.25f : -0.35f;
+				at.add(limb ? across : along, limb ? along : across, 0);
+			}
+			poses.pushPose();
+			poses.translate(at.x * PIXEL, at.y * PIXEL, (-(stuck.part() == BodyPart.HEAD ? 4 : 2) - 0.1f - 4 * out) * PIXEL);
+			if (shards) {
+				poses.mulPose(Axis.ZP.rotationDegrees(47 * i));
+				poses.mulPose(Axis.XP.rotationDegrees(i % 2 == 0 ? 25 : -30));
+			}
+			collector.submitModelPart(shards ? shard : slug, poses, RenderType.entityCutoutNoCull(SMALL), light, OverlayTexture.NO_OVERLAY, null, 0xFF000000 | stuck.what().body().colour(), null);
+			poses.popPose();
+		}
+	}
+
+	private static ModelPart box(float width, float height, float depth) {
+		return new ModelPart(List.of(new ModelPart.Cube(0, 0, -width / 2, -height / 2, -depth, width, height, depth * 1.5f, 0, 0, 0, false, 16, 16, EnumSet.allOf(Direction.class))), Map.of());
 	}
 
 	private static ModelPart[] ownArms;

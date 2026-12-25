@@ -10,12 +10,26 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /** What happens to bodies. All of it is on the server. For what is worn see {@link dev.malady.wear.Wearing#CHANGED}. */
 public final class HealthEvents {
 	@FunctionalInterface
 	public interface RatesAsked {
 		/** Once a second for every player whose needs change, and once before a night is slept through. */
 		void rates(ServerPlayer player, Rates rates);
+	}
+
+	@FunctionalInterface
+	public interface WoundsAsked {
+		/**
+		 * Which wounds a damage leaves, for a mod that knows better than Malady what its weapons do. {@link dev.malady.injury.BodyPart#at} tells which part was hit.
+		 *
+		 * @param damage after armor and all that softens it
+		 * @return the fresh wounds, none if it hurts the body as a whole, or null to leave it to other mods and to Malady
+		 */
+		@Nullable
+		List<Injury> wounds(ServerPlayer player, DamageSource source, float damage);
 	}
 
 	@FunctionalInterface
@@ -63,6 +77,16 @@ public final class HealthEvents {
 		for (RatesAsked each : all) {
 			each.rates(player, rates);
 		}
+	});
+	/** The first one that answers decides. The damage costs vitality in any case, less if there are wounds. */
+	public static final Event<WoundsAsked> WOUNDS = EventFactory.createArrayBacked(WoundsAsked.class, all -> (player, source, damage) -> {
+		for (WoundsAsked each : all) {
+			List<Injury> wounds = each.wounds(player, source, damage);
+			if (wounds != null) {
+				return wounds;
+			}
+		}
+		return null;
 	});
 	public static final Event<Injured> INJURED = EventFactory.createArrayBacked(Injured.class, all -> (player, injury, cause) -> {
 		for (Injured each : all) {

@@ -82,6 +82,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("treatment")) {
 				treatment(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("shards")) {
+				shards(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("climate")) {
 				climate(context, server);
 			}
@@ -2286,6 +2289,43 @@ public final class MaladyPictures implements FabricClientGameTest {
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
 		context.waitTicks(3);
+	}
+
+	/** Wounds of another mod with a bullet and splinters in them, taken out one by one. */
+	private static void shards(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
+		server.runCommand("tp @p 40.5 " + Y + " 0.5 0 20");
+		for (String item : new String[] {"tweezers", "suture_kit", "bandage"}) {
+			server.runCommand("give @p malady:" + item + " 3");
+		}
+		server.runCommand("malady injure @p malady-test:gunshot torso 60 malady-test:bullet 1");
+		server.runCommand("malady injure @p malady-test:shrapnel_wound left_arm 60 malady-test:shrapnel 3");
+		server.runCommand("malady injure @p malady-test:shrapnel_wound right_leg 70 malady-test:shrapnel 5");
+		server.runCommand("malady injure @p deep_wound right_arm 50 malady:arrow 1");
+		server.runCommand("malady body set @p pain_relief 100");
+		context.waitTicks(15);
+		side(context, true);
+		context.waitTicks(10);
+		context.takeScreenshot("malady-shards-body");
+		side(context, false);
+		for (int i = 3; i > 0; i--) {
+			treat(context, BodyPart.LEFT_ARM, Treatment.EXTRACT, "shard-" + i, false);
+			int left = i - 1;
+			context.waitFor(client -> Trauma.injuries(client.player).list().stream().anyMatch(each -> each.part() == BodyPart.LEFT_ARM && each.care().stuck().count() == left && each.care().stuck().missed() == 0));
+		}
+		treat(context, BodyPart.TORSO, Treatment.PULL_OUT, "bullet", false);
+		treat(context, BodyPart.TORSO, Treatment.STITCH, "hole", false);
+		treat(context, BodyPart.RIGHT_ARM, Treatment.EXTRACT, "arrow", false);
+		server.runOnServer(s -> Trauma.change(s.getPlayerList().getPlayers().getFirst(), injuries -> new Injuries(injuries.list().stream()
+				.map(each -> each.part() == BodyPart.RIGHT_LEG ? each.withCare(each.care().withStuck(new dev.malady.injury.Lodged(TestFirearms.SHRAPNEL, 0, 1)).withInfection(40)) : each).toList())));
+		context.waitTicks(10);
+		treat(context, BodyPart.RIGHT_LEG, Treatment.EXTRACT, "found", false);
+		context.takeScreenshot("malady-shards-after");
+		context.setScreen(() -> null);
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		context.waitTicks(10);
 	}
 
 	private static void treatment(ClientGameTestContext context, TestServerContext server) {

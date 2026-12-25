@@ -1,6 +1,8 @@
 package dev.malady.injury;
 
 import com.mojang.serialization.Codec;
+import com.mojang.datafixers.util.Either;
+import com.mojang.serialization.Dynamic;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -13,7 +15,9 @@ import java.util.function.UnaryOperator;
 public record Injuries(List<Injury> list) {
 	private static final int MOST = 24;
 	public static final Injuries NONE = new Injuries(List.of());
-	public static final Codec<Injuries> CODEC = Injury.CODEC.listOf().xmap(Injuries::new, Injuries::list);
+	/** Wounds of a mod that is gone are left out, and the others stay. */
+	public static final Codec<Injuries> CODEC = Codec.either(Injury.CODEC, Codec.PASSTHROUGH).listOf()
+			.xmap(all -> new Injuries(all.stream().flatMap(each -> each.left().stream()).toList()), injuries -> injuries.list.stream().map(Either::<Injury, Dynamic<?>>left).toList());
 	public static final StreamCodec<ByteBuf, Injuries> STREAM_CODEC = Injury.STREAM_CODEC.apply(ByteBufCodecs.list()).map(Injuries::new, Injuries::list);
 
 	public Injuries {
@@ -22,8 +26,7 @@ public record Injuries(List<Injury> list) {
 
 	/** With one more. Burns, frostbite, bruises and scratches of a part grow into one, others too when there are very many. */
 	Injuries with(Injury fresh) {
-		boolean merges = fresh.type() == InjuryType.BURN || fresh.type() == InjuryType.BRUISE || fresh.type() == InjuryType.SCRATCH
-				|| fresh.type() == InjuryType.BROKEN_BONE || fresh.type() == InjuryType.FROSTBITE || list.size() >= MOST;
+		boolean merges = fresh.type().merges() || list.size() >= MOST;
 		List<Injury> next = new ArrayList<>(list);
 		if (merges) {
 			for (int i = 0; i < next.size(); i++) {
@@ -74,7 +77,7 @@ public record Injuries(List<Injury> list) {
 
 	/** The severity of the worst broken bone, or 0. */
 	public float broken(BodyPart... parts) {
-		return (float) list.stream().filter(injury -> injury.type() == InjuryType.BROKEN_BONE && (parts.length == 0 || List.of(parts).contains(injury.part())))
+		return (float) list.stream().filter(injury -> injury.type().bone() && (parts.length == 0 || List.of(parts).contains(injury.part())))
 				.mapToDouble(Injury::severity).max().orElse(0);
 	}
 }

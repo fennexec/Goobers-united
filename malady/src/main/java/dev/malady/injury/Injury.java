@@ -20,6 +20,10 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 	private static final float ANTIBIOTICS = 18;
 	/** From here on an infection does not go away without help. */
 	public static final float SPREADING = 50;
+	/** With something overlooked in it a wound gets no better than this. */
+	private static final float NEVER_HEALS = 10;
+	/** How fast that infects it at least, however clean it is; three of it the body copes with. */
+	private static final float OVERLOOKED = 6;
 
 	public static final Codec<Injury> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			InjuryType.CODEC.fieldOf("type").forGetter(Injury::type),
@@ -30,7 +34,7 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 	).apply(instance, Injury::new));
 
 	public static final StreamCodec<ByteBuf, Injury> STREAM_CODEC = StreamCodec.composite(
-			ByteBufCodecs.idMapper(i -> InjuryType.values()[Math.floorMod(i, InjuryType.values().length)], InjuryType::ordinal), Injury::type,
+			InjuryType.STREAM_CODEC, Injury::type,
 			ByteBufCodecs.idMapper(i -> BodyPart.values()[Math.floorMod(i, BodyPart.values().length)], BodyPart::ordinal), Injury::part,
 			ByteBufCodecs.FLOAT, Injury::severity,
 			ByteBufCodecs.FLOAT, Injury::bleeding,
@@ -52,8 +56,22 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 		return withCare(care.withLodged(true));
 	}
 
+	/** With so many of something still in it. */
+	public Injury lodged(ForeignBody body, int count) {
+		return withCare(care.withStuck(Lodged.of(body, count)));
+	}
+
+	/** Whether it is clear by now that something was overlooked in it: it festers, or it just does not heal. */
+	public boolean leftInside() {
+		return hides() && (infected() || severity <= NEVER_HEALS + 5);
+	}
+
+	private boolean hides() {
+		return open() && care.stuck().missed() > 0;
+	}
+
 	Injury worse(Injury more) {
-		return new Injury(type, part, Math.min(100, severity + more.severity), Math.min(type.bleeding(), bleeding + more.bleeding), care.reopened());
+		return new Injury(type, part, Math.min(100, severity + more.severity), Math.min(type.bleeding(), bleeding + more.bleeding), care.reopened().withStuck(care.stuck().and(more.care.stuck())));
 	}
 
 	public Injury withBleeding(float amount) {
@@ -81,11 +99,11 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 	}
 
 	float pain() {
-		return type.pain() * severity / 100 * (care.closed() ? 0.6f : 1) + (care.lodged() ? 10 : 0) + care.infection() / 4;
+		return type.pain() * severity / 100 * (care.closed() ? 0.6f : 1) + care.stuck().pain() + care.infection() / 4;
 	}
 
 	float impairment() {
-		boolean bone = type == InjuryType.BROKEN_BONE;
+		boolean bone = type.bone();
 		return type.impairment() * (bone ? Math.max(0.4f, severity / 100) * (care.closed() ? 0.6f : 1) : severity / 100);
 	}
 
@@ -94,18 +112,21 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 		if (care.lodged()) {
 			return 0;
 		}
-		float closed = !care.closed() ? 1 : switch (type) {
-			case BROKEN_BONE -> 2.5f + 3 * care.closedWell();
-			case BURN, FROSTBITE -> 1.5f + 1.2f * care.closedWell();
+		float closed = !care.closed() ? 1 : switch (type.closing()) {
+			case SPLINT -> 2.5f + 3 * care.closedWell();
+			case BURN_SALVE, WARMTH -> 1.5f + 1.2f * care.closedWell();
 			default -> 1.2f + care.closedWell();
 		};
-		float dressed = !care.dressed() || care.dirty() ? 1 : type == InjuryType.BROKEN_BONE ? 2.5f : 1.5f;
-		return closed * dressed * (1 - care.infection() / 100);
+		float dressed = !care.dressed() || care.dirty() ? 1 : type.bone() ? 2.5f : 1.5f;
+		return (hides() ? 0.5f : 1) * closed * dressed * (1 - care.infection() / 100);
 	}
 
 	/** After some time. */
 	Injury later(Healing with) {
 		float left = severity - type.healing() * with.healing * careFactor() * with.minutes;
+		if (hides()) {
+			left = Math.max(left, Math.min(severity, NEVER_HEALS));
+		}
 		float bleeds = bleeding - type.clotting() * with.clotting * (care.dressed() ? 1.5f : 1) * with.minutes;
 		float dirt = care.dressed() ? care.dirt() + (DIRT_PER_MINUTE + flow()) * with.minutes : 0;
 		float infection = 0;
@@ -115,9 +136,9 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 					* (care.lodged() ? 1.5f : 1);
 			float defence = (care.infection() < SPREADING ? IMMUNITY : 0) + (with.antibiotics ? ANTIBIOTICS : 0);
 			float spreading = care.infection() < SPREADING ? 0 : 3;
-			infection = care.infection() + ((type.germs() * exposed + spreading) * with.germs - defence) * with.minutes;
+			infection = care.infection() + (((hides() ? Math.max(OVERLOOKED, type.germs() * exposed) : type.germs() * exposed) + spreading) * with.germs - defence) * with.minutes;
 		}
 		return new Injury(type, part, Math.max(0, left), Math.max(0, bleeds),
-				new Care(care.lodged(), care.cleaned(), care.closed(), care.dressing(), dirt, infection, care.closedWell(), care.dressedWell()));
+				new Care(care.stuck(), care.cleaned(), care.closed(), care.dressing(), dirt, infection, care.closedWell(), care.dressedWell()));
 	}
 }

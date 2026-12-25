@@ -184,7 +184,8 @@ public final class Trauma {
 		if (collapse != null && !relentless) {
 			return collapse.seconds() >= SPARED_SECONDS;
 		}
-		var wounds = Wounds.of(source, damage, player.getRandom());
+		var others = HealthEvents.WOUNDS.invoker().wounds(player, source, damage);
+		var wounds = others != null ? others : Wounds.of(source, damage, player.getRandom());
 		wounds.forEach(wound -> injure(player, wound.withBleeding(wound.bleeding() * bleeding), source));
 		float lost = wounds.isEmpty() ? damage * VITALITY_PER_OTHER_DAMAGE : damage * VITALITY_PER_WOUNDING_DAMAGE + Math.max(0, damage - 8) * 5;
 		Bodies.update(player, body -> body.add(BodyStat.VITALITY, -lost));

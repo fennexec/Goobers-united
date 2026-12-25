@@ -151,11 +151,11 @@ public final class BodyScreen extends Screen {
 	/** The best thing to do now with what one has, or null. */
 	private Treatment next(Injury injury) {
 		if (injury.care().dressed()) {
-			boolean change = injury.care().dirty() || injury.infected() || Treatment.STITCH.applies(injury.withCare(Care.NONE)) && !injury.care().closed() && injury.flow() > 2;
+			boolean change = injury.care().dirty() || injury.infected() || injury.leftInside() || Treatment.STITCH.applies(injury.withCare(Care.NONE)) && !injury.care().closed() && injury.flow() > 2;
 			return change ? Treatment.UNDRESS : Treatment.SPLINT.applies(injury) && Treating.has(minecraft.player, Treatment.SPLINT) ? Treatment.SPLINT : null;
 		}
 		for (Treatment treatment : ORDER) {
-			boolean worthIt = injury.type() != InjuryType.SCRATCH || injury.infected() || injury.flow() > 0.5f;
+			boolean worthIt = injury.type().closing() != InjuryType.Closing.NONE || injury.care().lodged() || injury.leftInside() || injury.infected() || injury.flow() > 0.5f;
 			if (worthIt && treatment.applies(injury) && Treating.has(minecraft.player, treatment)) {
 				return treatment;
 			}
@@ -255,7 +255,7 @@ public final class BodyScreen extends Screen {
 			return "critical";
 		}
 		for (Injury injury : injuries.list()) {
-			if (injury.flow() > 1 || injury.infected() || injury.care().lodged() || injury.care().dirty() || injury.type() == InjuryType.BROKEN_BONE && Treatment.SPLINT.applies(injury)) {
+			if (injury.flow() > 1 || injury.infected() || injury.care().lodged() || injury.care().dirty() || injury.leftInside() || injury.type().bone() && Treatment.SPLINT.applies(injury)) {
 				return "care";
 			}
 		}
@@ -309,8 +309,8 @@ public final class BodyScreen extends Screen {
 			if (injury.part() == of) {
 				bleeds |= injury.flow() > 0.05f;
 				infected |= injury.infected();
-				broken |= injury.type() == InjuryType.BROKEN_BONE;
-				frozen |= injury.type() == InjuryType.FROSTBITE && !injury.care().closed();
+				broken |= injury.type().bone();
+				frozen |= injury.type().closing() == InjuryType.Closing.WARMTH && !injury.care().closed();
 			}
 		}
 		Box box = box(of);
@@ -396,7 +396,7 @@ public final class BodyScreen extends Screen {
 		Panel.inset(graphics, x, y, right - x, ROW - 4, 0xFF2B2825);
 		graphics.fill(x, y, x + 3, y + ROW - 4, colour);
 		String size = injury.severity() < 30 ? "minor" : injury.severity() < 60 ? "serious" : "severe";
-		graphics.drawString(font, Component.translatable("malady.body.wound." + size, Component.translatable("malady.injury." + injury.type().getSerializedName())), x + 7, y + 3, Panel.TEXT);
+		graphics.drawString(font, Component.translatable("malady.body.wound." + size, injury.type().title()), x + 7, y + 3, Panel.TEXT);
 		// How much there is still to heal
 		graphics.fill(right - 36, y + 5, right - 4, y + 9, 0xFF141210);
 		graphics.fill(right - 35, y + 6, right - 35 + Math.max(1, Math.round(30 * injury.severity() / 100)), y + 8, colour);
@@ -450,18 +450,28 @@ public final class BodyScreen extends Screen {
 		Care care = injury.care();
 		int bad = 0xFFE87060;
 		int good = 0xFFA8C890;
-		List<String> words = new ArrayList<>();
+		List<Component> words = new ArrayList<>();
 		List<Integer> colours = new ArrayList<>();
-		add(words, colours, care.lodged(), "lodged", bad);
+		if (care.lodged()) {
+			var stuck = care.stuck();
+			words.add(stuck.count() == 1 ? stuck.body().title() : Component.translatable("malady.state.several", stuck.count(), stuck.body().title()));
+			colours.add(bad);
+		}
+		add(words, colours, injury.leftInside(), "left_inside", bad);
 		add(words, colours, injury.flow() > 0.05f, "bleeding", bad);
 		add(words, colours, injury.infected(), care.infection() < Injury.SPREADING ? "infected" : "spreading", 0xFF90C850);
 		add(words, colours, care.dirty(), "dirty", 0xFFC8A060);
 		add(words, colours, care.dressed() && !care.dirty(), care.dressing() == Dressing.RAG ? "rag" : "bandaged", good);
-		add(words, colours, care.closed(), injury.type() == InjuryType.BROKEN_BONE ? "splinted" : injury.type() == InjuryType.BURN ? "salved" : injury.type() == InjuryType.FROSTBITE ? "warmed" : "stitched", good);
+		add(words, colours, care.closed(), switch (injury.type().closing()) {
+			case SPLINT -> "splinted";
+			case BURN_SALVE -> "salved";
+			case WARMTH -> "warmed";
+			default -> "stitched";
+		}, good);
 		add(words, colours, care.cleaned() > 0, care.cleaned() == 1 ? "rinsed" : "disinfected", good);
-		add(words, colours, words.isEmpty(), injury.open() || injury.type() == InjuryType.BROKEN_BONE ? "untreated" : "rest", Panel.FAINT);
+		add(words, colours, words.isEmpty(), injury.open() || injury.type().bone() ? "untreated" : "rest", Panel.FAINT);
 		for (int i = 0; i < words.size(); i++) {
-			Component word = Component.translatable("malady.state." + words.get(i));
+			Component word = words.get(i);
 			if (x + font.width(word) > right) {
 				graphics.drawString(font, "…", x, y, Panel.FAINT);
 				return;
@@ -471,9 +481,9 @@ public final class BodyScreen extends Screen {
 		}
 	}
 
-	private static void add(List<String> words, List<Integer> colours, boolean when, String word, int colour) {
+	private static void add(List<Component> words, List<Integer> colours, boolean when, String word, int colour) {
 		if (when) {
-			words.add(word);
+			words.add(Component.translatable("malady.state." + word));
 			colours.add(colour);
 		}
 	}

@@ -43,6 +43,8 @@ Parts: head, torso, two arms, two legs. The cause decides the injury.
 | Burn | fire, lava, hot blocks | cool, dress |
 | Frostbite | cold | warm slowly |
 
+Other mods add wounds of their own, and things that are stuck in them ([ADDON_GUIDE.md](ADDON_GUIDE.md)).
+
 A broken leg makes one limp, a hurt arm slows mining and hitting, a head injury blurs sight. Dressings get dirty and need changing.
 
 ## Climate
@@ -131,9 +133,14 @@ hand, and always half as good. Walking away or being attacked ends either, and n
 | Bandage, rag | wind the roll up and down until the wound is covered | haste, crooked or needless strips |
 | Rinse, disinfect, salve | wipe over all of it before the bottle is empty | what is left out |
 | Tweezers, by hand | draw the shaft out along its own line | pulling fast or sideways |
+| Bullets, splinters | grip each exactly and lift it out, one after another | poking, pulling fast or sideways |
 | Warm (frostbite) | hold the hands to it and move slowly over all of it | rubbing |
 | Splint | turn the bone straight, hold still, tie at both marks | jerks, taking long, loose straps |
 | Remove dressing | draw it off slowly | tearing: the wound bleeds again |
+
+**Splinters:** whoever takes out one of several badly (below 0.6, so always in a hurry) or without tweezers overlooks another one. Nobody knows of it: the wound can be
+closed, but heals at half the speed, never below severity 10, and gets infected however clean it is. Once it is infected or stays that small, the body
+screen says that something was left inside; without its dressing it can be taken out then, which opens the wound again.
 
 **Another player** (H while looking at them, up to 3.5 blocks away): the healer steps up, turns to the wound and has both hands at it, standing before
 an arm, a head or a torso and kneeling at a leg or at someone who lies. A hurt arm is held out to the healer. The main hand works, and the other one
@@ -404,12 +411,12 @@ the hands get there; walking away or changing the item stops it.
 - `FirstPersonWork` is one's own hands at work, in moments between which they move; `WorkClient` the same for how others see it.
 - `Body` is immutable and holds one value per `BodyStat`. Change it only with `Bodies.update`: each change is sent to clients.
 - Stat ids are saved in worlds: never rename one. A new stat needs no migration; it starts at its initial value.
-- `/malady body get|set|reset <player>` `/malady injure <player> <type> <part> <severity>` and
+- `/malady body get|set|reset <player>` `/malady injure <player> <type> <part> <severity> [<foreign body> <count>]` and
   `/malady infect <player> <0-100>` for operators.
 - `BodyRates` works out once a second how fast everything goes in a body: `BodyRates.of(player, Rate.THIRST)`.
 - `./gradlew build` also compares the API for other mods with `api/malady.txt`; `./gradlew apiDump` writes that file anew after a change that is meant.
 - `./gradlew build` runs the server tests, `./gradlew runClientGameTest` takes pictures in the real game.
-- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries`, `items`, `treatment`, `climate`, `wear`, `watch`, `ducts`, `rules` and `devices`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
+- `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries`, `items`, `treatment`, `shards`, `climate`, `wear`, `watch`, `ducts`, `rules` and `devices`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
 - Animations: change `art/player.bbmodel` in Blockbench, use "Export Animations to Java", then `python3 tools/import_animations.py <file>`.
 - `./gradlew runTwoPlayers` starts two real games, a healer and a patient on a local server, and treats every part from several sides, with either hand; pictures
   in `build/run/twoPlayers`. `MALADY_ONLY=leg,lying` takes only those scenes, `MALADY_PARTS=doors` only that part (together, work, moves, doors).
