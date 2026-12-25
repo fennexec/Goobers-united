@@ -1,0 +1,9 @@
+{
+  "type": "nextech:melting",
+  "ingredient": "minecraft:slime_block",
+  "result": {
+    "id": "nextech:liquid_slime",
+    "amount": 2250
+  },
+  "energy": 28800
+}

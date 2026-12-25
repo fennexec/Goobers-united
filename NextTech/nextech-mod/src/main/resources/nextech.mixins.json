@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "dev.nextech.mod.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"LevelChunkMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

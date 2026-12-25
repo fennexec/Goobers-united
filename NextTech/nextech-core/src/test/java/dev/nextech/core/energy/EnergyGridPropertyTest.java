@@ -97,6 +97,9 @@ class EnergyGridPropertyTest {
 			}
 			devices.add(id);
 			grid.connect(conductors.get(rnd.nextInt(conductors.size())), id);
+			if (devices.size() > 1 && rnd.nextInt(3) == 0) {
+				grid.connect(devices.get(rnd.nextInt(devices.size() - 1)), id); // machines side by side
+			}
 			if (!poolable && rnd.nextInt(6) == 0) {
 				grid.connect(conductors.get(rnd.nextInt(conductors.size())), id);
 			}
@@ -262,6 +265,100 @@ class EnergyGridPropertyTest {
 	 * Total delivery with unlimited supply and demand must equal an independently computed max-flow
 	 * (Edmonds-Karp on the uncompressed graph, every connector split into in/out vertices).
 	 */
+	/**
+	 * A floor of cable with loops, close to its limits, where a few machines start and stop every tick: what every endpoint gets
+	 * must be the same whether each tick is worked out anew or beside an earlier flow. Seeds with and without breakers.
+	 */
+	@Test
+	void ticksBesideAnEarlierFlowGiveTheSameAsNewOnes() {
+		EnergyGrid.Settings d = EnergyGrid.Settings.DEFAULT;
+		EnergyGrid.Settings anew = new EnergyGrid.Settings(d.proportionalRounds(), d.maxPartialPasses(), false, true, d.workBudget());
+		int limited = 0;
+		int free = 0;
+		for (long seed = 0; seed < 60; seed++) {
+			Floor a = new Floor(seed, d);
+			Floor b = new Floor(seed, anew);
+			for (int tick = 0; tick < 60; tick++) {
+				NetworkReport ra = a.step();
+				NetworkReport rb = b.step();
+				String at = "seed " + seed + " tick " + tick;
+				assertEquals(rb.constrained(), ra.constrained(), at);
+				assertEquals(b.amounts(), a.amounts(), at);
+				if (ra.constrained()) {
+					limited++;
+				} else if (ra.routed()) {
+					free++;
+				}
+			}
+		}
+		assertTrue(limited > 50 && free > 1000, "both sides of the limits: " + limited + ", " + free);
+	}
+
+	/** A square of cables, producers and consumers all over it. */
+	private static final class Floor {
+		private static final int SIDE = 9;
+		private final EnergyGrid grid;
+		private final Random rnd;
+		private final List<Producer> producers = new ArrayList<>();
+		private final List<Consumer> consumers = new ArrayList<>();
+		private final SimpleEnergyStorage storage = new SimpleEnergyStorage(1_000_000, 300, 300);
+
+		private Floor(long seed, EnergyGrid.Settings settings) {
+			grid = new EnergyGrid(settings);
+			rnd = new Random(seed);
+			long limit = 250 + rnd.nextInt(500);
+			long[] cells = new long[SIDE * SIDE];
+			for (int i = 0; i < cells.length; i++) {
+				cells[i] = grid.addConnector(new Cable(limit, 0, Cable.STANDARD));
+				if (i % SIDE > 0) {
+					grid.connect(cells[i - 1], cells[i]);
+				}
+				if (i >= SIDE) {
+					grid.connect(cells[i - SIDE], cells[i]);
+				}
+			}
+			for (int i = 0; i < 30; i++) {
+				Producer p = new Producer(60 + rnd.nextInt(60));
+				Consumer c = new Consumer(40 + rnd.nextInt(60), rnd.nextInt(2));
+				producers.add(p);
+				consumers.add(c);
+				long made = grid.addDevice(DeviceEndpoints.of(p));
+				long used = grid.addDevice(DeviceEndpoints.of(c));
+				grid.connect(cells[rnd.nextInt(cells.length)], made);
+				grid.connect(cells[rnd.nextInt(cells.length)], used);
+				if (i % 3 == 0) {
+					grid.connect(made, used); // side by side: one more way, nothing else
+				}
+			}
+			storage.restore(500_000, 0);
+			long store = grid.addDevice(DeviceEndpoints.of(storage));
+			if (seed % 2 == 0) {
+				grid.connect(cells[0], store);
+			} else { // behind a breaker that holds, so that its load is worked out too
+				long breaker = grid.addBreaker(new Cable(100_000, 0, Cable.STANDARD), new BreakerSettings(100_000, 5, false));
+				grid.connect(cells[0], breaker);
+				grid.connect(breaker, store);
+			}
+		}
+
+		private NetworkReport step() {
+			for (int i = 0; i < 3; i++) {
+				consumers.get(rnd.nextInt(consumers.size())).request = rnd.nextInt(3) == 0 ? 0 : 40 + rnd.nextInt(60);
+				Producer p = producers.get(rnd.nextInt(producers.size()));
+				p.offer = rnd.nextInt((int) p.max + 1);
+			}
+			return grid.tick().networks().getFirst();
+		}
+
+		private List<Long> amounts() {
+			List<Long> out = new ArrayList<>();
+			producers.forEach(p -> out.add(p.totalAccepted));
+			consumers.forEach(c -> out.add(c.totalReceived));
+			out.add(storage.stored());
+			return out;
+		}
+	}
+
 	@Test
 	void deliveredTotalMatchesIndependentMaxFlow() {
 		checkAgainstMaxFlow(EnergyGrid.Settings.DEFAULT, true);

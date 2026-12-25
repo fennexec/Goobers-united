@@ -4,6 +4,7 @@ import dev.nextech.api.device.DeviceStatus;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
 import dev.nextech.mod.device.DeviceManager;
 import dev.nextech.mod.energy.EnergyWorld;
+import dev.nextech.mod.fluid.FluidWorld;
 import dev.nextech.mod.network.NetworkWorld;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,6 +21,8 @@ public final class NexTechRuntime {
 	private static EnergyWorld energy;
 	@Nullable
 	private static NetworkWorld network;
+	@Nullable
+	private static FluidWorld fluids;
 
 	private NexTechRuntime() {
 	}
@@ -32,6 +35,7 @@ public final class NexTechRuntime {
 		devices = manager;
 		energy = energyWorld;
 		network = networkWorld;
+		fluids = new FluidWorld();
 	}
 
 	static void stop() {
@@ -41,6 +45,7 @@ public final class NexTechRuntime {
 		devices = null;
 		energy = null;
 		network = null;
+		fluids = null;
 	}
 
 	/**
@@ -50,6 +55,15 @@ public final class NexTechRuntime {
 	 */
 	public static Optional<NetworkWorld> network() {
 		return Optional.ofNullable(network);
+	}
+
+	/**
+	 * Returns the pipes and tanks of the running server.
+	 *
+	 * @return the fluid world, or empty if no server is running
+	 */
+	public static Optional<FluidWorld> fluids() {
+		return Optional.ofNullable(fluids);
 	}
 
 	/**

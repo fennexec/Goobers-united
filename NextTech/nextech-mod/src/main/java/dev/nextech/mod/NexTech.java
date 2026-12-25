@@ -56,6 +56,7 @@ public final class NexTech implements ModInitializer {
 		PayloadTypeRegistry.playS2C().register(dev.nextech.mod.sync.CableTypesPayload.TYPE, dev.nextech.mod.sync.CableTypesPayload.CODEC);
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
 				sender.sendPacket(new dev.nextech.mod.sync.CableTypesPayload(dev.nextech.mod.cable.CableTypes.kinds())));
+		PayloadTypeRegistry.playS2C().register(dev.nextech.mod.sync.PipeContentsPayload.TYPE, dev.nextech.mod.sync.PipeContentsPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(DeviceSnapshotPayload.TYPE, DeviceSnapshotPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(dev.nextech.mod.sync.LaptopScreenPayload.TYPE, dev.nextech.mod.sync.LaptopScreenPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(dev.nextech.mod.sync.LaptopActionPayload.TYPE, dev.nextech.mod.sync.LaptopActionPayload.CODEC);
@@ -90,10 +91,12 @@ public final class NexTech implements ModInitializer {
 		});
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
 			NexTechRuntime.devices().ifPresent(m -> m.chunkLoaded(level, chunk));
+			NexTechRuntime.fluids().ifPresent(f -> f.chunkLoaded(level, chunk));
 			NexTechRuntime.network().flatMap(NetworkWorld::cables).ifPresent(c -> c.chunkLoaded(level, chunk));
 		});
 		ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
 			NexTechRuntime.devices().ifPresent(m -> m.chunkUnloaded(level, chunk));
+			NexTechRuntime.fluids().ifPresent(f -> f.chunkUnloaded(level, chunk));
 			NexTechRuntime.energy().ifPresent(e -> e.cablesLoaded(level, chunk.getPos()));
 		});
 		// A chunk that becomes inaccessible but stays in memory gets neither CHUNK_UNLOAD nor, when it
@@ -101,9 +104,11 @@ public final class NexTech implements ModInitializer {
 		ServerChunkEvents.CHUNK_LEVEL_TYPE_CHANGE.register((level, chunk, from, to) -> {
 			NexTechRuntime.devices().ifPresent(m -> m.chunkLevelTypeChanged(level, chunk, from, to));
 			if (to.isOrAfter(net.minecraft.server.level.FullChunkStatus.FULL) && !from.isOrAfter(net.minecraft.server.level.FullChunkStatus.FULL)) {
+				NexTechRuntime.fluids().ifPresent(f -> f.chunkLoaded(level, chunk));
 				NexTechRuntime.network().flatMap(NetworkWorld::cables).ifPresent(c -> c.chunkLoaded(level, chunk));
 			} else if (from.isOrAfter(net.minecraft.server.level.FullChunkStatus.FULL) && !to.isOrAfter(net.minecraft.server.level.FullChunkStatus.FULL)
 					&& chunk != null) {
+				NexTechRuntime.fluids().ifPresent(f -> f.chunkUnloaded(level, chunk));
 				NexTechRuntime.energy().ifPresent(e -> e.cablesLoaded(level, chunk.getPos()));
 			}
 		});
@@ -117,7 +122,9 @@ public final class NexTech implements ModInitializer {
 		TICK.register(TickPhase.LIFECYCLE, server -> dev.nextech.mod.content.network.HeldLaptops.tick());
 		TICK.register(TickPhase.LIFECYCLE, server -> NexTechRuntime.devices().ifPresent(DeviceManager::tick));
 		TICK.register(TickPhase.TOPOLOGY, server -> NexTechRuntime.energy().ifPresent(EnergyWorld::tickTopology));
+		TICK.register(TickPhase.TOPOLOGY, server -> NexTechRuntime.fluids().ifPresent(dev.nextech.mod.fluid.FluidWorld::tickTopology));
 		TICK.register(TickPhase.POWER, server -> NexTechRuntime.energy().ifPresent(EnergyWorld::tickPower));
+		TICK.register(TickPhase.POWER, server -> NexTechRuntime.fluids().ifPresent(dev.nextech.mod.fluid.FluidWorld::tick));
 		TICK.register(TickPhase.NETWORK, server -> NexTechRuntime.network().ifPresent(NetworkWorld::tick));
 		// Redstone automations send after the network's tick; their messages go out with the next one.
 		TICK.register(TickPhase.NETWORK, server -> dev.nextech.mod.automation.Automations.get().ifPresent(

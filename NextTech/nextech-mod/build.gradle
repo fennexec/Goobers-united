@@ -101,6 +101,17 @@ loom {
 			vmArg '-Dnextech.claimcrash=true'
 			ideConfigGenerated false
 		}
+		// Many factories, players and open laptops at once (scripts/factory-load-test.sh).
+		factoryLoadServer {
+			server()
+			name 'Factory Load Test Server'
+			runDir 'run/factory-load/server'
+			source sourceSets.gametest
+			vmArg '-Dnextech.factoryload=true'
+			vmArg "-Xmx${System.getenv('NEXTECH_LOAD_HEAP') ?: '4G'}"
+			vmArg "-Dnextech.factoryload.copper=${System.getenv('NEXTECH_LOAD_COPPER') ?: 'false'}"
+			ideConfigGenerated false
+		}
 		mpClientA {
 			client()
 			name 'Multiplayer Test Client A'

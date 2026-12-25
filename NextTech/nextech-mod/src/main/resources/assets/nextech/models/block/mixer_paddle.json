@@ -1,0 +1,217 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "nextech:block/device_parts",
+    "device_parts": "nextech:block/device_parts"
+  },
+  "elements": [
+    {
+      "name": "shaft",
+      "from": [
+        7.3,
+        2.5,
+        7.3
+      ],
+      "to": [
+        8.7,
+        14.5,
+        8.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            13,
+            11,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "low",
+      "from": [
+        3,
+        3.2,
+        7.6
+      ],
+      "to": [
+        13,
+        5.4,
+        8.4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    },
+    {
+      "name": "high",
+      "from": [
+        7.6,
+        7.5,
+        3
+      ],
+      "to": [
+        8.4,
+        9.7,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "south": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "east": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "west": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "up": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        },
+        "down": {
+          "uv": [
+            5,
+            13,
+            7,
+            15
+          ],
+          "texture": "#device_parts"
+        }
+      }
+    }
+  ]
+}

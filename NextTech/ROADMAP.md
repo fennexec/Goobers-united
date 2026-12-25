@@ -346,6 +346,7 @@ notifications that open the file or the transfers.
 | M14 | Integration and API Completion | Plan approved 2026-12-23: 1 device features (built: DEVICE_API.md §8.3), 2 laptop apps, charging and the creative tab (built: §8.4, §8.5), 3 energy cable types (built: §8.6), 4 example addon and guide (built: ADDON_GUIDE.md, `examples/moodlamp`), 5 compatibility check and publishing for other projects (built: ADDON_GUIDE.md §8) |
 | M15 | Core Release Preparation | Done 2026-12-23: full test run (0.1.0-beta), second copy of the cable index, faked and flooding laptop requests (`HostileRequestGameTests`), a very large base measured (`scripts/large-base-test.sh`), short README with docs/PLAYING.md. Not done: play on two separate computers |
 | 1.0 | Core Mod Completion | Version 1.0.0, addon API 1.0 (stable). New content comes as addon mods; the core gets fixes and what addons need |
+| 1.2 | Fluids | Built 2026-12-25: pipes, pumps, tanks, melter, mixer and bottler, `StoredFluid` for addons (docs/FLUID_SYSTEM.md), as the base for a vehicle and industry addon |
 
 Ideas beyond this list are future updates, expansions or addon integrations, not new core milestones.
 

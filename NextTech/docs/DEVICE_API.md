@@ -126,12 +126,13 @@ immediately.
 
 Every build compares the API with `api/nextech.txt` (ADDON_GUIDE.md §8).
 
-- `ApiVersion.MAJOR.MINOR` (currently 1.0: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
+- `ApiVersion.MAJOR.MINOR` (currently 1.1: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
   `NetworkDevice` interface and the `NexTechCapabilities.NETWORK_DEVICE` key in M5.1; 0.4 added `MessageReceiver`,
   `NetworkSender`, `NetworkEndpoint`, the read-only `NetworkService`, the `MESSAGE_RECEIVER` and `NETWORK_SENDER` keys
   and `NexTechServices.network()` in M5.2; 0.5 added `Machine`, `RedstoneMode` and the `MACHINE` key in M13;
   0.6 adds, in M14, device features, §8.3, laptop apps, §8.4, item charging, §8.5, and energy cables, §8.6; `buildCapabilities` now takes the public `CapabilityContainer.Builder`, so a device written for 0.5 needs that one change;
-  1.0, with NexTech 1.0.0, is 0.6 unchanged, now stable). MINOR only adds, MAJOR may break: an addon for 1.0 runs with every later 1.x.
+  1.0, with NexTech 1.0.0, is 0.6 unchanged, now stable;
+  1.1, with NexTech 1.2.0, adds `StoredFluid`, §8.7). MINOR only adds, MAJOR may break: an addon for 1.0 runs with every later 1.x.
 - Sealed event hierarchies may gain new subtypes in a MINOR release. Switch statements over
   them must have a default branch.
 - Persisted ids (`NamespacedId` of types and capabilities) are permanent. Renaming one needs a
@@ -302,6 +303,27 @@ carries what its weakest cable does (copper 256, reinforced 4,096 FE/t). The ite
 - **Five kinds per world**, of all addons together. A sixth has no room and its item says so, so register few.
 - If your mod is removed, the cables stay in the world and carry nothing until it is back.
 - There are no network cables of other mods.
+
+### 8.7 Fluids (API 1.1)
+A fluid for pipes, tanks, machines and buckets, never poured into the world. In your `ModInitializer`:
+
+```java
+public static final StoredFluid DIESEL = StoredFluid.register(ResourceLocation.fromNamespaceAndPath("mymod", "diesel"),
+        new StoredFluid.Settings(0xC9A227).viscosity(2500));   // colour; thicker than water (1,000): slower in pipes
+```
+This registers the fluid, `mymod:diesel_bucket` and how it looks. You add the names `fluid.mymod.diesel` and `item.mymod.diesel_bucket`, an item model for the
+bucket, and the bucket to a creative tab. For a bucket that looks like water's and lava's, let `assets/mymod/items/diesel_bucket.json` be:
+
+```json
+{ "model": { "type": "minecraft:model", "model": "nextech:item/fluid_bucket",
+    "tints": [ { "type": "minecraft:constant", "value": 16777215 }, { "type": "minecraft:constant", "value": 13214247 } ] } }
+```
+The second value is the fluid's colour as a decimal number. `temperature`, `light` and `texture` are optional.
+- **The id is permanent.** Worlds store it.
+- **Making and using it:** recipes for the melter, mixer and bottler are JSON (FLUID_SYSTEM.md §7). A machine of your own registers a Fabric
+  `Storage<FluidVariant>` with `FluidStorage.SIDED`. Pipes and pumps then fill it, and pumps empty it. Nothing of NexTech is needed for that.
+- **A fluid that flows in the world** is an ordinary Minecraft `FlowingFluid`. Pumps, pipes and tanks take it too.
+- An addon that uses this needs NexTech 1.2.0 or later: say so in your `fabric.mod.json`.
 
 ## 9. Energy devices (M2)
 

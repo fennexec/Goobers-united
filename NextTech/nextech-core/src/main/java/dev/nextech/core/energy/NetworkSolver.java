@@ -102,6 +102,7 @@ final class NetworkSolver {
 		constrained = false;
 		degraded = false;
 		treeFits = false;
+		besideKnown = false;
 		budgetEnd = Long.MAX_VALUE;
 		prepareOrderAndSets();
 		if (!routed) {
@@ -117,8 +118,8 @@ final class NetworkSolver {
 			allocate(); // the unlimited-policy result
 			if (treeRoutes()) {
 				treeFits = true; // fits on a spanning tree: valid flow, no max-flow needed
-			} else if (poolResultIsRoutable()) {
-				t = router; // flows already set: the unlimited-policy result fits within every limit
+			} else if (fitsBesideKnownFlow() || poolResultFitsWithRoom() || poolResultIsRoutable()) {
+				t = pool; // the unlimited-policy result fits within every limit
 			} else if (degradedTicksLeft > 0) {
 				degradedTicksLeft--;
 				constrained = true;
@@ -262,8 +263,13 @@ final class NetworkSolver {
 	 * exact result can be routed. This is the common case for limited networks that are not overloaded.
 	 */
 	private boolean poolResultIsRoutable() {
-		long total = 0;
+		known = false; // the router starts anew
 		router.reset();
+		return routePoolResult();
+	}
+
+	private boolean routePoolResult() {
+		long total = 0;
 		for (int j = 0; j < p + k; j++) {
 			long f = pool.srcFlow(j);
 			router.setSrcCap(j, f);
@@ -273,6 +279,113 @@ final class NetworkSolver {
 			router.setSnkCap(j, pool.snkFlow(j));
 		}
 		return router.augment() == total;
+	}
+
+	/** Ticks to do without {@link #poolResultFitsWithRoom()} after it failed: the network is close to its limits. */
+	private static final int ROOM_PAUSE = 20;
+	private int roomPause;
+	/** Whether the router holds a flow with room, and for which amounts. */
+	private boolean known;
+	private long[] knownSrc;
+	private long[] knownSnk;
+	/** The last result was {@link #fitsBesideKnownFlow()}. */
+	private boolean besideKnown;
+
+	/**
+	 * Whether the pool result fits because an earlier flow, which left room everywhere, does and the difference between the two
+	 * can go along the spanning tree within that room. One pass over the nodes; while machines start and stop, this holds for
+	 * many ticks between two max-flows. Adding a flow and a difference never needs more of a limit than both one after the
+	 * other, so a yes is certain; after a no a new max-flow decides. How the energy gets there matters to nobody but breakers:
+	 * if one would be overloaded this way, it is a no as well, so a breaker trips only by a max-flow of the present amounts.
+	 */
+	private boolean fitsBesideKnownFlow() {
+		if (!known) {
+			return false;
+		}
+		Arrays.fill(subtree, 0);
+		Arrays.fill(throughput, 0);
+		for (int j = 0; j < p; j++) {
+			subtree[net.producerNode[j]] += pool.srcFlow(j) - knownSrc[j];
+		}
+		for (int j = 0; j < c; j++) {
+			subtree[net.consumerNode[j]] -= pool.snkFlow(j) - knownSnk[j];
+		}
+		for (int j = 0; j < k; j++) {
+			subtree[net.storageNode[j]] += pool.srcFlow(p + j) - knownSrc[p + j] - pool.snkFlow(c + j) + knownSnk[c + j];
+		}
+		int[] order = net.treeOrder;
+		for (int o = order.length - 1; o > 0; o--) {
+			int u = order[o];
+			long f = subtree[u];
+			if (f == 0) {
+				continue;
+			}
+			int parent = net.treeParent[u];
+			if (Math.abs(f) + net.flow.flow(f > 0 ? net.treeUpArc[u] : net.treeDownArc[u]) > net.treeEdgeCap[u]) {
+				return false;
+			}
+			subtree[parent] += f;
+			if (f > 0) {
+				throughput[parent] += f;
+			} else {
+				throughput[u] -= f;
+			}
+		}
+		for (int i = 0; i < throughput.length; i++) {
+			if (throughput[i] > 0 && net.nodeArc[i] >= 0 && throughput[i] + net.flow.flow(net.nodeArc[i]) > net.nodeCap[i]) {
+				return false;
+			}
+		}
+		besideKnown = true;
+		for (int b = 0; b < net.breakers.length; b++) {
+			besideKnown &= besideLoad(b) <= net.breakers[b].breaker.tripThreshold();
+		}
+		return besideKnown;
+	}
+
+	/** What goes through a breaker when the difference is added to the known flow: both ways of an edge cancel out. */
+	private long besideLoad(int b) {
+		int at = net.breakerNode[b];
+		long out = 0;
+		for (int e : net.breakerEdges[b]) {
+			long sum = net.flow.flow(net.edgeArc[e]) - net.flow.flow(net.edgeArc[e] + 2);
+			int child = net.edgeChild[e];
+			if (child >= 0) {
+				sum += net.edgeFrom[e] == child ? subtree[child] : -subtree[child];
+			}
+			out += Math.max(0, net.edgeFrom[e] == at ? sum : -sum);
+		}
+		return out;
+	}
+
+	/** Looks for a flow for the pool result that leaves a quarter of every limit free, for {@link #fitsBesideKnownFlow()}. */
+	private boolean poolResultFitsWithRoom() {
+		known = false;
+		if (settings.disableReuse() || net.treeOrder == null || roomPause > 0) {
+			roomPause = Math.max(0, roomPause - 1);
+			return false;
+		}
+		net.flow.resetWithRoom();
+		boolean fits = routePoolResult();
+		for (int b = 0; fits && b < net.breakers.length; b++) {
+			fits = net.flow.flow(net.breakerArc[b]) <= net.breakers[b].breaker.tripThreshold();
+		}
+		if (!fits) {
+			roomPause = ROOM_PAUSE;
+			return false;
+		}
+		if (knownSrc == null) {
+			knownSrc = new long[p + k];
+			knownSnk = new long[c + k];
+		}
+		for (int j = 0; j < p + k; j++) {
+			knownSrc[j] = pool.srcFlow(j);
+		}
+		for (int j = 0; j < c + k; j++) {
+			knownSnk[j] = pool.snkFlow(j);
+		}
+		known = true;
+		return true;
 	}
 
 	private int np;
@@ -354,7 +467,7 @@ final class NetworkSolver {
 	}
 
 	private void finish() {
-		Transport from = treeFits ? pool : t;
+		Transport from = t;
 		for (int j = 0; j < p + k; j++) {
 			srcFlow[j] = from.srcFlow(j);
 		}
@@ -362,7 +475,8 @@ final class NetworkSolver {
 			snkFlow[j] = from.snkFlow(j);
 		}
 		for (int b = 0; b < breakerLoad.length; b++) {
-			breakerLoad[b] = !routed ? -1 : treeFits ? throughput[net.breakerNode[b]] : net.flow.flow(net.breakerArc[b]);
+			breakerLoad[b] = !routed ? -1 : treeFits ? throughput[net.breakerNode[b]]
+					: besideKnown ? besideLoad(b) : net.flow.flow(net.breakerArc[b]);
 		}
 		long in = 0;
 		long out = 0;

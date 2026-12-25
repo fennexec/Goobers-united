@@ -1,7 +1,10 @@
 {
   "replace": false,
   "values": [
-    {"id": "nextech:diagnostic_device", "required": false},
+    {
+      "id": "nextech:diagnostic_device",
+      "required": false
+    },
     "nextech:copper_cable",
     "nextech:reinforced_cable",
     "nextech:generator",
@@ -15,6 +18,13 @@
     "nextech:server",
     "nextech:electric_furnace",
     "nextech:crusher",
-    "nextech:charging_pad"
+    "nextech:charging_pad",
+    "nextech:glass_pipe",
+    "nextech:metal_pipe",
+    "nextech:tank",
+    "nextech:pump",
+    "nextech:melter",
+    "nextech:mixer",
+    "nextech:bottler"
   ]
 }

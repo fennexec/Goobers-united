@@ -37,7 +37,7 @@ Players need Fabric API, NexTech and your jar in `mods`, on the server and on ev
 | Use | Where |
 |---|---|
 | everything in `dev.nextech.api` | plain Java, no Minecraft classes |
-| `dev.nextech.mod.api` | `HiddenCableItem`, `ItemCharging`, `ItemCharger`, `NexTechTab` |
+| `dev.nextech.mod.api` | `HiddenCableItem`, `ItemCharging`, `ItemCharger`, `NexTechTab`, `StoredFluid` |
 | `dev.nextech.mod.device.DeviceHostBlock` and `DeviceHostBlockEntity` | the base of every device |
 
 **Nothing else.** You will see other `dev.nextech.mod` classes. They are internal and change without notice, `dev.nextech.core` too. If you
@@ -81,6 +81,8 @@ They are called every tick on the server: be quick, load no chunks. What you sto
 **A cable:** `EnergyCableType` and `HiddenCableItem` with the same id (§8.6).
 
 **A chargeable item:** `ItemCharging.register` (§8.5).
+
+**A fluid** such as diesel: `StoredFluid.register` (§8.7). Its recipes are data files ([FLUID_SYSTEM.md §7](FLUID_SYSTEM.md)).
 
 **A device in the computer network:** `NETWORK_DEVICE`, and `MESSAGE_RECEIVER` or `NETWORK_SENDER` to talk (§8.1, §8.2). The example has none.
 

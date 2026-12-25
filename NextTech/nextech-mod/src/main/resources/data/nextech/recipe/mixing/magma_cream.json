@@ -1,0 +1,18 @@
+{
+  "type": "nextech:mixing",
+  "fluids": [
+    {
+      "id": "nextech:liquid_slime",
+      "amount": 250
+    },
+    {
+      "id": "minecraft:lava",
+      "amount": 250
+    }
+  ],
+  "result": {
+    "id": "nextech:magma_cream",
+    "amount": 500
+  },
+  "energy": 6400
+}

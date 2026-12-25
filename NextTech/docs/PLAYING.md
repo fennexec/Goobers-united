@@ -52,6 +52,28 @@ floors, walls and even open air, and you never see them unless you hold the tool
 **Worlds from before:** copper and reinforced cable *blocks* turn into hidden cables, with the same connections, when
 their area loads. This cannot be undone, and older versions of NexTech cannot use these cables: back up the world first.
 
+## Pipes, pumps and tanks
+
+1. Place a **Pump** on water or lava. It takes in what is below it. Give it power (32 FE/t).
+2. Lead **Glass Pipes** (you see the fluid) or **Metal Pipes** (closed) from any other side of the pump to a **Tank**. Pipes that touch are always joined, so leave a block between two lines.
+3. **Hide a pipe:** use a full block on it, such as stone or planks. The pipe goes on inside. Sneak to place the block beside it instead. Hold
+   a pipe or the Cable Tool to see hidden pipes. **Sneak-use** the block with an empty hand, or a pipe, to take the pipe out.
+4. Use a pipe, tank or pump with an empty hand to read what is in it. Buckets fill and empty tanks and machines.
+
+A pump uses up what it takes. Lava pools run dry; a pool of water that refills itself does not. Tanks that touch are one big tank, up to 64, and a mined
+tank keeps its fluid. Fluid flows from pipes into machines by itself. **A tank feeds** the pipes and the machine inputs (teal ports) that touch it, without a pump, and a full pipe
+fills the tank. To move fluid from one tank to another, or upwards, use a pump; it stands on top of the tank it empties. A broken pipe loses what was in it.
+
+**Melter** (64 FE/t): turns items into a fluid, for now slime balls (250 mB) and slime blocks (2,250 mB). **Mixer** (64 FE/t): makes one fluid from
+two, for now Liquid Magma Cream from Liquid Slime and lava. **Bottler** (32 FE/t): makes items from fluid, for now a Magma Cream from 250 mB of it.
+
+Seen from the front, all three take things in at the **teal** ports, left, right and on top, and give them out at the **amber** ones, at the back and
+below. Power goes to any side. What they made leaves by itself into a pipe, tank, machine or chest.
+
+**An automatic line for Magma Cream:** a hopper with slime balls on the Melter; a pipe from the Melter's back to one side of the Mixer; a pump on lava with a
+pipe to the Mixer's other side; a pipe from the Mixer's back to the top or a side of the Bottler; a chest behind the Bottler. Keep the pipe lines a block apart, or
+they join. A machine that touches the next one's port needs no pipe.
+
 ## Power and the laptop
 
 **No electricity, no network.** Routers (8 FE/t), switches (2 FE/t), access points (6 FE/t) and

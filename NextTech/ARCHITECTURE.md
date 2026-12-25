@@ -7,7 +7,7 @@ docs/TESTING.md).
 Last updated: 2026-12-10
 
 Detailed subsystem documents:
-[DEVICE_API](docs/DEVICE_API.md) · [DATA_SYSTEM](docs/DATA_SYSTEM.md) · [POWER_SYSTEM](docs/POWER_SYSTEM.md) ·
+[DEVICE_API](docs/DEVICE_API.md) · [DATA_SYSTEM](docs/DATA_SYSTEM.md) · [POWER_SYSTEM](docs/POWER_SYSTEM.md) · [FLUID_SYSTEM](docs/FLUID_SYSTEM.md) ·
 [NETWORK_SYSTEM](docs/NETWORK_SYSTEM.md) · [COMPUTER_SYSTEM](docs/COMPUTER_SYSTEM.md) ·
 [ASSET_PIPELINE](docs/ASSET_PIPELINE.md) · [TESTING](docs/TESTING.md)
 

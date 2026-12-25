@@ -130,9 +130,11 @@ The solver path is chosen per network per tick, cheapest first:
 
 | Path | When | Cost | Result |
 |---|---|---|---|
-| **Shared pool** | every supply reaches every demand through conductors **and** `min(total supply, total demand)` is below the smallest limit in the network, so no limit can bind | O(endpoints) | exact policy result |
+| **Shared pool** | every supply reaches every demand through conductors **and** `min(total supply, total demand)` is below the smallest limit in the network, so no limit can bind. All conductors must hang together and every device touch one; devices that touch each other as well only add ways | O(endpoints) | exact policy result |
 | **Reuse** | limits could bind, but every input equals the previous tick's and the topology is unchanged | O(endpoints) | previous result |
 | **Tree check** | the unlimited policy result is routed along a spanning tree, where edge flows are fixed by subtree sums. If every edge and node fits, that is a valid flow | O(nodes) | exact policy result |
+| **Beside a known flow** | an earlier max-flow left a quarter of every limit free, and the difference between its amounts and today's goes along the spanning tree within that room. No breaker may be over its threshold this way | O(nodes) | exact policy result |
+| **Routability with room** | one max-flow as below, with every limit a quarter lower; its flow is kept for the row above. After a failure not tried for 20 ticks | one max-flow | exact policy result |
 | **Routability check** | one max-flow with every endpoint capped at its unlimited-policy amount. If all of it routes, the result stands | one max-flow | exact policy result |
 | **Constrained router** | a limit really binds. For each step of §5.2 (tier × producers/storage, then charging): (a) a trial max-flow finds the step's achievable total `M`; (b) `M` is shared proportionally and routed; (c) undelivered remainder is re-shared (2 rounds); (d) a final unrestricted max-flow guarantees exactly `M`. Lexicographic: no tier ever loses energy to a lower one | several max-flows | policy result under limits |
 | **Degraded mode** | the constrained router exceeded the **work budget** (default 1 000 000 arc visits per network per tick) | already computed | the largest routable part of the unlimited-policy allocation. Every endpoint gets at most its unlimited share, limits and conservation hold, all-or-nothing is respected, priorities are approximate. The network stays degraded for 20 ticks or until its topology changes, then tries again. Reported as `NetworkReport.degraded` |

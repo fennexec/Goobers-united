@@ -28,5 +28,16 @@
   "block.nextech.charging_pad": "Charging Pad",
   "item.nextech.iron_dust": "Iron Dust",
   "item.nextech.gold_dust": "Gold Dust",
-  "item.nextech.copper_dust": "Copper Dust"
+  "item.nextech.copper_dust": "Copper Dust",
+  "block.nextech.glass_pipe": "Glass Pipe",
+  "block.nextech.metal_pipe": "Metal Pipe",
+  "block.nextech.tank": "Tank",
+  "block.nextech.pump": "Pump",
+  "block.nextech.melter": "Melter",
+  "block.nextech.mixer": "Mixer",
+  "block.nextech.bottler": "Bottler",
+  "fluid.nextech.liquid_slime": "Liquid Slime",
+  "fluid.nextech.magma_cream": "Magma Cream",
+  "item.nextech.liquid_slime_bucket": "Bucket of Liquid Slime",
+  "item.nextech.magma_cream_bucket": "Bucket of Magma Cream"
 }

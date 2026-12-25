@@ -223,7 +223,7 @@ public final class CableRenderer {
 			out.submitCustomGeometry(pose, RenderType.textBackgroundSeeThrough(), (at, buffer) -> {
 				for (Piece p : now.pieces()) {
 					boolean same = p.look().layer.energy() == now.selected().energy();
-					draw(at, buffer, p, camera, (same ? 0xD8 : 0x50) << 24 | p.look().colour);
+					box(at, buffer, p.pos(), p.box(), camera, (same ? 0xD8 : 0x50) << 24 | p.look().colour);
 				}
 			});
 		}
@@ -240,11 +240,10 @@ public final class CableRenderer {
 	private static final int[] SHADE = {50, 100, 80, 80, 65, 65};
 
 	/** Draws a box in a flat colour, its sides shaded. */
-	private static void draw(PoseStack.Pose pose, VertexConsumer buffer, Piece piece, Vec3 camera, int colour) {
-		float[] b = piece.box();
-		float x = (float) (piece.pos().getX() - camera.x);
-		float y = (float) (piece.pos().getY() - camera.y);
-		float z = (float) (piece.pos().getZ() - camera.z);
+	static void box(PoseStack.Pose pose, VertexConsumer buffer, BlockPos pos, float[] b, Vec3 camera, int colour) {
+		float x = (float) (pos.getX() - camera.x);
+		float y = (float) (pos.getY() - camera.y);
+		float z = (float) (pos.getZ() - camera.z);
 		for (Direction side : Direction.values()) {
 			int tint = SHADE[side.ordinal()];
 			int flat = colour & 0xFF000000 | (colour >> 16 & 255) * tint / 100 << 16 | (colour >> 8 & 255) * tint / 100 << 8 | (colour & 255) * tint / 100;

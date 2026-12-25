@@ -79,6 +79,10 @@ public final class TestFeatureContent implements ModInitializer, NexTechPlugin {
 	/** An item whose charger always fails. */
 	public static final Item FAULTY = item("faulty_cell");
 
+	/** A thick fluid of "another mod". */
+	public static final dev.nextech.mod.api.StoredFluid DIESEL = dev.nextech.mod.api.StoredFluid.register(
+			ResourceLocation.fromNamespaceAndPath("nextech-gametest", "diesel"), new dev.nextech.mod.api.StoredFluid.Settings(0xC9A227).viscosity(9000));
+
 	/** A weak cable of "another mod"; {@code -Dnextech.test.nocable=true} plays a world whose mod was removed. */
 	public static final EnergyCableType THIN = new EnergyCableType(NamespacedId.of("nextech-gametest", "thin_cable"), "Thin", 16, 0xFF55FF);
 	/** Its item. */

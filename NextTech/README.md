@@ -5,7 +5,7 @@ devices with persistent identities, a graph-based FE energy system, simulated co
 persistent data and automation. It is built so that other mods can add devices, capabilities
 and services without modifying NexTech.
 
-> **Version 1.1.0.** The core is complete, and its addon API is stable. Back up your worlds before every update. What is new:
+> **Version 1.2.0.** The core is complete, and its addon API is stable. Back up your worlds before every update. What is new:
 > [CHANGELOG.md](CHANGELOG.md). What is planned: [ROADMAP.md](ROADMAP.md).
 > **Want to build a mod on it?** [docs/ADDON_GUIDE.md](docs/ADDON_GUIDE.md).
 >
@@ -20,13 +20,13 @@ and services without modifying NexTech.
 
 ## Installing
 
-NexTech 1.1.0 was tested only on Minecraft 1.21.9 with Fabric Loader 0.20.1 and Fabric API
+NexTech 1.2.0 was tested only on Minecraft 1.21.9 with Fabric Loader 0.20.1 and Fabric API
 0.134.1+1.21.9, with Java 21 (client and dedicated server).
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 1.21.9, on the client and,
    for multiplayer, on the server.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.9 and
-   `nextech-1.1.0.jar` into the `mods` folder. NexTech is needed on both sides in
+   `nextech-1.2.0.jar` into the `mods` folder. NexTech is needed on both sides in
    multiplayer.
 3. Start the game. NexTech blocks and items are in the NexTech creative tab, and all are craftable.
 
@@ -39,8 +39,9 @@ Everything is craftable and in the NexTech creative tab.
    You see cables only while you hold the tool or a cable. Sneak-use switches the kind of cable.
 3. **Machines:** the **Electric Furnace** smelts twice as fast, the **Crusher** doubles raw ore. **Batteries** placed next to each other become one
    big battery.
-4. **Network:** connect a **Router** and a **Wireless Access Point** with a network cable and give both power.
-5. **Laptop:** place it and use it, or use it in your hand. Near an access point it goes online by itself. Its apps show your power and
+4. **Fluids:** a **Pump** placed on water or lava fills **Pipes** and **Tanks**. Use a full block on a pipe to hide it inside.
+5. **Network:** connect a **Router** and a **Wireless Access Point** with a network cable and give both power.
+6. **Laptop:** place it and use it, or use it in your hand. Near an access point it goes online by itself. Its apps show your power and
    devices, switch them, run automations, and send messages and files to other laptops. A **Charging Pad** fills its battery.
 
 All blocks, apps and settings in detail: **[docs/PLAYING.md](docs/PLAYING.md)**.
@@ -124,6 +125,7 @@ Dependency direction: `nextech-mod → nextech-core → nextech-api`.
 - [docs/ADDON_GUIDE.md](docs/ADDON_GUIDE.md): make your own addon, with the example in [examples/moodlamp](examples/moodlamp)
 - [docs/DEVICE_API.md](docs/DEVICE_API.md): device and capability API, identity rules, compatibility policy
 - [docs/DATA_SYSTEM.md](docs/DATA_SYSTEM.md): persistence, versioning, migration, recovery
+- [docs/FLUID_SYSTEM.md](docs/FLUID_SYSTEM.md): pipes, pumps, tanks, fluid machines and their recipes
 - [docs/POWER_SYSTEM.md](docs/POWER_SYSTEM.md): FE energy system (model, allocation policy, performance)
 - [docs/BATTERY_BANKS.md](docs/BATTERY_BANKS.md): battery banks, charged items, ownership and recovery
 - [docs/NETWORK_SYSTEM.md](docs/NETWORK_SYSTEM.md): simulated network design

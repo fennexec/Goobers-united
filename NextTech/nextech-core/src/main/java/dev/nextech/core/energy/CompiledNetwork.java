@@ -49,6 +49,17 @@ final class CompiledNetwork {
 	final long[] treeEdgeCap;
 	/** Throughput limit of each node as a tree vertex (FlowNetwork.INF if none). */
 	final long[] nodeCap;
+	/** Per tree node the arc towards its parent and the one from it; -1 for the root. */
+	final int[] treeUpArc;
+	final int[] treeDownArc;
+	/** Per node the arc its throughput limit is on, -1 if it has none. */
+	final int[] nodeArc;
+	/** Per compressed edge: its first arc, the node that one leaves, and the tree node whose parent edge it is (-1: none). */
+	final int[] edgeArc;
+	final int[] edgeFrom;
+	final int[] edgeChild;
+	/** Per breaker the edges at it. */
+	final int[][] breakerEdges;
 	final int[] producerNode;
 	final int[] consumerNode;
 	final int[] storageNode;
@@ -69,6 +80,7 @@ final class CompiledNetwork {
 		boolean[] interior = new boolean[n];
 		int[] vin = new int[n];
 		int[] vout = new int[n];
+		int[] throughArc = new int[n];
 		int source = flow.addVertex();
 		int sink = flow.addVertex();
 		flow.setTerminals(source, sink);
@@ -102,6 +114,7 @@ final class CompiledNetwork {
 				vin[i] = flow.addVertex();
 				vout[i] = flow.addVertex();
 				int arc = flow.addArc(vin[i], vout[i], node.capacity);
+				throughArc[i] = arc;
 				limit = Math.min(limit, node.capacity);
 				if (node.kind == NodeKind.BREAKER) {
 					brk.add(node);
@@ -139,9 +152,9 @@ final class CompiledNetwork {
 				if (c < FlowNetwork.INF) {
 					limit = Math.min(limit, c);
 				}
-				flow.addArc(vout[i], vin[cur.index], c);
-				flow.addArc(vout[cur.index], vin[i], c);
-				unitEdges.add(new long[] {i, cur.index, c});
+				int there = flow.addArc(vout[i], vin[cur.index], c);
+				flow.addArc(vout[cur.index], vin[i], c); // the way back is always the arc after it: there + 2
+				unitEdges.add(new long[] {i, cur.index, c, there});
 			}
 		}
 		// Endpoints, in node-id order.
@@ -194,6 +207,27 @@ final class CompiledNetwork {
 		treeOrder = tree == null ? null : tree[0];
 		treeParent = tree == null ? null : tree[1];
 		treeEdgeCap = tree == null ? null : capsOf(tree[2], unitEdges);
+		treeUpArc = tree == null ? null : treeArcs(tree[2], unitEdges, true);
+		treeDownArc = tree == null ? null : treeArcs(tree[2], unitEdges, false);
+		nodeArc = new int[n];
+		for (int i = 0; i < n; i++) {
+			nodeArc[i] = vin[i] != vout[i] && nodes[i].kind.conducts() && !interior[i] ? throughArc[i] : -1;
+		}
+		breakerEdges = new int[breakers.length][];
+		for (int b = 0; b < breakers.length; b++) {
+			int at = breakers[b].index;
+			breakerEdges[b] = java.util.stream.IntStream.range(0, unitEdges.size())
+					.filter(e -> unitEdges.get(e)[0] == at || unitEdges.get(e)[1] == at).toArray();
+		}
+		edgeArc = unitEdges.stream().mapToInt(e -> (int) e[3]).toArray();
+		edgeFrom = unitEdges.stream().mapToInt(e -> (int) e[0]).toArray();
+		edgeChild = new int[unitEdges.size()];
+		java.util.Arrays.fill(edgeChild, -1);
+		for (int i = 0; tree != null && i < n; i++) {
+			if (tree[2][i] >= 0) {
+				edgeChild[tree[2][i]] = i;
+			}
+		}
 		anyLoss = loss;
 		consumerLoss = new int[consumers.length];
 		storageLoss = new int[storages.length];
@@ -215,6 +249,16 @@ final class CompiledNetwork {
 			r[i] = list[i].index;
 		}
 		return r;
+	}
+
+	/** Per node the arc of its parent edge that goes up, or the one that comes down. */
+	private static int[] treeArcs(int[] parentEdge, List<long[]> edges, boolean up) {
+		int[] arcs = new int[parentEdge.length];
+		for (int i = 0; i < parentEdge.length; i++) {
+			long[] e = parentEdge[i] < 0 ? null : edges.get(parentEdge[i]);
+			arcs[i] = e == null ? -1 : (int) (e[0] == i == up ? e[3] : e[3] + 2);
+		}
+		return arcs;
 	}
 
 	private static long[] capsOf(int[] parentEdge, List<long[]> edges) {
@@ -339,10 +383,14 @@ final class CompiledNetwork {
 	 * touches it (no device-to-device links, through which energy could not continue), or when the
 	 * network is just two devices touching each other.
 	 */
+	/**
+	 * Every supply reaches every demand if all conductors hang together and every device touches one of them. Devices that touch
+	 * each other as well only add ways. Without conductors, two devices side by side are the one case.
+	 */
 	private boolean computePoolable() {
 		int conductorGroups = 0;
 		int devices = 0;
-		boolean deviceLink = false;
+		boolean allOnConductors = true;
 		int stamp = System.identityHashCode(this) | 1;
 		for (GridNode node : nodes) {
 			node.visit = 0;
@@ -350,11 +398,11 @@ final class CompiledNetwork {
 		for (GridNode node : nodes) {
 			if (!node.kind.conducts()) {
 				devices++;
+				boolean on = false;
 				for (GridLink l : node.links) {
-					if (l.active() && !l.other(node).kind.conducts()) {
-						deviceLink = true;
-					}
+					on |= l.active() && l.other(node).kind.conducts();
 				}
+				allOnConductors &= on;
 				continue;
 			}
 			if (node.visit == stamp) {
@@ -376,7 +424,7 @@ final class CompiledNetwork {
 			}
 		}
 		if (conductorGroups == 1) {
-			return !deviceLink;
+			return allOnConductors;
 		}
 		return conductorGroups == 0 && devices == 2;
 	}

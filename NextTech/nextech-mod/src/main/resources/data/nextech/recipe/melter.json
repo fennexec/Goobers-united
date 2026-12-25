@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IFI",
+    "CTC",
+    "IRI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "F": "minecraft:furnace",
+    "C": "nextech:copper_cable",
+    "T": "nextech:tank",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "nextech:melter",
+    "count": 1
+  }
+}

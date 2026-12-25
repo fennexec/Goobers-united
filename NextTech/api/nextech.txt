@@ -1,6 +1,6 @@
 public final class dev.nextech.api.ApiVersion
 dev.nextech.api.ApiVersion | public static final int MAJOR = 1
-dev.nextech.api.ApiVersion | public static final int MINOR = 0
+dev.nextech.api.ApiVersion | public static final int MINOR = 1
 dev.nextech.api.ApiVersion | public static java.lang.String string()
 public final class dev.nextech.api.NexTechApi
 dev.nextech.api.NexTechApi | public static dev.nextech.api.NexTechServices get()
@@ -924,6 +924,28 @@ dev.nextech.mod.api.ItemCharging | public static dev.nextech.mod.api.ItemCharger
 dev.nextech.mod.api.ItemCharging | public static long charge(net.minecraft.server.level.ServerLevel, net.minecraft.world.item.ItemStack, long, java.util.UUID)
 public final class dev.nextech.mod.api.NexTechTab
 dev.nextech.mod.api.NexTechTab | public static final net.minecraft.resources.ResourceKey<net.minecraft.world.item.CreativeModeTab> KEY
+public final class dev.nextech.mod.api.StoredFluid$Settings
+dev.nextech.mod.api.StoredFluid$Settings | public dev.nextech.mod.api.StoredFluid$Settings(int)
+dev.nextech.mod.api.StoredFluid$Settings | public dev.nextech.mod.api.StoredFluid$Settings viscosity(int)
+dev.nextech.mod.api.StoredFluid$Settings | public dev.nextech.mod.api.StoredFluid$Settings temperature(int)
+dev.nextech.mod.api.StoredFluid$Settings | public dev.nextech.mod.api.StoredFluid$Settings light(int)
+dev.nextech.mod.api.StoredFluid$Settings | public dev.nextech.mod.api.StoredFluid$Settings texture(net.minecraft.resources.ResourceLocation)
+public final class dev.nextech.mod.api.StoredFluid extends net.minecraft.world.level.material.Fluid
+dev.nextech.mod.api.StoredFluid | public static dev.nextech.mod.api.StoredFluid register(net.minecraft.resources.ResourceLocation, dev.nextech.mod.api.StoredFluid$Settings)
+dev.nextech.mod.api.StoredFluid | public static java.util.List<dev.nextech.mod.api.StoredFluid> all()
+dev.nextech.mod.api.StoredFluid | public int colour()
+dev.nextech.mod.api.StoredFluid | public net.minecraft.resources.ResourceLocation texture()
+dev.nextech.mod.api.StoredFluid | public net.minecraft.world.item.Item getBucket()
+dev.nextech.mod.api.StoredFluid | protected boolean canBeReplacedWith(net.minecraft.world.level.material.FluidState, net.minecraft.world.level.BlockGetter, net.minecraft.core.BlockPos, net.minecraft.world.level.material.Fluid, net.minecraft.core.Direction)
+dev.nextech.mod.api.StoredFluid | protected net.minecraft.world.phys.Vec3 getFlow(net.minecraft.world.level.BlockGetter, net.minecraft.core.BlockPos, net.minecraft.world.level.material.FluidState)
+dev.nextech.mod.api.StoredFluid | public int getTickDelay(net.minecraft.world.level.LevelReader)
+dev.nextech.mod.api.StoredFluid | protected float getExplosionResistance()
+dev.nextech.mod.api.StoredFluid | public float getHeight(net.minecraft.world.level.material.FluidState, net.minecraft.world.level.BlockGetter, net.minecraft.core.BlockPos)
+dev.nextech.mod.api.StoredFluid | public float getOwnHeight(net.minecraft.world.level.material.FluidState)
+dev.nextech.mod.api.StoredFluid | protected net.minecraft.world.level.block.state.BlockState createLegacyBlock(net.minecraft.world.level.material.FluidState)
+dev.nextech.mod.api.StoredFluid | public boolean isSource(net.minecraft.world.level.material.FluidState)
+dev.nextech.mod.api.StoredFluid | public int getAmount(net.minecraft.world.level.material.FluidState)
+dev.nextech.mod.api.StoredFluid | public net.minecraft.world.phys.shapes.VoxelShape getShape(net.minecraft.world.level.material.FluidState, net.minecraft.world.level.BlockGetter, net.minecraft.core.BlockPos)
 public abstract class dev.nextech.mod.device.DeviceHostBlock extends net.minecraft.world.level.block.BaseEntityBlock
 dev.nextech.mod.device.DeviceHostBlock | protected dev.nextech.mod.device.DeviceHostBlock(net.minecraft.world.level.block.state.BlockBehaviour$Properties)
 dev.nextech.mod.device.DeviceHostBlock | public void setPlacedBy(net.minecraft.world.level.Level, net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState, net.minecraft.world.entity.LivingEntity, net.minecraft.world.item.ItemStack)

@@ -108,6 +108,13 @@ final class FlowNetwork {
 		System.arraycopy(base, 0, cap, 0, arcCount);
 	}
 
+	/** As {@link #resetToBase()}, but every limit is a quarter lower: a flow found now leaves room for later changes. */
+	void resetWithRoom() {
+		for (int a = 0; a < arcCount; a++) {
+			cap[a] = base[a] >= INF ? base[a] : base[a] - (base[a] + 3) / 4;
+		}
+	}
+
 	int vertexCount() {
 		return vertexCount;
 	}

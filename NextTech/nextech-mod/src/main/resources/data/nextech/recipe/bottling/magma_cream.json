@@ -1,0 +1,12 @@
+{
+  "type": "nextech:bottling",
+  "fluid": {
+    "id": "nextech:magma_cream",
+    "amount": 250
+  },
+  "result": {
+    "id": "minecraft:magma_cream",
+    "count": 1
+  },
+  "energy": 2560
+}

@@ -43,6 +43,8 @@ final class MovingParts {
 	static final ExtraModelKey<BlockStateModel> LID_SCREEN = part("laptop_lid_screen");
 	/** A crusher's roller, about the block's middle. */
 	static final ExtraModelKey<BlockStateModel> ROLLER = part("crusher_roller");
+	/** The mixer's paddle, about the block's middle. */
+	static final ExtraModelKey<BlockStateModel> PADDLE = part("mixer_paddle");
 	/** The laptop without its lid (in the hand: placed, it is the block's own model). */
 	static final ExtraModelKey<BlockStateModel> LAPTOP_BASE = part("laptop");
 	static final ExtraModelKey<BlockStateModel> SWITCH_LEVER = part("power_switch_lever");

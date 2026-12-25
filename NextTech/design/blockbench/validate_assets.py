@@ -170,6 +170,7 @@ def main():
         if "nextech:" + rel not in used_models:
             err(f"models/{rel}.json is not used by any blockstate, item or model")
     used_textures |= check_app_icons()
+    used_textures.add("block/stored_fluid")  # drawn by code (StoredFluid.texture)
     for p in sorted((ASSETS / "textures").rglob("*.png")):
         rel = p.relative_to(ASSETS / "textures").with_suffix("").as_posix()
         if not NAME.match(p.stem):

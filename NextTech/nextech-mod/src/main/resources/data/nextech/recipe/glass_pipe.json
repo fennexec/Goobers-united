@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "CCC",
+    "GGG",
+    "CCC"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "G": "#c:glass_panes"
+  },
+  "result": {
+    "id": "nextech:glass_pipe",
+    "count": 16
+  }
+}

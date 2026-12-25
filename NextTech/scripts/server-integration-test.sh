@@ -24,7 +24,7 @@
 #      again; nextech_network.dat restores both after a restart and after the registry is deleted
 #      (the offline state while DORMANT is not visible from the console: the GameTests check it)
 #   M5.2 handler installation (through the diagnostic device's read-only handlers line):
-#  13. API 1.0 at startup; the diagnostic device, its clone and the reloaded device each get an
+#  13. API 1.1 at startup; the diagnostic device, its clone and the reloaded device each get an
 #      installation (no handlers, as the diagnostic device declares none) once online, and again
 #      after a restart
 #   M11.1 servers (sessions 6 and 7):
@@ -206,7 +206,7 @@ PROPS
 echo "== Session 1: fresh world"
 start_server
 check "dedicated server started with NexTech" "$(grep -q 'NexTech API' "$LOG"; echo $?)"
-check "NexTech API 1.0 (addons)" "$(grep -q 'NexTech API 1.0 ready' "$LOG"; echo $?)"
+check "NexTech API 1.1 (addons)" "$(grep -q 'NexTech API 1.1 ready' "$LOG"; echo $?)"
 # M4.5/M4.6: the network world restores nextech_network.dat at start (empty in a fresh world).
 check "network world started (nextech_network loaded)" "$(grep -q 'Network ready: 0 devices' "$LOG"; echo $?)"
 send "forceload add $X $Z"; sleep 2

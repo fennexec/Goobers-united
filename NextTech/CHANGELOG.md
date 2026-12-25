@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 (2026-12-25)
+
+For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.
+
+### New
+- **Glass Pipe and Metal Pipe:** fluid travels through them; in glass you see it. They join each other. Use a full block on a pipe and the pipe is hidden inside; mine the block and it is
+  back. Sneak-use the block with an empty hand to take the pipe out. Hold a pipe or the Cable Tool to see hidden ones.
+- **Pump:** a small block that takes in what is below it, water, lava or what is in a tank, a bucket a second for 32 FE/t. It uses up the source blocks.
+- **Tank:** 16 buckets. It feeds the pipes and machines that touch it, no pump needed. Tanks that touch become one. A tank you mine keeps its fluid.
+- **Melter, Mixer and Bottler:** turn items into fluids, mix two fluids, and turn fluids into items, and you can watch: the item melts in its pot,
+  the two colours are stirred into one, the fluid runs onto a tray and becomes the item. Pipes go in at the teal ports (left, right, top) and
+  out at the amber ones (back, bottom). As a first example, slime becomes Liquid Slime, with lava Magma Cream, and that the item Magma Cream.
+- **For addon mods (API 1.1):** `StoredFluid` registers a fluid with its bucket in one call; recipes are data files; everything works with Fabric's fluid API
+  (docs/FLUID_SYSTEM.md, docs/DEVICE_API.md §8.7).
+
+### Changed
+- **Much less server time for big power networks.** As soon as two powered blocks touched each other, the server worked out every tick anew how the energy
+  gets through the cables. Now it does so only when cables are near their limit, and then mostly reuses the last result.
+
 ## 1.1.0 (2026-12-25)
 
 For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.

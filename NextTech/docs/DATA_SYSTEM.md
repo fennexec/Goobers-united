@@ -297,6 +297,9 @@ per kind and a CRC32. Cells hold only the layer, so without it they would mean n
 - **Damaged:** the copy is used. If neither can be read, nothing is guessed or written over: these cables carry nothing
   and none can be laid until one of the files is restored. The cables themselves are kept.
 
+### 8.3 Pipes (1.2.0)
+Pipes are a chunk attachment of their own, `nextech:pipes`: [FLUID_SYSTEM.md §4](FLUID_SYSTEM.md). The cable data did not change.
+
 ## 9. Device mounting state (H3)
 The mount and facing of the seven mounted devices (docs/NETWORK_SYSTEM.md §17.14) are **block state
 properties** only: `face` (`floor`, `wall`, `ceiling`; floor and wall only for the terminal, circuit breaker and
