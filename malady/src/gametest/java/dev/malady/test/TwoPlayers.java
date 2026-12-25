@@ -87,6 +87,10 @@ final class TwoPlayers {
 					case "camera" -> camera(context, order);
 					case "hand" -> hand(context, order[1]);
 					case "watch" -> watch(context, order[1]);
+					case "door" -> seesDoor(context, order[1], order[2].equals("barges"), order[3].equals("right"), Integer.parseInt(order[4]));
+					case "run" -> run(context, Integer.parseInt(order[1]));
+					case "open" -> doorsAre(context, order[1], true);
+					case "closed" -> doorsAre(context, order[1], false);
 					case "hangs" -> context.waitFor(client -> client.level.players().stream().anyMatch(each -> {
 						var pose = each == client.player ? null : dev.malady.client.agility.Hanging.of(each, 1);
 						return pose != null && (order[1].equals("leaps") ? pose.leap() >= 1 : pose.weight() == 1);
@@ -106,6 +110,7 @@ final class TwoPlayers {
 					case "quit" -> {
 						out.println("ok");
 						context.runOnClient(client -> client.disconnectFromWorld(net.minecraft.network.chat.Component.literal("done")));
+						context.setScreen(TitleScreen::new);
 						return;
 					}
 					default -> throw new AssertionError(order[0]);
@@ -211,9 +216,22 @@ final class TwoPlayers {
 				guest.out.println("join");
 				guest.hear(context, "ready");
 				connection.getClientWorld().waitForChunksRender();
-				together(context, server, guest);
-				work(context, server, guest);
-				moves(context, server, guest);
+				server.runCommand("gamemode survival @a");
+				server.runCommand("time set noon");
+				String parts = System.getenv("MALADY_PARTS"); // while working on them
+				List<String> wanted = parts == null ? List.of("together", "work", "moves", "doors") : List.of(parts.split(","));
+				if (wanted.contains("together")) {
+					together(context, server, guest);
+				}
+				if (wanted.contains("work")) {
+					work(context, server, guest);
+				}
+				if (wanted.contains("moves")) {
+					moves(context, server, guest);
+				}
+				if (wanted.contains("doors")) {
+					doors(context, server, guest);
+				}
 				guest.tell(context, "quit");
 			}
 		} finally {
@@ -331,8 +349,6 @@ final class TwoPlayers {
 	};
 
 	private static void together(ClientGameTestContext context, TestServerContext server, Guest guest) {
-		server.runCommand("gamemode survival @a");
-		server.runCommand("time set noon");
 		server.runCommand("give Healer malady:suture_kit 30");
 		server.runCommand("give Healer malady:bandage 30");
 		server.runCommand("give Healer malady:splint 30");
@@ -496,6 +512,213 @@ final class TwoPlayers {
 		context.waitTicks(20);
 		server.runCommand("fill -1 " + Y + " 3 3 " + (Y + 2) + " 5 minecraft:air");
 		guest.tell(context, "camera");
+	}
+
+	// ------------------------------------------------------------------ doors
+
+	private static final int DOOR = 8;
+
+	private static net.minecraft.world.entity.player.Player other(net.minecraft.client.Minecraft client) {
+		return client.level.players().stream().filter(each -> each != client.player).findFirst().orElseThrow();
+	}
+
+	private static boolean isOpen(net.minecraft.world.level.Level level, int x) {
+		return level.getBlockState(new net.minecraft.core.BlockPos(x, Y, DOOR)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)
+				&& level.getBlockState(new net.minecraft.core.BlockPos(x, Y + 1, DOOR)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN);
+	}
+
+	/** From someone to the closed leaf, along the way. */
+	private static double gap(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.world.entity.player.Player player) {
+		var leaf = level.getBlockState(pos).setValue(net.minecraft.world.level.block.DoorBlock.OPEN, false).getShape(level, pos).bounds().move(pos);
+		return Math.max(0, leaf.minZ - player.getBoundingBox().maxZ);
+	}
+
+	private static void doorsAre(ClientGameTestContext context, String places, boolean open) {
+		context.runOnClient(client -> {
+			for (String x : places.split(",")) {
+				if (isOpen(client.level, Integer.parseInt(x)) != open || dev.malady.client.agility.DoorSwings.hides(new net.minecraft.core.BlockPos(Integer.parseInt(x), Y, DOOR))) {
+					throw new AssertionError("the door at " + x + " is not at rest and " + (open ? "open" : "closed"));
+				}
+			}
+		});
+	}
+
+	/** Runs straight ahead for so many ticks. */
+	private static void run(ClientGameTestContext context, int ticks) {
+		context.getInput().holdKey(options -> options.keyUp);
+		context.getInput().holdKey(options -> options.keySprint);
+		context.waitTicks(ticks);
+		context.getInput().releaseKey(options -> options.keySprint);
+		context.getInput().releaseKey(options -> options.keyUp);
+	}
+
+	/** Watches the other one at a door: the arm, the leaf on its hinge, and that both are over in the end. */
+	private static void seesDoor(ClientGameTestContext context, String name, boolean barges, boolean right, int x) {
+		var pos = new net.minecraft.core.BlockPos(x, Y, DOOR);
+		context.waitFor(client -> {
+			var touch = dev.malady.agility.Doors.of(other(client));
+			return touch != null && touch.barges() == barges && client.level.getGameTime() - touch.since() < 8;
+		}, 200);
+		int[] pictures = {1, 3, 5, 7, 10};
+		int next = 0;
+		float most = 0;
+		long first = -1;
+		long last = -1;
+		double moved = -1; // how far away the other one is when the leaf begins to move
+		StringBuilder seen = new StringBuilder();
+		for (int i = 0; i < 24; i++) {
+			record Now(long age, double z, float weight, boolean barges, boolean right, boolean swings, boolean open, float opened, double gap) {
+			}
+			Now now = context.computeOnClient(client -> {
+				var player = other(client);
+				var touch = dev.malady.agility.Doors.of(player);
+				var pose = dev.malady.client.agility.DoorHands.of(player, 1);
+				return new Now(touch == null ? -1 : client.level.getGameTime() - touch.since(), player.getZ(), pose == null ? 0 : pose.weight(), pose != null && pose.barges(), pose != null && pose.right(),
+						dev.malady.client.agility.DoorSwings.hides(pos), isOpen(client.level, x),
+						dev.malady.client.agility.DoorSwings.opened(pos), gap(client.level, pos, player));
+			});
+			if (barges && now.swings && now.opened > 0.05f && moved < 0) {
+				moved = now.gap;
+			}
+			if (barges && now.age >= 0 && now.gap == 0 && now.opened >= 0 && now.opened < 0.3f) {
+				throw new AssertionError(name + ": goes through a closed door: " + now + seen);
+			}
+			seen.append(String.format(java.util.Locale.ROOT, " [%d z%.2f gap%.2f arm%.2f door%.2f%s%s]", now.age, now.z, now.gap, now.weight, now.opened, now.swings ? " swings" : "", now.open ? " open" : ""));
+			if (now.weight > 0 && (now.barges != barges || now.right != right)) {
+				throw new AssertionError(name + ": the wrong arm or way: " + now);
+			}
+			most = Math.max(most, now.weight);
+			if (now.swings) {
+				first = first < 0 ? now.age : first;
+				last = now.age;
+			}
+			if (next < pictures.length && now.age >= pictures[next]) {
+				context.takeScreenshot("malady-door-" + name + "-seen-" + next++);
+			} else {
+				context.waitTick();
+			}
+		}
+		System.out.println("DOOR " + name + " most " + most + " swings " + first + " to " + last + ":" + seen);
+		if (most < 0.7f || first < 0) {
+			throw new AssertionError(name + ": arm " + most + ", first seen swinging " + first + ":" + seen);
+		}
+		if (barges && (moved < 0 || moved > 0.5)) { // the arm is so far ahead
+			throw new AssertionError(name + ": the door moves by itself, from " + moved + ":" + seen);
+		}
+		context.runOnClient(client -> {
+			if (dev.malady.agility.Doors.of(other(client)) != null || dev.malady.client.agility.DoorSwings.hides(pos)) {
+				throw new AssertionError(name + ": does not end");
+			}
+		});
+	}
+
+	private static void newDoor(TestServerContext server, String facing, String hinge) {
+		server.runCommand("malady body reset Healer");
+		server.runCommand("malady body reset Patient");
+		server.runCommand("fill 0 " + Y + " 8 1 " + (Y + 1) + " 8 minecraft:air strict");
+		server.runCommand("setblock 1 " + Y + " 8 minecraft:stone_bricks");
+		server.runCommand("setblock 1 " + (Y + 1) + " 8 minecraft:stone_bricks");
+		MaladyPictures.door(server, 0, facing, hinge);
+	}
+
+	private static void serverHas(TestServerContext server, String what, int... places) {
+		server.runOnServer(s -> {
+			for (int x : places) {
+				if (!isOpen(s.overworld(), x)) {
+					throw new AssertionError(what + ": closed on the server at " + x);
+				}
+			}
+			for (ServerPlayer player : s.getPlayerList().getPlayers()) { // a bruise is by chance
+				System.out.println("DOOR " + what + " " + player.getScoreboardName() + " at " + player.position() + " " + Trauma.injuries(player).list());
+			}
+		});
+	}
+
+	/** Each of them opens doors and runs through them while the other one watches, and then both at once. */
+	private static void doors(ClientGameTestContext context, TestServerContext server, Guest guest) {
+		var input = context.getInput();
+		hand(context, "right");
+		server.runCommand("clear @a");
+		server.runCommand("fill -4 " + Y + " 8 5 " + (Y + 2) + " 8 minecraft:stone_bricks");
+		String side = "camera -1.4 " + (Y + 1.5) + " 10.3 -139 6";
+		String front = "camera 1.0 " + (Y + 1.4) + " 11.0 168 4";
+		String behind = "camera -1.7 " + (Y + 1.7) + " 5.4 -48 10";
+		// By hand
+		newDoor(server, "south", "left");
+		server.runCommand("tp Patient -3 " + Y + " 13 180 5");
+		guest.tell(context, behind);
+		for (String how : new String[] {"open", "close"}) {
+			server.runCommand("tp Healer 0.5 " + Y + " 6.9 " + (how.equals("open") ? "0 15" : "-17 15"));
+			context.waitTicks(15);
+			guest.out.println("door " + how + " hand right 0");
+			input.pressKey(options -> options.keyUse);
+			guest.hear(context, "ok");
+			guest.tell(context, (how.equals("open") ? "open" : "closed") + " 0");
+			doorsAre(context, "0", how.equals("open"));
+		}
+		// At a run: name, facing, hinge, camera, what is held
+		String[][] runs = {{"barge", "south", "left", side, ""}, {"barge-front", "south", "right", front, ""}, {"barge-pull", "north", "left", side, ""}, {"barge-held", "south", "left", front, "minecraft:stone_axe"}};
+		for (String[] run : runs) {
+			newDoor(server, run[1], run[2]);
+			server.runCommand("item replace entity Healer weapon.mainhand with " + (run[4].isEmpty() ? "minecraft:air" : run[4]));
+			server.runCommand("tp Healer 0.5 " + Y + " 1.5 0 5");
+			context.waitTicks(15);
+			guest.tell(context, run[3]);
+			guest.out.println("door " + run[0] + " barges " + (run[4].isEmpty() ? "right" : "left") + " 0");
+			run(context, 45);
+			guest.hear(context, "ok");
+			guest.tell(context, "open 0");
+			doorsAre(context, "0", true);
+			serverHas(server, run[0], 0);
+			context.runOnClient(client -> {
+				if (client.player.getZ() < 9) {
+					throw new AssertionError(run[0] + ": stopped at " + client.player.position());
+				}
+			});
+		}
+		server.runCommand("clear Healer");
+		// Two leaves
+		newDoor(server, "south", "right");
+		server.runCommand("fill 1 " + Y + " 8 1 " + (Y + 1) + " 8 minecraft:air strict");
+		MaladyPictures.door(server, 1, "south", "left");
+		server.runCommand("tp Healer 1.0 " + Y + " 1.5 0 5");
+		context.waitTicks(15);
+		guest.tell(context, "camera 1.0 " + (Y + 1.5) + " 11.6 180 4");
+		guest.out.println("door double barges right 0");
+		run(context, 45);
+		guest.hear(context, "ok");
+		guest.tell(context, "open 0,1");
+		doorsAre(context, "0,1", true);
+		serverHas(server, "double", 0, 1);
+		// The other way round: the one with the server watches the one who joined
+		newDoor(server, "south", "left");
+		guest.tell(context, "camera");
+		server.runCommand("tp Healer -3 " + Y + " 13 180 5");
+		server.runCommand("tp Patient 0.5 " + Y + " 1.5 0 5");
+		context.waitTicks(15);
+		camera(context, side.split(" "));
+		guest.out.println("run 45");
+		seesDoor(context, "barge-guest", true, true, 0);
+		guest.hear(context, "ok");
+		camera(context, new String[] {"camera"});
+		guest.tell(context, "open 0");
+		doorsAre(context, "0", true);
+		serverHas(server, "barge-guest", 0);
+		// Both at the same door, from both sides
+		for (int i = 0; i < 3; i++) {
+			newDoor(server, "south", "left");
+			server.runCommand("tp Healer 0.5 " + Y + " 1.5 0 5");
+			server.runCommand("tp Patient 0.5 " + Y + " " + (14.7 + (i - 1) * 0.6) + " 180 5");
+			context.waitTicks(20);
+			guest.out.println("run 35");
+			run(context, 35);
+			guest.hear(context, "ok");
+			context.waitTicks(25);
+			guest.tell(context, "open 0");
+			doorsAre(context, "0", true);
+			serverHas(server, "both-" + i, 0);
+		}
+		server.runCommand("fill -4 " + Y + " 8 5 " + (Y + 2) + " 8 minecraft:air");
 	}
 
 	private static void pictures(ClientGameTestContext context, Guest guest, String name, double middle) {

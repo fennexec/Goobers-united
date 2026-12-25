@@ -1097,7 +1097,7 @@ public final class MaladyPictures implements FabricClientGameTest {
 		}
 	}
 
-	private static void door(TestServerContext server, int x, String facing, String hinge) {
+	static void door(TestServerContext server, int x, String facing, String hinge) {
 		for (String half : new String[] {"lower", "upper"}) { // both at once would be better, but nobody looks yet
 			server.runCommand("setblock " + x + " " + (half.equals("lower") ? Y : Y + 1) + " 8 minecraft:oak_door[facing=" + facing + ",hinge=" + hinge + ",half=" + half + "] strict");
 		}

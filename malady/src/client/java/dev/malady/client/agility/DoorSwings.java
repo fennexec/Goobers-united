@@ -27,6 +27,10 @@ public final class DoorSwings {
 	/** The shoulder is there a moment later, and then it is quick. */
 	private static final float HIT = 1.5f;
 	private static final float BURST = 3.5f;
+	/** Others are seen where they were a moment ago: their door waits for them, but not for longer than this. */
+	private static final int WAITS = 5;
+	/** The arm and the head go so far ahead of the body, see {@link DoorHands}. */
+	private static final double AHEAD = 0.5;
 	/** Drawn a little longer, until it is in the picture of its chunk again. */
 	private static final int OVERLAP = 3;
 	/** The hand still wants to know where the handle is. */
@@ -45,6 +49,8 @@ public final class DoorSwings {
 		private final float turn;
 		private volatile boolean done;
 		private boolean burst;
+		/** When the shoulder is there, in ticks after it was opened. */
+		private float hit = HIT;
 
 		private Swing(BlockState closed, boolean opens, int since, float from, Vec3 hinge, Vec3 leaf, float turn) {
 			this.closed = closed;
@@ -57,12 +63,12 @@ public final class DoorSwings {
 		}
 
 		private float length() {
-			return burst ? HIT + BURST : BY_HAND;
+			return burst ? hit + BURST : BY_HAND;
 		}
 
 		/** How open it is, 0 to 1. */
 		private float open(float now) {
-			float at = burst ? Mth.clamp((now - since - HIT) / BURST, 0, 1) : Mth.clamp((now - since) / BY_HAND, 0, 1);
+			float at = burst ? Mth.clamp((now - since - hit) / BURST, 0, 1) : Mth.clamp((now - since) / BY_HAND, 0, 1);
 			return Mth.lerp(burst ? 1 - (1 - at) * (1 - at) : (float) Mth.smoothstep(at), from, opens ? 1 : 0);
 		}
 	}
@@ -123,7 +129,15 @@ public final class DoorSwings {
 			Doors.Touch touch = Doors.of(player);
 			if (touch != null && touch.barges() && client.level.getGameTime() - touch.since() < 6) {
 				double near = 2.1 * 2.1; // the other leaf as well
-				SWINGS.forEach((pos, swing) -> swing.burst |= swing.opens && pos.distSqr(touch.door()) < near && swing.since > ticks - 6);
+				var leaves = SWINGS.entrySet().stream().filter(each -> each.getValue().opens && each.getKey().distSqr(touch.door()) < near && each.getValue().since > ticks - 6).toList();
+				boolean arrives = player == client.player || leaves.stream().anyMatch(each -> touches(player, client.level, each.getKey(), each.getValue().closed));
+				for (var each : leaves) {
+					Swing swing = each.getValue();
+					if (player != client.player && !(swing.burst && swing.hit < WAITS)) {
+						swing.hit = arrives ? Math.min(ticks - swing.since, WAITS) : WAITS;
+					}
+					swing.burst = true;
+				}
 			}
 		}
 		SWINGS.forEach((pos, swing) -> {
@@ -136,6 +150,17 @@ public final class DoorSwings {
 				SWINGS.remove(pos);
 			}
 		});
+	}
+
+	private static boolean touches(Player player, Level level, BlockPos pos, BlockState closed) {
+		var leaf = closed.getShape(level, pos);
+		return !leaf.isEmpty() && leaf.bounds().move(pos).inflate(AHEAD, 0, AHEAD).intersects(player.getBoundingBox());
+	}
+
+	/** How far a swinging door is open, 0 to 1, or -1 if none swings there. */
+	public static float opened(BlockPos pos) {
+		Swing swing = SWINGS.get(pos);
+		return swing == null ? -1 : swing.open(ticks);
 	}
 
 	/** Where the handle is, on the side of someone, or null. */

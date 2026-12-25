@@ -412,7 +412,7 @@ the hands get there; walking away or changing the item stops it.
 - `MALADY_SCENE=needs ./gradlew runClientGameTest` takes only that part; the others are `injuries`, `items`, `treatment`, `climate`, `wear`, `watch`, `ducts`, `rules` and `devices`. `./gradlew runGameTest runClientGameTest --configuration-cache` runs both at once.
 - Animations: change `art/player.bbmodel` in Blockbench, use "Export Animations to Java", then `python3 tools/import_animations.py <file>`.
 - `./gradlew runTwoPlayers` starts two real games, a healer and a patient on a local server, and treats every part from several sides, with either hand; pictures
-  in `build/run/twoPlayers`. `MALADY_ONLY=leg,lying` takes only those scenes.
+  in `build/run/twoPlayers`. `MALADY_ONLY=leg,lying` takes only those scenes, `MALADY_PARTS=doors` only that part (together, work, moves, doors).
 - Stances and small movements come from Blockbench. At another player's wound `Reaching` aims the arms on top of that; `Wound` poses the patient's model
   to find where the wound is. Minigames draw on a `Canvas`, which mirrors them for the left hand.
 - `TreatWork` carries the hand and the progress from the healer's client, ten times a second at most, and the server passes it on; it never changes a wound.
