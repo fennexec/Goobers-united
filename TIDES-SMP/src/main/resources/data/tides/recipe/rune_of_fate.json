@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"key": {
+		"D": "minecraft:diamond",
+		"A": "minecraft:amethyst_shard",
+		"E": "minecraft:ender_pearl"
+	},
+	"pattern": [
+		"DAD",
+		"AEA",
+		"DAD"
+	],
+	"result": {
+		"id": "tides:rune_of_fate"
+	}
+}

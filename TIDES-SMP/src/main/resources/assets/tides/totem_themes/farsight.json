@@ -1,0 +1,6 @@
+{
+	"accent": "#4FB8B0",
+	"glow": "#4FB8B0",
+	"backdrop": "tides:textures/gui/container/equipment/themes/farsight_backdrop.png",
+	"seal": "tides:textures/gui/container/equipment/themes/farsight_seal.png"
+}

@@ -1,0 +1,235 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"particle": "tides:block/shrine_stone",
+		"s": "tides:block/shrine_stone",
+		"g": "tides:block/shrine_gold",
+		"c": "tides:block/shrine_carved_charged"
+	},
+	"elements": [
+		{
+			"from": [
+				4,
+				0,
+				4
+			],
+			"to": [
+				12,
+				4,
+				12
+			],
+			"faces": {
+				"north": {
+					"texture": "#s"
+				},
+				"south": {
+					"texture": "#s"
+				},
+				"east": {
+					"texture": "#s"
+				},
+				"west": {
+					"texture": "#s"
+				},
+				"up": {
+					"texture": "#s"
+				},
+				"down": {
+					"texture": "#s"
+				}
+			}
+		},
+		{
+			"from": [
+				1,
+				4,
+				1
+			],
+			"to": [
+				15,
+				7,
+				15
+			],
+			"faces": {
+				"north": {
+					"texture": "#g"
+				},
+				"south": {
+					"texture": "#g"
+				},
+				"east": {
+					"texture": "#g"
+				},
+				"west": {
+					"texture": "#g"
+				},
+				"up": {
+					"texture": "#g"
+				},
+				"down": {
+					"texture": "#g"
+				}
+			}
+		},
+		{
+			"from": [
+				1,
+				7,
+				1
+			],
+			"to": [
+				4,
+				14,
+				4
+			],
+			"faces": {
+				"north": {
+					"texture": "#s"
+				},
+				"south": {
+					"texture": "#s"
+				},
+				"east": {
+					"texture": "#s"
+				},
+				"west": {
+					"texture": "#s"
+				},
+				"up": {
+					"texture": "#s"
+				},
+				"down": {
+					"texture": "#s"
+				}
+			}
+		},
+		{
+			"from": [
+				12,
+				7,
+				1
+			],
+			"to": [
+				15,
+				14,
+				4
+			],
+			"faces": {
+				"north": {
+					"texture": "#s"
+				},
+				"south": {
+					"texture": "#s"
+				},
+				"east": {
+					"texture": "#s"
+				},
+				"west": {
+					"texture": "#s"
+				},
+				"up": {
+					"texture": "#s"
+				},
+				"down": {
+					"texture": "#s"
+				}
+			}
+		},
+		{
+			"from": [
+				1,
+				7,
+				12
+			],
+			"to": [
+				4,
+				14,
+				15
+			],
+			"faces": {
+				"north": {
+					"texture": "#s"
+				},
+				"south": {
+					"texture": "#s"
+				},
+				"east": {
+					"texture": "#s"
+				},
+				"west": {
+					"texture": "#s"
+				},
+				"up": {
+					"texture": "#s"
+				},
+				"down": {
+					"texture": "#s"
+				}
+			}
+		},
+		{
+			"from": [
+				12,
+				7,
+				12
+			],
+			"to": [
+				15,
+				14,
+				15
+			],
+			"faces": {
+				"north": {
+					"texture": "#s"
+				},
+				"south": {
+					"texture": "#s"
+				},
+				"east": {
+					"texture": "#s"
+				},
+				"west": {
+					"texture": "#s"
+				},
+				"up": {
+					"texture": "#s"
+				},
+				"down": {
+					"texture": "#s"
+				}
+			}
+		},
+		{
+			"from": [
+				4,
+				7,
+				4
+			],
+			"to": [
+				12,
+				8,
+				12
+			],
+			"faces": {
+				"north": {
+					"texture": "#c"
+				},
+				"south": {
+					"texture": "#c"
+				},
+				"east": {
+					"texture": "#c"
+				},
+				"west": {
+					"texture": "#c"
+				},
+				"up": {
+					"texture": "#c"
+				},
+				"down": {
+					"texture": "#c"
+				}
+			}
+		}
+	]
+}

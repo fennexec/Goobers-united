@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:diamond",
+		"minecraft:amethyst_shard",
+		"minecraft:bone",
+		"minecraft:fermented_spider_eye"
+	],
+	"result": {
+		"id": "tides:hungering_blade"
+	}
+}

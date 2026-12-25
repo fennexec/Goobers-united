@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:diamond",
+		"minecraft:amethyst_shard",
+		"minecraft:iron_ingot",
+		"minecraft:obsidian"
+	],
+	"result": {
+		"id": "tides:bastion_peg"
+	}
+}

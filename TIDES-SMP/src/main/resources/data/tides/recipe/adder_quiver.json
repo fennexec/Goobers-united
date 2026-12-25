@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:diamond",
+		"minecraft:amethyst_shard",
+		"minecraft:arrow",
+		"minecraft:poisonous_potato"
+	],
+	"result": {
+		"id": "tides:adder_quiver"
+	}
+}

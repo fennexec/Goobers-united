@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:diamond",
+		"minecraft:amethyst_shard",
+		"minecraft:brush",
+		"minecraft:bone"
+	],
+	"result": {
+		"id": "tides:mourners_brush"
+	}
+}

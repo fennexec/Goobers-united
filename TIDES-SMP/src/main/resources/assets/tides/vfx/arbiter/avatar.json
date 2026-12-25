@@ -1,0 +1,62 @@
+{
+	"duration": 22,
+	"actors": [
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/ring.png",
+			"start": 0,
+			"duration": 20,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.4,
+					"ease": "out"
+				},
+				{
+					"time": 19,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 4.5,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#E0B84A",
+			"alpha": 0.9,
+			"fade_in": 2,
+			"fade_out": 8
+		}
+	],
+	"cues": [
+		{
+			"time": 0,
+			"anchor": "source",
+			"sound": {
+				"id": "tides:vfx.arbiter.avatar",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "minecraft:totem_of_undying",
+				"count": 40,
+				"spread": 0.8,
+				"speed": 0.2,
+				"shape": "scatter"
+			}
+		}
+	]
+}

@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:diamond",
+		"minecraft:amethyst_shard",
+		"minecraft:glass_bottle",
+		"minecraft:spider_eye"
+	],
+	"result": {
+		"id": "tides:wilted_vial"
+	}
+}

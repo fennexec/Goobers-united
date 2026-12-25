@@ -1,0 +1,60 @@
+{
+	"duration": 64,
+	"actors": [
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/ring.png",
+			"start": 0,
+			"duration": 62,
+			"anchor": "target",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.08,
+						0
+					],
+					"scale": 1.0,
+					"ease": "out"
+				},
+				{
+					"time": 6,
+					"offset": [
+						0,
+						0.08,
+						0
+					],
+					"scale": 7.0,
+					"ease": "out"
+				},
+				{
+					"time": 61,
+					"offset": [
+						0,
+						0.08,
+						0
+					],
+					"scale": 7.0
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#7FA8C9",
+			"alpha": 0.55,
+			"fade_in": 2,
+			"fade_out": 10
+		}
+	],
+	"cues": [
+		{
+			"time": 0,
+			"anchor": "target",
+			"sound": {
+				"id": "tides:vfx.bulwark.utility",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
+		}
+	]
+}

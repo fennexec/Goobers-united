@@ -1,0 +1,26 @@
+{
+	"duration": 22,
+	"actors": [],
+	"cues": [
+		{
+			"time": 0,
+			"anchor": "target",
+			"sound": {
+				"id": "tides:vfx.hermit.utility",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "target",
+			"particles": {
+				"particle": "minecraft:crit",
+				"count": 20,
+				"spread": 0.8,
+				"speed": 0.2,
+				"shape": "ring"
+			}
+		}
+	]
+}

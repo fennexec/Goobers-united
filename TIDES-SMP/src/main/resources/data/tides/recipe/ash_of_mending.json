@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"key": {
+		"B": "minecraft:blaze_powder",
+		"C": "minecraft:golden_carrot",
+		"G": "minecraft:glowstone_dust",
+		"H": "minecraft:honey_bottle"
+	},
+	"pattern": [
+		"BGB",
+		"GHG",
+		"BCB"
+	],
+	"result": {
+		"id": "tides:ash_of_mending",
+		"count": 2
+	}
+}

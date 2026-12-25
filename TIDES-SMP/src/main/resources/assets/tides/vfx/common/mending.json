@@ -1,0 +1,133 @@
+{
+	"duration": 112,
+	"actors": [
+		{
+			"model": "tides:vfx/common/mending",
+			"texture": "tides:textures/entity/vfx/common/mending.png",
+			"animations": "tides:vfx/common/mending",
+			"animation": "mending",
+			"start": 0,
+			"duration": 104,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.1,
+						0
+					]
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"glow": false,
+			"alpha": 0.95,
+			"fade_in": 6,
+			"fade_out": 14,
+			"scale": 0.8
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/ring.png",
+			"start": 0,
+			"duration": 80,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 30,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 2.4,
+					"ease": "out"
+				},
+				{
+					"time": 79,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 2.6
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#FFB43C",
+			"alpha": 0.9,
+			"fade_in": 6,
+			"fade_out": 14,
+			"spin": 6
+		}
+	],
+	"cues": [
+		{
+			"time": 0,
+			"anchor": "source",
+			"sound": {
+				"id": "tides:vfx.common.mending",
+				"volume": 1.0,
+				"pitch": 0.8
+			}
+		},
+		{
+			"time": 60,
+			"anchor": "source",
+			"sound": {
+				"id": "tides:vfx.common.mending",
+				"volume": 1.2,
+				"pitch": 1.3
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source_feet",
+			"particles": {
+				"particle": "minecraft:flame",
+				"count": 24,
+				"spread": 0.8,
+				"speed": 0.15,
+				"shape": "rise"
+			},
+			"every": 6,
+			"until": 80
+		},
+		{
+			"time": 0,
+			"anchor": "source_feet",
+			"particles": {
+				"particle": "tides:radiant_mote",
+				"count": 16,
+				"spread": 1.0,
+				"speed": 0.1,
+				"shape": "rise"
+			},
+			"every": 5,
+			"until": 90
+		},
+		{
+			"time": 70,
+			"anchor": "source_feet",
+			"particles": {
+				"particle": "minecraft:heart",
+				"count": 6,
+				"spread": 0.8,
+				"speed": 0.0,
+				"shape": "scatter"
+			}
+		}
+	]
+}

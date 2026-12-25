@@ -1,0 +1,6 @@
+{
+	"accent": "#E0B84A",
+	"glow": "#E0B84A",
+	"backdrop": "tides:textures/gui/container/equipment/themes/arbiter_backdrop.png",
+	"seal": "tides:textures/gui/container/equipment/themes/arbiter_seal.png"
+}
