@@ -3,6 +3,7 @@ package dev.malady.client.agility;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.malady.agility.Move;
 import dev.malady.client.animation.FirstPersonArm;
+import dev.malady.client.api.Hands;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -45,7 +46,7 @@ public final class FirstPersonAgility {
 			return arm != player.getMainArm();
 		}
 		AgilityClient.Crawl crawl = AgilityClient.crawl(player, partialTick);
-		return crawl != null && crawling(player, crawl) > 0.05f;
+		return crawl != null && crawling(player, crawl) > 0.05f && !Hands.kept(player, arm);
 	}
 
 	private static float slides(LocalPlayer player, float partialTick) {

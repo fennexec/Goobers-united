@@ -24,7 +24,7 @@ Only this is stable. It is written down in `api/malady.txt`, and Malady's own bu
 | `injury.Injury`, `Injuries`, `InjuryType`, `BodyPart`, `Care`, `Dressing`, `treatment.Treatment` | wounds and what was done for them |
 | `injury.ForeignBody`, `Lodged` | things that are stuck in wounds |
 | `climate.Surroundings`, `climate.Clothing`, `food.Nutrition` | the weather around a player, and data about items |
-| `client.api.Hands` | on the client: whether an arm of a player is busy with something of Malady's, and how they run; for mods with holding animations of their own |
+| `client.api.Hands` | on the client: whether an arm of a player is busy with something of Malady's, how they run, and keeping an arm that holds something from crawling; for mods with holding animations of their own |
 | `wear.Wearable`, `Wearing`, `WearSlot`, `WearSlots`; on the client `client.wear.WearRenderer`, `ItemOnBody` | things to wear, see docs/DESIGN.md |
 
 Enums may get new values: give every `switch` a `default`. `InjuryType` is no enum, as mods add to it: compare with `==`.

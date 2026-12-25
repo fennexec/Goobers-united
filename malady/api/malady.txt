@@ -115,6 +115,8 @@ dev.malady.client.api.Hands$Gait | public float sprint()
 dev.malady.client.api.Hands$Gait | public float phase()
 dev.malady.client.api.Hands$Gait | public float air()
 public final class dev.malady.client.api.Hands
+dev.malady.client.api.Hands | public static void keep(java.util.function.BiPredicate<net.minecraft.world.entity.player.Player, net.minecraft.world.entity.HumanoidArm>)
+dev.malady.client.api.Hands | public static boolean kept(net.minecraft.world.entity.player.Player, net.minecraft.world.entity.HumanoidArm)
 dev.malady.client.api.Hands | public static boolean busy(net.minecraft.world.entity.player.Player, net.minecraft.world.entity.HumanoidArm, float)
 dev.malady.client.api.Hands | public static dev.malady.client.api.Hands$Gait gait(net.minecraft.world.entity.player.Player, float)
 public final class dev.malady.client.wear.ItemOnBody extends java.lang.Record implements dev.malady.client.wear.WearRenderer
