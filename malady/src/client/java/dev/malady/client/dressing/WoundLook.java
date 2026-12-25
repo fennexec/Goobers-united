@@ -84,7 +84,7 @@ public record WoundLook(List<Layer> layers, List<Stuck> stuck) {
 		String place = seen.second ? "_b" : "_a";
 		if (!seen.hidden()) {
 			boolean bone = injury.type() == InjuryType.BROKEN_BONE;
-			boolean closes = treatment == Treatment.STITCH || treatment == Treatment.SALVE || treatment == Treatment.WARM;
+			boolean closes = treatment == Treatment.STITCH || treatment == Treatment.SALVE || treatment == Treatment.HERB_SALVE || treatment == Treatment.WARM;
 			int closed = injury.type() == InjuryType.SCRATCH || injury.type() == InjuryType.BRUISE || bone ? 0 : care.closed() ? 4 : closes ? (int) (progress * 4) : 0;
 			String size = injury.severity() < 30 ? "_small_" : "_large_";
 			layers.add(new Layer(part, wound(injury.type().getSerializedName() + size + closed + place)));
@@ -96,7 +96,7 @@ public record WoundLook(List<Layer> layers, List<Stuck> stuck) {
 				layers.add(new Layer(part, wound("infected" + place)));
 			}
 			if (injury.open() && !care.closed()) {
-				boolean washes = treatment == Treatment.RINSE || treatment == Treatment.DISINFECT;
+				boolean washes = treatment == Treatment.RINSE || treatment == Treatment.DISINFECT || treatment == Treatment.POULTICE;
 				int dirt = Math.round((care.cleaned() == 0 ? 3 : washes ? 1 : 0) * (washes ? 1 - progress : 1));
 				if (dirt > 0) {
 					layers.add(new Layer(part, wound("dirt_" + dirt + place)));

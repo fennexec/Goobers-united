@@ -32,7 +32,7 @@ public final class HandSwing {
 	}
 
 	static void tick(LocalPlayer player) {
-		idle = player.swinging || player.isUsingItem() ? 0 : idle + 1;
+		idle = DoorHands.of(player, 1) != null ? STAYS_UP : player.swinging || player.isUsingItem() ? 0 : idle + 1; // a door is no blow
 		upBefore = up;
 		up = idle < STAYS_UP ? 1 : Mth.approach(up, 0, 0.15f); // a blow does not wait for the hand
 		calmBefore = calm;

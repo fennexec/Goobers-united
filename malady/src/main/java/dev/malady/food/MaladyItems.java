@@ -35,7 +35,7 @@ import java.util.function.Function;
 /** Malady's items. */
 public final class MaladyItems {
 	/** As long as it takes to be seen. {@link Medicine} makes the sounds itself. */
-	private static final Consumable PILL = Consumables.defaultFood().consumeSeconds(2).hasConsumeParticles(false)
+	public static final Consumable PILL = Consumables.defaultFood().consumeSeconds(2).hasConsumeParticles(false)
 			.sound(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.EMPTY)).build();
 
 	/** Boiled water: a water bottle from a furnace, smoker or campfire. Never makes ill. */
@@ -121,6 +121,7 @@ public final class MaladyItems {
 						output.accept(item);
 					}
 					dev.malady.hearth.Hearths.items().forEach(output::accept);
+					dev.malady.herbs.Herbs.items().forEach(output::accept);
 					Devices.items().forEach(output::accept);
 				}).build());
 	}

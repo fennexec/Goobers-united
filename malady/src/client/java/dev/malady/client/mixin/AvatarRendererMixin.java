@@ -2,6 +2,7 @@ package dev.malady.client.mixin;
 
 import dev.malady.client.agility.AgilityClient;
 import dev.malady.client.agility.AgilityPose;
+import dev.malady.client.agility.DoorHands;
 import dev.malady.client.agility.Hanging;
 import dev.malady.client.agility.Running;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -12,6 +13,7 @@ import dev.malady.client.TreatingClient;
 import dev.malady.client.dressing.DressingLayer;
 import dev.malady.client.dressing.WoundLook;
 import dev.malady.client.hearth.WorkClient;
+import dev.malady.client.herbs.MortarWork;
 import dev.malady.client.wear.WearLayer;
 import dev.malady.client.animation.Holding;
 import dev.malady.client.animation.Reaching;
@@ -46,9 +48,12 @@ abstract class AvatarRendererMixin {
 		state.setData(WearLayer.KEY, avatar instanceof Player player ? WearLayer.look(player, partialTick, false) : null);
 		state.arrowCount = Math.max(0, state.arrowCount - look.stuck().size()); // those are seen in their wounds
 		WorkClient.Pose work = avatar instanceof Player player ? WorkClient.pose(player, partialTick) : null;
-		state.setData(WorkClient.KEY, work);
 		TreatingClient.Pose tending = avatar instanceof Player player ? TreatingClient.pose(player, partialTick) : null;
 		AvatarRenderer<?> self = (AvatarRenderer<?>) (Object) this;
+		if (work != null && MortarWork.at(work)) {
+			work = MortarWork.stepUp(self, state, work, avatar.getPosition(partialTick));
+		}
+		state.setData(WorkClient.KEY, work);
 		TreatingClient.Offered offered = avatar instanceof Player player && !Trauma.collapsed(player) ? TreatingClient.offered(player, partialTick) : null;
 		state.setData(Reaching.OFFER, offered == null ? null : new Reaching.Offer(Wound.inModel(self, state, offered.to()), offered.arm() == BodyPart.RIGHT_ARM, offered.weight()));
 		if (tending != null && tending.place() != null) { // turns to the wound, not where the eyes happened to be
@@ -87,6 +92,11 @@ abstract class AvatarRendererMixin {
 			state.yRot = Mth.clamp(Mth.wrapDegrees(head - state.bodyRot), -75, 75);
 		}
 		state.setData(Hanging.KEY, hanging == null ? null : new Hanging.InModel(hanging, state.ageInTicks, Wound.inModel(self, state, hanging.left()), Wound.inModel(self, state, hanging.right())));
+		DoorHands.Pose door = avatar instanceof Player player && state.swimAmount == 0 && work == null && tending == null ? DoorHands.of(player, partialTick) : null;
+		state.setData(DoorHands.KEY, door == null ? null : new DoorHands.InModel(door, door.handle() == null ? null : Wound.inModel(self, state, door.handle())));
+		if (door != null) { // the hand goes to the handle, it does not hit it
+			state.attackTime = 0;
+		}
 		AgilityClient.Over over = avatar instanceof Player player && !Trauma.collapsed(player) ? AgilityClient.over(player, partialTick) : null;
 		if (over != null) { // the body goes where the way goes, the head stays
 			float head = state.bodyRot + state.yRot;

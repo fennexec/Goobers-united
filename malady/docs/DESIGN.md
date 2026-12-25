@@ -335,6 +335,23 @@ the hands get there; walking away or changing the item stops it.
   first). The trowel does the same, and then turns fireplace and chimney back into the block they were.
 - Chimneys beside each other share one rim around all of them.
 
+## Herbs (after milestone 9)
+
+`herbs/`. Medicine for the first days, before there is honey, sugar or paper: plants that grow wild, ground by hand. Every remedy is a weaker one of what is crafted later.
+
+| Herb | Grows in | Remedy | Does | Later |
+|---|---|---|---|---|
+| Feverfew | plains, forests, swamps | Feverfew Paste, eaten | 18 % less pain, 0.3 °C cooler if too warm | Painkillers: 30 % |
+| Thyme | taiga, windswept hills, meadows, birch forests | Thyme Paste, eaten | a minute against every infection | Antibiotics: two minutes |
+| Yarrow | plains, meadows, savanna | Yarrow Poultice, on open wounds | up to half the bleeding, some germs less | Disinfectant, Suture Kit |
+| Calendula | savanna, jungle, sunflower plains, forests | Calendula Salve, on burns | heals about twice as fast | Burn Salve: 2.7 times |
+
+- The plants are flowers as Minecraft's are: for pots, bees, compost and burn salve. Bone meal on one gives another. They only grow in newly generated land. Where is in the biome
+  tags `malady:grows/<herb>`, how many in `worldgen/placed_feature`.
+- **Mortar and Pestle** (stone or cobblestone, a stick) stands where it is put, on the ground or on a table. Put in three of the same herb, one by one, then grind with an empty hand: the pestle pounds four
+  times and then goes around the bowl, 4 seconds in all. An empty hand takes out two remedies in a leaf. Work that was disturbed goes on where it was; sneaking takes herbs out again.
+- The pestle really moves in the world (`MortarRenderer`, `Pestle`), and the hands follow it, one's own and those of others (`MortarWork`). The view goes to the bowl meanwhile.
+
 ## Moving (milestone 9)
 
 `agility/`. The jump key does it, walking ahead on the ground; if there is nothing to go over, it is a jump as ever.
@@ -344,7 +361,15 @@ the hands get there; walking away or changing the item stops it.
   of C; saved options are only changed where two of these would share a key. While flying, swimming, riding or on a ladder Shift still sneaks. A sprint
   is a second modifier of the walking speed on top of Minecraft's, so that everybody knows of it.
 - **Vaulting**: while jogging or sprinting, over whatever is 0.6 to 1.5 blocks high (blocks, fences, walls) and up to about two blocks deep, with one hand on
-  it. The hand stays on it, sliding along, until the feet are down on the other side; then the run goes on. Costs 5 stamina.
+  it. The hand stays on it, sliding along, until the feet are down on the other side; then the run goes on. Out of a sprint it is about a third faster than
+  out of a jog, begins a little further away, and keeps the speed. Costs 5 stamina.
+- **Jumping out of a sprint** takes 35 stamina at once, so two or three jumps and one is out of breath. Jumping out of a jog, a walk or while standing costs next to
+  nothing, as before. Vaulting, climbing and being thrown by a blow are no jumps (`Agility.jumped`).
+- **Doors** (`Doors`): opening or closing one by hand puts the empty hand on its handle, or the other hand if the main one holds something. One has to be within a block of the leaf, open or closed. Every door swings on its hinges
+  for a third of a second (`DoorSwings`), whoever opens it; this is only seen, one can pass at once as ever. Meanwhile it is left out of the picture of its chunk.
+- **Barging**: running into a closed door, in a jog or a sprint, bursts it open with a shoulder, and the run goes on. Both leaves of a double door if one hits both. Not iron
+  doors, which no hand opens either. Costs 4 stamina, and may bruise that arm: 12 % in a jog, 30 % in a sprint, and worse then. It is the arm that holds nothing,
+  or the better one if that is badly hurt. The client opens the door at once and leads one past the open leaf; the server checks it and closes it again if it was not allowed.
 - **Climbing**: onto ledges 1.3 to 2.5 blocks high, so two blocks, or a block with a fence on it, if there is room to stand up there. Costs 12
   stamina. Not with an arm that is broken or as badly hurt (impairment 0.6), and neither of them with broken legs.
 - **Hanging**: in the air, Enter (pressed or held) takes hold of an edge that is 1.35 to 2.15 blocks above the feet; so a wall of three blocks is caught

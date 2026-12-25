@@ -57,7 +57,7 @@ public final class BodyScreen extends Screen {
 	private static final int[][] FIGURE = {{4, 0}, {4, 8}, {0, 8}, {12, 8}, {4, 20}, {8, 20}};
 
 	/** What to do first, if one has what it takes. */
-	private static final Treatment[] ORDER = {Treatment.EXTRACT, Treatment.DISINFECT, Treatment.RINSE, Treatment.WARM, Treatment.SALVE, Treatment.STITCH, Treatment.SPLINT,
+	private static final Treatment[] ORDER = {Treatment.EXTRACT, Treatment.DISINFECT, Treatment.RINSE, Treatment.POULTICE, Treatment.WARM, Treatment.SALVE, Treatment.HERB_SALVE, Treatment.STITCH, Treatment.SPLINT,
 			Treatment.BANDAGE, Treatment.RAG, Treatment.PULL_OUT};
 
 	private record Row(int index, Injury injury) {

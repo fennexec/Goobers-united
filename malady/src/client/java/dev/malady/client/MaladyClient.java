@@ -8,6 +8,7 @@ import dev.malady.client.climate.ClimateClient;
 import dev.malady.client.device.DeviceClient;
 import dev.malady.client.dressing.DressingLayer;
 import dev.malady.client.hearth.HearthClient;
+import dev.malady.client.herbs.HerbClient;
 import dev.malady.client.wear.WearClient;
 import dev.malady.client.hud.ConditionHud;
 import dev.malady.client.hud.NutritionTooltip;
@@ -39,6 +40,7 @@ public final class MaladyClient implements ClientModInitializer {
 		ClimateClient.register();
 		DeviceClient.register();
 		HearthClient.register();
+		HerbClient.register();
 		DressingLayer.register();
 		WearClient.register();
 		Holding.register();

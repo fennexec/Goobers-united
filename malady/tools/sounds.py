@@ -203,3 +203,39 @@ def slide(seconds, seed):
         samples.append((roll + tap) * min(1, (seconds + 0.22 - t) * 40))
     return samples
 save("glass_slide", slide(0.65, 41), 0.5)
+
+# ---------------------------------------------------------------- mortar
+
+def pound(seed, pitch):
+    """Wood on stone with leaves in between: a short dull knock, a small ring of the bowl and a wet crunch."""
+    noise = random.Random(seed)
+    samples = []
+    low = lower = 0.0
+    for i in range(int(RATE * 0.22)):
+        t = i / RATE
+        raw = noise.uniform(-1, 1)
+        low += 0.22 * (raw - low)
+        lower += 0.22 * (low - lower)
+        knock = math.sin(math.tau * 210 * pitch * t) * math.exp(-t * 55) + 0.22 * math.sin(math.tau * 940 * pitch * t) * math.exp(-t * 60)
+        crunch = 1.3 * lower * math.exp(-t * 24) * (1 if noise.random() > 0.4 else 0.35)
+        samples.append((knock + crunch) * min(1, t * 1500) * min(1, (0.22 - t) * 40))
+    return samples
+
+def grind(seed, pitch):
+    """Once around the bowl: a gritty scrape that swells and falls."""
+    noise = random.Random(seed)
+    samples = []
+    seconds = 0.5
+    low = lower = deep = grit = 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        low += 0.2 * pitch * (noise.uniform(-1, 1) - low)
+        lower += 0.2 * pitch * (low - lower)
+        deep += 0.03 * (lower - deep)
+        if i % 90 == 0:
+            grit = noise.random() ** 2
+        samples.append((lower - deep) * math.sin(math.pi * t / seconds) ** 1.3 * (0.45 + grit))
+    return samples
+for k, pitch in enumerate((1.0, 0.92, 1.1), 1):
+    save(f"mortar_pound{k}", pound(50 + k, pitch), 0.6)
+    save(f"mortar_grind{k}", grind(60 + k, pitch), 0.45)

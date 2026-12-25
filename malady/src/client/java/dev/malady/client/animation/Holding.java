@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import dev.malady.Malady;
 import dev.malady.client.TreatingClient;
 import dev.malady.food.MaladyItems;
+import dev.malady.herbs.Herbs;
 import dev.malady.injury.Trauma;
 import dev.malady.treatment.CareItem;
 import dev.malady.treatment.Kept;
@@ -41,7 +42,9 @@ public final class Holding {
 	private enum Kind {
 		BANDAGE(46, true), RAG(40, false), DISINFECTANT(50, false), TWEEZERS(30, false), SUTURE_KIT(60, false), SPLINT(44, true), BURN_SALVE(24, false),
 		PAINKILLERS(28, false), ANTIBIOTICS(50, false), WATER(50, false),
-		BLOOD_BAG(40, false), COLD_PACK(40, false);
+		BLOOD_BAG(40, false), COLD_PACK(40, false),
+		/** In a leaf: smelled at now and then, unfolded and eaten. */
+		REMEDY(46, false);
 
 		/** How long one plays with it. */
 		final int ticks;
@@ -54,7 +57,7 @@ public final class Holding {
 
 		/** Nothing is spilled: these are kept upright. */
 		boolean vessel() {
-			return this == DISINFECTANT || this == BURN_SALVE || this == PAINKILLERS || this == WATER;
+			return this == DISINFECTANT || this == BURN_SALVE || this == PAINKILLERS || this == WATER || this == REMEDY;
 		}
 	}
 
@@ -63,7 +66,8 @@ public final class Holding {
 			Map.entry(MaladyItems.SUTURE_KIT, Kind.SUTURE_KIT), Map.entry(MaladyItems.WATER_FILTER, Kind.SUTURE_KIT), Map.entry(MaladyItems.SPLINT, Kind.SPLINT), Map.entry(MaladyItems.BURN_SALVE, Kind.BURN_SALVE),
 			Map.entry(MaladyItems.PAINKILLERS, Kind.PAINKILLERS), Map.entry(MaladyItems.ANTIBIOTICS, Kind.ANTIBIOTICS), Map.entry(MaladyItems.CLEAN_WATER_BOTTLE, Kind.WATER),
 			Map.entry(MaladyItems.WATERSKIN, Kind.WATER), Map.entry(MaladyItems.CANTEEN, Kind.WATER), Map.entry(MaladyItems.CLEAN_WATER_BUCKET, Kind.WATER),
-			Map.entry(MaladyItems.EMPTY_BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.COLD_PACK, Kind.COLD_PACK));
+			Map.entry(MaladyItems.EMPTY_BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.COLD_PACK, Kind.COLD_PACK),
+			Map.entry(Herbs.FEVERFEW_PASTE, Kind.REMEDY), Map.entry(Herbs.THYME_PASTE, Kind.REMEDY), Map.entry(Herbs.YARROW_POULTICE, Kind.REMEDY), Map.entry(Herbs.CALENDULA_SALVE, Kind.REMEDY));
 
 	/**
 	 * What the hands do at a moment.
@@ -160,7 +164,7 @@ public final class Holding {
 		if (use >= 0 && (kind == Kind.BLOOD_BAG || kind == Kind.COLD_PACK)) {
 			return new Pose(kind, care(kind, use, CareItem.patient(player) != player), 1, player.getMainArm() == HumanoidArm.RIGHT, false);
 		}
-		return new Pose(kind, use >= 0 ? kind != Kind.WATER && player.getOffhandItem().isEmpty() ? takePill(kind, use) : swallow(kind, use) : play(kind, phase, ticks, both), smooth(0, RAISE_TICKS, ticks), player.getMainArm() == HumanoidArm.RIGHT, both);
+		return new Pose(kind, use >= 0 ? kind == Kind.REMEDY ? eat(use) : kind != Kind.WATER && player.getOffhandItem().isEmpty() ? takePill(kind, use) : swallow(kind, use) : play(kind, phase, ticks, both), smooth(0, RAISE_TICKS, ticks), player.getMainArm() == HumanoidArm.RIGHT, both);
 	}
 
 	private static float smooth(float from, float to, float at) {
@@ -217,6 +221,10 @@ public final class Holding {
 			}
 			case ANTIBIOTICS -> turn.y = 180 * in;
 			case BLOOD_BAG -> turn.z = 10 * in * wave(p * 2); // dangles
+			case REMEDY -> { // smells at it
+				hand.add(-0.12f * in, 0.09f * in + 0.008f * in * wave(p * 4), 0.1f * in);
+				turn.x = 22 * in;
+			}
 			case COLD_PACK -> { // kneads it
 				turn.x = 20 * in * wave(p * 3);
 				hand.y += 0.02f * in * wave(p * 3);
@@ -238,6 +246,16 @@ public final class Holding {
 		turn.x = 15 * in;
 		hand.y = (other ? 0.1f : 0.06f) * in + 0.012f * in * wave(u * 3);
 		return new Move(hand, turn, 0, other ? 0 : in, 0, 0, null);
+	}
+
+	/** Unfolds the leaf, licks up the paste, and crumples what is left. */
+	private static Move eat(float u) {
+		float opens = smooth(0.04f, 0.16f, u) * (1 - smooth(0.16f, 0.26f, u));
+		float mouth = smooth(0.3f, 0.46f, u) * (1 - smooth(0.8f, 0.96f, u));
+		float chews = smooth(0.46f, 0.52f, u) * (1 - smooth(0.74f, 0.8f, u));
+		Vector3f hand = new Vector3f(-0.05f * opens, 0.03f * opens + 0.012f * chews * wave(u * 14), 0);
+		Vector3f turn = new Vector3f(12 * opens + 58 * mouth, 0, 7 * opens * wave(u * 12));
+		return new Move(hand, turn, 0, mouth, 0, u < 0.13f ? 0 : u < 0.62f ? 1 : 2, null);
 	}
 
 	private static Move swallow(Kind kind, float u) {
@@ -423,7 +441,7 @@ public final class Holding {
 		return kind == null ? new Quaternionf() : switch (kind) {
 			case DISINFECTANT, WATER -> new Quaternionf().rotateZ(side * 1.9f);
 			case TWEEZERS, SUTURE_KIT -> new Quaternionf().rotateX(-1.7f);
-			case BURN_SALVE -> new Quaternionf().rotateX(0.5f);
+			case BURN_SALVE, REMEDY -> new Quaternionf().rotateX(0.5f);
 			default -> new Quaternionf();
 		};
 	}
@@ -445,7 +463,7 @@ public final class Holding {
 				return 0;
 			}
 			return switch (kind) {
-				case BANDAGE, DISINFECTANT, SUTURE_KIT, BURN_SALVE, WATER -> 1;
+				case BANDAGE, DISINFECTANT, SUTURE_KIT, BURN_SALVE, WATER, REMEDY -> 1;
 				case TWEEZERS -> tending.work() == null ? 1 : tending.work().off() < 0.5f ? 2 : 0;
 				default -> 0;
 			};

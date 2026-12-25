@@ -91,5 +91,21 @@
 		"sounds": [
 			"malady:glass_slide"
 		]
+	},
+	"mortar_pound": {
+		"subtitle": "subtitles.malady.mortar_pound",
+		"sounds": [
+			"malady:mortar_pound1",
+			"malady:mortar_pound2",
+			"malady:mortar_pound3"
+		]
+	},
+	"mortar_grind": {
+		"subtitle": "subtitles.malady.mortar_grind",
+		"sounds": [
+			"malady:mortar_grind1",
+			"malady:mortar_grind2",
+			"malady:mortar_grind3"
+		]
 	}
 }

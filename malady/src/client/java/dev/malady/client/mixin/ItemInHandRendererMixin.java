@@ -2,6 +2,7 @@ package dev.malady.client.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import dev.malady.client.agility.DoorHands;
 import dev.malady.client.agility.FirstPersonAgility;
 import dev.malady.client.agility.HandSwing;
 import dev.malady.injury.Trauma;
@@ -105,6 +106,9 @@ abstract class ItemInHandRendererMixin {
 		if (!(player instanceof LocalPlayer self) || stack.has(DataComponents.MAP_ID)) {
 			original.call(player, partialTick, pitch, hand, swing, stack, equip, poses, collector, light);
 			return;
+		}
+		if (DoorHands.of(player, partialTick) != null) { // what the other hand holds stays still
+			swing = 0;
 		}
 		HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
 		boolean right = arm == HumanoidArm.RIGHT;

@@ -22,7 +22,9 @@ import java.util.function.IntConsumer;
 /** Work with the hands at a block: chopping, laying wood, drilling fire, masonry. It takes a moment, and everyone near sees it. */
 public final class Work {
 	public enum Kind {
-		CHOP(18, 9, false), SPLIT(22, 12, false), LAY(16, 9, true), TAKE(16, 8, true), DRILL(100, 99, true), MASON(44, 43, true), FIT(18, 11, true), STRIKE(22, 17, true);
+		CHOP(18, 9, false), SPLIT(22, 12, false), LAY(16, 9, true), TAKE(16, 8, true), DRILL(100, 99, true), MASON(44, 43, true), FIT(18, 11, true), STRIKE(22, 17, true),
+		/** At a mortar, see {@link dev.malady.herbs.Mortar}: a herb into it, its pestle, and the paste out of it. */
+		PUT(14, 8, true), GRIND(86, 80, true), SCOOP(20, 11, true);
 
 		/** How long it takes, and when it has its effect, in ticks. */
 		public final int ticks;
@@ -61,7 +63,7 @@ public final class Work {
 		return player.getAttached(DOING);
 	}
 
-	static boolean start(ServerPlayer player, Kind kind, BlockPos at, Runnable effect) {
+	public static boolean start(ServerPlayer player, Kind kind, BlockPos at, Runnable effect) {
 		return start(player, kind, at, effect, null);
 	}
 
@@ -71,7 +73,7 @@ public final class Work {
 	 * @param effect    once, when it is done; has to look again whether it still can be
 	 * @param meanwhile every tick before that, with the ticks so far
 	 */
-	static boolean start(ServerPlayer player, Kind kind, BlockPos at, Runnable effect, @Nullable IntConsumer meanwhile) {
+	public static boolean start(ServerPlayer player, Kind kind, BlockPos at, Runnable effect, @Nullable IntConsumer meanwhile) {
 		if (of(player) != null || !able(player)) {
 			return false;
 		}
@@ -88,7 +90,7 @@ public final class Work {
 		return player.isAlive() && !Trauma.collapsed(player) && !player.isSpectator() && !player.isSleeping() && !player.isPassenger();
 	}
 
-	static void stop(ServerPlayer player) {
+	public static void stop(ServerPlayer player) {
 		player.removeAttached(SESSION);
 		player.removeAttached(DOING);
 		var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);

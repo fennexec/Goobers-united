@@ -27,7 +27,7 @@ final class WipeGame extends Minigame {
 			double dx = (cellX(i) - MIDDLE_X) / (half + 8.0);
 			double dy = (cellY(i) - MIDDLE_Y) / 32.0;
 			boolean inside = dx * dx + dy * dy < 1;
-			boolean here = inside && (treatment == Treatment.SALVE || noise(i, 21) > 0.35f);
+			boolean here = inside && (spreads(treatment) || noise(i, 21) > 0.35f);
 			left[i] = here ? 1 : -1;
 			count += here ? 1 : 0;
 		}
@@ -45,7 +45,12 @@ final class WipeGame extends Minigame {
 
 	@Override
 	public String hint() {
-		return treatment == Treatment.SALVE ? "salve" : "clean";
+		return treatment == Treatment.POULTICE ? "poultice" : spreads(treatment) ? "salve" : "clean";
+	}
+
+	/** Whether it stays on the wound. */
+	private static boolean spreads(Treatment treatment) {
+		return treatment == Treatment.SALVE || treatment == Treatment.POULTICE || treatment == Treatment.HERB_SALVE;
 	}
 
 	@Override
@@ -97,7 +102,9 @@ final class WipeGame extends Minigame {
 
 	@Override
 	public void render(Canvas graphics, float partialTick) {
-		boolean salve = treatment == Treatment.SALVE;
+		boolean salve = spreads(treatment);
+		int light = treatment == Treatment.POULTICE ? 0xAEC48F : treatment == Treatment.HERB_SALVE ? 0xF2B458 : 0xF6D88A;
+		int dark = treatment == Treatment.POULTICE ? 0x7F9A62 : treatment == Treatment.HERB_SALVE ? 0xDB8A28 : 0xE8C468;
 		drawBlood(graphics, injury.bleeding(), partialTick);
 		drawWound(graphics, FRESH);
 		for (int i = 0; i < left.length; i++) {
@@ -109,7 +116,7 @@ final class WipeGame extends Minigame {
 			if (salve) {
 				int alpha = Math.round(190 * (1 - left[i]));
 				if (alpha > 0) {
-					graphics.fill(px, py, px + CELL, py + CELL, alpha << 24 | (noise(i, 4) > 0.6f ? 0xF6D88A : 0xE8C468));
+					graphics.fill(px, py, px + CELL, py + CELL, alpha << 24 | (noise(i, 4) > 0.6f ? light : dark));
 				}
 				continue;
 			}
@@ -124,7 +131,7 @@ final class WipeGame extends Minigame {
 				graphics.fill(px + 3, py + 3, px + 6, py + 6, treatment == Treatment.DISINFECT ? 0xD0FFFFFF : 0x80BFE6FF);
 			}
 		}
-		int colour = salve ? 0xFFE8C468 : treatment == Treatment.DISINFECT ? 0xFF8FCFDC : 0xFF6FAEE8;
+		int colour = salve ? 0xFF000000 | dark : treatment == Treatment.DISINFECT ? 0xFF8FCFDC : 0xFF6FAEE8;
 		if (held && !done()) {
 			for (int drop = 0; drop < 5; drop++) {
 				float fall = (ticks + partialTick + drop * 2.3f) % 6 / 6;

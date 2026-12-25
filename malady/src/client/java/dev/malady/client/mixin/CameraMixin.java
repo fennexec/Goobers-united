@@ -10,6 +10,7 @@ import dev.malady.client.TraumaPose;
 import dev.malady.client.TreatingClient;
 import dev.malady.client.animation.Wound;
 import dev.malady.client.hearth.WorkClient;
+import dev.malady.client.herbs.MortarWork;
 import dev.malady.client.screen.TreatmentScreen;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -104,6 +105,10 @@ abstract class CameraMixin {
 			WorkClient.Pose work = WorkClient.pose(player, partialTick);
 			if (work != null) {
 				setPosition(position.add(0, -WorkClient.eyes(work), 0));
+				float[] looks = MortarWork.looks(work, position, player.getViewYRot(partialTick), player.getViewXRot(partialTick));
+				if (looks != null) {
+					setRotation(looks[0], looks[1]);
+				}
 			}
 			TreatingClient.Pose tending = TreatingClient.pose(player, partialTick);
 			if (tending != null) {

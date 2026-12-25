@@ -33,6 +33,10 @@ public final class FirstPersonAgility {
 		if (over != null) {
 			return over.move().kind() != Move.Kind.VAULT || arm != player.getMainArm();
 		}
+		DoorHands.Pose door = DoorHands.of(player, partialTick);
+		if (door != null && door.right() == (arm == HumanoidArm.RIGHT)) {
+			return true;
+		}
 		Hanging.Pose hanging = Hanging.of(player, partialTick);
 		if (hanging != null && hanging.weight() > 0.05f) {
 			return true;
@@ -58,11 +62,23 @@ public final class FirstPersonAgility {
 		AgilityClient.Over over = AgilityClient.over(player, partialTick);
 		AgilityClient.Crawl crawl = over == null ? AgilityClient.crawl(player, partialTick) : null;
 		Hanging.Pose hanging = over == null ? Hanging.of(player, partialTick) : null;
+		DoorHands.Pose door = DoorHands.of(player, partialTick);
 		for (HumanoidArm arm : HumanoidArm.values()) {
 			if (!busy(player, arm, partialTick)) {
 				continue;
 			}
 			int side = arm == HumanoidArm.RIGHT ? 1 : -1;
+			if (door != null && door.right() == side > 0) {
+				poses.pushPose();
+				if (door.barges()) {
+					DoorHands.shield(poses, door);
+				} else {
+					place(poses, door.handle(), side, door.weight());
+				}
+				draw.accept(arm, poses);
+				poses.popPose();
+				continue;
+			}
 			Vec3 hand;
 			float weight;
 			if (over != null) {
@@ -80,6 +96,8 @@ public final class FirstPersonAgility {
 				float out = side * 0.42f;
 				hand = player.getPosition(partialTick).add(-Mth.sin(yaw) * 0.55 - Mth.cos(yaw) * out, 0.06, Mth.cos(yaw) * 0.55 - Mth.sin(yaw) * out);
 				weight = slides(player, partialTick);
+			} else if (crawl == null) {
+				continue;
 			} else {
 				float phase = crawl.phase() + (side > 0 ? 0 : 0.5f);
 				float ahead = 0.3f + 0.62f * AgilityPose.stroke(phase);
@@ -144,6 +162,10 @@ public final class FirstPersonAgility {
 			}
 			float strain = Mth.sin(over.ticks() * 0.75f) * over.weight() * (1 - far);
 			return new float[] {1.8f * strain, 7 * Mth.sin(Mth.clamp((far - 0.45f) / 0.55f, 0, 1) * Mth.PI) * over.weight()};
+		}
+		DoorHands.Pose door = DoorHands.of(player, partialTick);
+		if (door != null) {
+			return DoorHands.lean(door);
 		}
 		Hanging.Pose hanging = Hanging.of(player, partialTick);
 		if (hanging != null) {

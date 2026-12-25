@@ -110,6 +110,7 @@ final class FirstPersonWork {
 			case DRILL -> drill(pose.ticks());
 			case MASON -> mason(pose.ticks());
 			case STRIKE -> strike(pose.ticks());
+			case PUT, GRIND, SCOOP -> throw new IllegalArgumentException("the hands are at a mortar"); // see MortarWork
 		};
 		return blend(scene, pose.weight(), stack);
 	}

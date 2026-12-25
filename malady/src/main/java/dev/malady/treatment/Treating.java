@@ -206,7 +206,7 @@ public final class Treating {
 	private static SoundEvent sound(Treatment treatment) {
 		return switch (treatment) {
 			case RINSE, DISINFECT -> SoundEvents.BOTTLE_EMPTY;
-			case SALVE -> SoundEvents.HONEY_BLOCK_SLIDE;
+			case SALVE, POULTICE, HERB_SALVE -> SoundEvents.HONEY_BLOCK_SLIDE;
 			case EXTRACT, PULL_OUT -> SoundEvents.SLIME_SQUISH_SMALL;
 			case WARM -> SoundEvents.WOOL_STEP;
 			case STITCH -> SoundEvents.SHEEP_SHEAR;

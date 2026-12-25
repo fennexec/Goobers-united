@@ -410,6 +410,7 @@ RECIPES = {
     "burn_salve": ("burn_salve", 2, ["honeycomb", "#minecraft:small_flowers"]),
     "painkillers": ("painkillers", 1, ["poppy", "poppy", "sugar", "paper"]),
     "antibiotics": ("antibiotics", 1, ["brown_mushroom", "bread", "honey_bottle"]),
+    "mortar": ("mortar", 1, (["  /", "s s", "sss"], {"s": "#minecraft:stone_crafting_materials", "/": "stick"})),
     "tweezers": ("tweezers", 1, (["# #", " # "], {"#": "iron_nugget"})),
     "wool_cap": ("wool_cap", 1, (["www", "w w"], {"w": "#minecraft:wool"})),
     "wool_coat": ("wool_coat", 1, (["w w", "wsw", "www"], {"w": "#minecraft:wool", "s": "string"})),

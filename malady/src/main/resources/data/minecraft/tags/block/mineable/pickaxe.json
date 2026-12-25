@@ -10,6 +10,7 @@
 		"malady:air_duct",
 		"malady:air_vent",
 		"malady:fireplace",
-		"malady:chimney"
+		"malady:chimney",
+		"malady:mortar"
 	]
 }

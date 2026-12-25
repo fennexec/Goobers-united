@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"  /",
+		"s s",
+		"sss"
+	],
+	"key": {
+		"s": "#minecraft:stone_crafting_materials",
+		"/": "minecraft:stick"
+	},
+	"result": {
+		"id": "malady:mortar",
+		"count": 1
+	}
+}

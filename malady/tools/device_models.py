@@ -348,7 +348,7 @@ for e in flat_item["elements"]:
         at[2] += 6.8
 save("models/item/air_vent", flat_item)
 
-data("minecraft/tags/block/mineable/pickaxe", {"values": DEVICES + ["malady:fireplace", "malady:chimney"]})
+data("minecraft/tags/block/mineable/pickaxe", {"values": DEVICES + ["malady:fireplace", "malady:chimney", "malady:mortar"]})
 
 # ---------------------------------------------------------------- the icon of the Health app
 

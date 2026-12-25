@@ -113,7 +113,8 @@ public final class Hearths {
 		}
 	}
 
-	static void give(ServerPlayer player, ItemStack stack) {
+	/** Into the empty hand, else into the inventory. */
+	public static void give(ServerPlayer player, ItemStack stack) {
 		if (stack.isEmpty()) {
 			return;
 		}

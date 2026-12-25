@@ -2,6 +2,7 @@ package dev.malady.client.mixin;
 
 import dev.malady.client.agility.AgilityClient;
 import dev.malady.client.agility.AgilityPose;
+import dev.malady.client.agility.DoorHands;
 import dev.malady.client.agility.Hanging;
 import dev.malady.client.agility.Running;
 import dev.malady.client.DrinkingClient;
@@ -89,6 +90,10 @@ abstract class HumanoidModelMixin extends EntityModel<HumanoidRenderState> {
 		}
 		if (running != null) {
 			AgilityPose.slide((HumanoidModel<?>) (Object) this, running, state);
+		}
+		DoorHands.InModel door = state.getData(DoorHands.KEY);
+		if (door != null) {
+			DoorHands.apply((HumanoidModel<?>) (Object) this, door);
 		}
 		Hanging.InModel hanging = state.getData(Hanging.KEY);
 		if (hanging != null) {

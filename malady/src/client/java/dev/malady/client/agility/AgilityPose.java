@@ -22,7 +22,7 @@ public final class AgilityPose {
 	}
 
 	/** Bends the upper body ahead in the hips. */
-	private static void bend(HumanoidModel<?> model, float angle) {
+	static void bend(HumanoidModel<?> model, float angle) {
 		float cos = Mth.cos(angle);
 		float sin = Mth.sin(angle);
 		model.body.xRot += angle;

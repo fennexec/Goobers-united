@@ -25,7 +25,7 @@ public final class Medicine extends Item {
 	private static final DataComponentType<Integer> LEFT = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Malady.id("pills"),
 			DataComponentType.<Integer>builder().persistent(Codec.intRange(1, PILLS)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
-	private static final SoundEvent SWALLOW = Registry.register(BuiltInRegistries.SOUND_EVENT, Malady.id("swallow_pill"),
+	static final SoundEvent SWALLOW = Registry.register(BuiltInRegistries.SOUND_EVENT, Malady.id("swallow_pill"),
 			SoundEvent.createVariableRangeEvent(Malady.id("swallow_pill")));
 
 	private final BodyStat stat;

@@ -46,7 +46,7 @@ public abstract class Minigame {
 			case STITCH -> new StitchGame(injury);
 			case BANDAGE, RAG -> new WrapGame(injury, treatment == Treatment.RAG);
 			case SPLINT -> new SplintGame(injury);
-			case RINSE, DISINFECT, SALVE -> new WipeGame(injury, treatment);
+			case RINSE, DISINFECT, SALVE, POULTICE, HERB_SALVE -> new WipeGame(injury, treatment);
 			case EXTRACT, PULL_OUT -> new PullGame(injury, treatment == Treatment.EXTRACT);
 			case WARM -> new WarmGame(injury);
 			case UNDRESS -> new PeelGame(injury);

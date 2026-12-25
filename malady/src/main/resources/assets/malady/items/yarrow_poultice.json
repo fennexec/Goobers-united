@@ -1,0 +1,39 @@
+{
+	"model": {
+		"type": "minecraft:select",
+		"property": "minecraft:display_context",
+		"cases": [
+			{
+				"when": "gui",
+				"model": {
+					"type": "minecraft:model",
+					"model": "malady:item/yarrow_poultice"
+				}
+			}
+		],
+		"fallback": {
+			"type": "minecraft:range_dispatch",
+			"property": "malady:frame",
+			"fallback": {
+				"type": "minecraft:model",
+				"model": "malady:item/yarrow_poultice"
+			},
+			"entries": [
+				{
+					"threshold": 1,
+					"model": {
+						"type": "minecraft:model",
+						"model": "malady:item/yarrow_poultice_1"
+					}
+				},
+				{
+					"threshold": 2,
+					"model": {
+						"type": "minecraft:model",
+						"model": "malady:item/yarrow_poultice_2"
+					}
+				}
+			]
+		}
+	}
+}

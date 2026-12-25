@@ -100,6 +100,12 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("hearth")) {
 				hearth(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("herbs")) {
+				herbs(context, server);
+			}
+			if (scenes.isEmpty() || scenes.contains("doors")) {
+				doors(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("agility")) {
 				agility(context, server);
 			}
@@ -1079,6 +1085,254 @@ public final class MaladyPictures implements FabricClientGameTest {
 
 	private static boolean slides(net.minecraft.client.Minecraft client) {
 		return dev.malady.agility.Agility.sliding(client.player) != null;
+	}
+
+	private static void doorAt(ClientGameTestContext context, String name, int... ticks) {
+		for (int tick : ticks) {
+			context.waitFor(client -> {
+				var touch = dev.malady.agility.Doors.of(client.player);
+				return touch != null && client.level.getGameTime() - touch.since() >= tick;
+			}, 60);
+			context.takeScreenshot("malady-door-" + name + "-" + (tick < 10 ? "0" : "") + tick);
+		}
+	}
+
+	private static void door(TestServerContext server, int x, String facing, String hinge) {
+		for (String half : new String[] {"lower", "upper"}) { // both at once would be better, but nobody looks yet
+			server.runCommand("setblock " + x + " " + (half.equals("lower") ? Y : Y + 1) + " 8 minecraft:oak_door[facing=" + facing + ",hinge=" + hinge + ",half=" + half + "] strict");
+		}
+	}
+
+	/** By hand from both sides, and through closed ones at a run with the real keys. Then jumping and vaulting out of a sprint. */
+	private static void doors(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		server.runCommand("time set noon");
+		server.runCommand("tp @p 360.5 " + Y + " 6.6 0 10");
+		context.waitTicks(30);
+		server.runCommand("fill 356 " + Y + " 8 365 " + (Y + 2) + " 8 minecraft:stone_bricks");
+		server.runCommand("fill 360 " + Y + " 8 360 " + (Y + 1) + " 8 minecraft:air");
+		door(server, 360, "south", "left");
+		server.runCommand("tp @p 360.5 " + Y + " 5.5 0 15");
+		context.waitTicks(15);
+		input.pressKey(options -> options.keyUse);
+		context.waitTicks(6);
+		context.takeScreenshot("malady-door-far");
+		expect(!context.computeOnClient(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(360, Y, 8)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)), "a door out of reach stays closed");
+		for (boolean own : new boolean[] {true, false}) {
+			for (String how : new String[] {"open", "close"}) {
+				server.runCommand("tp @p 360.5 " + Y + " 6.9 " + (how.equals("open") ? "0 15" : "-17 15"));
+				context.waitTicks(15);
+				if (!own) {
+					look(context, 358.3, Y + 1.7, 5.4, -48, 10);
+				}
+				input.pressKey(options -> options.keyUse);
+				doorAt(context, how + (own ? "-own" : ""), 2, 4, 6, 8);
+				context.waitTicks(12);
+				boolean open = context.computeOnClient(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(360, Y, 8)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN));
+				expect(open == how.equals("open"), "the door: " + how);
+				context.takeScreenshot("malady-door-" + how + (own ? "-own" : "") + "-end");
+				context.runOnClient(client -> {
+					camera = null;
+					client.options.hideGui = false;
+				});
+			}
+		}
+		String[][] runs = { // name, facing, hinge, x of the player, camera
+				{"barge", "south", "left", "360.5", "side"}, {"barge-own", "south", "left", "360.5", ""}, {"barge-front", "south", "right", "360.7", "front"}, {"barge-edge", "south", "right", "360.72", ""},
+				{"barge-edge2", "south", "left", "360.28", ""}, {"barge-pull", "north", "left", "360.4", "side"}};
+		for (String[] run : runs) {
+			server.runCommand("malady body reset @p");
+			server.runCommand("fill 360 " + Y + " 8 360 " + (Y + 1) + " 8 minecraft:air strict");
+			door(server, 360, run[1], run[2]);
+			server.runCommand("tp @p " + run[3] + " " + Y + " 1.5 0 5");
+			if (run[4].equals("side")) {
+				look(context, 358.6, Y + 1.5, 10.3, -139, 6);
+			} else if (run[4].equals("front")) {
+				look(context, 361.0, Y + 1.4, 11.0, 168, 4);
+			}
+			context.waitTicks(12);
+			input.holdKey(options -> options.keyUp);
+			input.holdKey(options -> options.keySprint);
+			doorAt(context, run[0], 1, 3, 5, 7, 10);
+			context.waitFor(client -> client.player.getZ() > 10.5, 30);
+			expect(context.computeOnClient(client -> client.player.isSprinting()), "runs on after " + run[0]);
+			input.releaseKey(options -> options.keySprint);
+			input.releaseKey(options -> options.keyUp);
+			context.runOnClient(client -> {
+				camera = null;
+				client.options.hideGui = false;
+			});
+			context.waitTicks(5);
+		}
+		// Two leaves, seen by one who walks: they stay closed
+		server.runCommand("fill 361 " + Y + " 8 361 " + (Y + 1) + " 8 minecraft:air strict");
+		server.runCommand("fill 360 " + Y + " 8 360 " + (Y + 1) + " 8 minecraft:air strict");
+		door(server, 360, "south", "right");
+		door(server, 361, "south", "left");
+		server.runCommand("tp @p 361.0 " + Y + " 5.5 0 5");
+		context.waitTicks(12);
+		input.holdKey(options -> options.keyUp);
+		context.waitTicks(25);
+		isAt(context, "walks against it", at -> at.z < 7.8);
+		input.releaseKey(options -> options.keyUp);
+		server.runCommand("tp @p 361.0 " + Y + " 1.5 0 5");
+		context.waitTicks(12);
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keySprint);
+		doorAt(context, "double", 2, 5, 9);
+		context.waitFor(client -> client.player.getZ() > 10.5, 30);
+		input.releaseKey(options -> options.keySprint);
+		input.releaseKey(options -> options.keyUp);
+		// A jump out of a sprint
+		server.runCommand("malady body reset @p");
+		server.runCommand("tp @p 360.5 " + Y + " 12.5 0 5");
+		context.waitTicks(12);
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keySprint);
+		context.waitTicks(10);
+		float before = context.computeOnClient(client -> Bodies.get(client.player).get(BodyStat.STAMINA));
+		input.holdKeyFor(options -> options.keyJump, 2);
+		context.waitTicks(8);
+		float after = context.computeOnClient(client -> Bodies.get(client.player).get(BodyStat.STAMINA));
+		input.releaseKey(options -> options.keySprint);
+		input.releaseKey(options -> options.keyUp);
+		expect(before - after > 34 && before - after < 45, "a jump takes " + before + " to " + after);
+		// And over a fence, which is no jump
+		server.runCommand("fill 356 " + Y + " 8 365 " + (Y + 2) + " 8 minecraft:air");
+		server.runCommand("fill 359 " + Y + " 8 362 " + Y + " 8 minecraft:oak_fence");
+		server.runCommand("malady body reset @p");
+		server.runCommand("tp @p 360.5 " + Y + " 1.5 0 5");
+		look(context, 357.6, Y + 1.6, 6.6, -70, 10);
+		context.waitTicks(12);
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keySprint);
+		context.waitFor(client -> client.player.getZ() > 5.9, 100);
+		before = context.computeOnClient(client -> Bodies.get(client.player).get(BodyStat.STAMINA));
+		input.holdKey(options -> options.keyJump);
+		overAt(context, "vault-sprint", 1, 3, 5, 7, 9, 11);
+		input.releaseKey(options -> options.keyJump);
+		context.waitTicks(8);
+		after = context.computeOnClient(client -> Bodies.get(client.player).get(BodyStat.STAMINA));
+		expect(before - after < 20, "vaulting takes " + before + " to " + after);
+		isAt(context, "over the fence", at -> at.z > 9.2 && at.y < Y + 0.1);
+		input.releaseKey(options -> options.keySprint);
+		input.releaseKey(options -> options.keyUp);
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		server.runCommand("fill 359 " + Y + " 8 362 " + Y + " 8 minecraft:air");
+		server.runCommand("malady body reset @p");
+	}
+
+	/** Plants, the mortar at work, and the remedies. */
+	private static void herbs(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		server.runCommand("time set noon");
+		server.runCommand("tp @p 340.5 " + Y + " 0.6 0 52");
+		context.waitTicks(30);
+		String[] plants = {"feverfew", "yarrow", "calendula", "thyme"};
+		for (int i = 0; i < 4; i++) {
+			server.runCommand("setblock " + (337 + 2 * i) + " " + Y + " 8 malady:" + plants[i]);
+			server.runCommand("setblock " + (337 + 2 * i) + " " + Y + " 6 malady:potted_" + plants[i]);
+			server.runCommand("setblock " + (338 + 2 * i) + " " + Y + " 8 minecraft:" + new String[] {"poppy", "oxeye_daisy", "cornflower", "allium"}[i]);
+		}
+		look(context, 340.5, Y + 1.2, 3.8, 0, 12);
+		context.takeScreenshot("malady-herbs-plants");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		for (int i = 0; i < 4; i++) {
+			server.runCommand("place feature malady:" + plants[i] + " " + (330 + 7 * i) + " " + Y + " 22");
+		}
+		look(context, 340.5, Y + 5, 10, 0, 22);
+		context.takeScreenshot("malady-herbs-wild");
+		context.runOnClient(client -> {
+			camera = null;
+			client.options.hideGui = false;
+		});
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		server.runCommand("item replace entity @p hotbar.0 with malady:mortar");
+		context.waitTicks(10);
+		context.takeScreenshot("malady-mortar-held");
+		server.runCommand("setblock 340 " + Y + " 1 minecraft:air");
+		server.runCommand("setblock 340 " + Y + " 1 malady:mortar");
+		server.runCommand("tp @p 340.5 " + Y + " 0.3 0 45");
+		server.runCommand("item replace entity @p hotbar.0 with malady:feverfew 3");
+		context.waitTicks(15);
+		input.holdKey(options -> options.keyUse);
+		moments(context, "put", dev.malady.hearth.Work.Kind.PUT, false, 4, 7, 10);
+		moments(context, "put", dev.malady.hearth.Work.Kind.PUT, true, 4, 8);
+		input.releaseKey(options -> options.keyUse);
+		context.waitTicks(20);
+		if (!context.computeOnClient(client -> client.player.getMainHandItem().isEmpty())) {
+			input.holdKeyFor(options -> options.keyUse, 2);
+			context.waitTicks(20);
+		}
+		context.takeScreenshot("malady-mortar-full");
+		input.holdKeyFor(options -> options.keyUse, 2);
+		moments(context, "grind", dev.malady.hearth.Work.Kind.GRIND, false, 6, 14, 18, 40, 46, 52, 58);
+		context.waitTicks(40);
+		context.takeScreenshot("malady-mortar-ground");
+		input.holdKeyFor(options -> options.keyUse, 2);
+		moments(context, "scoop", dev.malady.hearth.Work.Kind.SCOOP, false, 8, 13);
+		context.waitTicks(15);
+		expect(context.computeOnClient(client -> client.player.getMainHandItem().is(dev.malady.herbs.Herbs.FEVERFEW_PASTE)), "holds the paste");
+		// Once more from the side, and then from a table
+		for (String where : new String[] {"", "-table"}) {
+			int y = Y;
+			if (!where.isEmpty()) {
+				server.runCommand("setblock 340 " + Y + " 1 minecraft:oak_planks");
+				server.runCommand("setblock 340 " + (y = Y + 1) + " 1 malady:mortar");
+			}
+			server.runCommand("item replace entity @p hotbar.0 with minecraft:air");
+			server.runCommand("data merge block 340 " + y + " 1 {herb:\"calendula\",count:3,ground:0}");
+			server.runCommand("tp @p 340.5 " + Y + " -0.4 0 " + (where.isEmpty() ? 40 : 12));
+			context.waitTicks(15);
+			input.holdKeyFor(options -> options.keyUse, 2);
+			moments(context, "grind" + where, dev.malady.hearth.Work.Kind.GRIND, true, 5, 14, 18, 42, 48, 53);
+			moments(context, "grind" + where, dev.malady.hearth.Work.Kind.GRIND, false, 64);
+			context.waitTicks(30);
+		}
+		server.runCommand("fill 340 " + Y + " 1 340 " + (Y + 1) + " 1 minecraft:air");
+		server.runCommand("tp @p 340.5 " + Y + " 0.5 0 5");
+		for (String item : new String[] {"feverfew_paste", "thyme_paste", "yarrow_poultice", "calendula_salve"}) {
+			server.runCommand("item replace entity @p hotbar.0 with malady:" + item);
+			context.waitTicks(12);
+			hold(context, item);
+		}
+		server.runCommand("item replace entity @p hotbar.0 with malady:feverfew_paste 2");
+		context.waitTicks(15);
+		input.holdKey(options -> options.keyUse);
+		for (int i = 0; i < 8; i++) {
+			side(context, i % 2 == 1);
+			context.waitTicks(3);
+			context.takeScreenshot("malady-eat-" + i);
+		}
+		input.releaseKey(options -> options.keyUse);
+		side(context, false);
+		context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(client.player)));
+		for (int i = 0; i < 9; i++) {
+			server.runCommand("item replace entity @p inventory." + i + " with malady:" + new String[] {"mortar", "feverfew", "thyme", "yarrow", "calendula", "feverfew_paste", "thyme_paste", "yarrow_poultice", "calendula_salve"}[i]);
+		}
+		context.waitTicks(8);
+		context.takeScreenshot("malady-herbs-inventory");
+		context.runOnClient(client -> client.setScreen(null));
+		server.runCommand("malady body reset @p");
+		server.runCommand("malady injure @p laceration left_arm 60");
+		server.runCommand("malady injure @p burn torso 50");
+		server.runCommand("malady body set @p pain_relief 100"); // no shaking hands
+		context.waitTicks(10);
+		treat(context, BodyPart.LEFT_ARM, Treatment.POULTICE, "poultice", false);
+		treat(context, BodyPart.TORSO, Treatment.HERB_SALVE, "herb-salve", false);
+		context.runOnClient(client -> client.setScreen(null));
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
 	}
 
 	/** The steps of every pace, from the side and from ahead. */

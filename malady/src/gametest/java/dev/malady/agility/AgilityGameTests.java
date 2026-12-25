@@ -8,6 +8,7 @@ import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -16,7 +17,11 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 
 /** What can be vaulted, climbed and crawled through, and by whom. The movement itself is in the pictures: only a real client moves. */
 public final class AgilityGameTests {
@@ -141,6 +146,119 @@ public final class AgilityGameTests {
 		Bodies.update(player, body -> body.with(BodyStat.STAMINA, 100));
 		Trauma.injure(player, Injury.fresh(InjuryType.BROKEN_BONE, BodyPart.LEFT_ARM, 80));
 		check(helper, !Agility.able(player, Move.Kind.CLIMB) && Agility.able(player, Move.Kind.VAULT), "a broken arm");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void vaultingOutOfASprintIsFaster(GameTestHelper helper) {
+		ServerPlayer player = player(helper, 3.5, 1.5, 0);
+		for (Block row : new Block[] {Blocks.STONE, Blocks.OAK_FENCE}) {
+			floorAndRow(helper, row, 1);
+			Move jog = Move.find(player, true);
+			Move sprint = Move.find(player, true, true);
+			check(helper, sprint.fast() && !jog.fast() && sprint.ticks() <= jog.ticks() - 3 && sprint.ticks() >= 7, row + ": " + sprint.ticks() + " against " + jog.ticks());
+			check(helper, sprint.at(sprint.ticks()).distanceTo(jog.at(jog.ticks())) < 0.01, "to the same place");
+		}
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 60)
+	public void jumpingOutOfASprintIsHard(GameTestHelper helper) {
+		ServerPlayer jogs = player(helper, 2.5, 2, 0);
+		ServerPlayer sprints = player(helper, 5.5, 2, 0);
+		jogs.setSprinting(true);
+		sprints.setSprinting(true);
+		Pace.update(sprints, true);
+		jogs.jumpFromGround();
+		sprints.jumpFromGround();
+		jogs.setSprinting(false);
+		sprints.setSprinting(false);
+		helper.runAfterDelay(6, () -> {
+			float jog = Bodies.get(jogs).get(BodyStat.STAMINA);
+			float sprint = Bodies.get(sprints).get(BodyStat.STAMINA);
+			check(helper, jog > 95 && sprint < 75 && sprint > 55, "a jog keeps " + jog + ", a sprint " + sprint);
+			remove(jogs);
+			remove(sprints);
+			helper.succeed();
+		});
+	}
+
+	private static BlockPos door(GameTestHelper helper, Block block) {
+		BlockPos pos = new BlockPos(3, 2, 3);
+		var state = block.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+		helper.setBlock(pos.above(), Blocks.AIR);
+		helper.setBlock(pos, Blocks.AIR);
+		helper.getLevel().setBlock(helper.absolutePos(pos), state, 18);
+		helper.getLevel().setBlock(helper.absolutePos(pos.above()), state.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 18);
+		return helper.absolutePos(pos);
+	}
+
+	private static boolean open(GameTestHelper helper, BlockPos pos) {
+		return helper.getLevel().getBlockState(pos).getValue(DoorBlock.OPEN) && helper.getLevel().getBlockState(pos.above()).getValue(DoorBlock.OPEN);
+	}
+
+	@GameTest
+	public void barging(GameTestHelper helper) {
+		floorAndRow(helper, Blocks.AIR, 1);
+		ServerPlayer player = player(helper, 3.5, 2.3, 0);
+		Vec3 way = new Vec3(0, 0, 0.7);
+		BlockPos pos = door(helper, Blocks.OAK_DOOR);
+		check(helper, Doors.ahead(player, way).isEmpty() && !Doors.barge(player, pos) && !open(helper, pos), "not by walking");
+		player.setSprinting(true);
+		check(helper, Doors.ahead(player, way).equals(List.of(pos)), "ahead: " + Doors.ahead(player, way));
+		check(helper, Doors.ahead(player, new Vec3(0.7, 0, 0.2)).isEmpty() && Doors.ahead(player, new Vec3(0, 0, -0.7)).isEmpty(), "not along it, and not behind one");
+		check(helper, Doors.barge(player, pos) && open(helper, pos) && Doors.of(player).barges() && Doors.of(player).right(), "with the empty right arm: " + Doors.of(player));
+		check(helper, Doors.ahead(player, way).isEmpty() && !Doors.barge(player, pos), "an open one is no obstacle");
+		Doors.forget(player);
+		pos = door(helper, Blocks.IRON_DOOR);
+		check(helper, Doors.ahead(player, way).isEmpty() && !Doors.barge(player, pos) && !open(helper, pos), "iron holds");
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void bargingMayBruise(GameTestHelper helper) {
+		floorAndRow(helper, Blocks.AIR, 1);
+		ServerPlayer player = player(helper, 3.5, 2.3, 0);
+		player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH));
+		player.setSprinting(true);
+		int bruised = 0;
+		for (int i = 0; i < 300; i++) {
+			Doors.forget(player);
+			Trauma.change(player, injuries -> dev.malady.injury.Injuries.NONE);
+			check(helper, Doors.barge(player, door(helper, Blocks.OAK_DOOR)), "opens");
+			var injuries = Trauma.injuries(player).list();
+			if (!injuries.isEmpty()) {
+				bruised++;
+				check(helper, injuries.size() == 1 && injuries.getFirst().type() == InjuryType.BRUISE && injuries.getFirst().part() == BodyPart.LEFT_ARM && injuries.getFirst().severity() < 20, "a bruise on the arm without the torch: " + injuries);
+			}
+		}
+		check(helper, bruised > 10 && bruised < 80, "sometimes, not always: " + bruised + " of 300");
+		remove(player);
+		helper.succeed();
+	}
+
+	private static void use(ServerPlayer player, BlockPos door) {
+		player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND,
+				new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(door.above()), Direction.NORTH, door.above(), false));
+	}
+
+	@GameTest
+	public void doorsByHand(GameTestHelper helper) {
+		floorAndRow(helper, Blocks.AIR, 1);
+		ServerPlayer player = player(helper, 3.5, 1.6, 0);
+		BlockPos pos = door(helper, Blocks.OAK_DOOR);
+		player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(Blocks.STONE));
+		use(player, pos);
+		check(helper, !open(helper, pos) && Doors.of(player) == null, "too far away");
+		check(helper, player.getMainHandItem().getCount() == 1, "and no stone put there instead");
+		player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+		Vec3 closer = helper.absoluteVec(new Vec3(3.5, 2, 1.8));
+		player.snapTo(closer.x, closer.y, closer.z, 0, 0);
+		use(player, pos);
+		check(helper, open(helper, pos) && Doors.of(player) != null && !Doors.of(player).barges() && Doors.of(player).door().equals(pos), "a hand at it: " + Doors.of(player));
 		remove(player);
 		helper.succeed();
 	}

@@ -22,8 +22,9 @@ import org.jetbrains.annotations.Nullable;
  * @param top     how high it looks: fences are higher than that
  * @param end     how far it goes until nothing is under the player any more
  * @param land    how high the ground behind it is, or as high as lift if it does not go down there
+ * @param fast    out of a sprint, not a jog: vaulting keeps that speed
  */
-public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, float top, float end, float land) {
+public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, float top, float end, float land, boolean fast) {
 	public enum Kind {
 		VAULT, CLIMB,
 		/** Up from where one hangs. */
@@ -31,11 +32,11 @@ public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, f
 	}
 
 	static final StreamCodec<RegistryFriendlyByteBuf, Move> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT.map(i -> Kind.values()[Math.floorMod(i, 3)], Kind::ordinal), Move::kind,
-			Vec3.STREAM_CODEC, Move::from, ByteBufCodecs.FLOAT, Move::yaw, ByteBufCodecs.FLOAT, Move::contact, ByteBufCodecs.FLOAT, Move::lift, ByteBufCodecs.FLOAT, Move::top, ByteBufCodecs.FLOAT, Move::end, ByteBufCodecs.FLOAT, Move::land, Move::new);
+			Vec3.STREAM_CODEC, Move::from, ByteBufCodecs.FLOAT, Move::yaw, ByteBufCodecs.FLOAT, Move::contact, ByteBufCodecs.FLOAT, Move::lift, ByteBufCodecs.FLOAT, Move::top, ByteBufCodecs.FLOAT, Move::end, ByteBufCodecs.FLOAT, Move::land, ByteBufCodecs.BOOL, Move::fast, Move::new);
 
-	/** Without a way down. */
+	/** Without a way down, and not fast. */
 	Move(Kind kind, Vec3 from, float yaw, float contact, float lift, float top, float end) {
-		this(kind, from, yaw, contact, lift, top, end, lift);
+		this(kind, from, yaw, contact, lift, top, end, lift, false);
 	}
 
 	/** What a step takes is no obstacle. */
@@ -46,8 +47,11 @@ public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, f
 	private static final int LEAP = 5;
 	/** Ticks down to the ground behind it, and how far it goes meanwhile. */
 	private static final int DOWN = 4;
+	private static final int FAST_DOWN = 3;
 	private static final float DOWN_AHEAD = 0.48f;
 	private static final float VAULT_REACH = 1.9f;
+	/** About as many steps before it as in a jog: a jump too early would be a costly one. */
+	private static final float FAST_VAULT_REACH = 2.5f;
 	/** Blocks that are thicker are climbed or jumped onto. */
 	private static final float VAULT_ACROSS = 2.3f;
 	/** Anything lower can be jumped onto. */
@@ -61,15 +65,21 @@ public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, f
 	/** What a player can do from where they stand, or null. */
 	@Nullable
 	public static Move find(Player player, boolean running) {
-		Move move = running ? vault(player) : null;
+		return find(player, running, false);
+	}
+
+	/** @param sprinting not only jogging */
+	@Nullable
+	public static Move find(Player player, boolean running, boolean sprinting) {
+		Move move = running ? vault(player, sprinting) : null;
 		return move == null ? climb(player) : move;
 	}
 
 	@Nullable
-	private static Move vault(Player player) {
+	private static Move vault(Player player, boolean fast) {
 		Vec3 from = player.position();
 		float yaw = Mth.wrapDegrees(player.getYRot());
-		float contact = contact(player, from, yaw, VAULT_REACH);
+		float contact = contact(player, from, yaw, fast ? FAST_VAULT_REACH : VAULT_REACH);
 		float lift = contact < 0 ? -1 : lift(player, from, yaw, contact, HIGHEST_VAULT);
 		if (lift < 0) {
 			return null;
@@ -79,14 +89,14 @@ public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, f
 				float top = top(player, from, yaw, contact, lift);
 				for (float land = 0; land < lift - 0.4f; land += 0.0625f) { // to the feet, if there is ground
 					if (free(player, at(from, yaw, end + DOWN_AHEAD, land))) {
-						Move down = possible(player, new Move(Kind.VAULT, from, yaw, contact, lift, top, end, land));
+						Move down = possible(player, new Move(Kind.VAULT, from, yaw, contact, lift, top, end, land, fast));
 						if (down != null) {
 							return down;
 						}
 						break;
 					}
 				}
-				return possible(player, new Move(Kind.VAULT, from, yaw, contact, lift, top, end));
+				return possible(player, new Move(Kind.VAULT, from, yaw, contact, lift, top, end, lift, fast));
 			}
 		}
 		return null;
@@ -170,14 +180,14 @@ public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, f
 
 	/** Whether numbers from another computer make sense. */
 	boolean sound() {
-		return Float.isFinite(yaw) && contact >= 0 && contact <= 2 && lift > 0 && lift < 3 && top > 0 && top <= lift && land >= 0 && land <= lift && end > contact && end < 4.5f;
+		return Float.isFinite(yaw) && contact >= 0 && contact <= 2.6f && lift > 0 && lift < 3 && top > 0 && top <= lift && land >= 0 && land <= lift && end > contact && end < 5.1f;
 	}
 
 	// ------------------------------------------------------------------ over time
 
 	/** Until one is as high as the obstacle; for climbing, until the hands hold it. */
 	public int rise() {
-		return kind == Kind.CLIMB ? 4 : kind == Kind.PULL ? 1 : Math.clamp((int) Math.ceil(contact / 0.27f), 4, 8);
+		return kind == Kind.CLIMB ? 4 : kind == Kind.PULL ? 1 : fast ? Math.clamp((int) Math.ceil(contact / 0.36f), 3, 7) : Math.clamp((int) Math.ceil(contact / 0.27f), 4, 8);
 	}
 
 	/** For climbing: pulling up. */
@@ -187,7 +197,7 @@ public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, f
 
 	/** Over it. */
 	public int cross() {
-		return kind == Kind.VAULT ? (int) Math.ceil((end - contact) / 0.2f) : 6;
+		return kind == Kind.VAULT ? (int) Math.ceil((end - contact) / (fast ? 0.29f : 0.2f)) : 6;
 	}
 
 	public int ticks() {
@@ -196,7 +206,7 @@ public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, f
 
 	/** After vaulting: down, with the hand still on it. */
 	public int down() {
-		return land < lift ? DOWN : 0;
+		return land < lift ? fast ? FAST_DOWN : DOWN : 0;
 	}
 
 	/** Where the feet are. */
@@ -218,7 +228,7 @@ public record Move(Kind kind, Vec3 from, float yaw, float contact, float lift, f
 
 	/** How one goes on after it. */
 	public Vec3 after() {
-		return kind == Kind.VAULT ? at(Vec3.ZERO, yaw, 0.26, -0.1) : at(Vec3.ZERO, yaw, 0.05, -0.05);
+		return kind == Kind.VAULT ? at(Vec3.ZERO, yaw, fast ? 0.35 : 0.26, -0.1) : at(Vec3.ZERO, yaw, 0.05, -0.05);
 	}
 
 	/** Where a hand is. In vaulting it stays on top of the obstacle and slides along, as far as that goes, until the feet are down. */

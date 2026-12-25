@@ -2,6 +2,7 @@ package dev.malady.client.hearth;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.malady.client.animation.Reaching;
+import dev.malady.client.herbs.MortarWork;
 import dev.malady.hearth.ChopPayload;
 import dev.malady.hearth.Felling;
 import dev.malady.hearth.Work;
@@ -11,6 +12,7 @@ import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.HumanoidArm;
@@ -34,15 +36,17 @@ public final class WorkClient {
 	 *
 	 * @param ticks  into the work
 	 * @param weight against the normal pose, 0 to 1
+	 * @param at     the block
 	 * @param down   how far below the shoulders the place is that is worked at, in blocks
 	 */
-	public record Pose(Work.Kind kind, float ticks, float weight, float down, boolean right) {
-		private float done() {
-			return ticks / kind.ticks;
+	public record Pose(Work.Kind kind, float ticks, float weight, float down, boolean right, BlockPos at, Vector3f hand, Vector3f other) {
+		/** With the places of the hands in the model, for work at a mortar. */
+		public Pose withHands(Vector3f hand, Vector3f other) {
+			return new Pose(kind, ticks, weight, down, right, at, hand, other);
 		}
 
 		/** 0 to 1 when the hands are at the place, and back. */
-		private float reach() {
+		public float reach() {
 			float at = kind.effect;
 			return (float) Mth.smoothstep(Mth.clamp(ticks < at ? (ticks - 1) / (at - 2) : 1 - (ticks - at - 1) / (kind.ticks - at), 0, 1));
 		}
@@ -108,7 +112,7 @@ public final class WorkClient {
 		}
 		float ticks = Mth.clamp(player.level().getGameTime() - blend.doing.since() + partialTick, 0, blend.doing.kind().ticks);
 		float down = (float) (player.getY() + 1.4 - Vec3.atCenterOf(blend.doing.at()).y);
-		return new Pose(blend.doing.kind(), ticks, (float) Mth.smoothstep(Mth.lerp(partialTick, blend.before, blend.now)), down, player.getMainArm() == HumanoidArm.RIGHT);
+		return new Pose(blend.doing.kind(), ticks, (float) Mth.smoothstep(Mth.lerp(partialTick, blend.before, blend.now)), down, player.getMainArm() == HumanoidArm.RIGHT, blend.doing.at(), null, null);
 	}
 
 	/** Whether one kneels for it: not at something higher. */
@@ -118,6 +122,9 @@ public final class WorkClient {
 
 	/** How far the eyes go down, in blocks. */
 	public static float eyes(Pose pose) {
+		if (MortarWork.at(pose)) { // not so far that one no longer sees into the bowl
+			return pose.weight * (kneels(pose) ? 0.38f : 0);
+		}
 		return pose.weight * (kneels(pose) ? 0.55f + 0.06f * pose.reach() : pose.kind == Work.Kind.SPLIT ? 0.22f * pose.reach() : 0.05f * pose.reach());
 	}
 
@@ -187,6 +194,12 @@ public final class WorkClient {
 		int side = pose.right ? -1 : 1;
 		var tool = pose.right ? model.rightArm : model.leftArm;
 		var other = pose.right ? model.leftArm : model.rightArm;
+		if (pose.hand != null) {
+			model.head.xRot = Mth.lerp(0.7f * pose.weight, model.head.xRot, 0.6f); // looks into the mortar
+			Reaching.aim(tool, pose.hand, pose.weight);
+			Reaching.aim(other, pose.other, pose.weight);
+			return;
+		}
 		Vector3f to;
 		Vector3f and;
 		if (pose.kind == Work.Kind.CHOP || pose.kind == Work.Kind.SPLIT) {
@@ -224,6 +237,10 @@ public final class WorkClient {
 
 	/** Draws one's own hands at work, and what they hold. */
 	public static void inView(PoseStack poses, Pose pose, ItemStack stack, BiConsumer<HumanoidArm, PoseStack> arm, Consumer<PoseStack> item) {
+		if (MortarWork.at(pose)) {
+			MortarWork.inView(poses, pose, stack, arm, item);
+			return;
+		}
 		FirstPersonWork.Scene scene = FirstPersonWork.scene(pose, stack);
 		for (boolean main : new boolean[] {true, false}) {
 			poses.pushPose();

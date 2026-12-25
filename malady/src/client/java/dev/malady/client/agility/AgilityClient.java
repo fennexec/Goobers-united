@@ -2,7 +2,9 @@ package dev.malady.client.agility;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.malady.agility.Agility;
+import dev.malady.agility.BargePayload;
 import dev.malady.agility.CrawlPayload;
+import dev.malady.agility.Doors;
 import dev.malady.agility.Hang;
 import dev.malady.agility.HangPayload;
 import dev.malady.agility.Move;
@@ -17,11 +19,15 @@ import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Collections;
@@ -95,6 +101,9 @@ public final class AgilityClient {
 	/** Ticks before landing in which one may already ask for a slide. */
 	private static final int EARLY = 8;
 	private static boolean sneakBefore;
+	/** The door one runs through, for some ticks. */
+	private static BlockPos aside;
+	private static int asideTicks;
 	private static int asked;
 	private static boolean askedFast;
 	private static int slideRest;
@@ -124,6 +133,7 @@ public final class AgilityClient {
 			Hanging.clear();
 			Running.clear();
 			CRAWLED.clear();
+			DoorSwings.clear();
 			return;
 		}
 		if (client.isPaused()) {
@@ -146,6 +156,8 @@ public final class AgilityClient {
 		Hanging.tick(client.level);
 		Running.tick(client.level);
 		HandSwing.tick(client.player);
+		DoorSwings.tick(client);
+		Doors.tick(client.player);
 		var keys = client.player.input.keyPresses;
 		sneakBefore = keys.shift();
 		slideRest = Math.max(0, slideRest - 1);
@@ -187,7 +199,7 @@ public final class AgilityClient {
 		if (!player.input.hasForwardImpulse() || !player.onGround()) {
 			return false;
 		}
-		Move found = Move.find(player, running > 0);
+		Move found = Move.find(player, running > 0, sprinting > 0);
 		if (found == null) {
 			return false;
 		}
@@ -212,7 +224,11 @@ public final class AgilityClient {
 			return slide(player);
 		}
 		if (!moving) {
-			return hang(player) || startSlide(player) && slide(player);
+			if (hang(player) || startSlide(player) && slide(player)) {
+				return true;
+			}
+			barge(player);
+			return false;
 		}
 		if (move == null || !player.isAlive() || player.isPassenger() || player.getAbilities().flying || player.position().distanceToSqr(move.at(ticks)) > 0.1) { // pushed or teleported away
 			moving = false;
@@ -228,6 +244,42 @@ public final class AgilityClient {
 			player.setSprinting(move.kind() == Move.Kind.VAULT && player.input.hasForwardImpulse() && Keys.faster(player));
 		}
 		return true;
+	}
+
+	/** Runs through closed doors, and a little to the side if the open leaf would be in the way. */
+	private static void barge(LocalPlayer player) {
+		Vec3 way = player.getDeltaMovement().multiply(1, 0, 1);
+		if (player.input.hasForwardImpulse() && way.length() > 0.12) {
+			var doors = Doors.ahead(player, way.scale(2));
+			for (BlockPos door : doors) {
+				ClientPlayNetworking.send(new BargePayload(door)); // before the steps that lead through it
+				Doors.burst(player, door);
+			}
+			if (!doors.isEmpty()) {
+				aside = doors.size() == 1 ? doors.getFirst() : null;
+				asideTicks = 5;
+			}
+		}
+		if (aside == null || asideTicks-- <= 0) {
+			aside = null;
+			return;
+		}
+		BlockState door = player.level().getBlockState(aside);
+		if (!(door.getBlock() instanceof DoorBlock) || !door.getValue(DoorBlock.OPEN)) {
+			aside = null;
+			return;
+		}
+		var leaf = door.getShape(player.level(), aside).bounds();
+		boolean alongX = door.getValue(DoorBlock.FACING).getAxis() == Direction.Axis.Z;
+		double from = alongX ? leaf.minX : leaf.minZ;
+		double to = alongX ? leaf.maxX : leaf.maxZ;
+		double half = player.getBbWidth() / 2 + 0.01;
+		double at = alongX ? player.getX() - aside.getX() : player.getZ() - aside.getZ();
+		double free = from < 0.1 ? Mth.clamp(at, to + half, 1 - half) : Mth.clamp(at, half, from - half);
+		double step = Mth.clamp(free - at, -0.12, 0.12);
+		if (step != 0) {
+			player.move(MoverType.SELF, alongX ? new Vec3(step, 0, 0) : new Vec3(0, 0, step));
+		}
 	}
 
 	/** Sneaking while running is sliding. It can be asked for shortly before landing. */

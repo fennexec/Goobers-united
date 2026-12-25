@@ -37,6 +37,8 @@ public final class Agility {
 	private static final float HANG_STAMINA = 0.12f;
 	private static final int LEAP_TICKS = 12;
 	private static final float SLIDE_STAMINA = 3;
+	/** On top of what any jump takes: two or three of them, and one is out of breath. */
+	private static final float SPRINT_JUMP_STAMINA = 35;
 	/** No slide is longer. */
 	public static final int SLIDE_TICKS = 30;
 	/** How far one moves along an edge in a tick. */
@@ -86,6 +88,8 @@ public final class Agility {
 		ServerPlayNetworking.registerGlobalReceiver(HangPayload.TYPE, (payload, context) -> hang(context.player(), payload));
 		PayloadTypeRegistry.playC2S().register(SlidePayload.TYPE, SlidePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(SlidePayload.TYPE, (payload, context) -> slide(context.player(), payload));
+		PayloadTypeRegistry.playC2S().register(BargePayload.TYPE, BargePayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(BargePayload.TYPE, (payload, context) -> Doors.barge(context.player(), payload.door()));
 		PayloadTypeRegistry.playC2S().register(CrawlPayload.TYPE, CrawlPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(MovePayload.TYPE, (payload, context) -> start(context.player(), payload.move()));
 		ServerPlayNetworking.registerGlobalReceiver(CrawlPayload.TYPE, (payload, context) -> crawl(context.player(), payload.down()));
@@ -128,7 +132,7 @@ public final class Agility {
 		return player.hasAttached(CRAWLS);
 	}
 
-	private static boolean free(Player player) {
+	static boolean free(Player player) {
 		return player.isAlive() && !Trauma.collapsed(player) && !player.isSpectator() && !player.isSleeping() && !player.isPassenger() && !player.isFallFlying() && !player.getAbilities().flying
 				&& !player.isInWater();
 	}
@@ -230,6 +234,13 @@ public final class Agility {
 		}
 	}
 
+	/** The server takes every way up from the ground for a jump, also vaulting and being thrown by a blow. */
+	public static void jumped(ServerPlayer player) {
+		if (Pace.sprints(player) && !busy(player) && player.hurtTime == 0) {
+			Needs.strain(player, SPRINT_JUMP_STAMINA);
+		}
+	}
+
 	static void crawl(ServerPlayer player, boolean down) {
 		if (down && free(player) && !busy(player)) {
 			player.setAttached(CRAWLS, true);
@@ -241,6 +252,7 @@ public final class Agility {
 	/** Called every tick for every player. */
 	public static void tick(ServerPlayer player) {
 		Pace.update(player, player.getLastClientInput().sprint());
+		Doors.tick(player);
 		Doing doing = of(player);
 		if (doing != null && player.level().getGameTime() - doing.since > doing.move.ticks() + 6) {
 			player.removeAttached(DOING);
