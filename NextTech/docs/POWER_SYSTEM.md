@@ -521,6 +521,30 @@ reinforced or another mod's, NETWORK_SYSTEM.md §17.16) and a mask of linked sid
 - **Charging:** the pad knows no item, only registered `Charger`s (internal until M14). Energy goes into the laptop's stored
   state once a second and whenever the laptop leaves. A laptop never used gets its own identity with the first charge; an outdated copy is refused.
 
+### 14.2 Twin and quad generators
+
+| Size | Blocks | Output | Fuel store | Good pulls to start |
+|---|---|---|---|---|
+| Generator | 1 | 128 FE/t | 2,560,000 FE | none |
+| Twin Generator | 2 side by side | 320 FE/t | 5,120,000 FE | 3 |
+| Quad Generator | 2 wide, 2 high | 800 FE/t | 10,240,000 FE | 5 |
+
+- **Forming:** the block state `part` (`GeneratorPart`, default `single`) says what is built. `EnergyWorld` builds the biggest shape that fits
+  only when a generator is placed, or from what is left when one is broken; so generators of older worlds stay as they are. Same facing
+  and same owner are required.
+- **One device:** all cells share one grid node and one `GeneratorGroup` (the producer). The oldest cell leads: its device stands for all.
+  The others store it as `lead` in their `GeneratorState` and are left out of `Site.nearby`, so the laptop apps, server controls and
+  automations offer one device, also while the chunk is unloaded.
+- **Fuel** is pooled and stored evenly over the cells; a broken block takes its share with it. 1 FE of fuel stays 1 FE of energy.
+- **Starting:** `GeneratorStarter` runs on the server. The client sends the tick it saw; it counts if it is at most 12 ticks old. `started` ends
+  when the fuel is used up or a block is added or removed; switching off (hand, redstone, automation) keeps it.
+- **Chunks:** a generator across a chunk border gives nothing until all of it is loaded, and then goes on.
+
+### 14.3 Slanted solar panels
+
+The block state `slope` (`SolarSlope`, default `flat`) is set at placement from straight, upright stairs below: the side they rise to. The panel lies at
+45 degrees and joins with panels of the same slope beside it and one step up or down the roof (checked once a second). Output is that of a flat panel.
+
 ## 15. Performance in the world
 See TESTING.md §7.2 for the measured figures (dedicated server, large grid of about 4 300 energy
 blocks) and the method.

@@ -232,6 +232,7 @@ public final class EnergyApp implements LaptopApp {
 				return new State("disabled, fuel " + PowerMonitorApp.fe(g.fuel()), Tone.WARN);
 			}
 			return g.fuel() == 0 ? new State("enabled, NO FUEL", Tone.BAD)
+					: !g.started() ? new State("NOT STARTED, fuel " + PowerMonitorApp.fe(g.fuel()), Tone.WARN)
 					: new State(e.produced() + " FE/t, fuel " + PowerMonitorApp.fe(g.fuel()), e.produced() > 0 ? Tone.GOOD : Tone.TEXT);
 		}
 		if (h instanceof SolarPanelBlockEntity p) {

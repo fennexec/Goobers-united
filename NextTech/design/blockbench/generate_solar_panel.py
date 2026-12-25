@@ -5,9 +5,14 @@ Dark cells under glass in a slim metal frame on low feet. Panels side by side be
 the frame is four models of their own, each shown only where no panel lies beside it (the block
 state's north/east/south/west), and the cells tile across blocks. In daylight a glint runs over the glass.
 
+On stairs (the block state's slope) the panel lies at 45 degrees on the noses of the steps: from half a
+block below its own place to half a block above it, so the panels of a roof meet in one plane. The models
+rise to the north and the block state turns them.
+
     python3 design/blockbench/generate_solar_panel.py
 """
 import json
+import math
 
 from nextech_style import ASSETS, G0, G1, G2, box, canvas, parts, rect, solid, write_device
 
@@ -79,6 +84,25 @@ def edges(*sides):
     return [solid("frame_" + s, *EDGES[s], "k3") for s in sides]
 
 
+# the slanted panel, drawn flat about the middle nose and then tipped up at its north end
+REACH = round(8 * math.sqrt(2), 3)
+Z1, Z2 = 8 - REACH, 8 + REACH
+TIP = {"angle": 45, "axis": "x", "origin": [8, 0, 8]}
+
+
+def slanted(top):
+    # no side faces: a frame or the next panel always covers them, and tipped faces in one plane would flicker
+    out = [box("glass", [0, 2, Z1], [16, 3.5, Z2], {}, parts={"down": ("base", [0, 0, 16, 16]), "up": (top, [0, 0, 16, 16])}, rotation=TIP),
+           solid("batten_middle", [0, 0, 6.5], [16, 2, 9.5], "k2", rotation=TIP),
+           solid("batten_top", [0, 0, Z1], [16, 2, Z1 + 1.5], "k2", rotation=TIP),
+           solid("batten_foot", [0, 0, Z2 - 1.5], [16, 2, Z2], "k2", rotation=TIP)]
+    return out
+
+
+SLANTED_EDGES = {"north": ([0, 2, Z1], [16, 4, Z1 + 1]), "south": ([0, 2, Z2 - 1], [16, 4, Z2]),
+                 "west": ([0, 2, Z1], [1, 4, Z2]), "east": ([15, 2, Z1], [16, 4, Z2])}
+SIDES = ("north", "east", "south", "west")
+
 PARTS = {"device_parts": "device_parts", "base": "solar_panel_base"}
 MODELS = {
     "solar_panel": dict(elements=panel("top"), textures={**PARTS, "top": "solar_panel_top"}, particle="solar_panel_top", ao=False),
@@ -87,6 +111,11 @@ MODELS = {
                               particle="solar_panel_top", ao=False),
     **{"solar_panel_edge_" + s: dict(elements=edges(s), textures={"device_parts": "device_parts"}, particle="solar_panel_top", ao=False)
        for s in EDGES},
+    "solar_panel_slope": dict(elements=slanted("top"), textures={**PARTS, "top": "solar_panel_top"}, particle="solar_panel_top", ao=False),
+    "solar_panel_slope_active": dict(elements=slanted("top"), textures={**PARTS, "top": "solar_panel_top_active"}, particle="solar_panel_top",
+                                     ao=False),
+    **{"solar_panel_slope_edge_" + s: dict(elements=[solid("frame_" + s, *SLANTED_EDGES[s], "k3", rotation=TIP)],
+                                           textures={"device_parts": "device_parts"}, particle="solar_panel_top", ao=False) for s in SIDES},
 }
 
 
@@ -94,9 +123,15 @@ def main():
     write_device(IMAGES, MODELS)
     (ASSETS / "textures/block/solar_panel_top_active.png.mcmeta").write_text(
         json.dumps({"animation": {"frametime": 3, "interpolate": True}}, indent=2) + "\n")
-    when = [{"when": {"active": a}, "apply": {"model": "nextech:block/" + m}}
+    when = [{"when": {"slope": "flat", "active": a}, "apply": {"model": "nextech:block/" + m}}
              for a, m in (("false", "solar_panel"), ("true", "solar_panel_active"))]
-    when += [{"when": {s: "false"}, "apply": {"model": "nextech:block/solar_panel_edge_" + s}} for s in EDGES]
+    when += [{"when": {"slope": "flat", s: "false"}, "apply": {"model": "nextech:block/solar_panel_edge_" + s}} for s in EDGES]
+    for i, rise in enumerate(SIDES):
+        turn = {"y": 90 * i} if i else {}
+        when += [{"when": {"slope": rise, "active": a}, "apply": {"model": "nextech:block/" + m, **turn}}
+                 for a, m in (("false", "solar_panel_slope"), ("true", "solar_panel_slope_active"))]
+        when += [{"when": {"slope": rise, SIDES[(k + i) % 4]: "false"},
+                  "apply": {"model": "nextech:block/solar_panel_slope_edge_" + s, **turn}} for k, s in enumerate(SIDES)]
     (ASSETS / "blockstates/solar_panel.json").write_text(json.dumps({"multipart": when}, indent=2) + "\n")
     (ASSETS / "items/solar_panel.json").write_text(
         json.dumps({"model": {"type": "minecraft:model", "model": "nextech:block/solar_panel_whole"}}, indent=2) + "\n")

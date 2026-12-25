@@ -41,6 +41,14 @@ class GeneratorStateTest {
 	}
 
 	@Test
+	void aBigGeneratorsCellSurvivesASaveAndReload() {
+		DeviceStateSavedData store = DeviceStateSavedData.parse(new CompoundTag());
+		GeneratorState cell = new GeneratorState(9_000, true, true, java.util.Optional.of(new UUID(7, 7)));
+		store.put(G, GeneratorState.SPEC, cell);
+		assertEquals(cell, DeviceStateSavedData.parse(store.write()).get(G, GeneratorState.SPEC));
+	}
+
+	@Test
 	void aNewOrPreFuelGeneratorIsEmpty() {
 		// generators from 0.1.0-alpha.1 have no state: they start empty and need fuel
 		assertEquals(0, DeviceStateSavedData.parse(new CompoundTag()).get(G, GeneratorState.SPEC).fuel());

@@ -32,6 +32,11 @@ import dev.nextech.mod.cable.CableTypes;
 import dev.nextech.mod.content.energy.CableBlock;
 import dev.nextech.mod.content.energy.CableBlockEntity;
 import dev.nextech.mod.content.energy.CableTier;
+import dev.nextech.mod.content.energy.GeneratorBlock;
+import dev.nextech.mod.content.energy.GeneratorBlockEntity;
+import dev.nextech.mod.content.energy.GeneratorGroup;
+import dev.nextech.mod.content.energy.GeneratorPart;
+import dev.nextech.mod.content.energy.RedstoneControl;
 import dev.nextech.mod.network.NetworkWorld;
 import dev.nextech.mod.config.NexTechConfig;
 import dev.nextech.mod.device.DeviceHostBlockEntity;
@@ -170,6 +175,17 @@ public final class EnergyWorld {
 	/** A bank's grid node and its {@link StorageBank}. */
 	private record BankNode(BatteryBanks.Bank bank, long gridId, StorageBank storage, List<Node> members) {
 	}
+
+	/** A twin or quad generator's grid node, its cells and what they had in common when it was made. */
+	private record GeneratorNode(GeneratorGroup group, long gridId, List<Node> members, Direction facing, BatteryBanks.Key owner) {
+	}
+
+	/** Loaded generators, for the per-tick check of the bigger ones. */
+	private final Set<Node> generators = new LinkedHashSet<>();
+	/** Twin and quad generators, by grid node id. */
+	private final Map<Long, GeneratorNode> generatorsByGrid = new HashMap<>();
+	/** Generators that may become part of a bigger one: just placed, or left over when one was taken apart. */
+	private final Set<DeviceId> buildable = new java.util.TreeSet<>();
 
 	/** Cable blocks of older worlds turned into hidden cells per tick (§13.9); the rest work as blocks until then. */
 	private static final int CONVERSIONS_PER_TICK = 256;
@@ -665,7 +681,13 @@ public final class EnergyWorld {
 				}
 			}
 		}
+		for (DeviceId id : placed) {
+			if (byId.get(id) instanceof Node n && generators.contains(n)) {
+				buildable.add(id);
+			}
+		}
 		placed.clear();
+		updateGenerators();
 		// 6. Battery groups: ownership changes since the last tick, then pending walks (§7.3).
 		updateBanks();
 		topologyTimer.record(System.nanoTime() - start);
@@ -995,11 +1017,21 @@ public final class EnergyWorld {
 			batteries.add(node);
 			cellChanged(node);
 		}
+		if (host instanceof GeneratorBlockEntity && node.kind == NodeKind.DEVICE) {
+			generators.add(node);
+		}
 		topologyChanges++;
 		return node;
 	}
 
 	private void remove(Node node) {
+		if (generators.remove(node)) {
+			GeneratorNode g = generatorsByGrid.get(node.gridId);
+			if (g != null) {
+				separate(g, false); // unloaded or broken: updateGenerators() finds out which
+			}
+			buildable.remove(node.id);
+		}
 		if (node.battery) {
 			node.groupKey = null; // leaving: never walked into a group again
 			cellChanged(node); // its bank (and neighbouring banks) dissolve now: this node owns its grid node again
@@ -1098,6 +1130,230 @@ public final class EnergyWorld {
 
 	// ------------------------------------------------------------------ battery banks (§2, §5, §7)
 
+	/** The grid nodes of some devices become one: their own nodes go, and their outside links lead to the new one. */
+	private long join(List<Node> members, DeviceEndpoints endpoints) {
+		for (Node m : members) {
+			unlinkAll(m);
+			grid.removeNode(m.gridId);
+			byGridId.remove(m.gridId, m);
+		}
+		long gridId = grid.addDevice(endpoints);
+		for (Node m : members) {
+			m.gridId = gridId;
+		}
+		for (Node m : members) {
+			updateLinks(m);
+		}
+		topologyChanges++;
+		return gridId;
+	}
+
+	/** The reverse of {@link #join}: every member that is still there has a node of its own again. */
+	private void split(List<Node> members, long gridId) {
+		for (Node m : members) {
+			unlinkAll(m);
+		}
+		grid.removeNode(gridId);
+		for (Node m : members) {
+			if (byId.get(m.id) == m) {
+				m.gridId = grid.addDevice(m.endpoints);
+				byGridId.put(m.gridId, m);
+			}
+		}
+		for (Node m : members) {
+			if (byId.get(m.id) == m) {
+				updateLinks(m);
+			}
+		}
+		topologyChanges++;
+	}
+
+	// ------------------------------------------------------------------ twin and quad generators (§14.2)
+
+	/** Who may share a generator: the owner, or nobody; {@code null} if that is not known. */
+	@Nullable
+	private BatteryBanks.Key ownerKey(Node node) {
+		return devices.registry().get(node.id).map(r -> switch (r.ownership()) {
+			case KNOWN_OWNER -> new BatteryBanks.Key(r.ownerId());
+			case KNOWN_UNOWNED -> BatteryBanks.Key.UNOWNED;
+			case OWNERSHIP_UNKNOWN -> null;
+		}).orElse(null);
+	}
+
+	private static GeneratorPart part(Node node) {
+		return node.host.getBlockState().getValue(GeneratorPart.PROPERTY);
+	}
+
+	private static Direction facing(Node node) {
+		return node.host.getBlockState().getValue(GeneratorBlock.FACING);
+	}
+
+	/** The loaded generator at a position in a node's level, or {@code null}. */
+	@Nullable
+	private Node generatorAt(Node near, BlockPos pos) {
+		Node n = byPos.get(new NodePos(near.key.dimension(), pos.asLong()));
+		return n != null && generators.contains(n) ? n : null;
+	}
+
+	/**
+	 * Twin and quad generators. What is built is in the block states ({@link GeneratorPart}); this makes the
+	 * grid agree with it, takes apart what is no longer whole, and builds a new one where a generator was
+	 * just placed. Generators that already stood side by side in an older world are left alone.
+	 */
+	private void updateGenerators() {
+		for (GeneratorNode g : List.copyOf(generatorsByGrid.values())) {
+			List<GeneratorPart> parts = part(g.members().getFirst()).whole();
+			boolean whole = parts.size() == g.members().size();
+			for (int i = 0; whole && i < parts.size(); i++) {
+				Node m = g.members().get(i);
+				whole = part(m) == parts.get(i) && facing(m) == g.facing() && g.owner().equals(ownerKey(m));
+			}
+			if (!whole) { // a block was turned or changed by a command, or its owner changed
+				separate(g, true);
+			}
+		}
+		for (Node n : List.copyOf(generators)) {
+			if (part(n) != GeneratorPart.SINGLE && !generatorsByGrid.containsKey(n.gridId)) {
+				restore(n);
+			}
+		}
+		if (!buildable.isEmpty()) {
+			List<DeviceId> ids = List.copyOf(buildable);
+			buildable.clear();
+			for (DeviceId id : ids) {
+				build(byId.get(id));
+			}
+		}
+	}
+
+	/** A cell of a bigger generator without its group: joins it if all of it is here, waits for what is not loaded, or becomes single. */
+	private void restore(Node node) {
+		GeneratorPart part = part(node);
+		Direction facing = facing(node);
+		BatteryBanks.Key owner = ownerKey(node);
+		List<Node> cells = new ArrayList<>();
+		boolean missing = false;
+		List<BlockPos> positions = part.positions(node.pos, facing);
+		for (int i = 0; i < positions.size(); i++) {
+			BlockPos p = positions.get(i);
+			net.minecraft.world.level.chunk.LevelChunk chunk = node.level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
+			if (chunk == null) {
+				missing = true;
+				continue;
+			}
+			BlockState there = chunk.getBlockState(p);
+			if (!(there.getBlock() instanceof GeneratorBlock) || there.getValue(GeneratorPart.PROPERTY) != part.whole().get(i)
+					|| there.getValue(GeneratorBlock.FACING) != facing) {
+				single(node);
+				return;
+			}
+			Node n = generatorAt(node, p);
+			if (n == null) {
+				missing = true; // not bound yet
+			} else if (owner == null || !owner.equals(ownerKey(n))) {
+				single(node);
+				return;
+			} else {
+				cells.add(n);
+			}
+		}
+		if (!missing) {
+			combine(cells, false);
+		}
+	}
+
+	private void single(Node node) {
+		setPart(node, GeneratorPart.SINGLE);
+		((GeneratorBlockEntity) node.host).setGroup(null, true);
+		buildable.add(node.id);
+	}
+
+	private static void setPart(Node node, GeneratorPart part) {
+		show(node, node.host.getBlockState().setValue(GeneratorPart.PROPERTY, part));
+	}
+
+	private static void show(Node node, BlockState state) {
+		if (state != node.host.getBlockState()) {
+			node.level.setBlock(node.pos, state, besideUnloadedChunk(node) ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_CLIENTS);
+		}
+	}
+
+	/** Builds the biggest generator this one can be part of: a quad of single and whole twin ones, or else a twin of two single ones. */
+	private void build(@Nullable Node node) {
+		if (node == null || ownerKey(node) == null) {
+			return;
+		}
+		for (List<GeneratorPart> shape : List.of(GeneratorPart.QUAD, GeneratorPart.TWIN)) {
+			if (part(node).size() >= shape.size()) {
+				return;
+			}
+			for (GeneratorPart as : shape) {
+				List<Node> cells = new ArrayList<>();
+				for (BlockPos p : as.positions(node.pos, facing(node))) {
+					Node n = generatorAt(node, p);
+					if (n != null && facing(n) == facing(node) && ownerKey(node).equals(ownerKey(n))) {
+						cells.add(n);
+					}
+				}
+				if (cells.size() == shape.size() && cells.stream().allMatch(c -> fits(c, cells))) {
+					cells.stream().map(c -> generatorsByGrid.get(c.gridId)).filter(java.util.Objects::nonNull).distinct().toList()
+							.forEach(g -> separate(g, false));
+					for (int i = 0; i < shape.size(); i++) {
+						setPart(cells.get(i), shape.get(i));
+					}
+					combine(cells, true);
+					return;
+				}
+			}
+		}
+	}
+
+	/** Whether a cell is single, or in a smaller generator that lies wholly in the new one. */
+	private boolean fits(Node cell, List<Node> cells) {
+		if (part(cell) == GeneratorPart.SINGLE) {
+			return true;
+		}
+		GeneratorNode g = generatorsByGrid.get(cell.gridId);
+		return g != null && g.members().size() < cells.size() && cells.containsAll(g.members());
+	}
+
+	private void combine(List<Node> cells, boolean built) {
+		Node lead = cells.stream().min(java.util.Comparator.<Node>comparingLong(n -> devices.find(n.id).map(DeviceInfo::createdAt).orElse(Long.MAX_VALUE))
+				.thenComparing(Node::id)).orElseThrow();
+		GeneratorBlockEntity leading = (GeneratorBlockEntity) lead.host;
+		GeneratorGroup group = new GeneratorGroup(cells.stream().map(n -> (GeneratorBlockEntity) n.host).toList(), leading, lead.id);
+		long gridId = join(cells, new DeviceEndpoints(group, null, null));
+		generatorsByGrid.put(gridId, new GeneratorNode(group, gridId, List.copyOf(cells), facing(lead), ownerKey(lead)));
+		group.cells().forEach(c -> c.setGroup(group, built));
+		if (built) {
+			// one generator, one redstone setting: the lead's
+			RedstoneControl mode = lead.host.getBlockState().getValue(RedstoneControl.PROPERTY);
+			for (Node c : cells) {
+				show(c, c.host.getBlockState().setValue(RedstoneControl.PROPERTY, mode));
+			}
+			if (mode != RedstoneControl.IGNORE) {
+				leading.setEnabled(mode.wants(leading.powered()));
+			}
+		}
+	}
+
+	/**
+	 * The cells have a grid node each again.
+	 *
+	 * @param apart whether they are single generators now; otherwise their block states still say what they
+	 *              belong to, and {@link #restore} or {@link #combine} takes it from there
+	 */
+	private void separate(GeneratorNode g, boolean apart) {
+		generatorsByGrid.remove(g.gridId());
+		split(g.members(), g.gridId());
+		for (Node m : g.members()) {
+			((GeneratorBlockEntity) m.host).setGroup(null, false);
+			if (apart) {
+				single(m);
+			}
+		}
+	}
+
 	/** The grouping key of a battery cell from its registry record's ownership provenance (§8.2). */
 	@Nullable
 	private BatteryBanks.Key groupKey(Node node) {
@@ -1106,11 +1362,7 @@ public final class EnergyWorld {
 				|| s.maxDischarge() > StorageBankFamily.BATTERY.cellRate()) {
 			return null;
 		}
-		return devices.registry().get(node.id).map(r -> switch (r.ownership()) {
-			case KNOWN_OWNER -> new BatteryBanks.Key(r.ownerId());
-			case KNOWN_UNOWNED -> BatteryBanks.Key.UNOWNED;
-			case OWNERSHIP_UNKNOWN -> null; // never groups, not even with another unknown cell
-		}).orElse(null);
+		return ownerKey(node); // unknown: never groups, not even with another unknown cell
 	}
 
 	/** The loaded battery cells on a cell's faces (any key), from this class's own index: no world access. */
@@ -1785,14 +2037,15 @@ public final class EnergyWorld {
 	}
 
 	/**
-	 * The nodes that share a cell's bank, the cell included (walks that must see a bank as one device).
+	 * The nodes that share a cell's bank or bigger generator, the cell included (walks that must see it as one device).
 	 *
 	 * @param node a node
-	 * @return the bank's nodes, or just the node
+	 * @return the bank's or generator's nodes, or just the node
 	 */
 	public List<Node> sameBank(Node node) {
 		BankNode b = banksByGrid.get(node.gridId);
-		return b == null ? List.of(node) : b.members();
+		GeneratorNode g = generatorsByGrid.get(node.gridId);
+		return b != null ? b.members() : g != null ? g.members() : List.of(node);
 	}
 
 	/**
@@ -1982,9 +2235,17 @@ public final class EnergyWorld {
 		for (BankNode b : banksByGrid.values()) {
 			members += b.members().size();
 		}
+		for (GeneratorNode g : generatorsByGrid.values()) {
+			members += g.members().size();
+			for (Node m : g.members()) {
+				if (byId.get(m.id) != m || m.gridId != g.gridId() || ((GeneratorBlockEntity) m.host).group() != g.group()) {
+					problems.add(m.id + ": stale cell of a bigger generator");
+				}
+			}
+		}
 		int cells = wires.values().stream().mapToInt(Map::size).sum();
 		if (byId.size() + cells != byPos.size() || cells != wireCount || byPos.size() != byGridId.size() + members
-				|| byGridId.size() + banksByGrid.size() != grid.nodeCount()) {
+				|| byGridId.size() + banksByGrid.size() + generatorsByGrid.size() != grid.nodeCount()) {
 			problems.add("index sizes differ: ids " + byId.size() + ", hidden cables " + cells + " (counted " + wireCount + "), positions " + byPos.size() + ", grid ids " + byGridId.size()
 					+ ", bank members " + members + ", banks " + banksByGrid.size() + ", grid nodes " + grid.nodeCount());
 		}
@@ -1993,8 +2254,8 @@ public final class EnergyWorld {
 			if (pending(n)) {
 				continue;
 			}
-			BankNode bank = banksByGrid.get(n.gridId);
-			if (byPos.get(n.key) != n || (bank == null ? byGridId.get(n.gridId) != n : !bank.members().contains(n))) {
+			boolean grouped = banksByGrid.containsKey(n.gridId) || generatorsByGrid.containsKey(n.gridId);
+			if (byPos.get(n.key) != n || (grouped ? !sameBank(n).contains(n) : byGridId.get(n.gridId) != n)) {
 				problems.add(n.id + ": index mismatch");
 			}
 			if (grid.status(n.gridId).isEmpty()) {

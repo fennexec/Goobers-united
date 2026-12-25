@@ -1745,7 +1745,7 @@ keyboard input (ping, send a message), and checks the message arrived.
 `HardwareVisualClientTest` then shows the hardware models (§2, M12.1). `NEXTECH_CLIENT_ONLY=hardware` skips the
 main scene and runs only that one (about 40 s), for model work; `mounting`, `banks`, `screens` (what laptops and
 terminals show in the world, `DeviceScreenClientTest`), `moving` (lids, levers and the arm, filmed in stills,
-`MovingPartsClientTest`), `power` (generator and solar panels), `cable` (hidden cables), `carry` (carrying a laptop), `hold` (how it looks in the hand) and `main` select the others.
+`MovingPartsClientTest`), `power` (generator and solar panels), `big` (twin and quad generators, their starting game, slanted panels), `cable` (hidden cables), `carry` (carrying a laptop), `hold` (how it looks in the hand) and `main` select the others.
 Screenshots go to `nextech-mod/build/run/clientGameTest/screenshots/` (copies in
 `docs/screenshots/`). It is not part of `build`. Running `runGameTest` afterwards deletes the run
 directory.
@@ -2716,3 +2716,4 @@ worst tick at the default budget: 0.819 ms (acceptance: at most 2.0 ms) — MET
 | 2026-12-23 | 1.0.0: `server-integration-test.sh` 96, `cable-compat-test.sh` 42, `addon-cable-test.sh` 12, `multiplayer-test.sh` 386, scenes `windows`, `hold` and `main` (113 pictures) | **PASS**; `main` stopped twice with "Network synchronizer in invalid state" (the test tool) and passed the third time, with nothing else running |
 | 2026-12-23 | 1.0.0: `upgrade-test.sh` to the release jar from the published 0.1.0-alpha.2 and 0.1.0-beta jars; then the cable index of that world overwritten with garbage | **PASS**: 21/21 each, after the first run found an error in the log (loot table of the diagnostic device, which releases no longer have). The index came back from its second copy (4 chunks), the damaged file was kept, a cable could be placed |
 | 2026-12-23 | 1.0.0: `large-base-test.sh`: 4,096 cables, 1,664 devices, 64 laptops on one network | **PASS**: whole tick 1.4 to 3.0 ms on average over six runs (longest 15 ms), empty world 0.4 to 0.7 ms; slowest laptop view 4.4 ms (Power Monitor). Before the corrections the Energy app took 344 ms. Not run for 1.0.0, unchanged since 0.1.0-beta: battery and ownership crash tests, bank tests, the other scenes |
+| 2026-12-25 | **1.1.0:** unit tests, 297 GameTests (new: `BigGeneratorGameTests`, slanted panels, a cable in the stairs), `validate_assets.py --regen`, scenes `power` and `big` | **PASS**. Not run for 1.1.0: the multiplayer, server, crash and upgrade scripts |

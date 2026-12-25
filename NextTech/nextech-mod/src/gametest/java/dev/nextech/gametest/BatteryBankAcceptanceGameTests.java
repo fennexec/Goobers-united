@@ -133,7 +133,7 @@ public final class BatteryBankAcceptanceGameTests {
 		List<BlockPos> gens = new ArrayList<>();
 		layout.forEach((cable, g) -> {
 			helper.setBlock(cable, EnergyContent.COPPER_CABLE);
-			g.forEach(pos -> TestPower.generator(helper, pos));
+			g.forEach(pos -> TestPower.single(helper, pos));
 			gens.addAll(g);
 		});
 		AtomicLong s0 = new AtomicLong();

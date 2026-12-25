@@ -83,6 +83,10 @@ public final class EnergyDescriber {
 		boolean banked = world.bank(node.id()).isPresent();
 		node.endpoints().ifPresent(e -> describeEndpoints(lines, e, status, banked));
 		group.ifPresent(lines::add);
+		if (node.host() instanceof dev.nextech.mod.content.energy.GeneratorBlockEntity g && g.size() > 1) {
+			lines.add("part of a " + dev.nextech.mod.content.energy.GeneratorBlockEntity.name(g.size()).toLowerCase(java.util.Locale.ROOT) + ": max "
+					+ rate(g.maxOutput()) + (g.started() ? "" : ", not started"));
+		}
 		dev.nextech.mod.NexTechRuntime.devices().flatMap(d -> d.states().claims().reclaimedInto(node.id()))
 				.ifPresent(c -> lines.add("charge reclaimed into claim " + c + " by an operator"));
 		return lines;

@@ -64,7 +64,7 @@ public final class Site {
 
 	/**
 	 * Every device record in the laptop's dimension within {@link #RADIUS} blocks that passes a
-	 * filter, nearest first.
+	 * filter, nearest first. A twin or quad generator is one device here: only its leading block is given.
 	 *
 	 * @param laptop the laptop
 	 * @param filter which records
@@ -83,7 +83,7 @@ public final class Site {
 		for (int cx = (here.getX() - RADIUS) >> 4; cx <= (here.getX() + RADIUS) >> 4; cx++) {
 			for (int cz = (here.getZ() - RADIUS) >> 4; cz <= (here.getZ() + RADIUS) >> 4; cz++) {
 				for (DeviceInfo info : registry.recordsIn(new dev.nextech.core.device.ChunkKey(dimension, cx, cz))) {
-					if (info.status() != dev.nextech.api.device.DeviceStatus.STOWED && distanceSq(info.location(), here) <= r2 && filter.test(info)) {
+					if (info.status() != dev.nextech.api.device.DeviceStatus.STOWED && !partOfAnother(devices.get(), info) && distanceSq(info.location(), here) <= r2 && filter.test(info)) {
 						out.add(info);
 					}
 				}
@@ -91,6 +91,13 @@ public final class Site {
 		}
 		out.sort(Comparator.<DeviceInfo>comparingLong(i -> distanceSq(i.location(), here)).thenComparing(DeviceInfo::id));
 		return out;
+	}
+
+	/** Whether a device is a block of a twin or quad generator that another one stands for (known for unloaded ones too). */
+	private static boolean partOfAnother(DeviceManager devices, DeviceInfo info) {
+		dev.nextech.api.id.NamespacedId generator = dev.nextech.mod.content.energy.EnergyDeviceTypes.GENERATOR.id();
+		return info.typeId().equals(generator) && devices.states().get(info.id(), dev.nextech.mod.content.energy.GeneratorState.SPEC).lead()
+				.flatMap(lead -> devices.find(new dev.nextech.api.device.DeviceId(lead))).isPresent();
 	}
 
 	private static long distanceSq(DeviceLocation l, BlockPos p) {

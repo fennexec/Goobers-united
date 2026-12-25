@@ -189,6 +189,43 @@ public final class HiddenEnergyCableGameTests {
 				.thenSucceed();
 	}
 
+	/** A cable from a slanted solar panel hides in the stairs the panel lies on, as in a roof. */
+	@GameTest(maxTicks = 200)
+	public void aRoofPanelsCableHidesInTheStairsUnderIt(GameTestHelper helper) {
+		BlockPos panel = p(1, 2, 1);
+		BlockPos lamp = p(6, 2, 1);
+		floor(helper);
+		helper.setBlock(panel.below(), Blocks.OAK_STAIRS);
+		helper.setBlock(panel, EnergyContent.SOLAR_PANEL.defaultBlockState()
+				.setValue(dev.nextech.mod.content.energy.SolarSlope.PROPERTY, dev.nextech.mod.content.energy.SolarSlope.NORTH));
+		helper.setBlock(lamp, EnergyContent.ELECTRIC_LAMP);
+		AtomicReference<Tester> player = new AtomicReference<>();
+		helper.startSequence()
+				.thenWaitUntil(() -> check(helper, received(helper, lamp) >= 0 && received(helper, panel) >= 0, "in the grid"))
+				.thenExecute(() -> {
+					player.set(tester(helper, NexTechContent.CABLE_TOOL, 64));
+					use(helper, player.get(), panel, Direction.UP);
+				})
+				.thenIdle(8)
+				.thenExecute(() -> {
+					Tester t = player.get();
+					check(helper, use(helper, t, lamp, Direction.UP) && t.last.endsWith("connected"), "laid: " + t.last);
+					check(helper, HiddenCables.cell(helper, panel.below()) != null, "it is in the stairs: " + cells(helper));
+				})
+				.thenWaitUntil(() -> {
+					EnergyWorld e = energy();
+					var a = e.nodeAt(helper.getLevel(), helper.absolutePos(panel)).orElseThrow();
+					var b = e.nodeAt(helper.getLevel(), helper.absolutePos(lamp)).orElseThrow();
+					check(helper, e.networkOf(a) == e.networkOf(b), "one grid");
+				})
+				.thenExecute(() -> {
+					sound(helper);
+					leave(helper, player.get());
+					clear(helper);
+				})
+				.thenSucceed();
+	}
+
 	/** By way of a block, then into an existing cable (a branch); a click on the start again and sneak-use in air stop. */
 	@GameTest(maxTicks = 200)
 	public void aRouteGoesByWayOfBlocksAndBranchesFromACable(GameTestHelper helper) {

@@ -5,7 +5,7 @@ devices with persistent identities, a graph-based FE energy system, simulated co
 persistent data and automation. It is built so that other mods can add devices, capabilities
 and services without modifying NexTech.
 
-> **Version 1.0.0.** The core is complete, and its addon API is stable. Back up your worlds before every update. What is new:
+> **Version 1.1.0.** The core is complete, and its addon API is stable. Back up your worlds before every update. What is new:
 > [CHANGELOG.md](CHANGELOG.md). What is planned: [ROADMAP.md](ROADMAP.md).
 > **Want to build a mod on it?** [docs/ADDON_GUIDE.md](docs/ADDON_GUIDE.md).
 >
@@ -20,13 +20,13 @@ and services without modifying NexTech.
 
 ## Installing
 
-NexTech 1.0.0 was tested only on Minecraft 1.21.9 with Fabric Loader 0.20.1 and Fabric API
+NexTech 1.1.0 was tested only on Minecraft 1.21.9 with Fabric Loader 0.20.1 and Fabric API
 0.134.1+1.21.9, with Java 21 (client and dedicated server).
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 1.21.9, on the client and,
    for multiplayer, on the server.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.9 and
-   `nextech-1.0.0.jar` into the `mods` folder. NexTech is needed on both sides in
+   `nextech-1.1.0.jar` into the `mods` folder. NexTech is needed on both sides in
    multiplayer.
 3. Start the game. NexTech blocks and items are in the NexTech creative tab, and all are craftable.
 

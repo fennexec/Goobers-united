@@ -25,7 +25,8 @@ import java.util.Locale;
 /**
  * Generator block. {@link #ACTIVE} mirrors whether the grid took energy from it last tick. Use it
  * with a furnace fuel to put one in (sneak: as many as fit); otherwise its screen opens ({@link GeneratorMenu}).
- * {@link #FUEL} is the gauge on its front.
+ * {@link #FUEL} is the gauge on its front. Two side by side become a twin generator and two by two a quad
+ * generator ({@link GeneratorPart}, {@link GeneratorGroup}).
  */
 public final class GeneratorBlock extends EnergyDeviceBlock {
 	/** Codec required by vanilla block serialization. */
@@ -54,10 +55,13 @@ public final class GeneratorBlock extends EnergyDeviceBlock {
 		if (powered == state.getValue(POWERED)) {
 			return;
 		}
+		GeneratorBlockEntity generator = level.getBlockEntity(pos) instanceof GeneratorBlockEntity g ? g : null;
+		boolean before = generator != null && generator.powered();
 		level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
 		RedstoneControl mode = state.getValue(RedstoneControl.PROPERTY);
-		if (mode != RedstoneControl.IGNORE && level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
-			generator.setEnabled(mode.wants(powered));
+		// a bigger generator is powered while any of its blocks is: only a change of that acts
+		if (mode != RedstoneControl.IGNORE && generator != null && generator.powered() != before) {
+			generator.setEnabled(mode.wants(generator.powered()));
 		}
 	}
 
@@ -74,10 +78,17 @@ public final class GeneratorBlock extends EnergyDeviceBlock {
 		if (!(state.getBlock() instanceof GeneratorBlock) || state.getValue(RedstoneControl.PROPERTY) == mode) {
 			return false;
 		}
-		boolean powered = level.hasNeighborSignal(pos);
-		level.setBlock(pos, state.setValue(RedstoneControl.PROPERTY, mode).setValue(POWERED, powered), Block.UPDATE_ALL);
-		if (mode != RedstoneControl.IGNORE && level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
-			generator.setEnabled(mode.wants(powered));
+		GeneratorBlockEntity generator = level.getBlockEntity(pos) instanceof GeneratorBlockEntity g ? g : null;
+		java.util.List<BlockPos> cells = generator == null || generator.group() == null ? java.util.List.of(pos)
+				: generator.group().cells().stream().map(BlockEntity::getBlockPos).toList();
+		for (BlockPos cell : cells) {
+			BlockState there = level.getBlockState(cell);
+			if (there.getBlock() instanceof GeneratorBlock) {
+				level.setBlock(cell, there.setValue(RedstoneControl.PROPERTY, mode).setValue(POWERED, level.hasNeighborSignal(cell)), Block.UPDATE_ALL);
+			}
+		}
+		if (mode != RedstoneControl.IGNORE && generator != null) {
+			generator.setEnabled(mode.wants(generator.powered()));
 		}
 		return true;
 	}
@@ -90,7 +101,8 @@ public final class GeneratorBlock extends EnergyDeviceBlock {
 				return InteractionResult.SUCCESS;
 			}
 			if (level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
-				player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new GeneratorMenu(id, inventory, generator), getName()));
+				player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new GeneratorMenu(id, inventory, generator),
+						Component.literal(GeneratorBlockEntity.name(generator.size()))));
 			}
 			return InteractionResult.SUCCESS_SERVER;
 		}
@@ -130,7 +142,7 @@ public final class GeneratorBlock extends EnergyDeviceBlock {
 
 	public GeneratorBlock(Properties properties) {
 		super(properties);
-		registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(FUEL, 0).setValue(ACTIVE, false).setValue(POWERED, false).setValue(RedstoneControl.PROPERTY, RedstoneControl.IGNORE));
+		registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH).setValue(FUEL, 0).setValue(ACTIVE, false).setValue(GeneratorPart.PROPERTY, GeneratorPart.SINGLE).setValue(POWERED, false).setValue(RedstoneControl.PROPERTY, RedstoneControl.IGNORE));
 	}
 
 	@Override
@@ -151,11 +163,20 @@ public final class GeneratorBlock extends EnergyDeviceBlock {
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, FUEL, ACTIVE, POWERED, RedstoneControl.PROPERTY);
+		builder.add(FACING, FUEL, ACTIVE, GeneratorPart.PROPERTY, POWERED, RedstoneControl.PROPERTY);
 	}
 
+	/**
+	 * Faces the player, unless it is put against the side, top or bottom of another generator: then it faces
+	 * the way that one does, so the two can become one ({@link GeneratorPart}).
+	 */
 	@Override
 	public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+		net.minecraft.core.Direction clicked = context.getClickedFace();
+		BlockState against = context.getLevel().getBlockState(context.getClickedPos().relative(clicked.getOpposite()));
+		if (!context.replacingClickedOnBlock() && against.getBlock() instanceof GeneratorBlock && against.getValue(FACING).getAxis() != clicked.getAxis()) {
+			return defaultBlockState().setValue(FACING, against.getValue(FACING));
+		}
 		return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
 	}
 
@@ -215,9 +236,12 @@ public final class GeneratorBlock extends EnergyDeviceBlock {
 		if (!generator.isEnabled()) {
 			return String.format(Locale.ROOT, "DISABLED, fuel %,d FE kept", generator.fuel());
 		}
-		long seconds = generator.fuel() / GeneratorBlockEntity.OUTPUT / 20;
+		if (generator.waiting()) {
+			return "part of a bigger generator that is not loaded completely";
+		}
+		long seconds = generator.fuel() / generator.maxOutput() / 20;
 		String time = seconds >= 120 ? seconds / 60 + " min" : seconds + " s";
-		return String.format(Locale.ROOT, "fuel %,d FE (%s at full output)", generator.fuel(), time);
+		return String.format(Locale.ROOT, "fuel %,d FE (%s at full output)%s", generator.fuel(), time, generator.started() ? "" : ", start it on its screen");
 	}
 
 	@Override

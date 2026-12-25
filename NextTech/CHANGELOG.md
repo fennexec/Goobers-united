@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 (2026-12-25)
+
+For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.
+
+### New
+- **Twin and Quad Generator:** two generators side by side become one Twin Generator (320 FE/t), four in a 2 by 2 wall a Quad Generator
+  (800 FE/t). They look different, share their fuel and are one device on the laptop. Start them by hand: pull the cord when the
+  needle is in the green. Copper Cable carries 256 FE/t, so give them Reinforced Cable.
+- **Solar panels on roofs:** a panel put on stairs lies slanted, and panels up a roof of stairs form one surface.
+
+### Changed
+- Generators that already stand side by side stay single until you break one and place it again. So do flat panels on stairs.
+
 ## 1.0.0 (2026-12-23)
 
 The core is complete. For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.

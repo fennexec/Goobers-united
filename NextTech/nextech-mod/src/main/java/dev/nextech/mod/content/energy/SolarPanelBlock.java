@@ -21,7 +21,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Solar panel: a low block that turns daylight into energy ({@link SolarPanelBlockEntity}). It
  * needs open sky above it. Panels side by side show one surface: a side is true where a panel lies beside it (look only).
- *  {@link #ACTIVE} mirrors whether it has daylight to give.
+ * Put on stairs it lies slanted on them ({@link SolarSlope}), and panels up and down a roof show one surface too.
+ * {@link #ACTIVE} mirrors whether it has daylight to give.
  */
 public final class SolarPanelBlock extends EnergyDeviceBlock {
 	/** Codec required by vanilla block serialization. */
@@ -31,10 +32,20 @@ public final class SolarPanelBlock extends EnergyDeviceBlock {
 	private static final java.util.Map<Direction, BooleanProperty> SIDES = java.util.Map.of(Direction.NORTH, PipeBlock.NORTH, Direction.EAST, PipeBlock.EAST,
 			Direction.SOUTH, PipeBlock.SOUTH, Direction.WEST, PipeBlock.WEST);
 	private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 5, 16);
+	private static final java.util.Map<Direction, VoxelShape> SLANTED = net.minecraft.world.phys.shapes.Shapes.rotateHorizontal(slanted());
+
+	/** Steps along the slope that rises to the north; its lower half lies in the notch of the stairs below. */
+	private static VoxelShape slanted() {
+		VoxelShape out = net.minecraft.world.phys.shapes.Shapes.empty();
+		for (int z = 0; z < 16; z += 2) {
+			out = net.minecraft.world.phys.shapes.Shapes.or(out, Block.box(0, 6 - z, z, 16, 10 - z, z + 2));
+		}
+		return out;
+	}
 
 	public SolarPanelBlock(Properties properties) {
 		super(properties);
-		BlockState state = stateDefinition.any().setValue(ACTIVE, false);
+		BlockState state = stateDefinition.any().setValue(ACTIVE, false).setValue(SolarSlope.PROPERTY, SolarSlope.FLAT);
 		for (BooleanProperty side : SIDES.values()) {
 			state = state.setValue(side, false);
 		}
@@ -48,7 +59,7 @@ public final class SolarPanelBlock extends EnergyDeviceBlock {
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(ACTIVE, PipeBlock.NORTH, PipeBlock.EAST, PipeBlock.SOUTH, PipeBlock.WEST);
+		builder.add(ACTIVE, SolarSlope.PROPERTY, PipeBlock.NORTH, PipeBlock.EAST, PipeBlock.SOUTH, PipeBlock.WEST);
 	}
 
 	/**
@@ -60,24 +71,40 @@ public final class SolarPanelBlock extends EnergyDeviceBlock {
 	 * @return the state to show
 	 */
 	static BlockState joined(BlockState state, Level level, BlockPos pos) {
+		Direction rise = state.getValue(SolarSlope.PROPERTY).rise();
 		for (var side : SIDES.entrySet()) {
 			BlockPos beside = pos.relative(side.getKey());
+			if (rise == side.getKey()) {
+				beside = beside.above(); // the next one up the roof
+			} else if (rise == side.getKey().getOpposite()) {
+				beside = beside.below();
+			}
 			if (level.isLoaded(beside)) {
-				state = state.setValue(side.getValue(), level.getBlockState(beside).getBlock() instanceof SolarPanelBlock);
+				state = state.setValue(side.getValue(), continues(state, level.getBlockState(beside)));
 			}
 		}
 		return state;
 	}
 
+	/** Whether two panels show one surface: they lie the same way. */
+	private static boolean continues(BlockState state, BlockState other) {
+		return other.getBlock() instanceof SolarPanelBlock && other.getValue(SolarSlope.PROPERTY) == state.getValue(SolarSlope.PROPERTY);
+	}
+
 	@Override
 	public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
-		return joined(defaultBlockState(), context.getLevel(), context.getClickedPos());
+		SolarSlope slope = SolarSlope.on(context.getLevel().getBlockState(context.getClickedPos().below()));
+		return joined(defaultBlockState().setValue(SolarSlope.PROPERTY, slope), context.getLevel(), context.getClickedPos());
 	}
 
 	@Override
 	protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks,
 			BlockPos pos, Direction direction, BlockPos neighbourPos, BlockState neighbour, net.minecraft.util.RandomSource random) {
-		return SIDES.containsKey(direction) ? state.setValue(SIDES.get(direction), neighbour.getBlock() instanceof SolarPanelBlock) : state;
+		Direction rise = state.getValue(SolarSlope.PROPERTY).rise();
+		if (!SIDES.containsKey(direction) || rise != null && rise.getAxis() == direction.getAxis()) {
+			return state; // up and down a roof the next panel is no direct neighbour: the panel looks itself, once a second
+		}
+		return state.setValue(SIDES.get(direction), continues(state, neighbour));
 	}
 
 	@Override
@@ -91,7 +118,8 @@ public final class SolarPanelBlock extends EnergyDeviceBlock {
 	}
 
 	private static BlockState turned(BlockState state, java.util.function.UnaryOperator<Direction> turn) {
-		BlockState out = state;
+		Direction rise = state.getValue(SolarSlope.PROPERTY).rise();
+		BlockState out = rise == null ? state : state.setValue(SolarSlope.PROPERTY, SolarSlope.to(turn.apply(rise)));
 		for (var side : SIDES.entrySet()) {
 			out = out.setValue(SIDES.get(turn.apply(side.getKey())), state.getValue(side.getValue()));
 		}
@@ -100,7 +128,8 @@ public final class SolarPanelBlock extends EnergyDeviceBlock {
 
 	@Override
 	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-		return SHAPE;
+		Direction rise = state.getValue(SolarSlope.PROPERTY).rise();
+		return rise == null ? SHAPE : SLANTED.get(rise);
 	}
 
 	@Override

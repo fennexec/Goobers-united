@@ -828,7 +828,8 @@ public final class Automations {
 					yield "skipped: target missing";
 				}
 				boolean changed = generator.setEnabled(action.on());
-				yield (changed ? "generator " : "generator already ") + (action.on() ? "enabled" : "disabled");
+				yield (changed ? "generator " : "generator already ") + (action.on() ? "enabled" : "disabled")
+						+ (action.on() && !generator.started() ? " (not started: start it by hand)" : "");
 			}
 			case MACHINE -> {
 				dev.nextech.api.machine.Machine machine = host.get().capabilities().get(dev.nextech.api.capability.NexTechCapabilities.MACHINE).orElse(null);
@@ -1086,7 +1087,7 @@ public final class Automations {
 				}
 				// stored fuel (FE) against its fixed store, whatever it produces now or whether it is enabled
 				long fuel = generator.fuel();
-				long capacity = dev.nextech.mod.content.energy.GeneratorBlockEntity.MAX_FUEL;
+				long capacity = generator.capacity();
 				return c.percentHolds(fuel, capacity) ? null : "skipped: condition not met (fuel " + fuel * 100 / capacity + "%)";
 			}
 			case FEATURE_IS, FEATURE_AT_LEAST, FEATURE_BELOW -> {

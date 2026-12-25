@@ -208,8 +208,15 @@ public final class DeviceManagerApp implements LaptopApp {
 			boolean mayGen = mayConfigure(session, e.info());
 			view.line(List.of(new Span("State ", Tone.DIM), new Span(g.isEnabled() ? "enabled" : "DISABLED (keeps its fuel)", g.isEnabled() ? Tone.GOOD : Tone.WARN)),
 					List.of(new Button(g.isEnabled() ? "Disable" : "Enable", g.isEnabled() ? "gen:disable" : "gen:enable", mayGen)));
-			view.text("Fuel " + PowerMonitorApp.fe(g.fuel()) + ", " + PowerMonitorApp.time(g.fuel() / GeneratorBlockEntity.OUTPUT / 20)
+			view.text("Fuel " + PowerMonitorApp.fe(g.fuel()) + ", " + PowerMonitorApp.time(g.fuel() / g.maxOutput() / 20)
 					+ " at full output. Fuel it by hand or with a hopper.", g.fuel() > 0 ? Tone.TEXT : Tone.BAD);
+			if (g.size() > 1) {
+				view.text(g.size() + " blocks, up to " + g.maxOutput() + " FE/t.", Tone.DIM);
+			}
+			if (!g.started()) {
+				view.text(g.waiting() ? "Part of a bigger generator that is not loaded completely: it rests until it is."
+						: "Its engine is not running: use the generator and start it on its screen.", Tone.WARN);
+			}
 			redstone(view, host, mayGen, "enabled", "disabled");
 			permission(view, mayGen);
 		} else if (host.capabilities().get(NexTechCapabilities.MACHINE).isPresent()) { // NexTech's machines and any addon's

@@ -226,7 +226,7 @@ public final class ServerControls {
 		}
 		return switch (cap.wire()) {
 			case "switch" -> host instanceof PowerSwitchBlockEntity sw ? (sw.switchClosed() ? "on" : "off") : "";
-			case "generator" -> host instanceof GeneratorBlockEntity g ? (g.isEnabled() ? "enabled" : "disabled") + ", fuel " + PowerMonitorApp.fe(g.fuel()) : "";
+			case "generator" -> host instanceof GeneratorBlockEntity g ? (!g.isEnabled() ? "disabled" : g.started() ? "enabled" : "not started") + ", fuel " + PowerMonitorApp.fe(g.fuel()) : "";
 			case "battery_mode" -> host instanceof BatteryBlockEntity b ? BatteryBlockEntity.label(b.mode()) + charge(b) : "";
 			case "redstone" -> machine(host).map(m -> RedstoneControl.valueOf(m.redstone().name())).or(() -> redstone(host.getBlockState()))
 					.map(RedstoneControl::label).orElse("");

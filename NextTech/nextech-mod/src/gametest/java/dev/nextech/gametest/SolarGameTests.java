@@ -10,6 +10,7 @@ import dev.nextech.mod.content.energy.ElectricLampBlock;
 import dev.nextech.mod.content.energy.EnergyContent;
 import dev.nextech.mod.content.energy.SolarPanelBlock;
 import dev.nextech.mod.content.energy.SolarPanelBlockEntity;
+import dev.nextech.mod.content.energy.SolarSlope;
 import dev.nextech.mod.content.network.LaptopBlockEntity;
 import dev.nextech.mod.content.network.NetworkBlock;
 import dev.nextech.mod.content.network.NetworkContent;
@@ -20,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PipeBlock;
 
 import java.util.List;
 import java.util.Optional;
@@ -220,5 +222,47 @@ public final class SolarGameTests {
 					check(helper, !engine().info(r.get()).map(NetworkDeviceInfo::online).orElse(true), "and is offline");
 				})
 				.thenSucceed();
+	}
+
+	/** Panels put on a small roof of oak stairs lie slanted, meet in one surface and give what a flat one gives. */
+	@GameTest(maxTicks = 200, environment = "nextech-gametest:solar_noon")
+	public void panelsOnStairsLieSlantedAndMeetInOneSurface(GameTestHelper helper) {
+		sky(helper, 6000, false);
+		BlockPos low = new BlockPos(2, 1, 3);
+		BlockPos high = new BlockPos(2, 2, 2);
+		var stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.NORTH);
+		for (BlockPos p : List.of(low, low.east(), high, high.east())) {
+			helper.setBlock(p, stairs);
+			place(helper, p);
+		}
+		BlockPos upsideDown = new BlockPos(5, 1, 5);
+		helper.setBlock(upsideDown, stairs.setValue(net.minecraft.world.level.block.StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP));
+		place(helper, upsideDown);
+		check(helper, slope(helper, low.above()) == SolarSlope.NORTH && slope(helper, high.above()) == SolarSlope.NORTH, "slanted, rising with the stairs");
+		check(helper, slope(helper, upsideDown.above()) == SolarSlope.FLAT, "flat on a flat top");
+		helper.startSequence()
+				.thenWaitUntil(() -> {
+					var state = helper.getBlockState(low.above());
+					check(helper, state.getValue(PipeBlock.NORTH) && state.getValue(PipeBlock.EAST) && !state.getValue(PipeBlock.SOUTH) && !state.getValue(PipeBlock.WEST),
+							"joined to the one up the roof and the one beside it: " + state);
+					state = helper.getBlockState(high.above());
+					check(helper, state.getValue(PipeBlock.SOUTH) && !state.getValue(PipeBlock.NORTH), "and down the roof: " + state);
+				})
+				.thenWaitUntil(() -> check(helper, panel(helper, high.above()).output() >= SolarPanelBlockEntity.PEAK * 14 / 15, "full output on a roof"))
+				.thenSucceed();
+	}
+
+	private static SolarSlope slope(GameTestHelper helper, BlockPos pos) {
+		return helper.getBlockState(pos).getValue(SolarSlope.PROPERTY);
+	}
+
+	/** Puts a panel on top of a block as a player does. */
+	private static void place(GameTestHelper helper, BlockPos on) {
+		BlockPos at = helper.absolutePos(on);
+		var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+		var stack = new net.minecraft.world.item.ItemStack(EnergyContent.SOLAR_PANEL);
+		player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+		stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+				new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at).add(0, 0.5, 0), net.minecraft.core.Direction.UP, at, false)));
 	}
 }

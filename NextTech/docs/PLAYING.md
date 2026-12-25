@@ -90,6 +90,8 @@ full sun, a quarter of a fuelled generator, for free. It needs open sky right ab
 follows the daylight (less in the morning and evening, in rain and thunder, none at night or under
 a roof). The cells show a sunlight glint and a green light while it produces. One panel runs a
 small network by day; add a battery (100,000 FE) and more panels, or a generator, for the night.
+Put on **stairs**, a panel lies slanted, so a roof of stairs becomes a solar roof. It gives as much as a flat one. Each panel
+needs a cable; the Cable Tool hides it in the stairs. On corner or upside-down stairs a panel lies flat.
 
 **Battery modes**: sneak-use a battery with an empty hand to switch it between **normal** (charges
 and discharges), **charge only** (a reserve: it takes surplus energy but gives none), **discharge
@@ -141,7 +143,12 @@ changing its radius never counts as someone arriving or leaving: it starts from 
    One coal gives 128,000 FE (50 seconds at full output, much longer when less is used): only the
    energy that is taken burns. It holds up to 20 coal's worth; use it with an empty hand to see
    the fuel left. Its **screen** (use it with an empty hand) has a fuel slot, the fuel left, the output, an on/off
-   button and the redstone setting. **Copper Cable** (8 from 6 copper ingots and 6 dried kelp) → devices. Energy devices also connect when they touch. A **Battery** stores surplus and
+   button and the redstone setting. Two side by side, facing the same way, become a **Twin Generator** (320 FE/t), four in a
+   wall 2 wide and 2 high a **Quad Generator** (800 FE/t): one device with one fuel store. A new generator put against the side
+   of another turns the same way by itself; to keep two apart, face them differently. The bigger ones must be **started**: fill in fuel, open the
+   screen and press **Pull** (or Space) while the needle is in the green, 3 times for a twin, 5 for a quad. A miss costs one
+   pull. They run until the fuel is used up; switching them off and on needs no new start. Copper Cable carries only 256 FE/t,
+   so use Reinforced Cable. **Copper Cable** (8 from 6 copper ingots and 6 dried kelp) → devices. Energy devices also connect when they touch. A **Battery** stores surplus and
    gives it back; a **Power Switch** and a **Circuit Breaker** cut a line. Use any energy block
    with an empty hand to see its supply and demand.
 2. **Laptop** (iron, glass panes, a redstone block, copper and a network cable). Place it on a

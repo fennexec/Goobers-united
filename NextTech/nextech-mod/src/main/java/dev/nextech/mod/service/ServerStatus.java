@@ -152,6 +152,7 @@ public final class ServerStatus {
 		int idle = 0;
 		int noFuel = 0;
 		int disabled = 0;
+		int stopped = 0;
 		int total = 0;
 		for (EnergySurvey.Entry e : s.entries()) {
 			if (e.kind() != EnergySurvey.Kind.GENERATOR && e.kind() != EnergySurvey.Kind.SOLAR) {
@@ -163,6 +164,8 @@ public final class ServerStatus {
 					disabled++;
 				} else if (g.fuel() == 0) {
 					noFuel++;
+				} else if (!g.started()) {
+					stopped++;
 				} else if (e.produced() > 0) {
 					running++;
 				} else {
@@ -186,10 +189,13 @@ public final class ServerStatus {
 		if (noFuel > 0) {
 			t.append(", ").append(noFuel).append(" out of fuel");
 		}
+		if (stopped > 0) {
+			t.append(", ").append(stopped).append(" not started");
+		}
 		if (disabled > 0) {
 			t.append(", ").append(disabled).append(" disabled");
 		}
-		return Optional.of(new StatusReport.Field("Generators", t.toString(), noFuel + disabled > 0 ? StatusReport.Tone.WARN : StatusReport.Tone.TEXT));
+		return Optional.of(new StatusReport.Field("Generators", t.toString(), noFuel + stopped + disabled > 0 ? StatusReport.Tone.WARN : StatusReport.Tone.TEXT));
 	}
 
 	/** "1 of 2 tripped": the loaded circuit breakers. */

@@ -2,6 +2,7 @@
   "multipart": [
     {
       "when": {
+        "part": "single",
         "facing": "north",
         "active": "false"
       },
@@ -11,6 +12,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "north",
         "active": "true"
       },
@@ -20,6 +22,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "north",
         "fuel": "1|2|3|4"
       },
@@ -29,6 +32,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "north",
         "fuel": "2|3|4"
       },
@@ -38,6 +42,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "north",
         "fuel": "3|4"
       },
@@ -47,6 +52,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "north",
         "fuel": "4"
       },
@@ -56,6 +62,207 @@
     },
     {
       "when": {
+        "part": "left",
+        "facing": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_left"
+      }
+    },
+    {
+      "when": {
+        "part": "left",
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_left_on"
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_right"
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_right_on"
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "north",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_1"
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "north",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_2"
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "north",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_3"
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "north",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_4"
+      }
+    },
+    {
+      "when": {
+        "part": "top_left",
+        "facing": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_left"
+      }
+    },
+    {
+      "when": {
+        "part": "top_left",
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_left_on"
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_right"
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_right_on"
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_left",
+        "facing": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_left"
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_left",
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_left_on"
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_right"
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_right_on"
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "north",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_1"
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "north",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_2"
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "north",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_3"
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "north",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_4"
+      }
+    },
+    {
+      "when": {
+        "part": "single",
         "facing": "east",
         "active": "false"
       },
@@ -66,6 +273,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "east",
         "active": "true"
       },
@@ -76,6 +284,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "east",
         "fuel": "1|2|3|4"
       },
@@ -86,6 +295,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "east",
         "fuel": "2|3|4"
       },
@@ -96,6 +306,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "east",
         "fuel": "3|4"
       },
@@ -106,6 +317,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "east",
         "fuel": "4"
       },
@@ -116,6 +328,227 @@
     },
     {
       "when": {
+        "part": "left",
+        "facing": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "left",
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_left_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_right_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "east",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "east",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "east",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "east",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "top_left",
+        "facing": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "top_left",
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_left_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_right_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_left",
+        "facing": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_left",
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_left_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_right_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "east",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "east",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "east",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "east",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "single",
         "facing": "south",
         "active": "false"
       },
@@ -126,6 +559,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "south",
         "active": "true"
       },
@@ -136,6 +570,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "south",
         "fuel": "1|2|3|4"
       },
@@ -146,6 +581,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "south",
         "fuel": "2|3|4"
       },
@@ -156,6 +592,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "south",
         "fuel": "3|4"
       },
@@ -166,6 +603,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "south",
         "fuel": "4"
       },
@@ -176,6 +614,227 @@
     },
     {
       "when": {
+        "part": "left",
+        "facing": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "left",
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_left_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_right_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "south",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "south",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "south",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "south",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "top_left",
+        "facing": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "top_left",
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_left_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_right_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_left",
+        "facing": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_left",
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_left_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_right_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "south",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "south",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "south",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "south",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "single",
         "facing": "west",
         "active": "false"
       },
@@ -186,6 +845,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "west",
         "active": "true"
       },
@@ -196,6 +856,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "west",
         "fuel": "1|2|3|4"
       },
@@ -206,6 +867,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "west",
         "fuel": "2|3|4"
       },
@@ -216,6 +878,7 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "west",
         "fuel": "3|4"
       },
@@ -226,11 +889,232 @@
     },
     {
       "when": {
+        "part": "single",
         "facing": "west",
         "fuel": "4"
       },
       "apply": {
         "model": "nextech:block/generator_fuel_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "left",
+        "facing": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "left",
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_left_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_right_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "west",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "west",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "west",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "right",
+        "facing": "west",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_twin_fuel_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "top_left",
+        "facing": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "top_left",
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_left_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_top_right_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_left",
+        "facing": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_left",
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_left_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_bottom_right_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "west",
+        "fuel": "1|2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "bottom_right",
+        "facing": "west",
+        "fuel": "2|3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "west",
+        "fuel": "3|4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "top_right",
+        "facing": "west",
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "nextech:block/generator_quad_fuel_4",
         "y": 270
       }
     }

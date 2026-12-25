@@ -65,7 +65,9 @@ public final class SolarPanelBlockEntity extends EnergyDeviceBlockEntity impleme
 		if (daylight >= 0 && (level.getGameTime() + getBlockPos().asLong()) % INTERVAL != 0) {
 			return;
 		}
-		if (daylight < 0) { // just loaded: a panel from an older world does not know its neighbours yet
+		// just loaded: a panel from an older world does not know its neighbours yet; on a roof the next ones up and down
+		// are no direct neighbours, so nothing tells it about them
+		if (daylight < 0 || getBlockState().getValue(SolarSlope.PROPERTY) != SolarSlope.FLAT) {
 			BlockState joined = SolarPanelBlock.joined(getBlockState(), level, getBlockPos());
 			if (joined != getBlockState()) {
 				level.setBlock(getBlockPos(), joined, net.minecraft.world.level.block.Block.UPDATE_CLIENTS

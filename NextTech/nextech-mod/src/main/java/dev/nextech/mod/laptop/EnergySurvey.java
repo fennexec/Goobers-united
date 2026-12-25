@@ -304,6 +304,8 @@ public final class EnergySurvey {
 							+ " of fuel)"));
 				} else if (g.fuel() == 0) {
 					out.add(new Problem(Optional.of(e), "out of fuel"));
+				} else if (!g.started()) {
+					out.add(new Problem(Optional.of(e), g.waiting() ? "not loaded completely" : "not started (start it on its screen)"));
 				}
 			} else if (h instanceof NetworkBlockEntity n && n.kind().consumption() > 0 && !n.hasPower()) {
 				out.add(new Problem(Optional.of(e), "no power: offline on the network (needs " + n.kind().consumption() + " FE/t)" + because(e)));

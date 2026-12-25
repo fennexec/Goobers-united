@@ -26,6 +26,20 @@ final class TestPower {
 	}
 
 	/**
+	 * As {@link #generator}, but turned so that neighbours placed this way never face alike: they stay single
+	 * generators instead of becoming a twin or quad one.
+	 *
+	 * @param helper the test
+	 * @param pos    where
+	 */
+	static void single(GameTestHelper helper, BlockPos pos) {
+		boolean even = (pos.getX() + pos.getY() + pos.getZ()) % 2 == 0;
+		helper.setBlock(pos, EnergyContent.GENERATOR.defaultBlockState().setValue(dev.nextech.mod.content.energy.GeneratorBlock.FACING,
+				even ? net.minecraft.core.Direction.NORTH : net.minecraft.core.Direction.SOUTH));
+		helper.getBlockEntity(pos, GeneratorBlockEntity.class).addFuel(GeneratorBlockEntity.MAX_FUEL);
+	}
+
+	/**
 	 * Places a block that needs power with a full generator touching it.
 	 *
 	 * @param helper    the test

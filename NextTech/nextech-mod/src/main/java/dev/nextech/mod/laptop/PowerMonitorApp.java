@@ -112,9 +112,10 @@ public final class PowerMonitorApp implements LaptopApp {
 			String name = name(info);
 			if (h instanceof GeneratorBlockEntity g) {
 				generated += produced;
-				long seconds = g.fuel() / GeneratorBlockEntity.OUTPUT / 20;
+				long seconds = g.fuel() / g.maxOutput() / 20;
 				generation.add(new Row(List.of(span(name, Tone.TEXT), span(" " + where, Tone.DIM), span("  " + produced + " FE/t", tone(produced > 0)),
-						span(g.fuel() > 0 ? "  fuel " + fe(g.fuel()) + " (" + time(seconds) + " at full)" : "  NO FUEL", g.fuel() > 0 ? Tone.DIM : Tone.BAD))));
+						span(g.fuel() > 0 ? "  fuel " + fe(g.fuel()) + " (" + time(seconds) + " at full)" : "  NO FUEL", g.fuel() > 0 ? Tone.DIM : Tone.BAD),
+						span(g.fuel() > 0 && !g.started() ? "  NOT STARTED" : "", Tone.WARN))));
 			} else if (h instanceof SolarPanelBlockEntity s) {
 				generated += produced;
 				generation.add(new Row(List.of(span(name, Tone.TEXT), span(" " + where, Tone.DIM), span("  " + produced + " FE/t", tone(produced > 0)),
@@ -208,8 +209,14 @@ public final class PowerMonitorApp implements LaptopApp {
 		return good ? Tone.GOOD : Tone.BAD;
 	}
 
-	/** A readable name from the type id ({@code network_switch} → "Network Switch"); servers have no mod translations. */
+	/**
+	 * A readable name from the type id ({@code network_switch} → "Network Switch"); servers have no mod
+	 * translations. A loaded twin or quad generator is called that.
+	 */
 	public static String name(DeviceInfo info) {
+		if (NexTechRuntime.devices().flatMap(d -> d.liveHost(info.id())).orElse(null) instanceof GeneratorBlockEntity g) {
+			return GeneratorBlockEntity.name(g.size());
+		}
 		StringBuilder out = new StringBuilder();
 		for (String word : info.typeId().path().split("_")) {
 			if (!word.isEmpty()) {

@@ -41,13 +41,23 @@ abstract class DevicePanel<M extends AbstractContainerMenu> extends AbstractCont
 	/** Adds the on/off and the redstone button. */
 	final void controls(int toggle, String tip, BooleanSupplier enabled, int redstone, Supplier<RedstoneControl> mode, BooleanSupplier powered) {
 		int y = topPos + inventoryLabelY - 17;
-		addRenderableWidget(new Control(leftPos + 8, y, 50, toggle, tip, () -> enabled.getAsBoolean() ? "On" : "Off", enabled, GREEN));
-		addRenderableWidget(new Control(leftPos + 62, y, 106, redstone, "What a redstone signal does: nothing, run only while powered, or stop while powered.",
+		addRenderableWidget(new Control(leftPos + 8, y, 50, () -> press(toggle), tip, () -> enabled.getAsBoolean() ? "On" : "Off", enabled, GREEN));
+		addRenderableWidget(new Control(leftPos + 62, y, 106, () -> press(redstone), "What a redstone signal does: nothing, run only while powered, or stop while powered.",
 				() -> switch (mode.get()) {
 					case IGNORE -> "Redstone: ignored";
 					case ON_WHEN_POWERED -> "Redstone: runs";
 					case OFF_WHEN_POWERED -> "Redstone: stops";
 				}, powered, RED));
+	}
+
+	/** Presses one of the menu's buttons on the server. */
+	final void press(int button) {
+		minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button);
+	}
+
+	/** Adds a button of a screen's own (place within the panel). */
+	final AbstractButton button(int x, int y, int width, String label, String tip, Runnable action) {
+		return addRenderableWidget(new Control(leftPos + x, topPos + y, width, action, tip, () -> label, () -> true, AMBER));
 	}
 
 	final void panel(GuiGraphics g, int light) {
@@ -91,12 +101,12 @@ abstract class DevicePanel<M extends AbstractContainerMenu> extends AbstractCont
 
 	/** A button: the server does what it says, and the label follows the server. */
 	private final class Control extends AbstractButton {
-		private final int action;
+		private final Runnable action;
 		private final Supplier<String> label;
 		private final BooleanSupplier lit;
 		private final int colour;
 
-		private Control(int x, int y, int width, int action, String tip, Supplier<String> label, BooleanSupplier lit, int colour) {
+		private Control(int x, int y, int width, Runnable action, String tip, Supplier<String> label, BooleanSupplier lit, int colour) {
 			super(x, y, width, 14, Component.empty());
 			this.action = action;
 			this.label = label;
@@ -112,7 +122,7 @@ abstract class DevicePanel<M extends AbstractContainerMenu> extends AbstractCont
 
 		@Override
 		public void onPress(InputWithModifiers input) {
-			minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action);
+			action.run();
 		}
 
 		@Override
