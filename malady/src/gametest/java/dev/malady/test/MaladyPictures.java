@@ -103,6 +103,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("agility")) {
 				agility(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("running") || scenes.contains("gaits")) {
+				gaits(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("running")) {
 				running(context, server);
 			}
@@ -1078,6 +1081,54 @@ public final class MaladyPictures implements FabricClientGameTest {
 		return dev.malady.agility.Agility.sliding(client.player) != null;
 	}
 
+	/** The steps of every pace, from the side and from ahead. */
+	private static void gaits(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("clear @p");
+		server.runCommand("tp @p 300.5 " + Y + " 0.5 0 12"); // loads the place
+		context.waitTicks(30);
+		server.runCommand("fill 296 " + Y + " 0 305 " + (Y + 4) + " 16 minecraft:air");
+		server.runCommand("time set noon");
+		float before = 0;
+		for (String how : new String[] {"back", "walk", "jog", "sprint"}) {
+			boolean back = how.equals("back");
+			server.runCommand("malady body reset @p");
+			server.runCommand("tp @p 300.5 " + Y + (back ? " 14.5 0 12" : " 0.5 0 12"));
+			context.waitTicks(15);
+			input.holdKey(options -> back ? options.keyDown : options.keyUp);
+			if (how.equals("sprint")) {
+				input.holdKey(options -> options.keySprint);
+			} else if (how.equals("jog")) {
+				input.holdKey(options -> dev.malady.client.agility.Keys.JOG);
+			}
+			context.waitTicks(16);
+			int began = context.computeOnClient(client -> client.player.tickCount);
+			float from = context.computeOnClient(client -> dev.malady.client.agility.Running.of(client.player, 1).phase());
+			for (int i = 0; i < 8; i++) {
+				double z = context.computeOnClient(client -> client.player.getZ());
+				look(context, 298.3, Y + 1.0, z + 0.4, -90, 0);
+				context.takeScreenshot("malady-run-" + how + "-" + i);
+			}
+			float steps = context.computeOnClient(client -> dev.malady.client.agility.Running.of(client.player, 1).phase()) - from;
+			steps /= context.computeOnClient(client -> client.player.tickCount) - began;
+			System.out.println("STEPS " + how + ": " + steps * 20 / net.minecraft.util.Mth.TWO_PI + " a second");
+			expect(back ? steps < 0 : steps > before, how + " has quicker steps than the pace before, not " + steps);
+			before = Math.max(0, steps);
+			double z = context.computeOnClient(client -> client.player.getZ());
+			look(context, 300.5, Y + 1.2, z + 2.9, 180, 4);
+			context.takeScreenshot("malady-run-" + how + "-front");
+			input.releaseKey(options -> options.keyDown);
+			input.releaseKey(options -> options.keyUp);
+			input.releaseKey(options -> options.keySprint);
+			input.releaseKey(options -> dev.malady.client.agility.Keys.JOG);
+			context.runOnClient(client -> {
+				camera = null;
+				client.options.hideGui = false;
+			});
+			context.waitTicks(10);
+		}
+	}
+
 	/** Jogging, sprinting, and sliding out of both; through a gap, and to an edge. */
 	private static void running(ClientGameTestContext context, TestServerContext server) {
 		var input = context.getInput();
@@ -1094,17 +1145,6 @@ public final class MaladyPictures implements FabricClientGameTest {
 			input.holdKey(options -> options.keyUp);
 			input.holdKey(options -> fast ? options.keySprint : dev.malady.client.agility.Keys.JOG);
 			context.waitTicks(24);
-			if (!own) {
-				for (int i = 0; i < 6; i++) {
-					double z = context.computeOnClient(client -> client.player.getZ());
-					look(context, 298.3, Y + 1.0, z + 0.4, -90, 0);
-					context.takeScreenshot("malady-run-" + how + "-" + i);
-					context.waitTicks(1);
-				}
-				double z = context.computeOnClient(client -> client.player.getZ());
-				look(context, 300.5, Y + 1.2, z + 2.9, 180, 4);
-				context.takeScreenshot("malady-run-" + how + "-front");
-			}
 			double from = context.computeOnClient(client -> client.player.getZ());
 			if (!own) {
 				look(context, 297.5, Y + 1.3, from + (fast ? 2.6 : 1.4), -90, 12);

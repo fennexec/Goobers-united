@@ -356,8 +356,9 @@ the hands get there; walking away or changing the item stops it.
 - **Sliding**: the sneak key while sprinting (about 5 blocks) or jogging (about 2.5 blocks). One is as low as when crawling, so it goes through gaps one block high; without room to stand behind them one crawls on. Further on ice. The
   view steers a little, jumping jumps out of it, S stops it, and it never goes over an edge. The key can be pressed shortly before landing. Costs 3
   stamina, and is not possible with broken legs. A client slides at once and tells the server, which lowers the player there as well.
-- **Jogging and sprinting** are animations of their own in third person; a walk is Minecraft's (`Running`, `AgilityPose.run`): upright and loose, or
-  bent ahead with few but long steps and pumping arms; head and body stay level.
+- **Walking, jogging and sprinting** are animations of their own in third person (`Running`, `AgilityPose.run`, with the numbers of each pace in `Gait`): a calm
+  walk that sinks into every step, also backwards; a jog that bounces; or bent ahead with long steps and pumping arms. The faster the pace, the quicker the
+  steps. The weight comes down on each foot, but nothing sways to the sides. Limping and sneaking keep Minecraft's steps.
   Jumps have poses as well: a knee drawn up while standing, a leap while running, and a dip when landing. In first person both hands swing with the same steps, straight
   ahead in a jog and to the middle in a sprint (`HandSwing`, not without view bobbing). An empty hand hangs down out of sight unless it runs or
   hits something; what is held stays in view. Limping, sneaking and everything else goes before it.

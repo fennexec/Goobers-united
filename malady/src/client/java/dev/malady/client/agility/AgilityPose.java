@@ -123,36 +123,63 @@ public final class AgilityPose {
 		return pose == HumanoidModel.ArmPose.EMPTY || pose == HumanoidModel.ArmPose.ITEM;
 	}
 
-	/** A loose, upright jog, or a sprint: bent ahead with few but long steps and pumping arms. Head and body stay level and go straight on; only arms and legs swing. */
+	/** What differs between the paces. Angles are in radians, ways in pixels of the model. */
+	private record Gait(float knee, float heel, float lift, float arms, float armsUp, float inwards, float twist, float lean, float flight, float impact) {
+		private static final Gait WALK = new Gait(0.62f, 0.6f, 0.9f, 0.55f, 0.08f, 0.05f, 0.07f, 0.04f, 0, 0);
+		private static final Gait JOG = new Gait(0.88f, 0.8f, 1.1f, 0.85f, 0.4f, 0.15f, 0.1f, 0.13f, 0.8f, 1.3f);
+		private static final Gait SPRINT = new Gait(1.22f, 1.1f, 1.6f, 1.3f, 0.5f, 0.45f, 0.15f, 0.33f, 0.5f, 1.9f);
+
+		private Gait to(Gait other, float at) {
+			return new Gait(Mth.lerp(at, knee, other.knee), Mth.lerp(at, heel, other.heel), Mth.lerp(at, lift, other.lift), Mth.lerp(at, arms, other.arms), Mth.lerp(at, armsUp, other.armsUp),
+					Mth.lerp(at, inwards, other.inwards), Mth.lerp(at, twist, other.twist), Mth.lerp(at, lean, other.lean), Mth.lerp(at, flight, other.flight), Mth.lerp(at, impact, other.impact));
+		}
+	}
+
+	/** How hard the weight is on the standing leg: quickly after the foot is down, then slowly pushed up again. Once for each foot. */
+	private static float impact(float phase) {
+		return Mth.sin(Mth.PI * (float) Math.pow(Mth.positiveModulo(phase, Mth.PI) / Mth.PI, 0.65));
+	}
+
+	/**
+	 * A calm walk that sinks into every step, a jog that bounces, or a sprint: bent ahead with long steps and pumping arms.
+	 * The body goes up and down and the shoulders turn against the legs, but nothing sways to the sides.
+	 */
 	public static void run(HumanoidModel<?> model, Running.Pose pose, HumanoidRenderState state) {
-		float weight = pose.run() * (1 - pose.slide()) * Mth.clamp(state.walkAnimationSpeed * 1.6f, 0, 1);
+		float weight = pose.steps() * (1 - pose.slide());
 		if (weight < 0.01f || state.isCrouching || state.swimAmount > 0) {
 			return;
 		}
-		float sprint = pose.sprint();
+		Gait gait = Gait.WALK.to(Gait.JOG.to(Gait.SPRINT, pose.sprint()), pose.run());
+		float moves = Mth.clamp(state.walkAnimationSpeed * 1.6f, 0, 1); // slow steps are small ones
 		float phase = pose.phase();
 		float stride = Mth.cos(phase); // of the right leg, 1 is ahead
+		stride = Mth.lerp(0.5f * pose.run(), stride, Mth.sin(stride * Mth.HALF_PI)) * moves; // a run stays longer in its widest step, and is quicker in between
+		float ground = (1 - pose.air()) * moves * weight;
+		float impact = impact(phase) * gait.impact * ground;
 		float blow = 1 - Mth.sin(state.attackTime * Mth.PI);
 		for (int side = -1; side <= 1; side += 2) { // -1 is the right
 			float step = side < 0 ? stride : -stride;
 			ModelPart leg = side < 0 ? model.rightLeg : model.leftLeg;
-			float ahead = step > 0 ? Mth.lerp(sprint, 0.75f, 1.35f) : Mth.lerp(sprint, 0.65f, 1.15f); // the knee comes higher than the heel goes back
-			leg(leg, ahead * step + 0.12f * sprint, 0, weight);
-			float lifted = Math.max(0, side < 0 ? -Mth.sin(phase) : Mth.sin(phase)); // while it swings ahead
-			leg.y -= Mth.lerp(sprint, 0.5f, 1.1f) * lifted * weight;
+			leg(leg, (step > 0 ? gait.knee : gait.heel) * step + 0.12f * pose.sprint() * pose.run(), 0, weight); // the knee comes higher than the heel goes back
+			float swings = side < 0 ? -Mth.sin(phase) : Mth.sin(phase); // above 0 while it goes ahead through the air
+			leg.y -= gait.lift * Math.max(0, swings) * moves * weight;
+			if (swings <= 0) {
+				leg.y -= impact; // without knees, the standing leg goes into the hip
+			}
 			ModelPart arm = side < 0 ? model.rightArm : model.leftArm;
 			HumanoidModel.ArmPose holds = side < 0 ? state.rightArmPose : state.leftArmPose;
 			if (swings(holds)) {
 				float free = weight * blow;
 				float wide = holds == HumanoidModel.ArmPose.ITEM ? 0.6f : 1;
 				float swing = -step; // against the leg
-				arm.xRot = Mth.lerp(free, arm.xRot, -Mth.lerp(sprint, 0.35f, 0.5f) - Mth.lerp(sprint, 0.6f, 1.1f) * wide * swing);
-				arm.yRot = Mth.lerp(free, arm.yRot, side * (0.12f + Mth.lerp(sprint, 0.12f, 0.45f) * Math.max(0, swing))); // ahead and inwards, in a sprint up to the middle
-				arm.zRot = Mth.lerp(free, arm.zRot, -side * 0.04f);
+				float up = holds == HumanoidModel.ArmPose.ITEM ? Math.max(gait.armsUp, 0.3f) : gait.armsUp;
+				arm.xRot = Mth.lerp(free, arm.xRot, -up - gait.arms * wide * swing);
+				arm.yRot = Mth.lerp(free, arm.yRot, side * (0.12f * pose.run() + gait.inwards * Math.max(0, swing))); // ahead and inwards, in a sprint up to the middle
+				arm.zRot = Mth.lerp(free, arm.zRot, -side * 0.05f);
 			}
 		}
 		if (state.attackTime == 0) {
-			float twist = Mth.lerp(sprint, 0.03f, 0.07f) * stride * weight;
+			float twist = gait.twist * stride * weight;
 			model.body.yRot = twist;
 			for (ModelPart arm : new ModelPart[] {model.leftArm, model.rightArm}) {
 				float x = arm.x;
@@ -160,9 +187,10 @@ public final class AgilityPose {
 				arm.z -= x * Mth.sin(twist);
 			}
 		}
-		bend(model, Mth.lerp(sprint, 0.08f, 0.27f) * weight);
-		float up = Mth.lerp(sprint, 0.35f, 0.7f) * stride * stride * weight; // in the air between two steps
-		turn(model, new Quaternionf(), new Vector3f(), new Vector3f(0, -up, 0));
+		bend(model, gait.lean * moves * weight + 0.04f * impact);
+		float sinks = 0.8f * HIP * (1 - Mth.cos(gait.knee * stride)) * (1 - pose.run()) * ground; // so that the feet of a wide step stay on the ground
+		float flies = gait.flight * stride * stride * ground; // between two steps of a run
+		turn(model, new Quaternionf(), new Vector3f(), new Vector3f(0, sinks + impact - flies, 0));
 		model.head.zRot = 0;
 	}
 

@@ -14,11 +14,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** How players jog, sprint, jump and slide, as it is seen. */
+/** How players walk, jog, sprint, jump and slide, as it is seen. */
 public final class Running {
 	/**
+	 * @param steps  walks, jogs or sprints with Malady's own steps, ahead or back, 0 to 1
 	 * @param walk   goes ahead on its feet, however fast, 0 to 1
-	 * @param run    against Minecraft's walk, 0 to 1
+	 * @param run    against a walk, 0 to 1
 	 * @param sprint 0 is a jog, 1 a sprint
 	 * @param slide  0 to 1
 	 * @param yaw    of the slide
@@ -27,20 +28,23 @@ public final class Running {
 	 * @param climbs how fast it goes up in the air, in blocks a tick
 	 * @param lands  1 just after a jump, then fading
 	 */
-	public record Pose(float walk, float run, float sprint, float slide, float yaw, float phase, float air, float climbs, float lands, boolean leftLeads) {
+	public record Pose(float steps, float walk, float run, float sprint, float slide, float yaw, float phase, float air, float climbs, float lands, boolean leftLeads) {
 		public Pose onlySlide() {
-			return new Pose(0, 0, 0, slide, yaw, phase, 0, 0, 0, leftLeads);
+			return new Pose(0, 0, 0, 0, slide, yaw, phase, 0, 0, 0, leftLeads);
 		}
 	}
 
-	/** Radians for a unit of Minecraft's walk. A sprint has longer steps, so there are fewer of them. */
-	private static final float WALK_STEPS = 0.6662f; // as Minecraft's own
-	private static final float JOG_STEPS = 0.55f;
-	private static final float SPRINT_STEPS = 0.42f;
+	/** Radians for a unit of Minecraft's walk, which is 0.86 a tick in a walk and 1 in a jog or sprint: the faster, the quicker the steps. */
+	private static final float MINECRAFT_STEPS = 0.6662f;
+	private static final float WALK_STEPS = 0.43f; // 1.2 times both legs a second
+	private static final float JOG_STEPS = 0.425f; // 1.35
+	private static final float SPRINT_STEPS = 0.45f; // 1.43
 
 	public static final RenderStateDataKey<Pose> KEY = RenderStateDataKey.create(() -> "malady running");
 
 	private static final class Look {
+		private float steps;
+		private float stepsBefore;
 		private float walk;
 		private float walkBefore;
 		private float run;
@@ -82,12 +86,15 @@ public final class Running {
 			double z = player.getZ() - player.zo;
 			float yaw = player.yBodyRot * Mth.DEG_TO_RAD;
 			double ahead = -Mth.sin(yaw) * x + Mth.cos(yaw) * z;
-			boolean walks = ahead > 0.07 && ahead < 1 && !player.isCrouching() && !player.isPassenger() && !player.isInWater() && !player.getAbilities().flying && !player.isFallFlying() && !player.onClimbable()
+			boolean steps = Math.abs(ahead) > 0.07 && Math.abs(ahead) < 1 && !player.isCrouching() && !player.isPassenger() && !player.isInWater() && !player.getAbilities().flying && !player.isFallFlying() && !player.onClimbable()
 					&& player.getPose() == net.minecraft.world.entity.Pose.STANDING;
+			boolean walks = steps && ahead > 0;
 			boolean runs = walks && player.isSprinting();
-			if (runs && look.run < 0.02f && look.air == 0) {
-				look.phase = player.walkAnimation.position() * WALK_STEPS; // goes on with the step of the walk
+			if (steps && look.steps < 0.02f && look.air == 0) {
+				look.phase = player.walkAnimation.position() * MINECRAFT_STEPS; // goes on with the step Minecraft has made
 			}
+			look.stepsBefore = look.steps;
+			look.steps += ((steps ? 1 : 0) - look.steps) * 0.3f;
 			look.walkBefore = look.walk;
 			look.walk += ((walks ? 1 : 0) - look.walk) * 0.3f;
 			look.runBefore = look.run;
@@ -96,7 +103,7 @@ public final class Running {
 			look.sprint += ((runs && Pace.sprints(player) ? 1 : 0) - look.sprint) * 0.2f; // it takes some steps to get faster
 			jump(player, look);
 			look.phaseBefore = look.phase;
-			look.phase += player.walkAnimation.speed() * Mth.lerp(look.run, WALK_STEPS, Mth.lerp(look.sprint, JOG_STEPS, SPRINT_STEPS)) * (1 - look.air); // a leap holds the step
+			look.phase += (steps && ahead < 0 ? -1 : 1) * player.walkAnimation.speed() * Mth.lerp(look.run, WALK_STEPS, Mth.lerp(look.sprint, JOG_STEPS, SPRINT_STEPS)) * (1 - look.air); // a leap holds the step
 			Agility.Sliding sliding = Agility.sliding(player);
 			look.slideBefore = look.slide;
 			look.slide = Mth.approach(look.slide, sliding == null ? 0 : 1, sliding == null ? 0.2f : 0.34f);
@@ -156,7 +163,7 @@ public final class Running {
 	/** Null for a player of whom nothing is known yet. */
 	public static Pose of(Player player, float partialTick) {
 		Look look = LOOKS.get(player);
-		return look == null ? null : new Pose(Mth.lerp(partialTick, look.walkBefore, look.walk), Mth.lerp(partialTick, look.runBefore, look.run), Mth.lerp(partialTick, look.sprintBefore, look.sprint),
+		return look == null ? null : new Pose(Mth.lerp(partialTick, look.stepsBefore, look.steps), Mth.lerp(partialTick, look.walkBefore, look.walk), Mth.lerp(partialTick, look.runBefore, look.run), Mth.lerp(partialTick, look.sprintBefore, look.sprint),
 				(float) Mth.smoothstep(Mth.lerp(partialTick, look.slideBefore, look.slide)), look.yaw, Mth.lerp(partialTick, look.phaseBefore, look.phase),
 				(float) Mth.smoothstep(Mth.lerp(partialTick, look.airBefore, look.air)), Mth.lerp(partialTick, look.climbsBefore, look.climbs), Mth.lerp(partialTick, look.landsBefore, look.lands), look.leftLeads);
 	}
