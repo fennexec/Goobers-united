@@ -16,7 +16,7 @@ public final class Net {
 		PayloadTypeRegistry.playC2S().register(FireC2S.TYPE, FireC2S.CODEC);
 		PayloadTypeRegistry.playC2S().register(HandlingC2S.TYPE, HandlingC2S.CODEC);
 		PayloadTypeRegistry.playC2S().register(AimC2S.TYPE, AimC2S.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(FireC2S.TYPE, (payload, context) -> Guns.fire(context.player(), payload.way()));
+		ServerPlayNetworking.registerGlobalReceiver(FireC2S.TYPE, (payload, context) -> Guns.fire(context.player(), payload.way(), payload.seen()));
 		ServerPlayNetworking.registerGlobalReceiver(HandlingC2S.TYPE, (payload, context) -> Guns.begin(context.player(), payload.handling()));
 		ServerPlayNetworking.registerGlobalReceiver(AimC2S.TYPE, (payload, context) -> Aiming.set(context.player(), payload.aims()));
 	}

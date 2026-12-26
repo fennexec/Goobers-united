@@ -26,6 +26,10 @@ public final class BellumPictures implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		String only = System.getenv("BELLUM_SCENE");
+		if ("together".equals(only)) {
+			TwoShooters.run(context);
+			return;
+		}
 		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "hurt", "impacts", "fresh", "icons", "items") : List.of(only.split(","));
 		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
 			TestServerContext server = world.getServer();

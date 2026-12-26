@@ -28,6 +28,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** One bullet on its way. It is no entity: each tick its whole way is followed from one thing it meets to the next. */
@@ -50,7 +51,8 @@ final class Bullet {
 	private final ServerLevel level;
 	private final ServerPlayer shooter;
 	private final Cartridge cartridge;
-	private final int rewind;
+	private final Map<Entity, Vec3> behind;
+	private final double search;
 	private final Set<Entity> met = new HashSet<>();
 	private Vec3 at;
 	private Vec3 speed;
@@ -58,14 +60,15 @@ final class Bullet {
 	private int ricochets;
 	private boolean wet;
 
-	/** @param rewind how many ticks ago the shooter saw what they shot at */
-	Bullet(ServerPlayer shooter, Cartridge cartridge, Vec3 at, Vec3 speed, int rewind) {
+	/** @param behind how far from their real places those stand that the shooter sees */
+	Bullet(ServerPlayer shooter, Cartridge cartridge, Vec3 at, Vec3 speed, Map<Entity, Vec3> behind) {
 		this.level = shooter.level();
 		this.shooter = shooter;
 		this.cartridge = cartridge;
 		this.at = at;
 		this.speed = speed;
-		this.rewind = rewind;
+		this.behind = behind;
+		this.search = 1.5 + behind.values().stream().mapToDouble(Vec3::length).max().orElse(0);
 		this.wet = level.getFluidState(BlockPos.containing(at)).is(FluidTags.WATER);
 	}
 
@@ -126,9 +129,8 @@ final class Bullet {
 		Target first = null;
 		double nearest = Double.MAX_VALUE;
 		Vec3 way = to.subtract(from).normalize();
-		int ago = age == 0 ? rewind : 0;
-		for (Entity entity : level.getEntities(shooter, new AABB(from, to).inflate(ago > 0 ? 4 : 1.5), entity -> !entity.isSpectator() && entity.isPickable() && !met.contains(entity))) {
-			AABB box = Bullets.box(entity, ago);
+		for (Entity entity : level.getEntities(shooter, new AABB(from, to).inflate(search), entity -> !entity.isSpectator() && entity.isPickable() && !met.contains(entity))) {
+			AABB box = entity.getBoundingBox().move(behind.getOrDefault(entity, Vec3.ZERO));
 			if (entity instanceof LivingEntity living && box.inflate(REACH).clip(from, to).isEmpty() && !box.inflate(REACH).contains(from)) {
 				continue;
 			}

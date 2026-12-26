@@ -46,7 +46,7 @@ Computed on the server; the client shows its own shot at once and never decides 
   to it). Doors, panes, fences and leaves are shot through, more slowly on the other side; a full block of stone is not. Glass breaks (game rule).
 - **Ricochets** off stone and metal at flat angles, with less energy.
 - **Sound:** a crack for whoever the bullet passes, and the report later and duller with distance. Mobs near by hear shots.
-- **Lag:** the server looks at where targets were for the shooter, up to a quarter of a second back.
+- **Lag:** others are seen a little late, by up to four ticks even without any delay of the net. The shooter's game says where it saw those near the aim, and the server hits them there. It accepts only places where a player really was in the last half second, and for mobs up to two blocks beside them.
 
 ## Wounds (through Malady's API)
 
@@ -111,7 +111,7 @@ Recipes are game recipes, not instructions: they name materials of the game and 
 ## Milestones
 
 1. **Shooting** (built 2026-12-25, except leaning on walls): the Corvus with model, animations and sounds; magazines and chamber; ballistics, materials, impacts. Items from the creative tab.
-2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with steps 1 and 2 of Malady's organs: bullets tell Malady what they went through, and it decides how animals die); aiming with a hurt body (built 2026-12-26); still to do: two-player test.
+2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with steps 1 and 2 of Malady's organs: bullets tell Malady what they went through, and it decides how animals die); aiming with a hurt body (built 2026-12-26); two players shooting at each other (tested 2026-12-26, `./gradlew runTwoPlayers`).
 3. **Dirt, wear, jams,** cleaning and taking apart.
 4. **Handmade:** steel, bench, parts, assembly, hand press.
 5. **Machines** on NexTech power.

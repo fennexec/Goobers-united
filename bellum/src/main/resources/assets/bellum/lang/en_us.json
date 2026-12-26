@@ -22,7 +22,7 @@
 	"key.bellum.check": "Check magazine and chamber",
 	"key.bellum.safety": "Safety",
 	"gamerule.bellumShotsBreakGlass": "Bullets break glass",
-	"death.attack.bellum.bullet": "%1$s was shot",
+	"death.attack.bellum.bullet": "%1$s was shot by %2$s",
 	"death.attack.bellum.bullet.player": "%1$s was shot by %2$s",
 	"death.attack.bellum.bullet.item": "%1$s was shot by %2$s with %3$s",
 	"subtitles.bellum.shot": "Pistol fires",

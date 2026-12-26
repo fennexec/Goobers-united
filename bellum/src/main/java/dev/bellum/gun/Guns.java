@@ -1,6 +1,7 @@
 package dev.bellum.gun;
 
 import dev.bellum.ballistics.Bullets;
+import dev.bellum.net.FireC2S;
 import dev.bellum.net.HandlingS2C;
 import dev.bellum.net.ShotS2C;
 import dev.malady.api.Health;
@@ -17,6 +18,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -74,7 +76,7 @@ public final class Guns {
 	// ------------------------------------------------------------------ shooting
 
 	/** @param way where the barrel points, any length */
-	public static boolean fire(ServerPlayer player, Vec3 way) {
+	public static boolean fire(ServerPlayer player, Vec3 way, List<FireC2S.Seen> seen) {
 		ItemStack stack = player.getMainHandItem();
 		if (!(stack.getItem() instanceof GunItem) || !able(player) || !(way.lengthSqr() > 1.0E-4) || !Double.isFinite(way.lengthSqr()) || DOING.containsKey(player.getUUID())) {
 			return false;
@@ -91,7 +93,7 @@ public final class Guns {
 		GunItem.state(stack, state.fired());
 		Vec3 from = player.getEyePosition();
 		Vec3 speed = way.normalize().scale(cartridge.speed());
-		Bullets.fire(player, cartridge, from, speed);
+		Bullets.fire(player, cartridge, from, speed, seen);
 		ShotS2C shot = new ShotS2C(player.getId(), cartridge, from, speed);
 		for (ServerPlayer other : PlayerLookup.around(player.level(), from, HEARD)) {
 			if (other != player) {

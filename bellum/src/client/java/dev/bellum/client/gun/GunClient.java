@@ -30,6 +30,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -42,10 +44,16 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Comparator;
+import java.util.List;
 
 /** One's own gun: keys, aiming, and how steadily it is held. */
 public final class GunClient {
+	/** Blocks within which those near the aim matter. */
+	private static final double SEEN = 160;
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Bellum.id("bellum"));
 	private static final KeyMapping RELOAD = new KeyMapping("key.bellum.reload", InputConstants.KEY_R, CATEGORY);
 	private static final KeyMapping CHECK = new KeyMapping("key.bellum.check", InputConstants.KEY_N, CATEGORY);
@@ -236,12 +244,23 @@ public final class GunClient {
 		Cartridge cartridge = state.chamber().orElseThrow();
 		float[] drift = drift(player, 1);
 		Vec3 way = Vec3.directionFromRotation(player.getXRot() + drift[1], player.getYRot() + drift[0]);
-		ClientPlayNetworking.send(new FireC2S(way));
+		ClientPlayNetworking.send(new FireC2S(way, seen(player, way)));
 		GunItem.state(stack, state.fired()); // the server says the same a moment later
 		HandlingClient.shot(player);
 		GunView.kick(player.getRandom(), aim, (1 + 0.8f * Grip.weakness(player)) * (1 - 0.25f * prone) * (alone(player) ? 1.5f : 1));
 		Effects.ownShot(player, cartridge, way);
 		hear(player, BellumSounds.SHOT, 1.6f);
+	}
+
+	/** Those near the aim, as they stand on this screen. */
+	private static List<FireC2S.Seen> seen(LocalPlayer player, Vec3 way) {
+		Vec3 eye = player.getEyePosition();
+		record Near(Entity entity, double off) {
+		}
+		return player.level().getEntities(player, new AABB(eye, eye.add(way.scale(SEEN))).inflate(2), entity -> entity instanceof LivingEntity && entity.isPickable()).stream().map(entity -> {
+			Vec3 to = entity.getBoundingBox().getCenter().subtract(eye);
+			return new Near(entity, to.subtract(way.scale(Math.max(0, to.dot(way)))).length() - entity.getBbHeight() / 2);
+		}).filter(near -> near.off < 2).sorted(Comparator.comparingDouble(Near::off)).limit(FireC2S.MOST_SEEN).map(near -> new FireC2S.Seen(near.entity.getId(), near.entity.position())).toList();
 	}
 
 	private static void hear(LocalPlayer player, SoundEvent sound, float volume) {

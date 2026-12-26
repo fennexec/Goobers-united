@@ -30,6 +30,26 @@ fabricApi {
 		eula = true // Mojang's EULA, for the test server: https://aka.ms/MinecraftEULA
 	}
 }
+// Two real players: one game with a server in it, which starts a second game that joins. See TwoShooters.
+loom.runs {
+	twoPlayers {
+		client()
+		source sourceSets.gametest
+		runDir 'build/run/twoPlayers'
+		property 'fabric.client.gametest'
+		property 'fabric.client.gametest.modid', 'bellum-test'
+		property 'fabric.client.gametest.disableNetworkSynchronizer' // it knows of one client only
+		programArgs '--username', 'Shooter'
+		environmentVariable 'BELLUM_SCENE', 'together'
+	}
+}
+tasks.matching { it.name == 'runTwoPlayers' }.configureEach {
+	def eula = file('build/run/twoPlayers/eula.txt')
+	doFirst { // as configureTests does with the eula above
+		eula.parentFile.mkdirs()
+		eula.text = 'eula=true\n'
+	}
+}
 loom.runs.configureEach {
 	vmArg '-Xmx2g' // else a quarter of all memory
 }

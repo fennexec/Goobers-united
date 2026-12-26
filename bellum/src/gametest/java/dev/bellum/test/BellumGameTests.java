@@ -94,7 +94,7 @@ public final class BellumGameTests {
 		ServerPlayer player = player(helper, 1.5, 1.5, new ItemStack(BellumItems.CORVUS));
 		GunState state = gun(player);
 		check(helper, state.open() && state.chamber().isEmpty() && state.magazine().isEmpty() && !state.canFire(), "new: " + state);
-		check(helper, !Guns.fire(player, new Vec3(0, 0, 1)), "does not fire");
+		check(helper, !Guns.fire(player, new Vec3(0, 0, 1), List.of()), "does not fire");
 		remove(player);
 		GunState loaded = state.withMagazine(Optional.of(Magazine.full(12, Cartridge.FMJ_9MM))).slideForward();
 		check(helper, loaded.canFire() && loaded.magazine().orElseThrow().rounds().size() == 11, "a magazine and the slide let go: " + loaded);
@@ -109,7 +109,7 @@ public final class BellumGameTests {
 		cow.setNoGravity(true);
 		cow.setYRot(90);
 		cow.yBodyRot = 90;
-		check(helper, Guns.fire(shooter, cow.position().add(-0.3, 1.1, 0).subtract(shooter.getEyePosition())), "fired");
+		check(helper, Guns.fire(shooter, cow.position().add(-0.3, 1.1, 0).subtract(shooter.getEyePosition()), List.of()), "fired");
 		var trail = dev.malady.hunting.Hunting.trail(cow);
 		check(helper, cow.isAlive() && trail != null && trail.kind() == dev.malady.hunting.Trail.Kind.LUNG, "hit in the lung: " + trail + ", " + cow.getHealth());
 		cow.discard();
@@ -135,7 +135,7 @@ public final class BellumGameTests {
 		}
 		float before = mob.getHealth();
 		Vec3 aim = mob.position().add(beside, height, 0).subtract(shooter.getEyePosition());
-		boolean fired = Guns.fire(shooter, aim);
+		boolean fired = Guns.fire(shooter, aim, List.of());
 		float lost = before - mob.getHealth();
 		check(helper, fired && gun(shooter).magazine().orElseThrow().rounds().size() == 11, "fired");
 		mob.discard();
@@ -155,7 +155,7 @@ public final class BellumGameTests {
 		BlockPos glass = new BlockPos(1, 1, 1);
 		helper.setBlock(glass, Blocks.GLASS);
 		check(helper, shooter.getY() - Cartridge.FMJ_9MM.speed() < helper.getLevel().getMinY(), "is near enough to the bottom");
-		check(helper, Guns.fire(shooter, new Vec3(0, -1, 0)), "fired");
+		check(helper, Guns.fire(shooter, new Vec3(0, -1, 0), List.of()), "fired");
 		remove(shooter);
 		helper.assertBlockPresent(Blocks.AIR, glass);
 		helper.succeed();
@@ -197,7 +197,7 @@ public final class BellumGameTests {
 	public void aPlayerIsHurtThroughMalady(GameTestHelper helper) {
 		ServerPlayer shooter = player(helper, 3.5, 0.5, BellumItems.loaded(Cartridge.FMJ_9MM));
 		ServerPlayer hit = player(helper, 3.5, 5.5, ItemStack.EMPTY);
-		check(helper, Guns.fire(shooter, new Vec3(0, -0.06, 1)), "fires");
+		check(helper, Guns.fire(shooter, new Vec3(0, -0.06, 1), List.of()), "fires");
 		check(helper, Health.body(hit).get(BodyStat.VITALITY) < 85 && Health.injuries(hit).list().getFirst().type() == BulletWounds.GUNSHOT && hit.getHealth() == hit.getMaxHealth(), "wounded: " + Health.body(hit) + Health.injuries(hit));
 		remove(shooter, hit);
 		helper.succeed();
@@ -205,7 +205,7 @@ public final class BellumGameTests {
 
 	/** Straight along +z from three blocks before the target, past the spread of a hand. */
 	private static void at(ServerPlayer shooter, ServerPlayer target, double left, double height, Cartridge cartridge) {
-		dev.bellum.ballistics.Bullets.fire(shooter, cartridge, target.position().add(-left, height, -3), new Vec3(0, 0, cartridge.speed()));
+		dev.bellum.ballistics.Bullets.fire(shooter, cartridge, target.position().add(-left, height, -3), new Vec3(0, 0, cartridge.speed()), List.of());
 	}
 
 	private static ServerPlayer target(GameTestHelper helper, double x) {
@@ -251,6 +251,45 @@ public final class BellumGameTests {
 		helper.succeed();
 	}
 
+	/** Others are seen a little late. Who aims well at what they see has to hit, but only where the other one really was. */
+	@GameTest(maxTicks = 60)
+	public void hitsWhoIsSeen(GameTestHelper helper) {
+		ServerPlayer shooter = player(helper, 1.5, 0.5, ItemStack.EMPTY);
+		ServerPlayer hit = target(helper, 1.5);
+		Vec3 start = hit.position();
+		var cow = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.COW, new net.minecraft.core.BlockPos(5, 2, 6));
+		helper.onEachTick(() -> {
+			if (hit.getX() - start.x < 2) {
+				hit.snapTo(hit.getX() + 0.2, start.y, start.z);
+			}
+		});
+		helper.runAfterDelay(8, () -> {
+			Vec3 now = hit.position();
+			Vec3 seen = now.subtract(0.8, 0, 0); // four ticks ago
+			check(helper, seen.x > start.x, "walked: " + now.subtract(start));
+			check(helper, !hits(shooter, hit, seen, List.of()), "nobody stands there now");
+			check(helper, hits(shooter, hit, seen, List.of(new dev.bellum.net.FireC2S.Seen(hit.getId(), seen))), "but the shooter saw them there");
+			Vec3 never = now.add(0, 0, 1.5).add(1.2, 0, 0);
+			check(helper, !hits(shooter, hit, never, List.of(new dev.bellum.net.FireC2S.Seen(hit.getId(), never))), "nobody has ever been there");
+			check(helper, !hits(shooter, hit, seen, List.of(new dev.bellum.net.FireC2S.Seen(hit.getId(), new Vec3(Double.NaN, 0, 0)), new dev.bellum.net.FireC2S.Seen(-5, seen))), "nonsense is ignored");
+			Vec3 beside = cow.position().add(1.2, 0, 0);
+			float health = cow.getHealth();
+			dev.bellum.ballistics.Bullets.fire(shooter, Cartridge.FMJ_9MM, beside.add(0, 0.9, -3), new Vec3(0, 0, Cartridge.FMJ_9MM.speed()), List.of(new dev.bellum.net.FireC2S.Seen(cow.getId(), cow.position().add(9, 0, 0))));
+			check(helper, cow.getHealth() == health, "no cow walks so fast");
+			dev.bellum.ballistics.Bullets.fire(shooter, Cartridge.FMJ_9MM, beside.add(0, 0.9, -3), new Vec3(0, 0, Cartridge.FMJ_9MM.speed()), List.of(new dev.bellum.net.FireC2S.Seen(cow.getId(), beside)));
+			check(helper, cow.getHealth() < health, "a cow that was seen there");
+			remove(shooter, hit);
+			helper.succeed();
+		});
+	}
+
+	private static boolean hits(ServerPlayer shooter, ServerPlayer target, Vec3 place, List<dev.bellum.net.FireC2S.Seen> seen) {
+		Health.healFully(target);
+		target.invulnerableTime = 0;
+		dev.bellum.ballistics.Bullets.fire(shooter, Cartridge.FMJ_9MM, place.add(0, 1, -3), new Vec3(0, 0, Cartridge.FMJ_9MM.speed()), seen);
+		return !Health.injuries(target).list().isEmpty();
+	}
+
 	@GameTest
 	public void brainAndHeartAreDeadly(GameTestHelper helper) {
 		ServerPlayer shooter = player(helper, 7.5, 0.5, ItemStack.EMPTY);
@@ -294,10 +333,10 @@ public final class BellumGameTests {
 		ServerPlayer shooter = player(helper, 5.5, 0.5, BellumItems.loaded(Cartridge.FMJ_9MM));
 		int fired = 0;
 		for (int i = 0; i < 10; i++) {
-			fired += Guns.fire(shooter, new Vec3(0, 1, 0.1)) ? 1 : 0;
+			fired += Guns.fire(shooter, new Vec3(0, 1, 0.1), List.of()) ? 1 : 0;
 		}
 		check(helper, fired >= 1 && fired <= 3, "in one tick: " + fired);
-		check(helper, !Guns.fire(shooter, new Vec3(Double.NaN, 0, 0)) && !Guns.fire(shooter, Vec3.ZERO), "nonsense is ignored");
+		check(helper, !Guns.fire(shooter, new Vec3(Double.NaN, 0, 0), List.of()) && !Guns.fire(shooter, Vec3.ZERO, List.of()), "nonsense is ignored");
 		remove(shooter);
 		helper.succeed();
 	}
@@ -314,7 +353,7 @@ public final class BellumGameTests {
 		player.getInventory().setItem(10, BellumItems.magazine(Magazine.full(3, Cartridge.FMJ_9MM)));
 		player.getInventory().setItem(11, BellumItems.magazine(Magazine.full(12, Cartridge.HOLLOW_9MM)));
 		Guns.begin(player, Handling.RELOAD);
-		check(helper, Guns.busy(player) && !Guns.fire(player, new Vec3(0, 1, 0)), "busy");
+		check(helper, Guns.busy(player) && !Guns.fire(player, new Vec3(0, 1, 0), List.of()), "busy");
 		helper.runAfterDelay(16, () -> check(helper, gun(player).magazine().isEmpty() && magazines(player) == 3, "the old one is out and kept"));
 		helper.runAfterDelay(45, () -> {
 			GunState state = gun(player);
