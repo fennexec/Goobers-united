@@ -37,6 +37,9 @@ public final class BulletWounds {
 	private static final double JOULES_PER_SEVERITY = 7.9;
 	/** Whoever took fewer joules than this was grazed. */
 	private static final double GRAZED = 70;
+	/** An organ is badly hurt by any bullet, and worse by a strong one. */
+	private static final double ORGANS_AT_LEAST = 35;
+	private static final double JOULES_PER_ORGAN = 12;
 	private static final double SPLINTERS_REACH = 1.2;
 
 	private BulletWounds() {
@@ -44,11 +47,14 @@ public final class BulletWounds {
 
 	public static void register() {
 		HealthEvents.WOUNDS.register((player, source, damage) -> !(source instanceof BulletSource bullet) ? null
-				: bullet.track() != null ? wounds(bullet.track(), player.getRandom())
+				: bullet.track() != null ? wounds(player, bullet.track())
 				: List.of(Injury.fresh(GUNSHOT, BodyPart.at(player, bullet.place()), damage * 7).lodged(BULLET, 1)));
 	}
 
-	private static List<Injury> wounds(Track track, RandomSource random) {
+	private static List<Injury> wounds(ServerPlayer player, Track track) {
+		RandomSource random = player.getRandom();
+		List<Injury> inside = Health.hurtInside(player, track.passage(), (float) Math.min(100, ORGANS_AT_LEAST + track.given() / JOULES_PER_ORGAN));
+		boolean spine = inside.stream().anyMatch(injury -> injury.type() == InjuryType.HURT_SPINE);
 		List<Injury> wounds = new ArrayList<>();
 		for (Track.Hole hole : track.parts()) {
 			float severity = (float) (hole.joules() / JOULES_PER_SEVERITY);
@@ -67,11 +73,11 @@ public final class BulletWounds {
 			for (Organ each : hole.broken()) {
 				broken = Math.max(broken, switch (each) {
 					case RIBS -> 30;
-					case SPINE -> 75;
+					case SPINE -> spine ? 0 : 75; // told by its own injury
 					default -> 60;
 				});
 			}
-			if (bone) {
+			if (broken > 0) {
 				wounds.add(Injury.fresh(InjuryType.BROKEN_BONE, hole.part(), broken));
 			}
 		}
@@ -82,6 +88,7 @@ public final class BulletWounds {
 				wounds.add(Injury.fresh(InjuryType.BROKEN_BONE, BodyPart.TORSO, 20));
 			}
 		}
+		wounds.addAll(inside);
 		return wounds;
 	}
 

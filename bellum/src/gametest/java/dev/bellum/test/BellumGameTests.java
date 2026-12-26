@@ -222,15 +222,22 @@ public final class BellumGameTests {
 		return Health.injuries(target).list();
 	}
 
+	/** Without those of organs. */
+	private static List<dev.malady.injury.Injury> outside(ServerPlayer target) {
+		return Health.injuries(target).list().stream().filter(wound -> wound.type().organ() == null).toList();
+	}
+
 	@GameTest
 	public void bulletsGoThroughOrStay(GameTestHelper helper) {
 		ServerPlayer shooter = player(helper, 5.5, 0.5, ItemStack.EMPTY);
 		ServerPlayer hit = target(helper, 5.5);
 		for (int i = 0; i < 20; i++) {
-			var wounds = shot(shooter, hit, 0.15, 0.8, Cartridge.FMJ_9MM); // the guts
+			check(helper, shot(shooter, hit, 0.15, 0.8, Cartridge.FMJ_9MM).stream().anyMatch(wound -> wound.type() == dev.malady.injury.InjuryType.HURT_GUTS && wound.severity() > 35 && !wound.known()), "the guts: " + Health.injuries(hit));
+			var wounds = outside(hit);
 			check(helper, wounds.size() == 2 && wounds.getFirst().type() == BulletWounds.GUNSHOT && wounds.getLast().type() == BulletWounds.EXIT && wounds.getLast().severity() > wounds.getFirst().severity()
 					&& wounds.stream().noneMatch(wound -> wound.care().lodged()), "through the belly: " + wounds);
-			wounds = shot(shooter, hit, 0.15, 0.8, Cartridge.HOLLOW_9MM);
+			shot(shooter, hit, 0.15, 0.8, Cartridge.HOLLOW_9MM);
+			wounds = outside(hit);
 			check(helper, wounds.size() == 1 && wounds.getFirst().care().stuck().body() == BulletWounds.BULLET && wounds.getFirst().part() == dev.malady.injury.BodyPart.TORSO, "a hollow point stays: " + wounds);
 			wounds = shot(shooter, hit, 0.117, 0.3, Cartridge.FMJ_9MM);
 			check(helper, wounds.stream().anyMatch(wound -> wound.type() == dev.malady.injury.InjuryType.BROKEN_BONE) && wounds.stream().allMatch(wound -> wound.part() == dev.malady.injury.BodyPart.LEFT_LEG), "a broken leg: " + wounds);
@@ -256,7 +263,7 @@ public final class BellumGameTests {
 		remove(brain);
 		ServerPlayer lung = target(helper, 7.5);
 		shot(shooter, lung, 0.18, 1.3, Cartridge.FMJ_9MM);
-		check(helper, !lung.isDeadOrDying() && !Health.injuries(lung).list().isEmpty(), "a lung gives time: " + Health.body(lung));
+		check(helper, !lung.isDeadOrDying() && Health.injuries(lung).list().stream().anyMatch(wound -> wound.type() == dev.malady.injury.InjuryType.HURT_LUNG), "a lung gives time: " + Health.body(lung));
 		remove(shooter, lung);
 		helper.succeed();
 	}
