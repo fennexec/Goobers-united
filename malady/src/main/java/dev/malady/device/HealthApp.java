@@ -158,7 +158,7 @@ public final class HealthApp implements LaptopApp {
 		for (Injury injury : injuries.subList(0, Math.min(12, injuries.size()))) {
 			Treatment next = next(injury);
 			page.line(List.of(new Text(word("malady.part." + injury.part().getSerializedName()) + ": ", Tone.DIM),
-					new Text(injury.type().title().getString(), injury.infected() || injury.flow() > 5 ? Tone.BAD : Tone.WARN),
+					new Text(injury.title().getString(), injury.infected() || injury.flow() > 5 ? Tone.BAD : Tone.WARN),
 					new Text(injury.infected() ? " infected" : "", Tone.BAD),
 					new Text(next == null ? "  heals with time" : "  do: " + word("malady.treat." + next.id()), next == null ? Tone.DIM : Tone.ACCENT)), List.of());
 		}
@@ -176,6 +176,9 @@ public final class HealthApp implements LaptopApp {
 
 	/** What would help most, or null. */
 	private static Treatment next(Injury injury) {
+		if (injury.type().organ() != null) {
+			return dev.malady.treatment.Advice.inside(injury, treatment -> true);
+		}
 		return Arrays.stream(Treatment.values()).filter(treatment -> treatment.applies(injury))
 				.filter(treatment -> treatment != Treatment.UNDRESS || injury.care().dirty()).findFirst().orElse(null);
 	}

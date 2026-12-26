@@ -3,6 +3,7 @@ package dev.malady.injury;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import dev.malady.Malady;
+import dev.malady.anatomy.Organ;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -50,6 +51,18 @@ public final class InjuryType implements StringRepresentable {
 	public static final InjuryType BROKEN_BONE = own("broken_bone", new Properties().pain(60).impairment(1).healing(0.8f).merges().closedBy(Closing.SPLINT).look(Look.BRUISE));
 	public static final InjuryType FROSTBITE = own("frostbite", new Properties().pain(35).impairment(0.5f).healing(1.5f).germs(3).merges().closedBy(Closing.WARMTH).look(Look.FROSTBITE));
 
+	/** Bright blood in spurts: seconds count. Closes by itself only when nothing flows through it. */
+	public static final InjuryType TORN_ARTERY = own("torn_artery", new Properties().bleeding(40, 2).pain(25).impairment(0.3f).healing(4).merges().of(Organ.ARTERY));
+	/** Air gets in beside it and presses it together. */
+	public static final InjuryType HURT_LUNG = own("hurt_lung", new Properties().bleeding(5, 0.8f).pain(35).impairment(0.5f).healing(1.6f).merges().look(Look.HOLE).of(Organ.LEFT_LUNG));
+	public static final InjuryType HURT_HEART = own("hurt_heart", new Properties().bleeding(22, 0.6f).pain(45).impairment(0.6f).healing(1.2f).merges().of(Organ.HEART));
+	public static final InjuryType HURT_LIVER = own("hurt_liver", new Properties().bleeding(16, 0.5f).pain(35).impairment(0.3f).healing(1.4f).merges().of(Organ.LIVER));
+	public static final InjuryType HURT_KIDNEY = own("hurt_kidney", new Properties().bleeding(15, 0.5f).pain(60).impairment(0.3f).healing(1.4f).merges().of(Organ.LEFT_KIDNEY));
+	public static final InjuryType HURT_STOMACH = own("hurt_stomach", new Properties().bleeding(4, 1.2f).pain(35).impairment(0.3f).healing(1.4f).germs(7).merges().of(Organ.STOMACH));
+	public static final InjuryType HURT_GUTS = own("hurt_guts", new Properties().bleeding(4, 1.2f).pain(35).impairment(0.3f).healing(1.4f).germs(8).merges().of(Organ.GUTS));
+	/** The legs give way until it is better. */
+	public static final InjuryType HURT_SPINE = own("hurt_spine", new Properties().pain(60).impairment(0.4f).healing(2.5f).merges().closedBy(Closing.SPLINT).look(Look.BRUISE).of(Organ.SPINE));
+
 	public static final Codec<InjuryType> CODEC = Codec.STRING.comapFlatMap(id -> {
 		InjuryType type = byId(id);
 		return type == null ? DataResult.error(() -> "Unknown injury " + id) : DataResult.success(type);
@@ -76,6 +89,7 @@ public final class InjuryType implements StringRepresentable {
 		private Closing closing = Closing.NONE;
 		private Look look = Look.CUT;
 		private InjuryType pictures;
+		private Organ organ;
 
 		/**
 		 * @param amount   blood lost at first, % a minute; the worst of Malady is 20
@@ -127,6 +141,15 @@ public final class InjuryType implements StringRepresentable {
 			return this;
 		}
 
+		/**
+		 * It is an injury of an organ, which no bandage reaches: dressed, it means packed, sealed or tied off. All but arteries and the spine have to be found first.
+		 * Germs then come from inside, as from the guts.
+		 */
+		public Properties of(Organ organ) {
+			this.organ = organ;
+			return this;
+		}
+
 		/** On the body it looks like this one, instead of having textures of its own. */
 		public Properties looksLike(InjuryType other) {
 			pictures = other;
@@ -145,6 +168,7 @@ public final class InjuryType implements StringRepresentable {
 	private final Closing closing;
 	private final Look look;
 	private final ResourceLocation pictures;
+	private final Organ organ;
 
 	private InjuryType(ResourceLocation id, Properties properties) {
 		this.id = id;
@@ -157,6 +181,7 @@ public final class InjuryType implements StringRepresentable {
 		merges = properties.merges;
 		closing = properties.closing;
 		look = properties.look;
+		organ = properties.organ;
 		pictures = properties.pictures == null ? id : properties.pictures.pictures;
 	}
 
@@ -229,6 +254,17 @@ public final class InjuryType implements StringRepresentable {
 	/** Whose textures are seen on the body: see {@link #register}. */
 	public ResourceLocation pictures() {
 		return pictures;
+	}
+
+	/** Whose injury it is, or null for one of skin, flesh or a limb's bone. Of two that are alike it is always the left one. */
+	@Nullable
+	public Organ organ() {
+		return organ;
+	}
+
+	/** Whether nobody sees it from outside, see {@link Injury#known}. */
+	public boolean hidden() {
+		return organ != null && organ != Organ.ARTERY && organ != Organ.SPINE;
 	}
 
 	/** Whether it is a broken bone of some kind. */

@@ -52,6 +52,26 @@ public record Injuries(List<Injury> list) {
 		return (float) list.stream().mapToDouble(Injury::flow).sum();
 	}
 
+	/** The part of it that is seen. */
+	public float bleedingOutside() {
+		return (float) list.stream().filter(injury -> !injury.type().hidden()).mapToDouble(Injury::flow).sum();
+	}
+
+	/** The part that stays in the body, where no bandage reaches. */
+	public float bleedingInside() {
+		return (float) list.stream().filter(injury -> injury.type().hidden()).mapToDouble(Injury::flow).sum();
+	}
+
+	/** How much of the breath hurt lungs take, 0 to 1. */
+	public float breathless() {
+		return (float) list.stream().mapToDouble(Injury::breathless).max().orElse(0);
+	}
+
+	/** The most air that presses on a lung, 0 to 100. */
+	public float pressed() {
+		return (float) list.stream().filter(injury -> injury.type() == InjuryType.HURT_LUNG).mapToDouble(injury -> injury.care().strain()).max().orElse(0);
+	}
+
 	/** Without pain relief, 0 to 100. */
 	public float pain() {
 		return (float) Math.min(100, list.stream().mapToDouble(Injury::pain).sum());

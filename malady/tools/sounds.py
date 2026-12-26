@@ -260,3 +260,26 @@ def cut(seed, pitch):
     return samples
 for k, pitch in enumerate((1.0, 0.86, 1.14), 1):
     save(f"hide_cut{k}", cut(70 + k, pitch), 0.4)
+
+# ---------------------------------------------------------------- hurt inside
+
+def cough(seed, low):
+    """Two short bursts of breath against a closed throat, the second weaker, with something wet in them."""
+    noise = random.Random(seed)
+    samples = [0.0] * int(RATE * 0.75)
+    for at, length, loud in ((0.0, 0.26, 1.0), (0.34, 0.3, 0.7)):
+        band = speed = dull = phase = 0.0
+        for i in range(int(RATE * length)):
+            t = i / RATE / length
+            white = noise.uniform(-1, 1)
+            f = 2 * math.sin(math.pi * (900 - 420 * t) * low / RATE)
+            band += f * speed
+            speed += f * (white - band - 0.55 * speed)
+            dull += 0.05 * (white - dull)
+            phase += math.tau * (190 - 70 * t) * low / RATE
+            wet = 0.65 + 0.35 * math.sin(phase * 0.23 + 3 * math.sin(phase * 0.05))
+            shape = min(1, t * 22) * math.exp(-4.2 * t) * (1 - t)
+            samples[int(at * RATE) + i] += loud * shape * (wet * speed + 2.4 * dull + 0.35 * math.sin(phase) * math.exp(-6 * t))
+    return samples
+for k, low in enumerate((1.0, 0.9, 1.1), 1):
+    save(f"cough{k}", cough(80 + k, low), 0.55)

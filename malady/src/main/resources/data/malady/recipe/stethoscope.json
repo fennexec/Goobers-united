@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"s s",
+		"l l",
+		" c "
+	],
+	"key": {
+		"c": "minecraft:copper_ingot",
+		"l": "minecraft:leather",
+		"s": "minecraft:stick"
+	},
+	"result": {
+		"id": "malady:stethoscope",
+		"count": 1
+	}
+}

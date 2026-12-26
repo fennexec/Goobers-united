@@ -6,7 +6,13 @@ import net.minecraft.util.StringRepresentable;
 public enum Dressing implements StringRepresentable {
 	NONE("none", 1, 0),
 	RAG("rag", 0.4f, 20),
-	BANDAGE("bandage", 0.2f, 0);
+	BANDAGE("bandage", 0.2f, 0),
+	/** Pressed deep into a wound. */
+	GAUZE("gauze", 0.25f, 0),
+	/** Lets air out of the chest, but not in. */
+	SEAL("seal", 0.8f, 0),
+	/** Around a limb. It must not stay for long, see {@link Care#strain}. */
+	TOURNIQUET("tourniquet", 0.03f, 0);
 
 	public static final StringRepresentable.EnumCodec<Dressing> CODEC = StringRepresentable.fromEnum(Dressing::values);
 

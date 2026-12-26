@@ -119,6 +119,23 @@ ICONS = {
 ......#rm#......
 .......##.......
 ................""",
+"hurt_inside": """
+................
+...##########...
+..#wwwwwwwwww#..
+.#wwwwwwwwwwww#.
+.#ww#wwrrww#ww#.
+.#w##wwrrww##w#.
+.#w##wrrrrw##w#.
+.#w##wrrrrw##w#.
+.#w##rrprrr##w#.
+.###wrprrrrw###.
+...#wrrrrmrw#...
+...#wwrrmrww#...
+...#wwwwwwww#...
+...#wwwwwwww#...
+...##########...
+................""",
 "pain": """
 ................
 .......#........
@@ -411,6 +428,11 @@ RECIPES = {
     "painkillers": ("painkillers", 1, ["poppy", "poppy", "sugar", "paper"]),
     "antibiotics": ("antibiotics", 1, ["brown_mushroom", "bread", "honey_bottle"]),
     "mortar": ("mortar", 1, (["  /", "s s", "sss"], {"s": "#minecraft:stone_crafting_materials", "/": "stick"})),
+    "stethoscope": ("stethoscope", 1, (["s s", "l l", " c "], {"c": "copper_ingot", "l": "leather", "s": "stick"})),
+    "tourniquet": ("tourniquet", 1, ["stick", "leather", "string"]),
+    "gauze": ("gauze", 2, ["malady:rag", "malady:disinfectant", "string"]),
+    "chest_seal": ("chest_seal", 2, ["honeycomb", "paper", "paper"]),
+    "chest_needle": ("chest_needle", 2, ["iron_nugget", "iron_nugget", "feather"]),
     "tweezers": ("tweezers", 1, (["# #", " # "], {"#": "iron_nugget"})),
     "wool_cap": ("wool_cap", 1, (["www", "w w"], {"w": "#minecraft:wool"})),
     "wool_coat": ("wool_coat", 1, (["w w", "wsw", "www"], {"w": "#minecraft:wool", "s": "string"})),
@@ -490,6 +512,21 @@ for part in ("right_arm", "left_arm", "right_leg", "left_leg"):
             if wood or strap:
                 splint_image.putpixel((u + x, v + row), tuple(bytes.fromhex("ece5d2" if strap else "a87a48" if (row + x) % 5 else "7c5630")) + (255,))
 splint_image.save(f"{RES}/assets/malady/textures/entity/dressing/splint.png")
+
+# What is put on for organs: only at the front, but a tourniquet goes around
+def patch(name, paint):
+    image = Image.new("RGBA", (64, 64))
+    for part, (u, v, around, (first, last)) in AROUND.items():
+        wide = around // 3 if part == "torso" else 8 if part == "head" else 4
+        for row in range(12 if part != "head" else 8):
+            for x in range(around):
+                colour = paint(x - (around - wide * 2) // 2 if part == "torso" else x - (8 if part == "head" else 4), row, wide, first)
+                if colour:
+                    image.putpixel((u + x, v + row), tuple(bytes.fromhex(colour)) + (255,))
+    image.save(f"{RES}/assets/malady/textures/entity/dressing/{name}.png")
+patch("gauze", lambda x, row, wide, first: None if not (0 <= x - max(0, wide // 2 - 2) < min(4, wide) and (6 <= row <= 9 if wide == 8 and first == 3 else 4 <= row <= 7)) else "a8443a" if (x * 7 + row * 5) % 6 == 0 else "f4f0e6" if (x + row) % 2 else "d2cab8")
+patch("seal", lambda x, row, wide, first: None if not (0 <= x - max(0, wide // 2 - 2) < min(4, wide) and 1 <= row <= 4) else "4090a0" if row in (2, 3) and x - max(0, wide // 2 - 2) in (1, 2) else "d4e6ec")
+patch("tourniquet", lambda x, row, wide, first: "b08250" if row == 2 and 0 <= x < wide else "20242c" if row in (1, 3) else "3a4250" if row == 2 else None)
 
 # Dressings while they are put on or taken off: the first rows only
 def stage(name, k, keep):

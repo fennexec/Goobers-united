@@ -16,8 +16,10 @@ import net.minecraft.network.codec.StreamCodec;
  * @param infection 0 to 100
  * @param closedWell how well it was closed, 0 to 1
  * @param dressedWell how well the dressing sits, 0 to 1
+ * @param strain    only of organs, 0 to 100: air around a lung that cannot get out, or how long a limb has been without blood
+ * @param found     whether an injury that nobody sees from outside is known
  */
-public record Care(Lodged stuck, int cleaned, boolean closed, Dressing dressing, float dirt, float infection, float closedWell, float dressedWell) {
+public record Care(Lodged stuck, int cleaned, boolean closed, Dressing dressing, float dirt, float infection, float closedWell, float dressedWell, float strain, boolean found) {
 	public static final Care NONE = new Care(Lodged.NOTHING, 0, false, Dressing.NONE, 0, 0, 1, 1);
 	/** From here on a dressing does more harm than good. */
 	public static final float DIRTY = 70;
@@ -30,25 +32,38 @@ public record Care(Lodged stuck, int cleaned, boolean closed, Dressing dressing,
 			Codec.floatRange(0, 100).optionalFieldOf("dirt", 0f).forGetter(Care::dirt),
 			Codec.floatRange(0, 100).optionalFieldOf("infection", 0f).forGetter(Care::infection),
 			Codec.floatRange(0, 1).optionalFieldOf("closed_well", 1f).forGetter(Care::closedWell),
-			Codec.floatRange(0, 1).optionalFieldOf("dressed_well", 1f).forGetter(Care::dressedWell)
+			Codec.floatRange(0, 1).optionalFieldOf("dressed_well", 1f).forGetter(Care::dressedWell),
+			Codec.floatRange(0, 100).optionalFieldOf("strain", 0f).forGetter(Care::strain),
+			Codec.BOOL.optionalFieldOf("found", false).forGetter(Care::found)
 	).apply(instance, Care::new));
 
 	public static final StreamCodec<ByteBuf, Care> STREAM_CODEC = StreamCodec.composite(
 			Lodged.STREAM_CODEC, Care::stuck,
-			ByteBufCodecs.VAR_INT, Care::cleaned,
-			ByteBufCodecs.BOOL, Care::closed,
+			ByteBufCodecs.VAR_INT, Care::flags,
 			ByteBufCodecs.idMapper(i -> Dressing.values()[Math.floorMod(i, Dressing.values().length)], Dressing::ordinal), Care::dressing,
 			ByteBufCodecs.FLOAT, Care::dirt,
 			ByteBufCodecs.FLOAT, Care::infection,
 			ByteBufCodecs.FLOAT, Care::closedWell,
 			ByteBufCodecs.FLOAT, Care::dressedWell,
-			Care::new);
+			ByteBufCodecs.FLOAT, Care::strain,
+			(stuck, flags, dressing, dirt, infection, closedWell, dressedWell, strain) ->
+					new Care(stuck, flags & 3, (flags & 4) != 0, dressing, dirt, infection, closedWell, dressedWell, strain, (flags & 8) != 0));
+
+	private int flags() {
+		return cleaned | (closed ? 4 : 0) | (found ? 8 : 0);
+	}
 
 	public Care {
 		dirt = Math.clamp(dirt, 0, 100);
 		infection = Math.clamp(infection, 0, 100);
 		closedWell = Math.clamp(closedWell, 0, 1);
 		dressedWell = Math.clamp(dressedWell, 0, 1);
+		strain = Math.clamp(strain, 0, 100);
+	}
+
+	/** Of a wound that is no organ's. */
+	public Care(Lodged stuck, int cleaned, boolean closed, Dressing dressing, float dirt, float infection, float closedWell, float dressedWell) {
+		this(stuck, cleaned, closed, dressing, dirt, infection, closedWell, dressedWell, 0, false);
 	}
 
 	/** With one arrow or nothing in it. */
@@ -79,28 +94,36 @@ public record Care(Lodged stuck, int cleaned, boolean closed, Dressing dressing,
 	}
 
 	public Care withStuck(Lodged stuck) {
-		return new Care(stuck, cleaned, closed, dressing, dirt, infection, closedWell, dressedWell);
+		return new Care(stuck, cleaned, closed, dressing, dirt, infection, closedWell, dressedWell, strain, found);
 	}
 
 	public Care withCleaned(int cleaned, float lessInfection) {
-		return new Care(stuck, Math.max(this.cleaned, cleaned), closed, dressing, dirt, infection - lessInfection, closedWell, dressedWell);
+		return new Care(stuck, Math.max(this.cleaned, cleaned), closed, dressing, dirt, infection - lessInfection, closedWell, dressedWell, strain, found);
 	}
 
 	public Care withClosed(float well) {
-		return new Care(stuck, cleaned, true, dressing, dirt, infection, well, dressedWell);
+		return new Care(stuck, cleaned, true, dressing, dirt, infection, well, dressedWell, strain, found);
 	}
 
 	/** A dirty dressing leaves its dirt in the wound. */
 	public Care withDressing(Dressing next, float well) {
-		return new Care(stuck, dirty() ? 0 : cleaned, closed, next, next.dirt() + (next == Dressing.NONE ? 0 : 20 * (1 - well)), infection, closedWell, well);
+		return new Care(stuck, dirty() ? 0 : cleaned, closed, next, next.dirt() + (next == Dressing.NONE ? 0 : 20 * (1 - well)), infection, closedWell, well, strain, found);
 	}
 
 	public Care withInfection(float infection) {
-		return new Care(stuck, cleaned, closed, dressing, dirt, infection, closedWell, dressedWell);
+		return new Care(stuck, cleaned, closed, dressing, dirt, infection, closedWell, dressedWell, strain, found);
+	}
+
+	public Care withStrain(float strain) {
+		return new Care(stuck, cleaned, closed, dressing, dirt, infection, closedWell, dressedWell, strain, found);
+	}
+
+	public Care withFound(boolean found) {
+		return new Care(stuck, cleaned, closed, dressing, dirt, infection, closedWell, dressedWell, strain, found);
 	}
 
 	/** Torn open again by another wound. */
 	public Care reopened() {
-		return new Care(stuck, 0, false, dressing, dirt, infection, closedWell, dressedWell);
+		return new Care(stuck, 0, false, dressing, dirt, infection, closedWell, dressedWell, strain, found);
 	}
 }

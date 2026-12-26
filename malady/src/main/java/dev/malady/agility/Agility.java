@@ -129,7 +129,7 @@ public final class Agility {
 
 	/** Whether a player wants to be on the floor. Who only has no room to stand crawls as well. */
 	public static boolean crawls(Player player) {
-		return player.hasAttached(CRAWLS);
+		return player.hasAttached(CRAWLS) || Trauma.legless(player);
 	}
 
 	static boolean free(Player player) {

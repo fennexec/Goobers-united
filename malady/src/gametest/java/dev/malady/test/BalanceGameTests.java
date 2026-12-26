@@ -123,6 +123,9 @@ public final class BalanceGameTests {
 	@GameTest(maxTicks = 100)
 	public void treatmentIsWorthIt(GameTestHelper helper) {
 		for (InjuryType type : InjuryType.values()) {
+			if (type.organ() != null) {
+				continue; // InsideGameTests
+			}
 			for (float severity : new float[] {20, 40, 70}) {
 				Course nothing = course(helper, type, severity, With.NOTHING);
 				Course rag = course(helper, type, severity, With.A_RAG);

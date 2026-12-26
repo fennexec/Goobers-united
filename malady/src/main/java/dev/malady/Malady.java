@@ -47,6 +47,7 @@ public final class Malady implements ModInitializer {
 		Needs.register();
 		Climate.register();
 		Trauma.register();
+		dev.malady.injury.InnerSigns.register();
 		Wearing.register();
 		Meals.register();
 		Drinking.register();

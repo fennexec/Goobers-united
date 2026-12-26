@@ -98,6 +98,58 @@ kit.box((5.8, 0, 7.8), (6.2, 5, 8.2), thread, ("z", 25, (6, 5, 8)))
 kit.box((3.6, -5, 7.8), (4, 1, 8.2), thread, ("z", -10, (4, 1, 8)))
 kit.write()
 
+# ---------------------------------------------------------------- for what is hurt inside
+
+tube = plain("#262b36", 0.08)
+ear = Item("stethoscope")
+ear.round(3.2, 1, 0, 1.6, metal, x=8, z=8)
+ear.round(2.2, 0.8, 1.6, 2.6, plain("#5a6272"), x=8, z=8)
+ear.box((7.4, 2.4, 7.4), (8.6, 8, 8.6), tube)
+for side in (-1, 1):
+    ear.box((7.5, 7.4, 7.5), (8.5, 12.6, 8.5), tube, ("z", -side * 38, (8, 7.8, 8)))
+    x = 8 + side * 3.3
+    ear.box((x - 0.4, 11.4, 7.6), (x + 0.4, 16, 8.4), metal, ("z", side * 10, (x, 11.4, 8)))
+    ear.box((x - side * 0.8 - 0.7, 15.6, 7.3), (x - side * 0.8 + 0.7, 16.8, 8.7), plain("#e8e4da"))
+ear.write(gui=(24, -28, 0), size=0.98, first=0.42)
+
+band = lambda x, y, z, side: shade("#343c4c" if int(y * 2) % 3 else "#4c566a", 0.95 + 0.08 * grain(x, y, z))
+tie = Item("tourniquet")
+tie.round(5.5, 2, 3, 6.5, band)
+tie.round(4.6, 1.8, 6.5, 6.6, plain("#1c2028"))
+tie.box((4.5, 4, 13.4), (11.5, 6, 14.4), plain("#20242c"))
+tie.box((2, 4.2, 14.2), (14, 5.8, 15.6), lambda x, y, z, side: shade(WOOD, 0.8 + 0.25 * grain(x // 3, y, z)), ("z", 22.5, (8, 5, 15)))
+tie.write(gui=(34, -28, 0), size=1.05)
+
+folded = lambda x, y, z, side: shade("#f4f0e6" if (int(x) + int(z if side in ("up", "down") else y * 2)) % 2 else "#d8d0be", 0.97 + 0.05 * grain(x, y, z))
+gauze_pack = Item("gauze")
+gauze_pack.box((3, 2, 4), (13, 4, 12), folded)
+gauze_pack.box((3.4, 4, 4.3), (12.7, 6, 11.8), folded)
+gauze_pack.box((3, 6, 4), (12.4, 7.6, 11.6), folded)
+gauze_pack.box((4, 7.6, 5), (10, 8.6, 11), folded, ("z", 6, (4, 7.6, 8)))
+gauze_pack.box((6.4, 1.8, 3.8), (9.6, 7.8, 12.2), plain("#7fb2c4", 0.04))
+gauze_pack.write(gui=(32, -35, 0), size=1.1)
+
+def film(x, y, z, side):
+    across, along = abs(x - 8), abs(y - 8)
+    if side in ("north", "south"):
+        if across < 2 and along < 2:
+            return shade("#4090a0", 1.15 if across < 1 or along < 1 else 0.85)
+        return shade("#f0f8fa" if across > 5 or along > 5 else "#bfd8e0", 0.98 + 0.04 * grain(x, y))
+    return shade("#dcecf0", 1)
+patch = Item("chest_seal")
+patch.box((2, 2, 7.6), (14, 14, 8.2), film)
+patch.box((6.5, 6.5, 8.2), (9.5, 9.5, 9), plain("#4090a0"))
+patch.box((11, 11, 8.2), (14.6, 14.6, 8.6), plain("#e8d9a8"), ("y", -20, (11, 11, 8)))
+patch.write(gui=(12, -24, 0), size=1.05)
+
+hollow = Item("chest_needle")
+hollow.box((7.7, -4, 7.7), (8.3, 6, 8.3), steel)
+hollow.round(1.2, 0.4, 6, 9, plain("#e07830"))
+hollow.round(1.9, 0.6, 9, 10, plain("#b85a20"))
+hollow.round(1.3, 0.4, 10, 14, plain("#e8f0f4"))
+hollow.round(1.8, 0.6, 14, 15, plain("#b85a20"))
+hollow.write(gui=(20, -25, -45), size=1.15)
+
 # ---------------------------------------------------------------- splint
 
 plank = lambda x, y, z, side: shade(WOOD, (0.78 if grain(x, 1, z) > 0.62 or grain(x, y // 3, z) > 0.9 else 1) * (0.96 + 0.08 * grain(x, y, z)))

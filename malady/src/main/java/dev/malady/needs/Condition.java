@@ -7,9 +7,11 @@ import dev.malady.injury.Injuries;
 
 /** What is wrong with a body, as shown by the icons. Worked out from the body on either side; nothing of it is saved. */
 public enum Condition {
-	BLEEDING("bleeding", (body, injuries) -> injuries.bleeding(), true, 0, 5, 15),
+	BLEEDING("bleeding", (body, injuries) -> injuries.bleedingOutside(), true, 0, 5, 15),
 	BLOOD_LOSS("blood_loss", BodyStat.BLOOD, false, 85, 70, 55),
 	HURT("hurt", BodyStat.VITALITY, false, 70, 45, 20),
+	/** Only that something is wrong: what it is has to be found out. */
+	HURT_INSIDE("hurt_inside", (body, injuries) -> injuries.bleedingInside() + injuries.pressed() / 10, true, 0.3f, 4, 8),
 	PAIN("pain", (body, injuries) -> injuries.pain() + body.get(BodyStat.ACHE) - body.get(BodyStat.PAIN_RELIEF), true, 12, 35, 60),
 	INFECTED("infected", (body, injuries) -> injuries.infection(), true, 25, 50, 85),
 	BROKEN_BONE("broken_bone", (body, injuries) -> injuries.broken(), true, 0, 30, 70),

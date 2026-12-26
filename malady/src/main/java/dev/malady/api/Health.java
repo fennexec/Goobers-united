@@ -9,6 +9,7 @@ import dev.malady.climate.Surroundings;
 import dev.malady.hunting.Hunting;
 import dev.malady.injury.Injuries;
 import dev.malady.injury.Injury;
+import dev.malady.injury.Organs;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.function.UnaryOperator;
 
 /** The health of players. What takes a {@link Player} works on both sides, what takes a {@link ServerPlayer} on the server. */
@@ -70,6 +72,17 @@ public final class Health {
 	/** Whether something that goes this way through a player kills at once: it hits the brain or the heart, and the game rule does not spare them. */
 	public static boolean deadly(ServerPlayer player, Passage passage) {
 		return passage.vital() && Balance.deadlyOrgans(player.level());
+	}
+
+	/**
+	 * What something does to the organs of a player on its way, to be added to the wounds outside: in {@link HealthEvents#WOUNDS}, for example. Bones only break, which is left to whoever asks; the spine
+	 * is among the organs. None if the game rule {@code maladyOrgans} is off.
+	 *
+	 * @param passage what was reached, see {@link Passage#until}
+	 * @param force   the severity, 0 to 100, for an organ that is hit right through the middle
+	 */
+	public static List<Injury> hurtInside(ServerPlayer player, Passage passage, float force) {
+		return Balance.organs(player.level()) ? Organs.wounds(passage, force) : List.of();
 	}
 
 	/**

@@ -1,0 +1,202 @@
+package dev.malady.test;
+
+import com.mojang.serialization.JsonOps;
+import dev.malady.agility.Agility;
+import dev.malady.anatomy.Organ;
+import dev.malady.anatomy.Passage;
+import dev.malady.api.Health;
+import dev.malady.body.BodyStat;
+import dev.malady.food.MaladyItems;
+import dev.malady.injury.BodyPart;
+import dev.malady.injury.Dressing;
+import dev.malady.injury.Injury;
+import dev.malady.injury.InjuryType;
+import dev.malady.injury.Trauma;
+import dev.malady.needs.Condition;
+import dev.malady.treatment.Advice;
+import dev.malady.treatment.Treating;
+import dev.malady.treatment.Treatment;
+import io.netty.buffer.Unpooled;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/** Organs of players: what their injuries do, and what helps. */
+public final class InsideGameTests {
+	private static void check(GameTestHelper helper, boolean condition, String message) {
+		helper.assertTrue(condition, Component.literal(message));
+	}
+
+	private static Injury only(ServerPlayer player) {
+		return Health.injuries(player).list().getFirst();
+	}
+
+	/** @param minutes until it was gone, they lay there, or an hour was over */
+	private record Course(float minutes, boolean healed, boolean collapsed, float leastBlood, float mostInfection, float mostStrain) {
+	}
+
+	/** One injury of a player who eats and rests a little. @param how well all that is advised is done at once, or less than 0 for nothing at all */
+	private static Course course(GameTestHelper helper, InjuryType type, BodyPart part, float severity, float how, Treatment... never) {
+		ServerPlayer player = ApiGameTests.player(helper, 2.5);
+		Health.injure(player, Injury.fresh(type, part, severity));
+		int ticks = player.tickCount;
+		float blood = 100;
+		float infection = 0;
+		float strain = 0;
+		int second = 0;
+		for (; second < 3600 && player.isAlive() && !Health.collapsed(player) && !Health.injuries(player).list().isEmpty(); second++) {
+			Injury now = only(player);
+			Treatment next = how < 0 || second % 10 != 9 ? null : Advice.inside(now, treatment -> !List.of(never).contains(treatment));
+			if (next != null) {
+				Health.changeInjuries(player, all -> all.with(0, next.apply(all.list().getFirst(), how)));
+			}
+			infection = Math.max(infection, now.care().infection());
+			strain = Math.max(strain, now.care().strain());
+			player.tickCount = (player.tickCount / 20 + 1) * 20;
+			Trauma.tick(player);
+			blood = Math.min(blood, Health.body(player).get(BodyStat.BLOOD));
+		}
+		player.tickCount = ticks;
+		Course course = new Course(second / 60f, Health.injuries(player).list().isEmpty(), Health.collapsed(player) || !player.isAlive(), blood, infection, strain);
+		ApiGameTests.remove(player);
+		return course;
+	}
+
+	/** "Everything survivable can be treated without electricity", also in a hurry; and what is bad kills if nobody cares. */
+	@GameTest(maxTicks = 100)
+	public void firstAidSavesFromAllOfThem(GameTestHelper helper) {
+		for (InjuryType type : InjuryType.values()) {
+			if (type.organ() == null) {
+				continue;
+			}
+			BodyPart part = type == InjuryType.TORN_ARTERY ? BodyPart.LEFT_LEG : BodyPart.TORSO;
+			Course nothing = course(helper, type, part, 65, -1);
+			Course hurry = course(helper, type, part, 65, 0.5f);
+			Course good = course(helper, type, part, 65, 1);
+			String what = type + ": " + nothing + ", in a hurry " + hurry + ", well done " + good;
+			check(helper, type == InjuryType.HURT_SPINE ? nothing.healed : nothing.collapsed, "without care. " + what);
+			check(helper, good.healed && good.leastBlood > 70 && good.mostInfection < 50 && good.minutes < 40, "well done. " + what);
+			check(helper, hurry.healed && hurry.minutes >= good.minutes, "in a hurry. " + what);
+			check(helper, good.minutes < 0.75f * nothing.minutes || nothing.collapsed, "it is worth it. " + what);
+			Course small = course(helper, type, part, 20, -1);
+			check(helper, small.healed || type == InjuryType.TORN_ARTERY, "a small one heals by itself. " + type + ": " + small);
+		}
+		Course neck = course(helper, InjuryType.TORN_ARTERY, BodyPart.HEAD, 50, 1);
+		check(helper, neck.healed, "packed, as nobody ties off a neck: " + neck);
+		Course artery = course(helper, InjuryType.TORN_ARTERY, BodyPart.LEFT_ARM, 80, -1);
+		check(helper, artery.minutes > 0.5f && artery.minutes < 3, "seconds count, but there are some: " + artery);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aTourniquetMustComeOff(GameTestHelper helper) {
+		Injury torn = Injury.fresh(InjuryType.TORN_ARTERY, BodyPart.RIGHT_ARM, 60);
+		Injury tied = Treatment.TOURNIQUET.apply(torn);
+		check(helper, tied.flow() < 0.05f * torn.flow() && Treatment.LOOSEN.applies(tied) && !Treatment.PACK.applies(tied) && !Treatment.UNDRESS.applies(tied), "tied off: " + tied);
+		Course in = course(helper, InjuryType.TORN_ARTERY, BodyPart.RIGHT_ARM, 60, 1);
+		check(helper, in.mostStrain > 20 && in.mostStrain < 90, "the blood clots in time: " + in);
+		Course forgotten = course(helper, InjuryType.TORN_ARTERY, BodyPart.RIGHT_ARM, 60, 1, Treatment.LOOSEN);
+		check(helper, forgotten.mostStrain < 90, "as advised it is not forgotten: " + forgotten);
+		ServerPlayer player = ApiGameTests.player(helper, 2.5);
+		Health.injure(player, tied);
+		for (int i = 0; i < 900; i++) {
+			player.tickCount = (player.tickCount / 20 + 1) * 20;
+			Trauma.tick(player);
+		}
+		check(helper, only(player).care().strain() == 100 && only(player).severity() > 60, "the arm begins to die: " + only(player));
+		ApiGameTests.remove(player);
+		helper.succeed();
+	}
+
+	/** Nobody knows what is hurt inside before it was looked for. */
+	@GameTest(maxTicks = 200)
+	public void itHasToBeFound(GameTestHelper helper) {
+		Injury liver = Injury.fresh(InjuryType.HURT_LIVER, BodyPart.TORSO, 50);
+		check(helper, !liver.known() && !liver.title().equals(liver.type().title()), "only hurt inside");
+		check(helper, Treatment.PRESS.applies(liver) && !Treatment.LISTEN.applies(liver) && !Treatment.PACK.applies(liver) && !Treatment.BANDAGE.applies(liver) && !Treatment.DISINFECT.applies(liver), "press the belly first");
+		check(helper, !Treatment.PRESS.apply(liver, 0.2f).known() && Treatment.PRESS.apply(liver, 0.5f).known(), "found, if one takes care");
+		Injury lung = Injury.fresh(InjuryType.HURT_LUNG, BodyPart.TORSO, 50);
+		check(helper, Treatment.LISTEN.applies(lung) && !Treatment.PRESS.applies(lung) && Treatment.SEAL.applies(Treatment.LISTEN.apply(lung)), "listen to the chest");
+		check(helper, Injury.fresh(InjuryType.TORN_ARTERY, BodyPart.LEFT_LEG, 50).known() && Injury.fresh(InjuryType.HURT_SPINE, BodyPart.TORSO, 50).known(), "these everybody sees");
+
+		ServerPlayer player = ApiGameTests.player(helper, 2.5);
+		Health.injure(player, lung);
+		check(helper, Condition.BLEEDING.severity(Health.body(player), Health.injuries(player)) == 0 && Condition.HURT_INSIDE.severity(Health.body(player), Health.injuries(player)) > 0, "no blood outside");
+		Treating.start(player, player, 0, Treatment.LISTEN, true);
+		check(helper, Treating.active(player) == null, "not without a stethoscope");
+		player.getInventory().add(new ItemStack(MaladyItems.STETHOSCOPE));
+		Treating.start(player, player, 0, Treatment.LISTEN, true);
+		helper.runAfterDelay(150, () -> {
+			check(helper, only(player).known() && player.getInventory().countItem(MaladyItems.STETHOSCOPE) == 1, "found, and the stethoscope is still there");
+			ApiGameTests.remove(player);
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void itIsSavedAndSent(GameTestHelper helper) {
+		for (Injury injury : List.of(Treatment.TOURNIQUET.apply(Injury.fresh(InjuryType.TORN_ARTERY, BodyPart.LEFT_ARM, 50), 0.7f),
+				Treatment.SEAL.apply(Injury.fresh(InjuryType.HURT_LUNG, BodyPart.TORSO, 50), 0.4f).withCare(Treatment.LISTEN.apply(Injury.fresh(InjuryType.HURT_LUNG, BodyPart.TORSO, 50)).care().withStrain(37).withCleaned(2, 0).withClosed(0.6f)))) {
+			var saved = Injury.CODEC.encodeStart(JsonOps.INSTANCE, injury).getOrThrow();
+			check(helper, Injury.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow().equals(injury), "saved: " + saved);
+			var buffer = Unpooled.buffer();
+			Injury.STREAM_CODEC.encode(buffer, injury);
+			Injury sent = Injury.STREAM_CODEC.decode(buffer);
+			check(helper, sent.equals(injury) && buffer.readableBytes() == 0, "sent: " + injury + ", got " + sent);
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void theyWeighOnTheBody(GameTestHelper helper) {
+		ServerPlayer player = ApiGameTests.player(helper, 2.5);
+		Health.injure(player, Injury.fresh(InjuryType.HURT_LUNG, BodyPart.TORSO, 70));
+		float breath = Trauma.staminaFactor(player);
+		Health.changeInjuries(player, all -> all.with(0, all.list().getFirst().withCare(all.list().getFirst().care().withStrain(90))));
+		check(helper, breath < 0.6f && Trauma.staminaFactor(player) < 0.5f * breath, "short of breath: " + breath + ", " + Trauma.staminaFactor(player));
+		Health.healFully(player);
+		check(helper, !Agility.crawls(player), "stands");
+		Health.injure(player, Injury.fresh(InjuryType.HURT_SPINE, BodyPart.TORSO, 60));
+		check(helper, Agility.crawls(player) && !Trauma.canRun(player) && Treatment.SPLINT.applies(only(player)), "the legs give way");
+		check(helper, only(player).care().dressing() == Dressing.NONE && !Treatment.BANDAGE.applies(only(player)), "a brace, no bandage");
+		Health.healFully(player);
+		check(helper, !Agility.crawls(player), "and carry again");
+		ApiGameTests.remove(player);
+		helper.succeed();
+	}
+
+	/** A line through an organ hurts it, unless the game rule spares it. */
+	@GameTest
+	public void whatIsOnTheWayIsHurt(GameTestHelper helper) {
+		ServerPlayer player = ApiGameTests.player(helper, 2.5);
+		Set<InjuryType> seen = new java.util.HashSet<>();
+		for (Organ organ : EnumSet.allOf(Organ.class)) {
+			Passage through = new Passage(List.of(new Passage.Stretch(BodyPart.TORSO, null, 0, 0.25), new Passage.Stretch(BodyPart.TORSO, organ, 0.05, 0.2)));
+			List<Injury> hurt = Health.hurtInside(player, through, 60);
+			check(helper, hurt.size() <= 1 && (hurt.isEmpty() || hurt.getFirst().severity() > 40), organ + ": " + hurt);
+			hurt.forEach(each -> seen.add(each.type()));
+			check(helper, hurt.isEmpty() == (organ == Organ.BRAIN || organ == Organ.SKULL || organ == Organ.RIBS || organ == Organ.BONE), organ + ": " + hurt);
+		}
+		check(helper, seen.size() == 8, "all kinds: " + seen);
+		Passage both = new Passage(new ArrayList<>(List.of(new Passage.Stretch(BodyPart.TORSO, Organ.LEFT_LUNG, 0.05, 0.1), new Passage.Stretch(BodyPart.TORSO, Organ.RIGHT_LUNG, 0.1, 0.3))));
+		check(helper, Health.hurtInside(player, both, 60).size() == 1, "one for both lungs");
+		var rules = helper.getLevel().getGameRules();
+		var before = rules.copy(helper.getLevel().enabledFeatures());
+		try {
+			var server = helper.getLevel().getServer();
+			server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "gamerule maladyOrgans false");
+			check(helper, Health.hurtInside(player, both, 60).isEmpty(), "spared");
+		} finally {
+			rules.assignFrom(before, helper.getLevel().getServer());
+		}
+		ApiGameTests.remove(player);
+		helper.succeed();
+	}
+}

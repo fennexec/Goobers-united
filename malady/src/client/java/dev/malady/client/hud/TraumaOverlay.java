@@ -28,6 +28,12 @@ final class TraumaOverlay {
 		if (red > 0.02f || dark > 0.02f) { // this pipeline takes light away
 			graphics.blit(RenderPipelines.VIGNETTE, VIGNETTE, 0, 0, 0, 0, width, height, width, height, ARGB.colorFromFloat(1, dark, Math.max(dark, red), Math.max(dark, red)));
 		}
+		float pale = Mth.clamp(Trauma.injuries(client.player).bleedingInside() / 8, 0, 1) * Mth.clamp((97 - body.get(BodyStat.BLOOD)) / 15, 0, 1) * (0.75f + 0.25f * Mth.sin(time * 0.45f)); // with a fast pulse
+		if (pale > 0.02f) {
+			int colour = ARGB.color(Math.round(120 * pale), 0xD8DCE0);
+			graphics.fillGradient(0, 0, width, height / 3, colour, 0x00D8DCE0);
+			graphics.fillGradient(0, height * 2 / 3, width, height, 0x00D8DCE0, colour);
+		}
 		if (Trauma.collapsed(client.player)) {
 			graphics.fill(0, 0, width, height, ARGB.color(Math.round(195 + 25 * Mth.sin(time * 0.08f)), 0x080000));
 			graphics.drawCenteredString(client.font, Component.translatable("malady.collapse.title"), width / 2, height / 2 - 14, 0xFFE0D0D0);

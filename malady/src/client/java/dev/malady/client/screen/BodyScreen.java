@@ -18,6 +18,7 @@ import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Condition;
+import dev.malady.treatment.Advice;
 import dev.malady.treatment.Treating;
 import dev.malady.treatment.Treatment;
 import net.minecraft.client.gui.GuiGraphics;
@@ -150,6 +151,9 @@ public final class BodyScreen extends Screen {
 
 	/** The best thing to do now with what one has, or null. */
 	private Treatment next(Injury injury) {
+		if (injury.type().organ() != null) {
+			return Advice.inside(injury, treatment -> Treating.has(minecraft.player, treatment));
+		}
 		if (injury.care().dressed()) {
 			boolean change = injury.care().dirty() || injury.infected() || injury.leftInside() || Treatment.STITCH.applies(injury.withCare(Care.NONE)) && !injury.care().closed() && injury.flow() > 2;
 			return change ? Treatment.UNDRESS : Treatment.SPLINT.applies(injury) && Treating.has(minecraft.player, Treatment.SPLINT) ? Treatment.SPLINT : null;
@@ -305,17 +309,19 @@ public final class BodyScreen extends Screen {
 		boolean infected = false;
 		boolean broken = false;
 		boolean frozen = false;
+		boolean inside = false;
 		for (Injury injury : injuries.list()) {
 			if (injury.part() == of) {
-				bleeds |= injury.flow() > 0.05f;
-				infected |= injury.infected();
+				bleeds |= !injury.type().hidden() && injury.flow() > 0.05f;
+				inside |= injury.type().hidden();
+				infected |= injury.known() && injury.infected();
 				broken |= injury.type().bone();
 				frozen |= injury.type().closing() == InjuryType.Closing.WARMTH && !injury.care().closed();
 			}
 		}
 		Box box = box(of);
 		int y = box.y + 1;
-		for (String sign : new String[] {bleeds ? "bleeding" : null, infected ? "infected" : null, broken ? "broken_bone" : null, frozen ? "cold" : null}) {
+		for (String sign : new String[] {bleeds ? "bleeding" : null, inside ? "hurt_inside" : null, infected ? "infected" : null, broken ? "broken_bone" : null, frozen ? "cold" : null}) {
 			if (sign != null) {
 				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Malady.id("condition/" + sign), box.x + (box.width - 12) / 2, y, 12, 12);
 				y += 12;
@@ -392,14 +398,16 @@ public final class BodyScreen extends Screen {
 		int x = left + LIST_X;
 		int y = top + LIST_Y + row * ROW;
 		int right = left + WIDTH - 8;
-		int colour = ARGB.lerp(injury.severity() / 100, 0xFF807C78, 0xFFD01010);
+		int colour = ARGB.lerp(injury.known() ? injury.severity() / 100 : 0.6f, 0xFF807C78, 0xFFD01010);
 		Panel.inset(graphics, x, y, right - x, ROW - 4, 0xFF2B2825);
 		graphics.fill(x, y, x + 3, y + ROW - 4, colour);
 		String size = injury.severity() < 30 ? "minor" : injury.severity() < 60 ? "serious" : "severe";
-		graphics.drawString(font, Component.translatable("malady.body.wound." + size, injury.type().title()), x + 7, y + 3, Panel.TEXT);
+		graphics.drawString(font, injury.known() ? Component.translatable("malady.body.wound." + size, injury.type().title()) : injury.title(), x + 7, y + 3, Panel.TEXT);
 		// How much there is still to heal
-		graphics.fill(right - 36, y + 5, right - 4, y + 9, 0xFF141210);
-		graphics.fill(right - 35, y + 6, right - 35 + Math.max(1, Math.round(30 * injury.severity() / 100)), y + 8, colour);
+		if (injury.known()) {
+			graphics.fill(right - 36, y + 5, right - 4, y + 9, 0xFF141210);
+			graphics.fill(right - 35, y + 6, right - 35 + Math.max(1, Math.round(30 * injury.severity() / 100)), y + 8, colour);
+		}
 		renderWords(graphics, injury, x + 7, y + 13, right - 4);
 
 		List<Treatment> treatments = treatments(injury);
@@ -412,10 +420,10 @@ public final class BodyScreen extends Screen {
 			int border = treatment == next ? ARGB.lerp(0.5f + 0.5f * Mth.sin(ticks * 0.25f), 0xFF9A8450, GOLD) : over && has ? 0xFFD8D2C4 : 0xFF141210;
 			graphics.fill(box.x - 1, box.y - 1, box.x + 19, box.y + 19, border);
 			graphics.fill(box.x, box.y, box.x + 18, box.y + 18, !has ? 0xFF24211E : over ? 0xFF7A7368 : 0xFF4E4942);
-			if (treatment == Treatment.WARM) {
-				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Malady.id("condition/warm"), box.x + 1, box.y + 1, 16, 16);
+			if (treatment == Treatment.WARM || treatment == Treatment.PRESS) {
+				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Malady.id(treatment == Treatment.WARM ? "condition/warm" : "condition/hurt_inside"), box.x + 1, box.y + 1, 16, 16);
 			} else if (treatment.item() == null) {
-				graphics.drawCenteredString(font, treatment == Treatment.UNDRESS ? "×" : "↑", box.x + 9, box.y + 5, Panel.TEXT);
+				graphics.drawCenteredString(font, treatment == Treatment.UNDRESS || treatment == Treatment.LOOSEN ? "×" : "↑", box.x + 9, box.y + 5, Panel.TEXT);
 			} else {
 				graphics.renderItem(new ItemStack(treatment.item()), box.x + 1, box.y + 1);
 				int count = minecraft.player.getInventory().countItem(treatment.item());
@@ -452,16 +460,30 @@ public final class BodyScreen extends Screen {
 		int good = 0xFFA8C890;
 		List<Component> words = new ArrayList<>();
 		List<Integer> colours = new ArrayList<>();
-		if (care.lodged()) {
+		if (!injury.known()) {
+			words.add(Component.translatable("malady.state.unknown"));
+			colours.add(0xFFF0B060);
+		} else if (care.lodged()) {
 			var stuck = care.stuck();
 			words.add(stuck.count() == 1 ? stuck.body().title() : Component.translatable("malady.state.several", stuck.count(), stuck.body().title()));
 			colours.add(bad);
 		}
+		if (injury.type().organ() != null && injury.known()) {
+			boolean tied = care.dressing() == Dressing.TOURNIQUET;
+			add(words, colours, tied && care.strain() >= 75, "tied_long", bad);
+			add(words, colours, !tied && care.strain() >= 20, care.strain() >= Injury.PRESSED ? "pressed" : "air", bad);
+		}
 		add(words, colours, injury.leftInside(), "left_inside", bad);
-		add(words, colours, injury.flow() > 0.05f, "bleeding", bad);
-		add(words, colours, injury.infected(), care.infection() < Injury.SPREADING ? "infected" : "spreading", 0xFF90C850);
+		add(words, colours, injury.known() && injury.flow() > 0.05f, "bleeding", bad);
+		add(words, colours, injury.known() && injury.infected(), care.infection() < Injury.SPREADING ? "infected" : "spreading", 0xFF90C850);
 		add(words, colours, care.dirty(), "dirty", 0xFFC8A060);
-		add(words, colours, care.dressed() && !care.dirty(), care.dressing() == Dressing.RAG ? "rag" : "bandaged", good);
+		add(words, colours, care.dressed() && !care.dirty(), switch (care.dressing()) {
+			case RAG -> "rag";
+			case GAUZE -> "packed";
+			case SEAL -> "sealed";
+			case TOURNIQUET -> "tied";
+			default -> "bandaged";
+		}, good);
 		add(words, colours, care.closed(), switch (injury.type().closing()) {
 			case SPLINT -> "splinted";
 			case BURN_SALVE -> "salved";
@@ -469,7 +491,7 @@ public final class BodyScreen extends Screen {
 			default -> "stitched";
 		}, good);
 		add(words, colours, care.cleaned() > 0, care.cleaned() == 1 ? "rinsed" : "disinfected", good);
-		add(words, colours, words.isEmpty(), injury.open() || injury.type().bone() ? "untreated" : "rest", Panel.FAINT);
+		add(words, colours, words.isEmpty(), injury.open() || injury.type().bone() || injury.bleeding() > 1 ? "untreated" : "rest", Panel.FAINT);
 		for (int i = 0; i < words.size(); i++) {
 			Component word = words.get(i);
 			if (x + font.width(word) > right) {

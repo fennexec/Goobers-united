@@ -83,6 +83,10 @@ final class PeelGame extends Minigame {
 		int stains = injury.care().stains();
 		int light = (rag ? new int[] {0xFFCDBF9F, 0xFFBDA983, 0xFF927B52} : new int[] {0xFFF4F0E6, 0xFFE6DFCC, 0xFFB9A57C})[stains];
 		int shade = (rag ? new int[] {0xFFA99A78, 0xFF988560, 0xFF6F5B3A} : new int[] {0xFFD2CAB8, 0xFFC4B99E, 0xFF94805A})[stains];
+		if (injury.care().dressing() == Dressing.TOURNIQUET) {
+			light = 0xFF3A4250;
+			shade = 0xFF20242C;
+		}
 		for (int px = leftEnd; px < end; px += 3) {
 			int to = (int) Math.min(px + 3, end);
 			graphics.fill(px, TOP - 2, to, BOTTOM + 2, (px - leftEnd) % 27 < 3 ? shade : light);

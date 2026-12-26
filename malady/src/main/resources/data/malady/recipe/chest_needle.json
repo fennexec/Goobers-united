@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:iron_nugget",
+		"minecraft:iron_nugget",
+		"minecraft:feather"
+	],
+	"result": {
+		"id": "malady:chest_needle",
+		"count": 2
+	}
+}

@@ -89,6 +89,10 @@ public record WoundLook(List<Layer> layers, List<Stuck> stuck) {
 		Treatment treatment = seen.live == null ? null : seen.live.treatment();
 		float progress = seen.live == null ? 0 : seen.live.progress();
 		String place = seen.second ? "_b" : "_a";
+		if (injury.type().organ() != null) {
+			inside(layers, injury, treatment, progress, place);
+			return;
+		}
 		if (!seen.hidden()) {
 			boolean bone = injury.type().bone();
 			boolean closes = treatment == Treatment.STITCH || treatment == Treatment.SALVE || treatment == Treatment.HERB_SALVE || treatment == Treatment.WARM;
@@ -122,6 +126,22 @@ public record WoundLook(List<Layer> layers, List<Stuck> stuck) {
 			dress(layers, part, care.dressing(), care.stains(), treatment == Treatment.UNDRESS ? 1 - progress : 1);
 		} else if (treatment == Treatment.BANDAGE || treatment == Treatment.RAG) {
 			dress(layers, part, treatment == Treatment.RAG ? Dressing.RAG : Dressing.BANDAGE, 0, progress);
+		}
+	}
+
+	/** Of an organ's injury nothing is seen but an artery's blood, and what was put on. */
+	private static void inside(List<Layer> layers, Injury injury, Treatment treatment, float progress, String place) {
+		if (!injury.type().hidden() && injury.flow() > 1.5f) {
+			layers.add(new Layer(injury.part(), wound("blood_" + (injury.flow() > 7 ? 2 : 1) + place)));
+		}
+		Dressing dressing = progress <= 0.5f ? injury.care().dressing() : switch (treatment) {
+			case PACK -> Dressing.GAUZE;
+			case SEAL -> Dressing.SEAL;
+			case TOURNIQUET -> Dressing.TOURNIQUET;
+			case null, default -> injury.care().dressing();
+		};
+		if (dressing != Dressing.NONE) {
+			layers.add(new Layer(injury.part(), dressing(dressing.getSerializedName())));
 		}
 	}
 

@@ -39,7 +39,7 @@ public record Vitals(int pulse, int oxygen, float temperature, float blood, floa
 		if (collapsed) {
 			pulse *= 0.62f;
 		}
-		float oxygen = 99 - 9 * lost - 30 * (1 - Mth.clamp(breath, 0, 1)) - (collapsed ? 6 : 0);
+		float oxygen = 99 - 9 * lost - 30 * (1 - Mth.clamp(breath, 0, 1)) - 25 * injuries.breathless() - (collapsed ? 6 : 0);
 		float infection = injuries.infection();
 		float bleeding = injuries.bleeding();
 		State state = collapsed || blood < 55 || vitality < 25 || core < 33 || core > 40.5f || infection >= 85 || bleeding > 15 ? State.CRITICAL

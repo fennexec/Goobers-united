@@ -60,6 +60,10 @@ public final class Trauma {
 	/** The first seconds after a collapse, in which nothing hurts: the blow that felled someone does not kill with the next. */
 	private static final int SPARED_SECONDS = 3;
 	private static final int WAKE_SECONDS = 40;
+	/** A spine better than this carries again. */
+	private static final float LEGLESS = 25;
+	/** Vitality a second, with a lung pressed together completely. */
+	private static final float SUFFOCATING = 0.5f;
 	private static final float WAKE_CHANCE_WITHOUT_BLOOD = 0.35f;
 	private static final float UNSEEN_CHANCE = 0.65f;
 	/** For this long after waking up, the next collapse is death. */
@@ -128,9 +132,15 @@ public final class Trauma {
 		return Math.clamp(injuries(player).pain() + body.get(BodyStat.ACHE) - body.get(BodyStat.PAIN_RELIEF), 0, 100);
 	}
 
+	/** Whether the legs give way, as the spine is hurt: whoever tries to get up only crawls. */
+	public static boolean legless(Player player) {
+		return !player.getAbilities().invulnerable && !player.isPassenger() && !player.isSleeping() && injuries(player).list().stream()
+				.anyMatch(injury -> injury.type() == InjuryType.HURT_SPINE && injury.severity() > LEGLESS);
+	}
+
 	/** Nobody runs on a broken leg. */
 	public static boolean canRun(Player player) {
-		return !collapsed(player) && injuries(player).broken(BodyPart.LEFT_LEG, BodyPart.RIGHT_LEG) <= 20;
+		return !collapsed(player) && !legless(player) && injuries(player).broken(BodyPart.LEFT_LEG, BodyPart.RIGHT_LEG) <= 20;
 	}
 
 	/** The leg a player limps on, or null. */
@@ -143,7 +153,7 @@ public final class Trauma {
 
 	/** The part of its stamina a hurt body still has. */
 	public static float staminaFactor(Player player) {
-		float breath = 1 - 0.4f * injuries(player).impairment(BodyPart.TORSO);
+		float breath = (1 - 0.4f * injuries(player).impairment(BodyPart.TORSO)) * (1 - injuries(player).breathless());
 		float blood = Math.clamp((Bodies.get(player).get(BodyStat.BLOOD) - 20) / 60, 0.3f, 1);
 		return breath * blood * (1 - 0.4f * pain(player) / 100);
 	}
@@ -240,7 +250,7 @@ public final class Trauma {
 		if (done < HELP_NEEDED) {
 			patient.setAttached(COLLAPSE, new Collapse(collapse.seconds(), collapse.unseen(), done));
 		} else {
-			patient.setAttached(INJURIES, injuries(patient).map(injury -> injury.withBleeding(injury.bleeding() * 0.2f)));
+			patient.setAttached(INJURIES, injuries(patient).map(injury -> injury.withBleeding(injury.bleeding() * (injury.type().organ() == null ? 0.2f : 0.6f))));
 			wake(patient, helper);
 		}
 	}
@@ -262,7 +272,7 @@ public final class Trauma {
 
 	/** A totem of undying saved the player. */
 	public static void revive(ServerPlayer player) {
-		player.setAttached(INJURIES, injuries(player).map(injury -> injury.withBleeding(0)));
+		player.setAttached(INJURIES, injuries(player).map(injury -> injury.withBleeding(0).withCare(injury.care().withStrain(0))));
 		wake(player, null);
 		player.removeAttached(FRAIL_UNTIL);
 		Bodies.update(player, body -> body.with(BodyStat.VITALITY, 60).with(BodyStat.BLOOD, Math.max(70, body.get(BodyStat.BLOOD))).with(BodyStat.PAIN_RELIEF, 80));
@@ -299,10 +309,11 @@ public final class Trauma {
 			player.setAttached(INJURIES, injuries.map(injury -> injury.later(with)));
 		}
 		boolean septic = injuries.infection() >= SEPSIS;
-		boolean vital = Needs.canRecover(body) && natural && !septic;
+		float pressed = Math.max(0, injuries.pressed() - Injury.PRESSED) / (100 - Injury.PRESSED);
+		boolean vital = Needs.canRecover(body) && natural && !septic && pressed == 0;
 		Bodies.update(player, b -> b
 				.add(BodyStat.BLOOD, (vital && bleeding == 0 ? BLOOD_PER_SECOND * rest * healing : 0) - bleeding)
-				.add(BodyStat.VITALITY, septic ? -SEPSIS_PER_SECOND : vital ? VITALITY_PER_SECOND * strength : 0)
+				.add(BodyStat.VITALITY, (septic ? -SEPSIS_PER_SECOND : vital ? VITALITY_PER_SECOND * strength : 0) - SUFFOCATING * pressed)
 				.add(BodyStat.ANTIBIOTICS, -ANTIBIOTICS_PER_SECOND)
 				.add(BodyStat.PAIN_RELIEF, -PAIN_RELIEF_PER_SECOND));
 	}
@@ -330,6 +341,7 @@ public final class Trauma {
 		}
 		applyEffects(player, injuries(player));
 		drip(player);
+		Organs.tell(player, injuries(player));
 
 		float blood = Bodies.get(player).get(BodyStat.BLOOD);
 		if (blood <= DEATH_BLOOD) {
@@ -357,7 +369,7 @@ public final class Trauma {
 	}
 
 	private static void drip(ServerPlayer player) {
-		float bleeding = injuries(player).bleeding();
+		float bleeding = injuries(player).bleedingOutside();
 		if (bleeding > 1) {
 			player.level().sendParticles(new DustParticleOptions(0x7A0C0C, 0.9f), player.getX(), player.getY() + player.getBbHeight() * 0.25, player.getZ(),
 					Math.clamp((int) (bleeding / 3), 1, 8), 0.2, 0.12, 0.2, 0); // low, or it drips before the eyes of who kneels

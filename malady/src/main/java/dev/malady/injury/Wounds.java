@@ -2,8 +2,11 @@ package dev.malady.injury;
 
 import dev.malady.Malady;
 import dev.malady.anatomy.Anatomy;
+import dev.malady.anatomy.Organ;
 import dev.malady.anatomy.Passage;
+import dev.malady.api.Health;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
@@ -24,6 +27,10 @@ import java.util.List;
 final class Wounds {
 	private static final TagKey<EntityType<?>> BITES = TagKey.create(Registries.ENTITY_TYPE, Malady.id("bites"));
 	private static final TagKey<EntityType<?>> BLUNT = TagKey.create(Registries.ENTITY_TYPE, Malady.id("blunt"));
+
+	/** How deep an arrow goes, in blocks. */
+	private static final double ARROW_DEPTH = 0.22;
+	private static final float RIBS_HOLD = 0.45f;
 
 	private Wounds() {
 	}
@@ -68,7 +75,7 @@ final class Wounds {
 			return List.of(Injury.fresh(InjuryType.BRUISE, BodyPart.TORSO, damage * 8), Injury.fresh(InjuryType.BRUISE, BodyPart.HEAD, damage * 6));
 		}
 		if (source.is(DamageTypes.ARROW) || source.is(DamageTypes.TRIDENT)) {
-			return List.of(Injury.fresh(InjuryType.DEEP_WOUND, struck(player, source, random), damage * 8).lodged());
+			return arrow(player, source, damage);
 		}
 		if (source.is(DamageTypeTags.IS_PROJECTILE) && !source.is(DamageTypes.WITHER_SKULL)) {
 			return List.of(blow(BodyPart.hit(random), damage, random));
@@ -79,17 +86,36 @@ final class Wounds {
 		return List.of();
 	}
 
-	/** The part in which an arrow or a trident ends. */
-	private static BodyPart struck(Player player, DamageSource source, RandomSource random) {
+	/** One that is strong enough may reach an organ. Bones hold it, but it can pass between two ribs. */
+	private static List<Injury> arrow(Player player, DamageSource source, float damage) {
+		RandomSource random = player.getRandom();
+		Passage passage = way(player, source);
+		Injury wound = Injury.fresh(InjuryType.DEEP_WOUND, passage == null ? BodyPart.hit(random) : passage.stretches().getFirst().part(), damage * 8).lodged();
+		if (passage == null || !(player instanceof ServerPlayer hit) || random.nextFloat() > (damage - 2) / 8) {
+			return List.of(wound);
+		}
+		double end = passage.in() + ARROW_DEPTH;
+		for (Passage.Stretch bone : passage.organs()) {
+			if (bone.organ().bone() && (bone.organ() != Organ.RIBS || random.nextFloat() < RIBS_HOLD)) {
+				end = Math.min(end, bone.in()); // the spine as well: an arrow does not cut it
+			}
+		}
+		List<Injury> all = new ArrayList<>(List.of(wound));
+		all.addAll(Health.hurtInside(hit, passage.until(end), damage * 6));
+		return all;
+	}
+
+	/** Of an arrow or a trident through a player, or null. */
+	private static Passage way(Player player, DamageSource source) {
 		Entity arrow = source.getDirectEntity();
 		if (arrow != null && arrow.getDeltaMovement().lengthSqr() > 1.0E-4) {
 			Vec3 way = arrow.getDeltaMovement().normalize();
 			Passage passage = Anatomy.passage(player, arrow.position().subtract(way.scale(2)), way);
 			if (passage != null && !passage.missed()) {
-				return passage.stretches().getFirst().part();
+				return passage;
 			}
 		}
-		return BodyPart.hit(random);
+		return null;
 	}
 
 	private static Injury melee(DamageSource source, float damage, RandomSource random) {

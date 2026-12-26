@@ -115,5 +115,13 @@
 			"malady:mortar_grind2",
 			"malady:mortar_grind3"
 		]
+	},
+	"cough": {
+		"subtitle": "subtitles.malady.cough",
+		"sounds": [
+			"malady:cough1",
+			"malady:cough2",
+			"malady:cough3"
+		]
 	}
 }

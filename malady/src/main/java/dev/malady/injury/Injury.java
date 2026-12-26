@@ -2,7 +2,9 @@ package dev.malady.injury;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.malady.anatomy.Organ;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -22,6 +24,15 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 	public static final float SPREADING = 50;
 	/** With something overlooked in it a wound gets no better than this. */
 	private static final float NEVER_HEALS = 10;
+	/** Air beside a hole in the lung, a minute, at severity 60. */
+	private static final float AIR = 12;
+	/** From here on the lung is pressed together. */
+	public static final float PRESSED = 50;
+	/** A limb without blood: after eight minutes it begins to die. */
+	private static final float BLOODLESS = 12;
+	private static final float DIES = 4;
+	/** Pressed or tied off, blood clots so many times as fast. */
+	private static final float STILL = 4;
 	/** How fast that infects it at least, however clean it is; three of it the body copes with. */
 	private static final float OVERLOOKED = 6;
 
@@ -89,9 +100,24 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 		return bleeding * through * (care.lodged() ? 0.5f : 1);
 	}
 
-	/** Whether germs can get in. */
+	/** Whether one knows what it is, rather than only that something is wrong inside. */
+	public boolean known() {
+		return !type.hidden() || care.found();
+	}
+
+	/** What it is called by those who do not know more. */
+	public Component title() {
+		return known() ? type.title() : Component.translatable("malady.injury.inside");
+	}
+
+	/** How much of the breath it takes, 0 to 1. */
+	float breathless() {
+		return type.organ() != Organ.LEFT_LUNG ? 0 : Math.min(0.9f, severity / 200 + care.strain() / 150);
+	}
+
+	/** Whether germs can get in from outside. */
 	public boolean open() {
-		return type.germs() > 0;
+		return type.organ() == null && type.germs() > 0;
 	}
 
 	public boolean infected() {
@@ -123,6 +149,9 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 
 	/** After some time. */
 	Injury later(Healing with) {
+		if (type.organ() != null) {
+			return laterInside(with);
+		}
 		float left = severity - type.healing() * with.healing * careFactor() * with.minutes;
 		if (hides()) {
 			left = Math.max(left, Math.min(severity, NEVER_HEALS));
@@ -140,5 +169,31 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 		}
 		return new Injury(type, part, Math.max(0, left), Math.max(0, bleeds),
 				new Care(care.stuck(), care.cleaned(), care.closed(), care.dressing(), dirt, infection, care.closedWell(), care.dressedWell()));
+	}
+
+	private Injury laterInside(Healing with) {
+		boolean tied = care.dressing() == Dressing.TOURNIQUET;
+		float cared = tied ? 0 : type.bone() ? careFactor() : (care.dressed() ? 1.3f + 0.7f * care.dressedWell() : 1) * (1 - care.infection() / 100);
+		float left = severity - type.healing() * with.healing * cared * with.minutes;
+		float strain = 0;
+		if (tied) {
+			strain = care.strain() + BLOODLESS * with.minutes;
+			if (strain >= 100) {
+				left = Math.min(100, severity + DIES * with.minutes);
+			}
+		} else if (type.organ() == Organ.LEFT_LUNG) {
+			float gets = care.dressing() == Dressing.SEAL ? 0.4f * (1 - care.dressedWell()) - 0.3f : 1; // through a good one it finds its way out
+			strain = care.strain() + AIR * gets * severity / 60 * with.minutes;
+		}
+		float bleeds = bleeding - type.clotting() * with.clotting * (care.dressed() && care.dressing() != Dressing.SEAL ? STILL : 1) * with.minutes;
+		float infection = care.infection();
+		if (type.germs() > 0) {
+			float spills = type.germs() * severity / 60 * (care.dressed() ? 0.35f + 0.3f * (1 - care.dressedWell()) : 1);
+			float defence = (infection < SPREADING ? IMMUNITY : 0) + (with.antibiotics ? ANTIBIOTICS : 0);
+			infection += ((spills + (infection < SPREADING ? 0 : 3)) * with.germs - defence) * with.minutes;
+		}
+		// What is bad enough cannot be overlooked
+		boolean found = care.found() || strain >= PRESSED || infection >= SPREADING;
+		return new Injury(type, part, Math.max(0, left), Math.max(0, bleeds), care.withInfection(infection).withStrain(strain).withFound(found));
 	}
 }

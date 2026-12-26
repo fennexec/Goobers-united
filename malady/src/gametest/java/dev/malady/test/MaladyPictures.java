@@ -82,6 +82,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("treatment")) {
 				treatment(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("inside")) {
+				inside(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("shards")) {
 				shards(context, server);
 			}
@@ -2502,6 +2505,59 @@ public final class MaladyPictures implements FabricClientGameTest {
 		context.waitTicks(10);
 		treat(context, BodyPart.RIGHT_LEG, Treatment.EXTRACT, "found", false);
 		context.takeScreenshot("malady-shards-after");
+		context.setScreen(() -> null);
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		context.waitTicks(10);
+	}
+
+	/** Organs: examined, and all first aid by hand. */
+	private static void inside(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("malady body reset @p");
+		server.runCommand("clear @p");
+		server.runCommand("tp @p 40.5 " + Y + " 0.5 0 20");
+		for (String item : new String[] {"stethoscope", "tourniquet", "gauze", "chest_seal", "chest_needle", "splint"}) {
+			server.runCommand("give @p malady:" + item);
+		}
+		context.waitTicks(10);
+		context.takeScreenshot("malady-inside-items");
+		server.runCommand("give @p malady:gauze 3");
+		server.runCommand("malady body set @p pain_relief 100");
+		server.runCommand("malady injure @p hurt_lung torso 60");
+		server.runCommand("malady injure @p hurt_liver torso 60");
+		server.runCommand("malady body set @p blood 88");
+		context.waitTicks(20);
+		context.takeScreenshot("malady-inside-hud");
+		treat(context, BodyPart.TORSO, Treatment.LISTEN, "listen", false);
+		treat(context, BodyPart.TORSO, Treatment.PRESS, "press", false);
+		treat(context, BodyPart.TORSO, Treatment.SEAL, "seal", false);
+		server.runOnServer(s -> Trauma.change(s.getPlayerList().getPlayers().getFirst(), injuries -> new Injuries(injuries.list().stream()
+				.map(each -> each.type() == InjuryType.HURT_LUNG ? each.withCare(each.care().withStrain(70)) : each).toList())));
+		context.waitTicks(5);
+		treat(context, BodyPart.TORSO, Treatment.RELIEVE, "relieve", false);
+		treat(context, BodyPart.TORSO, Treatment.PACK, "pack", false);
+		context.takeScreenshot("malady-inside-after");
+		context.setScreen(() -> null);
+		server.runCommand("malady injure @p torn_artery left_arm 60");
+		context.waitTicks(5);
+		treat(context, BodyPart.LEFT_ARM, Treatment.TOURNIQUET, "tourniquet", false);
+		context.setScreen(() -> null);
+		side(context, true);
+		context.waitTicks(10);
+		context.takeScreenshot("malady-inside-dressed");
+		side(context, false);
+		treat(context, BodyPart.LEFT_ARM, Treatment.LOOSEN, "loosen", false);
+		context.setScreen(() -> null);
+		server.runCommand("malady body reset @p");
+		server.runCommand("malady injure @p hurt_spine torso 60");
+		context.waitTicks(20);
+		side(context, true);
+		context.waitTicks(10);
+		context.takeScreenshot("malady-inside-legless");
+		side(context, false);
+		context.takeScreenshot("malady-inside-legless-own");
+		server.runCommand("malady body set @p pain_relief 100");
+		treat(context, BodyPart.TORSO, Treatment.SPLINT, "brace", false);
 		context.setScreen(() -> null);
 		server.runCommand("clear @p");
 		server.runCommand("malady body reset @p");

@@ -81,6 +81,8 @@ Register all of this in your `ModInitializer`, on both sides. Ids are saved in w
 - **What it goes through:** `Anatomy.passage(entity, from, way)` gives the body parts, organs and bones on a line, in order and with their depth, in the
   stance the entity has now; null if nothing is known about such a body, empty if the line misses it. How far your weapon gets is up to you:
   `passage.until(blocks)` cuts it off there. `Health.deadly(player, passage)` says whether it kills a player at once.
+- **Organs:** in your `HealthEvents.WOUNDS`, add `Health.hurtInside(player, passage.until(end), force)` to your own wounds. It gives torn arteries, hurt lungs and so on for what lies on the way; `force` is the
+  severity of a hit right through the middle. The spine is among them, other bones are yours to break. Your own injuries of organs: `new InjuryType.Properties().of(organ)`.
 - **Mobs:** right before you hurt one, call `damage = Health.struck(mob, shooter, passage, from, way, damage)` and do the damage it returns. The mob then bleeds, flees
   and dies by what was hit, and its carcass shows the shot. Arrows and tridents of any mod do this by themselves.
 - **To try it:** `/malady injure <player> <type> <part> <severity> [<foreign body> <count>]`.

@@ -379,10 +379,10 @@ public final class WatchScreen extends Screen {
 			int y = top + 32 + 24 * i;
 			boolean bad = injury.infected() || injury.flow() > 5;
 			graphics.fill(x + 7, y, x + 9, y + 20, bad ? BAD : WARN);
-			graphics.drawString(font, injury.type().title(), x + 13, y + 1, TEXT, false);
+			graphics.drawString(font, injury.title(), x + 13, y + 1, TEXT, false);
 			Component part = Component.translatable("malady.part." + injury.part().getSerializedName());
 			graphics.drawString(font, part, x + 13, y + 11, DIM, false);
-			String word = injury.infected() ? "infected" : injury.flow() > 0.05f ? "bleeding" : injury.care().dirty() ? "dirty" : null;
+			String word = injury.infected() ? "infected" : injury.known() && injury.flow() > 0.05f ? "bleeding" : injury.care().dirty() ? "dirty" : null;
 			if (word != null) {
 				Component state = Component.translatable("malady.state." + word);
 				graphics.drawString(font, state, x + WIDTH - 6 - font.width(state), y + 11, bad ? BAD : WARN, false);

@@ -211,6 +211,10 @@ public final class Treating {
 			case EXTRACT, PULL_OUT -> SoundEvents.SLIME_SQUISH_SMALL;
 			case WARM -> SoundEvents.WOOL_STEP;
 			case STITCH -> SoundEvents.SHEEP_SHEAR;
+			case PACK -> SoundEvents.WOOL_PLACE;
+			case SEAL -> SoundEvents.HONEY_BLOCK_PLACE;
+			case LISTEN, PRESS -> SoundEvents.WOOL_STEP;
+			case RELIEVE -> SoundEvents.SLIME_SQUISH_SMALL;
 			default -> SoundEvents.ARMOR_EQUIP_LEATHER.value();
 		};
 	}
@@ -225,6 +229,8 @@ public final class Treating {
 		boolean sterile = take(player, treatment);
 		if (treatment == Treatment.UNDRESS) {
 			give(player, new ItemStack(before.care().dressing() == Dressing.RAG ? MaladyItems.DIRTY_RAG : Items.AIR));
+		} else if (treatment == Treatment.LOOSEN) {
+			give(player, new ItemStack(MaladyItems.TOURNIQUET));
 		} else if (treatment == Treatment.EXTRACT || treatment == Treatment.PULL_OUT) {
 			if (before.care().stuck().body() == ForeignBody.ARROW) {
 				patient.setArrowCount(Math.max(0, patient.getArrowCount() - 1));
@@ -235,6 +241,11 @@ public final class Treating {
 		Trauma.change(patient, injuries -> injuries.with(index, after));
 		if (treatment.painful()) {
 			Bodies.update(patient, body -> body.add(BodyStat.PAIN_RELIEF, -PAIN * (1.5f - session.well)));
+		}
+		if (treatment == Treatment.LISTEN || treatment == Treatment.PRESS) {
+			player.displayClientMessage(after.known() ? Component.translatable("malady.examined", after.title()) : Component.translatable("malady.examined.nothing"), true);
+		} else if (treatment == Treatment.RELIEVE) {
+			player.level().playSound(null, patient.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.35f, 1.5f); // the air hisses out
 		}
 		HealthEvents.TREATED.invoker().treated(player, patient, treatment, before, after);
 	}
@@ -275,7 +286,7 @@ public final class Treating {
 			}
 		}
 		boolean sterile = used.has(Kept.STERILE);
-		if (player.hasInfiniteMaterials()) {
+		if (player.hasInfiniteMaterials() || treatment.keeps()) {
 			return sterile;
 		}
 		if (used.isDamageableItem()) {

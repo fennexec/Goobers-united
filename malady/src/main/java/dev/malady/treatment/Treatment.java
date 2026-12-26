@@ -1,5 +1,6 @@
 package dev.malady.treatment;
 
+import dev.malady.anatomy.Organ;
 import dev.malady.food.MaladyItems;
 import dev.malady.herbs.Herbs;
 import dev.malady.injury.BodyPart;
@@ -25,10 +26,24 @@ public enum Treatment {
 	UNDRESS("undress", 40, true, null),
 	/** Of herbs: what a disinfectant and a burn salve do better. */
 	POULTICE("poultice", 60, true, () -> Herbs.YARROW_POULTICE),
-	HERB_SALVE("herb_salve", 60, true, () -> Herbs.CALENDULA_SALVE);
+	HERB_SALVE("herb_salve", 60, true, () -> Herbs.CALENDULA_SALVE),
+	/** To the breath and the heart: finds out what is hurt in the chest. */
+	LISTEN("listen", 80, false, () -> MaladyItems.STETHOSCOPE),
+	/** The belly, for the same. */
+	PRESS("press", 70, false, null),
+	TOURNIQUET("tourniquet", 50, true, () -> MaladyItems.TOURNIQUET),
+	LOOSEN("loosen", 30, true, null),
+	PACK("pack", 90, false, () -> MaladyItems.GAUZE),
+	SEAL("seal", 50, false, () -> MaladyItems.CHEST_SEAL),
+	/** Lets out the air that presses on a lung. */
+	RELIEVE("relieve", 70, false, () -> MaladyItems.CHEST_NEEDLE);
 
 	/** Whoever takes out a small thing worse than this overlooks another one. In a hurry it always is. */
 	private static final float CAREFUL = 0.6f;
+	/** Whoever examines worse than this has found nothing. In a hurry one does. */
+	private static final float FINDS = 0.4f;
+	/** Before there is that much air around a lung a needle does nothing. */
+	private static final float AIR = 20;
 
 	private final String id;
 	private final int ticks;
@@ -61,13 +76,21 @@ public enum Treatment {
 		return item == null ? null : item.get();
 	}
 
+	/** Whether its item is only borrowed, and never wears out. */
+	public boolean keeps() {
+		return this == LISTEN;
+	}
+
 	/** Whether it hurts more than the wound itself. */
 	public boolean painful() {
-		return this == EXTRACT || this == PULL_OUT || this == STITCH || this == DISINFECT;
+		return this == PRESS || this == PACK || this == RELIEVE || this == EXTRACT || this == PULL_OUT || this == STITCH || this == DISINFECT;
 	}
 
 	/** Whether it would help, or at least be possible, now. */
 	public boolean applies(Injury injury) {
+		if (injury.type().organ() != null) {
+			return appliesInside(injury);
+		}
 		var care = injury.care();
 		boolean bare = !care.dressed();
 		boolean bone = injury.type().bone();
@@ -84,6 +107,26 @@ public enum Treatment {
 			case SPLINT -> bone && limb && !care.closed();
 			case BANDAGE, RAG -> bare && !care.lodged() && (injury.open() || bone && !limb);
 			case UNDRESS -> care.dressed();
+			case LISTEN, PRESS, TOURNIQUET, LOOSEN, PACK, SEAL, RELIEVE -> false;
+		};
+	}
+
+	private boolean appliesInside(Injury injury) {
+		var care = injury.care();
+		Organ organ = injury.type().organ();
+		boolean chest = organ == Organ.HEART || organ == Organ.LEFT_LUNG;
+		boolean limb = injury.part() != BodyPart.HEAD && injury.part() != BodyPart.TORSO;
+		boolean bare = injury.known() && !care.dressed();
+		return switch (this) {
+			case LISTEN -> !injury.known() && chest;
+			case PRESS -> !injury.known() && !chest;
+			case TOURNIQUET -> bare && organ == Organ.ARTERY && limb;
+			case LOOSEN -> care.dressing() == Dressing.TOURNIQUET;
+			case PACK -> bare && organ != Organ.LEFT_LUNG && organ != Organ.SPINE;
+			case SEAL -> bare && organ == Organ.LEFT_LUNG;
+			case RELIEVE -> injury.known() && organ == Organ.LEFT_LUNG && care.strain() >= AIR;
+			case SPLINT -> organ == Organ.SPINE && !care.closed(); // a brace
+			default -> false;
 		};
 	}
 
@@ -111,6 +154,12 @@ public enum Treatment {
 			case STITCH -> injury.withCare(care.withClosed(well)).withBleeding(bleeding * (0.45f - 0.4f * well));
 			case BANDAGE -> injury.withCare(care.withDressing(Dressing.BANDAGE, well));
 			case RAG -> injury.withCare(care.withDressing(Dressing.RAG, well));
+			case LISTEN, PRESS -> injury.withCare(care.withFound(care.found() || well >= FINDS));
+			case TOURNIQUET -> injury.withCare(care.withDressing(Dressing.TOURNIQUET, well).withStrain(0));
+			case LOOSEN -> injury.withCare(care.withDressing(Dressing.NONE, 1).withStrain(0)).withBleeding(bleeding * (1.4f - 0.4f * well));
+			case PACK -> injury.withCare(care.withDressing(Dressing.GAUZE, well)).withBleeding(bleeding * (1 - 0.4f * well));
+			case SEAL -> injury.withCare(care.withDressing(Dressing.SEAL, well));
+			case RELIEVE -> injury.withCare(care.withStrain(care.strain() * 0.6f * (1 - well)));
 			case UNDRESS -> injury.withCare(care.withDressing(Dressing.NONE, 1)).withBleeding(injury.open() ? bleeding + 3 * (1 - well) : bleeding);
 		};
 	}

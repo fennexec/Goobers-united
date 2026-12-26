@@ -50,7 +50,12 @@ public abstract class Minigame {
 			case EXTRACT, PULL_OUT -> injury.care().stuck().body().shape().small() ? new PickGame(injury, treatment == Treatment.EXTRACT)
 					: new PullGame(injury, treatment == Treatment.EXTRACT);
 			case WARM -> new WarmGame(injury);
-			case UNDRESS -> new PeelGame(injury);
+			case UNDRESS, LOOSEN -> new PeelGame(injury);
+			case LISTEN, PRESS -> new SearchGame(injury, treatment == Treatment.LISTEN);
+			case TOURNIQUET -> new TourniquetGame(injury);
+			case PACK -> new PackGame(injury);
+			case SEAL -> new SealGame(injury);
+			case RELIEVE -> new NeedleGame(injury);
 		};
 	}
 

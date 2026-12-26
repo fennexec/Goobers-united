@@ -1,6 +1,6 @@
 # Organs — design draft
 
-Asked for and approved 2026-12-26. Steps 1 and 2 are built (2026-12-26). Fish, birds, squids and other small animals have no anatomy yet. Steps 3 to 5 are still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
+Asked for and approved 2026-12-26. Steps 1 to 3 are built (2026-12-26), but for the treatment of pets. Fish, birds, squids and other small animals have no anatomy yet. Steps 4 and 5 are still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
 
 ## Core idea
 
@@ -90,6 +90,25 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
   A clean kill, one shot that hit neither, gives the best of three rolls of Minecraft's loot.
 - Villagers, illagers and piglins bleed and limp too, but drop their loot as before. Undead, spiders, creepers and endermen (tag `malady:bloodless`) only have weak places. Pets are left out of flight and carcass.
 - The game rule `maladyHunting` turns all of this off.
+
+## How step 3 works
+
+- `Health.hurtInside(player, passage, force)` gives the injuries of the organs on a way. Malady uses it for strong arrows and tridents, Bellum for bullets. Bones hold an arrow, but it may pass between two ribs.
+- An organ's injury is an ordinary `InjuryType` with `Properties.of(organ)`. No bandage reaches it. All but arteries and the spine are **hidden**: "hurt inside", until examined. A collapsed lung or a bad
+  infection is found by itself, as nobody could overlook it.
+
+| Injury | Blood at the worst, % a minute | Else | First aid |
+|---|---|---|---|
+| Artery | 40, seen outside | collapse within one to three minutes | tourniquet for about five minutes, on neck and torso gauze |
+| Lung | 5 | takes breath; air gathers beside it, and past 50 % costs vitality | seal, and a needle against the air |
+| Heart, if the rule spares it | 22 | | gauze |
+| Liver, kidney | 16, 15 | the kidney hurts most | gauze |
+| Stomach, guts | 4 | infection from inside | gauze, antibiotics |
+| Spine | none | only crawling, until it is better than 25 | a splint as a brace |
+
+- Pressed or tied off, blood clots four times as fast. A tourniquet that stays longer than eight minutes lets the limb die slowly.
+- Small ones heal without help; those of 65 % kill without, and are survived with first aid in a hurry. `InsideGameTests` holds that down.
+- The game rule `maladyOrgans` turns it off for players.
 
 ## Fitting in
 
