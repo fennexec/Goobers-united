@@ -1,0 +1,194 @@
+{
+	"shot": {
+		"subtitle": "subtitles.bellum.shot",
+		"sounds": [
+			{
+				"name": "bellum:shot1",
+				"attenuation_distance": 64
+			},
+			{
+				"name": "bellum:shot2",
+				"attenuation_distance": 64
+			},
+			{
+				"name": "bellum:shot3",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"shot_far": {
+		"subtitle": "subtitles.bellum.shot_far",
+		"sounds": [
+			{
+				"name": "bellum:shot_far1",
+				"attenuation_distance": 200
+			},
+			{
+				"name": "bellum:shot_far2",
+				"attenuation_distance": 200
+			}
+		]
+	},
+	"magazine_out": {
+		"subtitle": "subtitles.bellum.magazine_out",
+		"sounds": [
+			{
+				"name": "bellum:magazine_out"
+			}
+		]
+	},
+	"magazine_in": {
+		"subtitle": "subtitles.bellum.magazine_in",
+		"sounds": [
+			{
+				"name": "bellum:magazine_in"
+			}
+		]
+	},
+	"slide_back": {
+		"subtitle": "subtitles.bellum.slide_back",
+		"sounds": [
+			{
+				"name": "bellum:slide_back"
+			}
+		]
+	},
+	"slide_forward": {
+		"subtitle": "subtitles.bellum.slide_forward",
+		"sounds": [
+			{
+				"name": "bellum:slide_forward"
+			}
+		]
+	},
+	"dry": {
+		"subtitle": "subtitles.bellum.dry",
+		"sounds": [
+			{
+				"name": "bellum:dry"
+			}
+		]
+	},
+	"safety": {
+		"subtitle": "subtitles.bellum.safety",
+		"sounds": [
+			{
+				"name": "bellum:safety"
+			}
+		]
+	},
+	"round_in": {
+		"subtitle": "subtitles.bellum.round_in",
+		"sounds": [
+			{
+				"name": "bellum:round_in1"
+			},
+			{
+				"name": "bellum:round_in2"
+			}
+		]
+	},
+	"whizz": {
+		"subtitle": "subtitles.bellum.whizz",
+		"sounds": [
+			{
+				"name": "bellum:whizz1"
+			},
+			{
+				"name": "bellum:whizz2"
+			}
+		]
+	},
+	"ricochet": {
+		"subtitle": "subtitles.bellum.ricochet",
+		"sounds": [
+			{
+				"name": "bellum:ricochet1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "bellum:ricochet2",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"hit_stone": {
+		"subtitle": "subtitles.bellum.hit_stone",
+		"sounds": [
+			{
+				"name": "bellum:hit_stone1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "bellum:hit_stone2",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"hit_wood": {
+		"subtitle": "subtitles.bellum.hit_wood",
+		"sounds": [
+			{
+				"name": "bellum:hit_wood1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "bellum:hit_wood2",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"hit_metal": {
+		"subtitle": "subtitles.bellum.hit_metal",
+		"sounds": [
+			{
+				"name": "bellum:hit_metal1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "bellum:hit_metal2",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"hit_soft": {
+		"subtitle": "subtitles.bellum.hit_soft",
+		"sounds": [
+			{
+				"name": "bellum:hit_soft1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "bellum:hit_soft2",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"hit_flesh": {
+		"subtitle": "subtitles.bellum.hit_flesh",
+		"sounds": [
+			{
+				"name": "bellum:hit_flesh1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "bellum:hit_flesh2",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"case": {
+		"subtitle": "subtitles.bellum.case",
+		"sounds": [
+			{
+				"name": "bellum:case1"
+			},
+			{
+				"name": "bellum:case2"
+			},
+			{
+				"name": "bellum:case3"
+			}
+		]
+	}
+}

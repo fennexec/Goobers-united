@@ -1,0 +1,14 @@
+{
+	"values": [
+		"#minecraft:planks",
+		"#minecraft:logs",
+		"#minecraft:bamboo_blocks",
+		"#minecraft:wooden_doors",
+		"#minecraft:wooden_trapdoors",
+		"#minecraft:wooden_fences",
+		"#minecraft:fence_gates",
+		"#minecraft:wooden_stairs",
+		"#minecraft:wooden_slabs",
+		"#minecraft:mineable/axe"
+	]
+}

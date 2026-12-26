@@ -1,0 +1,59 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+version = mod_version
+group = maven_group
+base { archivesName = 'bellum' }
+
+repositories {
+	// Only our own mods come from this computer
+	mavenLocal { content { includeGroup 'dev.nextech'; includeGroup 'dev.malady' } }
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	mods {
+		"bellum" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'bellum-test'
+		enableGameTests = true
+		enableClientGameTests = true
+		eula = true // Mojang's EULA, for the test server: https://aka.ms/MinecraftEULA
+	}
+}
+loom.runs.configureEach {
+	vmArg '-Xmx2g' // else a quarter of all memory
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+	modImplementation "dev.nextech:nextech:${nextech_version}"
+	modImplementation "dev.malady:malady:${malady_version}"
+}
+
+java {
+	sourceCompatibility = targetCompatibility = JavaVersion.VERSION_21
+	withSourcesJar()
+}
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = 21
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') { expand 'version': version }
+}

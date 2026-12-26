@@ -1,0 +1,7 @@
+{
+	"required": true,
+	"package": "dev.bellum.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": ["AvatarRendererMixin", "GameRendererMixin", "HumanoidModelMixin", "ItemInHandRendererMixin", "LevelRendererMixin", "LocalPlayerMixin", "MinecraftMixin", "ParticlesRenderStateMixin"],
+	"injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "bellum:item/cartridge_9mm_hollow"
+	}
+}

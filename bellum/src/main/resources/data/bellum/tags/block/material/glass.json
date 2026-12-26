@@ -1,0 +1,12 @@
+{
+	"values": [
+		"#c:glass_blocks",
+		"#c:glass_panes",
+		{
+			"id": "minecraft:glowstone",
+			"required": false
+		},
+		"minecraft:sea_lantern",
+		"minecraft:redstone_lamp"
+	]
+}

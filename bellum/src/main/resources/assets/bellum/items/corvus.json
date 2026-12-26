@@ -1,0 +1,25 @@
+{
+	"model": {
+		"type": "minecraft:select",
+		"property": "minecraft:display_context",
+		"cases": [
+			{
+				"when": [
+					"gui"
+				],
+				"model": {
+					"type": "minecraft:model",
+					"model": "bellum:item/corvus"
+				}
+			}
+		],
+		"fallback": {
+			"type": "minecraft:special",
+			"base": "bellum:item/corvus_held",
+			"model": {
+				"type": "bellum:geo",
+				"geometry": "corvus"
+			}
+		}
+	}
+}

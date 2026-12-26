@@ -1,0 +1,321 @@
+package dev.bellum.test;
+
+import dev.bellum.client.gun.HandlingClient;
+import dev.bellum.gun.BellumItems;
+import dev.bellum.gun.Cartridge;
+import dev.bellum.gun.GunItem;
+import dev.bellum.gun.GunState;
+import dev.bellum.gun.Magazine;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
+
+/** Starts the real game: {@code ./gradlew runClientGameTest}, pictures in build/run/clientGameTest/screenshots. BELLUM_SCENE=hip,reload takes only these. */
+public final class BellumPictures implements FabricClientGameTest {
+	private static final int Y = -60;
+	/** For CameraTestMixin: x, y, z, yaw, pitch. */
+	public static volatile double[] camera;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		String only = System.getenv("BELLUM_SCENE");
+		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "impacts", "items") : List.of(only.split(","));
+		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+			TestServerContext server = world.getServer();
+			server.runCommand("gamemode survival @p");
+			server.runCommand("malady body reset @p");
+			server.runCommand("time set 4000");
+			server.runCommand("tp @p 0.5 " + Y + " 0.5 0 0");
+			server.runCommand("fill -4 " + Y + " 12 -2 " + (Y + 3) + " 12 minecraft:stone_bricks");
+			server.runCommand("fill -1 " + Y + " 12 1 " + (Y + 3) + " 12 minecraft:oak_planks");
+			server.runCommand("fill 2 " + Y + " 12 4 " + (Y + 3) + " 12 minecraft:iron_block");
+			world.getClientWorld().waitForChunksRender();
+			give(server, true);
+			context.waitTicks(25);
+			for (String scene : scenes) {
+				switch (scene) {
+					case "hip" -> hip(context, server);
+					case "reload" -> reload(context, server);
+					case "rack" -> rack(context);
+					case "check" -> check(context, server);
+					case "others" -> others(context, server);
+					case "walls" -> walls(context, server);
+					case "prone" -> prone(context, server);
+					case "walk" -> walk(context, server);
+					case "water" -> water(context, server);
+					case "impacts" -> impacts(context, server);
+					case "items" -> items(context, server);
+					default -> throw new IllegalArgumentException(scene);
+				}
+				camera = null;
+			}
+		}
+	}
+
+	private static void give(TestServerContext server, boolean spare) {
+		server.runOnServer(running -> {
+			ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+			player.getInventory().clearContent();
+			player.setItemInHand(InteractionHand.MAIN_HAND, BellumItems.loaded(Cartridge.FMJ_9MM));
+			if (spare) {
+				player.getInventory().setItem(20, BellumItems.magazine(Magazine.full(12, Cartridge.FMJ_9MM)));
+			}
+		});
+	}
+
+	private static int rounds(ClientGameTestContext context) {
+		return context.computeOnClient(client -> {
+			GunState state = GunItem.state(client.player.getMainHandItem());
+			return state.magazine().map(magazine -> magazine.rounds().size()).orElse(-1) + (state.chamber().isPresent() ? 100 : 0);
+		});
+	}
+
+	private static void expect(int is, int should, String what) {
+		if (is != should) {
+			throw new AssertionError(what + ": " + is + " instead of " + should);
+		}
+	}
+
+	/** The flame lasts three frames: this holds the moment. */
+	private static void flame(ClientGameTestContext context, String name) {
+		context.runOnClient(client -> HandlingClient.shot(client.player));
+		context.takeScreenshot(name);
+	}
+
+	private static void hip(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		give(server, true);
+		context.waitTicks(15);
+		context.takeScreenshot("hip");
+		expect(rounds(context), 112, "loaded");
+		input.pressMouse(0);
+		flame(context, "hip-flame");
+		context.takeScreenshot("hip-shot-0");
+		context.waitTicks(1);
+		context.takeScreenshot("hip-shot-1");
+		context.waitTicks(1);
+		context.takeScreenshot("hip-shot-2");
+		context.waitTicks(2);
+		context.takeScreenshot("hip-shot-4");
+		context.waitTicks(3);
+		context.takeScreenshot("hip-shot-7");
+		context.waitTicks(7);
+		expect(rounds(context), 111, "after a shot");
+		input.holdKey(options -> options.keyUse);
+		context.waitTicks(12);
+		context.takeScreenshot("aim");
+		input.pressMouse(0);
+		context.waitTicks(1);
+		context.takeScreenshot("aim-shot-1");
+		context.waitTicks(12);
+		input.releaseKey(options -> options.keyUse);
+		context.waitTicks(8);
+		input.holdKey(options -> options.keyUp);
+		input.holdKey(options -> options.keySprint);
+		context.waitTicks(14);
+		context.takeScreenshot("sprint");
+		input.releaseKey(options -> options.keyUp);
+		input.releaseKey(options -> options.keySprint);
+		context.waitTicks(15);
+	}
+
+	private static void moments(ClientGameTestContext context, String name, int... ticks) {
+		int now = 0;
+		for (int tick : ticks) {
+			context.waitTicks(tick - now);
+			now = tick;
+			context.takeScreenshot(name + "-" + (tick < 10 ? "0" : "") + tick);
+		}
+	}
+
+	private static void reload(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("tp @p 0.5 " + Y + " 0.5 0 0");
+		give(server, true);
+		context.waitTicks(25);
+		for (int i = 0; i < 13; i++) {
+			input.pressMouse(0);
+			context.waitTicks(3);
+		}
+		context.waitTicks(8);
+		context.takeScreenshot("empty");
+		expect(rounds(context), 0, "shot empty");
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_R);
+		moments(context, "reload", 5, 9, 14, 19, 23, 27, 31, 34);
+		context.waitTicks(12);
+		expect(rounds(context), 111, "reloaded");
+		rack(context);
+	}
+
+	private static void rack(ClientGameTestContext context) {
+		int before = rounds(context);
+		context.getInput().holdKeyFor(com.mojang.blaze3d.platform.InputConstants.KEY_R, 9);
+		moments(context, "rack", 2, 5, 8, 12);
+		context.waitTicks(15);
+		expect(rounds(context), before - 1, "racked");
+	}
+
+	private static void check(ClientGameTestContext context, TestServerContext server) {
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_N);
+		moments(context, "check", 8, 16, 38, 42);
+		context.waitTicks(20);
+	}
+
+	private static void others(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("tp @p 0.5 " + Y + " 0.5 0 0");
+		give(server, true);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		camera = new double[] {-1.9, Y + 1.7, 2.6, -140, 8};
+		context.waitTicks(30);
+		context.takeScreenshot("others-low");
+		input.holdKey(options -> options.keyUse);
+		context.waitTicks(15);
+		context.takeScreenshot("others-aim");
+		input.pressMouse(0);
+		flame(context, "others-shot");
+		context.waitTicks(5);
+		input.releaseKey(options -> options.keyUse);
+		context.waitTicks(36);
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_R);
+		moments(context, "others-reload", 9, 16, 24);
+		context.waitTicks(20);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	private static void walls(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		give(server, true);
+		for (int i = 0; i < 3; i++) {
+			server.runCommand("tp @p " + (new double[] {-2.5, 0.5, 3.5})[i] + " " + Y + " 8.5 0 0");
+			context.waitTicks(12);
+			for (int k = 0; k < 4; k++) {
+				input.pressMouse(0);
+				context.waitTicks(4);
+			}
+			context.waitTicks(8);
+			context.takeScreenshot("wall-" + i);
+		}
+	}
+
+	/** Lies down with Malady's key, shoots, and crawls on with the gun in one hand. */
+	private static void prone(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("tp @p 0.5 " + Y + " 0.5 0 0");
+		give(server, true);
+		context.waitTicks(16);
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z);
+		context.waitTicks(20);
+		if (!context.computeOnClient(client -> client.player.isVisuallyCrawling())) {
+			throw new AssertionError("does not lie down");
+		}
+		context.takeScreenshot("prone");
+		int before = rounds(context);
+		input.pressMouse(0);
+		context.waitTicks(1);
+		context.takeScreenshot("prone-shot");
+		context.waitTicks(12);
+		expect(rounds(context), before - 1, "shot lying down");
+		input.holdKey(options -> options.keyUse);
+		context.waitTicks(12);
+		context.takeScreenshot("prone-aim");
+		input.releaseKey(options -> options.keyUse);
+		context.waitTicks(12);
+		input.holdKey(options -> options.keyUp);
+		context.waitTicks(14);
+		context.takeScreenshot("prone-crawl");
+		input.pressMouse(0);
+		context.waitTicks(6);
+		expect(rounds(context), before - 2, "shot while crawling");
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		double z = context.computeOnClient(client -> client.player.getZ());
+		camera = new double[] {-2.2, Y + 1.0, z + 2.6, -130, 14};
+		context.waitTicks(4);
+		context.takeScreenshot("prone-crawl-others");
+		input.releaseKey(options -> options.keyUp);
+		context.waitTicks(20);
+		context.takeScreenshot("prone-others");
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		camera = null;
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z);
+		context.waitTicks(20);
+	}
+
+	private static void walk(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("tp @p 0.5 " + Y + " -30.5 0 0");
+		give(server, true);
+		context.waitTicks(20);
+		input.holdKey(options -> options.keyUp);
+		context.waitTicks(10);
+		moments(context, "walk", 2, 4, 6);
+		input.holdKey(options -> options.keyUse);
+		context.waitTicks(3);
+		context.takeScreenshot("walk-raises");
+		context.waitTicks(12);
+		moments(context, "walk-aim", 2, 4, 6);
+		input.releaseKey(options -> options.keyUse);
+		input.releaseKey(options -> options.keyUp);
+		context.waitTicks(10);
+	}
+
+	/** One shot at each material from near, and what flies about just after. */
+	private static void impacts(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		String[] blocks = {"oak_planks", "stone", "iron_block", "dirt", "glass", "oak_leaves[persistent=true]", "white_wool"};
+		for (int i = 0; i < blocks.length; i++) {
+			server.runCommand("fill " + (20 + i * 4) + " " + Y + " 4 " + (22 + i * 4) + " " + (Y + 2) + " 4 minecraft:" + blocks[i]);
+		}
+		for (int i = 0; i < blocks.length; i++) {
+			server.runCommand("tp @p " + (21.5 + i * 4) + " " + Y + " 1.5 0 0");
+			give(server, true);
+			context.waitTicks(18);
+			input.pressMouse(0);
+			moments(context, "impact-" + blocks[i].replaceAll("\\[.*", ""), 2, 5);
+		}
+		water(context, server);
+	}
+
+	private static void water(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		give(server, true);
+		server.runCommand("fill 60 " + (Y - 1) + " 0 66 " + (Y - 1) + " 6 minecraft:water");
+		server.runCommand("tp @p 63.5 " + Y + " -1.5 0 30");
+		context.waitTicks(20);
+		input.pressMouse(0);
+		moments(context, "impact-water", 2, 6);
+		server.runCommand("summon minecraft:pig 63.5 " + Y + " -4.5 {NoAI:1b}");
+		server.runCommand("tp @p 63.5 " + Y + " -7.5 0 18");
+		context.waitTicks(20);
+		input.pressMouse(0);
+		moments(context, "impact-pig", 2, 12);
+	}
+
+	private static void items(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("tp @p 0.5 " + Y + " 0.5 0 20");
+		server.runOnServer(running -> {
+			ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+			ItemStack[] all = {BellumItems.loaded(Cartridge.FMJ_9MM), new ItemStack(BellumItems.CORVUS_MAGAZINE), BellumItems.magazine(Magazine.full(12, Cartridge.FMJ_9MM)), new ItemStack(BellumItems.CARTRIDGE_9MM, 20),
+					new ItemStack(BellumItems.CARTRIDGE_9MM_HOLLOW, 20), new ItemStack(BellumItems.CASE_9MM, 5)};
+			for (int i = 0; i < all.length; i++) {
+				player.getInventory().setItem(i, all[i]);
+				var item = new net.minecraft.world.entity.item.ItemEntity(player.level(), -1 + i * 0.6, Y + 0.1, 2.6, all[i].copy(), 0, 0, 0);
+				item.setNeverPickUp();
+				player.level().addFreshEntity(item);
+			}
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("items-ground");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(2));
+		context.waitTicks(12);
+		context.takeScreenshot("items-magazine");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+	}
+}

@@ -1,0 +1,8 @@
+{
+	"values": [
+		"#minecraft:mineable/shovel",
+		"#minecraft:dirt",
+		"#minecraft:sand",
+		"#minecraft:snow"
+	]
+}

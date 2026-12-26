@@ -1,0 +1,18 @@
+{
+	"values": [
+		"minecraft:iron_block",
+		"minecraft:iron_door",
+		"minecraft:iron_trapdoor",
+		"minecraft:iron_bars",
+		"minecraft:gold_block",
+		"minecraft:netherite_block",
+		"#minecraft:anvil",
+		"minecraft:hopper",
+		"#minecraft:cauldrons",
+		"minecraft:copper_block",
+		"#minecraft:copper",
+		"#minecraft:chains",
+		"minecraft:heavy_core",
+		"minecraft:bell"
+	]
+}

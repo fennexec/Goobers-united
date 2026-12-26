@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "bellum",
+	"version": "${version}",
+	"name": "Bellum",
+	"description": "Firearms made by hand and machine, with real ballistics and real wounds.",
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.bellum.Bellum"],
+		"client": ["dev.bellum.client.BellumClient"]
+	},
+	"mixins": [{ "config": "bellum.client.mixins.json", "environment": "client" }],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.9",
+		"java": ">=21",
+		"fabric-api": "*",
+		"nextech": ">=1.0.0",
+		"malady": ">=0.1.0"
+	}
+}
