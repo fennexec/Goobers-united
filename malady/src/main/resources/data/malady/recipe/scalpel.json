@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"n",
+		"n",
+		"i"
+	],
+	"key": {
+		"i": "minecraft:iron_ingot",
+		"n": "minecraft:iron_nugget"
+	},
+	"result": {
+		"id": "malady:scalpel",
+		"count": 1
+	}
+}

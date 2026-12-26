@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		"n n",
+		" n ",
+		"i i"
+	],
+	"key": {
+		"i": "minecraft:iron_ingot",
+		"n": "minecraft:iron_nugget"
+	},
+	"result": {
+		"id": "malady:clamp",
+		"count": 1
+	}
+}

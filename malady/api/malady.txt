@@ -300,6 +300,7 @@ dev.malady.injury.Care | public static final dev.malady.injury.Care NONE
 dev.malady.injury.Care | public static final float DIRTY = 70.0f
 dev.malady.injury.Care | public static final com.mojang.serialization.Codec<dev.malady.injury.Care> CODEC
 dev.malady.injury.Care | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.injury.Care> STREAM_CODEC
+dev.malady.injury.Care | public dev.malady.injury.Care(dev.malady.injury.Lodged, int, boolean, dev.malady.injury.Dressing, float, float, float, float, float, boolean, dev.malady.injury.Surgery)
 dev.malady.injury.Care | public dev.malady.injury.Care(dev.malady.injury.Lodged, int, boolean, dev.malady.injury.Dressing, float, float, float, float, float, boolean)
 dev.malady.injury.Care | public dev.malady.injury.Care(dev.malady.injury.Lodged, int, boolean, dev.malady.injury.Dressing, float, float, float, float)
 dev.malady.injury.Care | public dev.malady.injury.Care(boolean, int, boolean, dev.malady.injury.Dressing, float, float, float, float)
@@ -315,6 +316,9 @@ dev.malady.injury.Care | public dev.malady.injury.Care withDressing(dev.malady.i
 dev.malady.injury.Care | public dev.malady.injury.Care withInfection(float)
 dev.malady.injury.Care | public dev.malady.injury.Care withStrain(float)
 dev.malady.injury.Care | public dev.malady.injury.Care withFound(boolean)
+dev.malady.injury.Care | public boolean opened()
+dev.malady.injury.Care | public dev.malady.injury.Care cutOpen(float)
+dev.malady.injury.Care | public dev.malady.injury.Care withSurgery(dev.malady.injury.Surgery)
 dev.malady.injury.Care | public dev.malady.injury.Care reopened()
 dev.malady.injury.Care | public final java.lang.String toString()
 dev.malady.injury.Care | public final int hashCode()
@@ -329,6 +333,7 @@ dev.malady.injury.Care | public float closedWell()
 dev.malady.injury.Care | public float dressedWell()
 dev.malady.injury.Care | public float strain()
 dev.malady.injury.Care | public boolean found()
+dev.malady.injury.Care | public dev.malady.injury.Surgery surgery()
 public final class dev.malady.injury.Dressing extends java.lang.Enum<dev.malady.injury.Dressing> implements net.minecraft.util.StringRepresentable
 dev.malady.injury.Dressing | public static final dev.malady.injury.Dressing NONE
 dev.malady.injury.Dressing | public static final dev.malady.injury.Dressing RAG
@@ -366,6 +371,7 @@ dev.malady.injury.Injuries | public static final dev.malady.injury.Injuries NONE
 dev.malady.injury.Injuries | public static final com.mojang.serialization.Codec<dev.malady.injury.Injuries> CODEC
 dev.malady.injury.Injuries | public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, dev.malady.injury.Injuries> STREAM_CODEC
 dev.malady.injury.Injuries | public dev.malady.injury.Injuries(java.util.List<dev.malady.injury.Injury>)
+dev.malady.injury.Injuries | public dev.malady.injury.Injuries with(dev.malady.injury.Injury)
 dev.malady.injury.Injuries | public float bleeding()
 dev.malady.injury.Injuries | public float bleedingOutside()
 dev.malady.injury.Injuries | public float bleedingInside()
@@ -502,6 +508,10 @@ dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatm
 dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment SEAL
 dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment RELIEVE
 dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment PULSE
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment OPEN
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment CLAMP
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment SEW
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment CLOSE
 dev.malady.treatment.Treatment | public static dev.malady.treatment.Treatment[] values()
 dev.malady.treatment.Treatment | public static dev.malady.treatment.Treatment valueOf(java.lang.String)
 dev.malady.treatment.Treatment | public java.lang.String id()
@@ -509,6 +519,7 @@ dev.malady.treatment.Treatment | public int ticks()
 dev.malady.treatment.Treatment | public boolean wraps()
 dev.malady.treatment.Treatment | public net.minecraft.world.item.Item item()
 dev.malady.treatment.Treatment | public boolean keeps()
+dev.malady.treatment.Treatment | public boolean surgical()
 dev.malady.treatment.Treatment | public boolean painful()
 dev.malady.treatment.Treatment | public boolean applies(dev.malady.injury.Injury)
 dev.malady.treatment.Treatment | public dev.malady.injury.Injury apply(dev.malady.injury.Injury)

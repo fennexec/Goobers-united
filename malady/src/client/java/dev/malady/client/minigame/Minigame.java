@@ -56,6 +56,10 @@ public abstract class Minigame {
 			case PACK -> new PackGame(injury);
 			case SEAL -> new SealGame(injury);
 			case RELIEVE -> new NeedleGame(injury);
+			case OPEN -> new CutGame(injury);
+			case CLAMP -> new ClampGame(injury);
+			case SEW -> new SewGame(injury);
+			case CLOSE -> new StitchGame(injury);
 			case PULSE -> throw new IllegalArgumentException("is of a patient, not of a wound"); // see PulseGame
 		};
 	}

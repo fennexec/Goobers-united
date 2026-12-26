@@ -53,7 +53,7 @@ public final class InsideGameTests {
 		int second = 0;
 		for (; second < 3600 && player.isAlive() && !Health.collapsed(player) && !Health.injuries(player).list().isEmpty(); second++) {
 			Injury now = only(player);
-			Treatment next = how < 0 || second % 10 != 9 ? null : Advice.inside(now, treatment -> !List.of(never).contains(treatment));
+			Treatment next = how < 0 || second % 10 != 9 ? null : Advice.inside(now, treatment -> !treatment.surgical() && !List.of(never).contains(treatment));
 			if (next != null) {
 				Health.changeInjuries(player, all -> all.with(0, next.apply(all.list().getFirst(), how)));
 			}
@@ -254,6 +254,105 @@ public final class InsideGameTests {
 				check(helper, Treating.active(player) == null, "over");
 				ApiGameTests.remove(player);
 				helper.succeed();
+			});
+		});
+	}
+
+	/** The whole way, as advised. @return the injury after so many minutes, or null if it has healed */
+	private static Injury later(GameTestHelper helper, Injury injury, int minutes) {
+		ServerPlayer player = ApiGameTests.player(helper, 2.5);
+		Health.injure(player, injury);
+		for (int i = 0; i < 60 * minutes && !Health.injuries(player).list().isEmpty(); i++) {
+			Health.change(player, body -> body.with(BodyStat.BLOOD, 100).with(BodyStat.VITALITY, 100));
+			player.tickCount = (player.tickCount / 20 + 1) * 20;
+			Trauma.tick(player);
+		}
+		Injury left = Health.injuries(player).list().isEmpty() ? null : only(player);
+		ApiGameTests.remove(player);
+		return left;
+	}
+
+	@GameTest
+	public void surgeryStepByStep(GameTestHelper helper) {
+		for (InjuryType type : List.of(InjuryType.HURT_LIVER, InjuryType.HURT_KIDNEY, InjuryType.HURT_LUNG, InjuryType.HURT_HEART, InjuryType.HURT_STOMACH, InjuryType.HURT_GUTS, InjuryType.TORN_ARTERY)) {
+			boolean bleeds = type == InjuryType.HURT_LIVER || type == InjuryType.HURT_KIDNEY || type == InjuryType.TORN_ARTERY;
+			Injury injury = Injury.fresh(type, BodyPart.TORSO, 60);
+			check(helper, injury.known() == Treatment.OPEN.applies(injury), "not before it is known: " + type);
+			injury = injury.withCare(injury.care().withFound(true));
+			List<Treatment> done = new ArrayList<>();
+			Injury open = null;
+			for (Treatment next; done.size() < 9 && (next = Advice.inside(injury, treatment -> true)) != null; ) {
+				check(helper, next.applies(injury), next + " for " + injury);
+				injury = next.apply(injury, 0.9f);
+				done.add(next);
+				open = next == Treatment.OPEN ? injury : open;
+			}
+			List<Treatment> cut = done.subList(done.indexOf(Treatment.OPEN), done.size());
+			check(helper, cut.equals(bleeds ? List.of(Treatment.OPEN, Treatment.CLAMP, Treatment.RINSE, Treatment.SEW, Treatment.CLOSE) : List.of(Treatment.OPEN, Treatment.RINSE, Treatment.SEW, Treatment.CLOSE)), type + ": " + done);
+			check(helper, injury.care().closed() && !injury.care().opened() && !injury.care().dressed() && injury.flow() < 0.5f, "sewn and closed: " + injury);
+			check(helper, !Treatment.PACK.applies(injury) && !Treatment.SEAL.applies(injury) && !Treatment.OPEN.applies(injury), "nothing more to do: " + injury);
+			Injury left = later(helper, Injury.fresh(type, BodyPart.TORSO, 60).withBleeding(0), 8);
+			Injury mended = later(helper, injury, 8);
+			check(helper, mended == null || left != null && 60 - mended.severity() > 1.8f * (60 - left.severity()) && mended.care().infection() < 40, type + " heals faster: " + mended + ", else " + left);
+			Injury forgotten = later(helper, open, 8);
+			check(helper, forgotten != null && forgotten.severity() >= 60 && forgotten.care().infection() > 60, "an open body festers: " + forgotten);
+		}
+		check(helper, !Treatment.OPEN.applies(Injury.fresh(InjuryType.TORN_ARTERY, BodyPart.LEFT_ARM, 60)) && !Treatment.OPEN.applies(Injury.fresh(InjuryType.HURT_SPINE, BodyPart.TORSO, 60)), "neither arms nor the spine");
+		for (Injury injury : List.of(Treatment.OPEN.apply(Injury.fresh(InjuryType.HURT_LIVER, BodyPart.TORSO, 50), 0.7f), Treatment.CLAMP.apply(Treatment.OPEN.apply(Injury.fresh(InjuryType.HURT_LIVER, BodyPart.TORSO, 50), 0.7f)))) {
+			check(helper, Injury.CODEC.parse(JsonOps.INSTANCE, Injury.CODEC.encodeStart(JsonOps.INSTANCE, injury).getOrThrow()).getOrThrow().equals(injury), "saved: " + injury);
+			var buffer = Unpooled.buffer();
+			Injury.STREAM_CODEC.encode(buffer, injury);
+			check(helper, Injury.STREAM_CODEC.decode(buffer).equals(injury), "sent: " + injury);
+		}
+		helper.succeed();
+	}
+
+	/** Another player, who lies down, with painkillers; and afterwards there is a cut to heal. */
+	@GameTest(maxTicks = 400)
+	public void anOperation(GameTestHelper helper) {
+		ServerPlayer patient = ApiGameTests.player(helper, 2.5);
+		ServerPlayer surgeon = ApiGameTests.player(helper, 3.5);
+		Injury liver = Injury.fresh(InjuryType.HURT_LIVER, BodyPart.TORSO, 50);
+		Health.injure(patient, liver.withCare(liver.care().withFound(true)));
+		for (var item : List.of(MaladyItems.SCALPEL, MaladyItems.CLAMP)) {
+			surgeon.getInventory().add(new ItemStack(item));
+			patient.getInventory().add(new ItemStack(item));
+		}
+		surgeon.getInventory().add(new ItemStack(MaladyItems.SUTURE_KIT, 2));
+		Treating.start(patient, patient, 0, Treatment.OPEN, true);
+		check(helper, Treating.active(patient) == null, "nobody opens themselves");
+		Treating.start(surgeon, patient, 0, Treatment.OPEN, true);
+		check(helper, Treating.active(surgeon) == null, "not while the patient stands");
+		dev.malady.agility.AgilityAccess.crawl(patient, true);
+		Treating.start(surgeon, patient, 0, Treatment.OPEN, true);
+		check(helper, Treating.active(surgeon) == null, "not without painkillers");
+		Health.change(patient, body -> body.with(BodyStat.PAIN_RELIEF, 100));
+		operate(helper, surgeon, patient, new ArrayList<>(List.of(Treatment.OPEN, Treatment.CLAMP, Treatment.SEW, Treatment.CLOSE)), () -> {
+			var list = Health.injuries(patient).list();
+			check(helper, list.size() == 2 && list.getFirst().care().closed() && !list.getFirst().care().opened(), "sewn: " + list);
+			check(helper, list.get(1).type() == InjuryType.LACERATION && list.get(1).care().closed() && list.get(1).part() == BodyPart.TORSO, "and the cut: " + list);
+			check(helper, surgeon.getInventory().countItem(MaladyItems.SUTURE_KIT) == 0 && surgeon.getInventory().countItem(MaladyItems.SCALPEL) == 1, "what it took");
+			dev.malady.agility.AgilityAccess.crawl(patient, false);
+			check(helper, !Trauma.onBack(patient), "gets up");
+			ApiGameTests.remove(patient);
+			ApiGameTests.remove(surgeon);
+			helper.succeed();
+		});
+	}
+
+	private static void operate(GameTestHelper helper, ServerPlayer surgeon, ServerPlayer patient, List<Treatment> steps, Runnable then) {
+		if (steps.isEmpty()) {
+			then.run();
+			return;
+		}
+		Treatment step = steps.removeFirst();
+		Treating.start(surgeon, patient, 0, step, false);
+		check(helper, Treating.active(surgeon) != null && Trauma.onBack(patient), step + " begins: " + Health.injuries(patient));
+		helper.runAfterDelay(5, () -> {
+			Treating.result(surgeon, 0.9f);
+			helper.runAfterDelay(25, () -> {
+				check(helper, Treating.active(surgeon) == null, step + " is done");
+				operate(helper, surgeon, patient, steps, then);
 			});
 		});
 	}

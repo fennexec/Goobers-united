@@ -50,7 +50,7 @@ public final class Hands {
 	 * Walking and running do not count, see {@link #gait}, and neither does lying still on the ground.
 	 */
 	public static boolean busy(Player player, HumanoidArm arm, float partialTick) {
-		if (Trauma.collapsed(player) || DrinkingClient.pose(player, partialTick) != null || TreatingClient.pose(player, partialTick) != null || WorkClient.pose(player, partialTick) != null) {
+		if (Trauma.onBack(player) || DrinkingClient.pose(player, partialTick) != null || TreatingClient.pose(player, partialTick) != null || WorkClient.pose(player, partialTick) != null) {
 			return true;
 		}
 		TreatingClient.Offered offered = TreatingClient.offered(player, partialTick);

@@ -33,6 +33,10 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 	private static final float DIES = 4;
 	/** Pressed or tied off, blood clots so many times as fast. */
 	private static final float STILL = 4;
+	/** How much it hurts to lie there with an open body, beside all else. */
+	private static final float OPENED = 25;
+	/** Germs in it, a minute. */
+	private static final float EXPOSED = 14;
 	/** How fast that infects it at least, however clean it is; three of it the body copes with. */
 	private static final float OVERLOOKED = 6;
 
@@ -125,7 +129,7 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 	}
 
 	float pain() {
-		return type.pain() * severity / 100 * (care.closed() ? 0.6f : 1) + care.stuck().pain() + care.infection() / 4;
+		return (care.opened() ? OPENED : 0) + type.pain() * severity / 100 * (care.closed() ? 0.6f : 1) + care.stuck().pain() + care.infection() / 4;
 	}
 
 	float impairment() {
@@ -173,7 +177,7 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 
 	private Injury laterInside(Healing with) {
 		boolean tied = care.dressing() == Dressing.TOURNIQUET;
-		float cared = tied ? 0 : type.bone() ? careFactor() : (care.dressed() ? 1.3f + 0.7f * care.dressedWell() : 1) * (1 - care.infection() / 100);
+		float cared = tied ? 0 : type.bone() ? careFactor() : (care.opened() ? 0 : care.closed() ? 2.2f + 2 * care.closedWell() : care.dressed() ? 1.3f + 0.7f * care.dressedWell() : 1) * (1 - care.infection() / 100);
 		float left = severity - type.healing() * with.healing * cared * with.minutes;
 		float strain = 0;
 		if (tied) {
@@ -182,13 +186,14 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 				left = Math.min(100, severity + DIES * with.minutes);
 			}
 		} else if (type.organ() == Organ.LEFT_LUNG) {
-			float gets = care.dressing() == Dressing.SEAL ? 0.4f * (1 - care.dressedWell()) - 0.3f : 1; // through a good one it finds its way out
+			float gets = care.opened() ? 0 : care.closed() ? 0.5f * (1 - care.closedWell()) - 0.5f : care.dressing() == Dressing.SEAL ? 0.4f * (1 - care.dressedWell()) - 0.3f : 1; // through a good one it finds its way out
 			strain = care.strain() + AIR * gets * severity / 60 * with.minutes;
 		}
-		float bleeds = bleeding - type.clotting() * with.clotting * (care.dressed() && care.dressing() != Dressing.SEAL ? STILL : 1) * with.minutes;
+		float bleeds = bleeding - type.clotting() * with.clotting * (care.closed() || care.dressed() && care.dressing() != Dressing.SEAL ? STILL : 1) * with.minutes;
 		float infection = care.infection();
-		if (type.germs() > 0) {
-			float spills = type.germs() * severity / 60 * (care.dressed() ? 0.35f + 0.3f * (1 - care.dressedWell()) : 1);
+		if (type.germs() > 0 || care.opened() || infection > 0) {
+			float exposed = !care.opened() ? 0 : EXPOSED * (care.cleaned() > 0 ? 0.6f : 1) * (care.dressed() ? 0.5f : 1);
+			float spills = exposed + type.germs() * severity / 60 * (care.closed() ? 0.4f * (1 - care.closedWell()) : care.dressed() ? 0.35f + 0.3f * (1 - care.dressedWell()) : 1);
 			float defence = (infection < SPREADING ? IMMUNITY : 0) + (with.antibiotics ? ANTIBIOTICS : 0);
 			infection += ((spills + (infection < SPREADING ? 0 : 3)) * with.germs - defence) * with.minutes;
 		}

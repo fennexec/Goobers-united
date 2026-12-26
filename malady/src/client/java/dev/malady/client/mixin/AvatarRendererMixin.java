@@ -54,7 +54,7 @@ abstract class AvatarRendererMixin {
 			work = MortarWork.stepUp(self, state, work, avatar.getPosition(partialTick));
 		}
 		state.setData(WorkClient.KEY, work);
-		TreatingClient.Offered offered = avatar instanceof Player player && !Trauma.collapsed(player) ? TreatingClient.offered(player, partialTick) : null;
+		TreatingClient.Offered offered = avatar instanceof Player player && !Trauma.onBack(player) ? TreatingClient.offered(player, partialTick) : null;
 		state.setData(Reaching.OFFER, offered == null ? null : new Reaching.Offer(Wound.inModel(self, state, offered.to()), offered.arm() == BodyPart.RIGHT_ARM, offered.weight()));
 		if (tending != null && tending.place() != null) { // turns to the wound, not where the eyes happened to be
 			float yaw = (float) Math.toDegrees(Math.atan2(state.x - tending.place().x, tending.place().z - state.z));
@@ -80,7 +80,7 @@ abstract class AvatarRendererMixin {
 						tending.rightWorks() ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND, avatar);
 			}
 		}
-		Hanging.Pose hanging = avatar instanceof Player player && !Trauma.collapsed(player) ? Hanging.of(player, partialTick) : null;
+		Hanging.Pose hanging = avatar instanceof Player player && !Trauma.onBack(player) ? Hanging.of(player, partialTick) : null;
 		if (hanging != null) { // to the wall, or away from it; the head looks where it likes
 			float head = state.bodyRot + state.yRot;
 			if (hanging.leap() >= 0) {
@@ -97,16 +97,16 @@ abstract class AvatarRendererMixin {
 		if (door != null) { // the hand goes to the handle, it does not hit it
 			state.attackTime = 0;
 		}
-		AgilityClient.Over over = avatar instanceof Player player && !Trauma.collapsed(player) ? AgilityClient.over(player, partialTick) : null;
+		AgilityClient.Over over = avatar instanceof Player player && !Trauma.onBack(player) ? AgilityClient.over(player, partialTick) : null;
 		if (over != null) { // the body goes where the way goes, the head stays
 			float head = state.bodyRot + state.yRot;
 			state.bodyRot = Mth.rotLerp(over.weight(), state.bodyRot, over.move().yaw());
 			state.yRot = Mth.clamp(Mth.wrapDegrees(head - state.bodyRot), -75, 75);
 		}
 		state.setData(AgilityClient.OVER, over == null ? null : new AgilityPose.Hold(over, Wound.inModel(self, state, over.move().hand(over.ticks(), -0.27f)), Wound.inModel(self, state, over.move().hand(over.ticks(), 0.27f))));
-		AgilityClient.Crawl crawl = avatar instanceof Player player && !Trauma.collapsed(player) ? AgilityClient.crawl(player, partialTick) : null;
+		AgilityClient.Crawl crawl = avatar instanceof Player player && !Trauma.onBack(player) ? AgilityClient.crawl(player, partialTick) : null;
 		state.setData(AgilityClient.CRAWL, crawl);
-		Running.Pose running = avatar instanceof Player player && !Trauma.collapsed(player) ? Running.of(player, partialTick) : null;
+		Running.Pose running = avatar instanceof Player player && !Trauma.onBack(player) ? Running.of(player, partialTick) : null;
 		if (running != null && running.slide() > 0) {
 			float head = state.bodyRot + state.yRot;
 			state.bodyRot = Mth.rotLerp(running.slide(), state.bodyRot, running.yaw());

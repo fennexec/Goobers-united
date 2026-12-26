@@ -41,6 +41,7 @@ public final class Holding {
 
 	private enum Kind {
 		BANDAGE(46, true), RAG(40, false), DISINFECTANT(50, false), TWEEZERS(30, false), SUTURE_KIT(60, false), SPLINT(44, true), BURN_SALVE(24, false),
+		SCALPEL(60, false), CLAMP(30, false),
 		PAINKILLERS(28, false), ANTIBIOTICS(50, false), WATER(50, false),
 		BLOOD_BAG(40, false), COLD_PACK(40, false),
 		/** In a leaf: smelled at now and then, unfolded and eaten. */
@@ -63,7 +64,7 @@ public final class Holding {
 
 	private static final Map<Item, Kind> KINDS = Map.ofEntries(Map.entry(MaladyItems.BANDAGE, Kind.BANDAGE), Map.entry(MaladyItems.RAG, Kind.RAG),
 			Map.entry(MaladyItems.DIRTY_RAG, Kind.RAG), Map.entry(MaladyItems.DISINFECTANT, Kind.DISINFECTANT), Map.entry(MaladyItems.TWEEZERS, Kind.TWEEZERS),
-			Map.entry(MaladyItems.SUTURE_KIT, Kind.SUTURE_KIT), Map.entry(MaladyItems.WATER_FILTER, Kind.SUTURE_KIT), Map.entry(MaladyItems.SPLINT, Kind.SPLINT), Map.entry(MaladyItems.BURN_SALVE, Kind.BURN_SALVE),
+			Map.entry(MaladyItems.SUTURE_KIT, Kind.SUTURE_KIT), Map.entry(MaladyItems.SCALPEL, Kind.SCALPEL), Map.entry(MaladyItems.CLAMP, Kind.CLAMP), Map.entry(MaladyItems.WATER_FILTER, Kind.SUTURE_KIT), Map.entry(MaladyItems.SPLINT, Kind.SPLINT), Map.entry(MaladyItems.BURN_SALVE, Kind.BURN_SALVE),
 			Map.entry(MaladyItems.PAINKILLERS, Kind.PAINKILLERS), Map.entry(MaladyItems.ANTIBIOTICS, Kind.ANTIBIOTICS), Map.entry(MaladyItems.CLEAN_WATER_BOTTLE, Kind.WATER),
 			Map.entry(MaladyItems.WATERSKIN, Kind.WATER), Map.entry(MaladyItems.CANTEEN, Kind.WATER), Map.entry(MaladyItems.CLEAN_WATER_BUCKET, Kind.WATER),
 			Map.entry(MaladyItems.EMPTY_BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.BLOOD_BAG, Kind.BLOOD_BAG), Map.entry(MaladyItems.COLD_PACK, Kind.COLD_PACK),
@@ -149,7 +150,7 @@ public final class Holding {
 	/** What a player does with the item in the main hand, or null if it is none of Malady's or the hands do something else. */
 	public static Pose pose(Player player, ItemStack stack, float partialTick) {
 		Kind kind = KINDS.get(stack.getItem());
-		if (kind == null || Trauma.collapsed(player) || TreatingClient.pose(player, partialTick) != null) {
+		if (kind == null || Trauma.onBack(player) || TreatingClient.pose(player, partialTick) != null) {
 			return null;
 		}
 		Held held = HELD.get(player);
@@ -206,7 +207,11 @@ public final class Holding {
 				float closed = in * wave(p * 3 - 0.25f);
 				frame = closed > 0.5f ? 2 : closed > 0 ? 1 : 0;
 			}
-			case SUTURE_KIT -> { // looks at it from all sides
+			case CLAMP -> { // snaps it shut and open
+				hand.add(-0.06f * in, 0.05f * in, 0);
+				frame = in * wave(p * 3 - 0.25f) > 0 ? 1 : 0;
+			}
+			case SUTURE_KIT, SCALPEL -> { // looks at it from all sides
 				hand.add(-0.06f * in, 0.05f * in, 0);
 				turn.y = 360 * smooth(0.1f, 0.9f, p);
 			}
@@ -434,6 +439,12 @@ public final class Holding {
 
 	// ---------------------------------------------------------------- at a wound
 
+	/** Whether it is long and thin, and the hand has to stay behind it so that it is seen. */
+	public static boolean instrument(ItemStack stack) {
+		Kind kind = KINDS.get(stack.getItem());
+		return kind == Kind.SCALPEL || kind == Kind.CLAMP;
+	}
+
 	/** Bottles pour, and points go to the wound. */
 	public static Quaternionf atWork(ItemStack stack, boolean right) {
 		Kind kind = KINDS.get(stack.getItem());
@@ -441,6 +452,7 @@ public final class Holding {
 		return kind == null ? new Quaternionf() : switch (kind) {
 			case DISINFECTANT, WATER -> new Quaternionf().rotateZ(side * 1.9f);
 			case TWEEZERS, SUTURE_KIT -> new Quaternionf().rotateX(-1.7f);
+			case SCALPEL, CLAMP -> new Quaternionf().rotateZ(side * 0.75f).rotateX(-1.05f);
 			case BURN_SALVE, REMEDY -> new Quaternionf().rotateX(0.5f);
 			default -> new Quaternionf();
 		};
@@ -464,6 +476,7 @@ public final class Holding {
 			}
 			return switch (kind) {
 				case BANDAGE, DISINFECTANT, SUTURE_KIT, BURN_SALVE, WATER, REMEDY -> 1;
+				case CLAMP -> tending.work() == null || tending.work().off() < 0.5f ? 1 : 0;
 				case TWEEZERS -> tending.work() == null ? 1 : tending.work().off() < 0.5f ? 2 : 0;
 				default -> 0;
 			};

@@ -7,6 +7,7 @@ import dev.malady.injury.BodyPart;
 import dev.malady.injury.Dressing;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
+import dev.malady.injury.Surgery;
 import net.minecraft.world.item.Item;
 
 import java.util.function.Supplier;
@@ -38,7 +39,15 @@ public enum Treatment {
 	/** Lets out the air that presses on a lung. */
 	RELIEVE("relieve", 70, false, () -> MaladyItems.CHEST_NEEDLE),
 	/** Of no wound, but of the whole body: see {@link Pulse}. */
-	PULSE("pulse", 90, false, null);
+	PULSE("pulse", 90, false, null),
+	/** Surgery, see {@link Operating}: first a cut. */
+	OPEN("open", 110, false, () -> MaladyItems.SCALPEL),
+	/** Finds what bleeds in there and closes it, for now. */
+	CLAMP("clamp", 100, false, () -> MaladyItems.CLAMP),
+	/** The organ itself. */
+	SEW("sew", 180, false, () -> MaladyItems.SUTURE_KIT),
+	/** The skin over it. */
+	CLOSE("close", 140, false, () -> MaladyItems.SUTURE_KIT);
 
 	/** Whoever takes out a small thing worse than this overlooks another one. In a hurry it always is. */
 	private static final float CAREFUL = 0.6f;
@@ -83,9 +92,14 @@ public enum Treatment {
 		return this == LISTEN;
 	}
 
+	/** Whether it is done in an open body, or opens it. */
+	public boolean surgical() {
+		return this == OPEN || this == CLAMP || this == SEW || this == CLOSE;
+	}
+
 	/** Whether it hurts more than the wound itself. */
 	public boolean painful() {
-		return this == PRESS || this == PACK || this == RELIEVE || this == EXTRACT || this == PULL_OUT || this == STITCH || this == DISINFECT;
+		return surgical() || this == PRESS || this == PACK || this == RELIEVE || this == EXTRACT || this == PULL_OUT || this == STITCH || this == DISINFECT;
 	}
 
 	/** Whether it would help, or at least be possible, now. */
@@ -109,7 +123,7 @@ public enum Treatment {
 			case SPLINT -> bone && limb && !care.closed();
 			case BANDAGE, RAG -> bare && !care.lodged() && (injury.open() || bone && !limb);
 			case UNDRESS -> care.dressed();
-			case LISTEN, PRESS, TOURNIQUET, LOOSEN, PACK, SEAL, RELIEVE, PULSE -> false;
+			case LISTEN, PRESS, TOURNIQUET, LOOSEN, PACK, SEAL, RELIEVE, PULSE, OPEN, CLAMP, SEW, CLOSE -> false;
 		};
 	}
 
@@ -118,8 +132,14 @@ public enum Treatment {
 		Organ organ = injury.type().organ();
 		boolean chest = organ == Organ.HEART || organ == Organ.LEFT_LUNG;
 		boolean limb = injury.part() != BodyPart.HEAD && injury.part() != BodyPart.TORSO;
-		boolean bare = injury.known() && !care.dressed();
+		boolean bare = injury.known() && !care.dressed() && !care.closed();
+		boolean bleeds = organ == Organ.LIVER || organ == Organ.LEFT_KIDNEY || organ == Organ.ARTERY;
 		return switch (this) {
+			case OPEN -> injury.known() && !limb && organ != Organ.SPINE && !care.closed() && !care.opened();
+			case CLAMP -> bleeds && care.surgery() == Surgery.OPEN && !care.closed();
+			case SEW -> care.opened() && !care.closed() && (!bleeds || care.surgery() == Surgery.CLAMPED);
+			case CLOSE -> care.opened() && care.closed();
+			case RINSE -> care.opened() && (care.cleaned() < 1 || care.infection() > 10);
 			case LISTEN -> !injury.known() && chest;
 			case PRESS -> !injury.known() && !chest;
 			case TOURNIQUET -> bare && organ == Organ.ARTERY && limb;
@@ -163,6 +183,10 @@ public enum Treatment {
 			case SEAL -> injury.withCare(care.withDressing(Dressing.SEAL, well));
 			case RELIEVE -> injury.withCare(care.withStrain(care.strain() * 0.6f * (1 - well)));
 			case PULSE -> injury;
+			case OPEN -> injury.withCare(care.cutOpen(8 * (1 - well))).withBleeding(bleeding + 1 + 4 * (1 - well));
+			case CLAMP -> injury.withCare(care.withSurgery(Surgery.CLAMPED)).withBleeding(bleeding * (0.35f - 0.3f * well));
+			case SEW -> injury.withCare(care.withSurgery(care.surgery()).withClosed(well)).withBleeding(bleeding * (0.5f - 0.5f * well));
+			case CLOSE -> injury.withCare(care.withSurgery(Surgery.NONE));
 			case UNDRESS -> injury.withCare(care.withDressing(Dressing.NONE, 1)).withBleeding(injury.open() ? bleeding + 3 * (1 - well) : bleeding);
 		};
 	}

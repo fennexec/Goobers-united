@@ -66,7 +66,7 @@ abstract class ItemInHandRendererMixin {
 
 	@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
 	private void malady$agility(float partialTick, PoseStack poses, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo info) {
-		if (!player.isInvisible() && !Trauma.collapsed(player)) {
+		if (!player.isInvisible() && !Trauma.onBack(player)) {
 			FirstPersonAgility.inView(poses, player, partialTick, (arm, placed) -> renderPlayerArm(placed, collector, light, 0, 0, arm));
 		}
 	}

@@ -128,6 +128,6 @@ public record Wound(Vec3 place, Vec3 down, Vec3 out, boolean behind) {
 
 	/** Whether a player lies, and has no shoulders to the left and right for one who stands before them. */
 	public static boolean lies(AbstractClientPlayer player) {
-		return Trauma.collapsed(player) || player.isSleeping();
+		return Trauma.onBack(player) || player.isSleeping();
 	}
 }

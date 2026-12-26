@@ -242,6 +242,7 @@ public final class Agility {
 	}
 
 	static void crawl(ServerPlayer player, boolean down) {
+		Trauma.letGo(player);
 		if (down && free(player) && !busy(player)) {
 			player.setAttached(CRAWLS, true);
 		} else {

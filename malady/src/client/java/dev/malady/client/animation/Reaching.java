@@ -18,6 +18,8 @@ public final class Reaching {
 	public static final RenderStateDataKey<Offer> OFFER = RenderStateDataKey.create(() -> "malady offered arm");
 	/** From the shoulder to the palm, in pixels. */
 	private static final float ARM = 10;
+	/** So far a scalpel sticks out of the hand. */
+	private static final float INSTRUMENT = 4;
 	private static final float SHOULDER_BACK = 2.5f;
 	private static final float SHOULDER_FORTH = 3;
 
@@ -32,8 +34,8 @@ public final class Reaching {
 			boolean works = side < 0 == pose.rightWorks();
 			Vector3f hand = new Vector3f(wound);
 			if (pose.pulse()) {
-				if (works) { // two fingers on top, which give way with each beat
-					hand.set(pose.hand() == null ? wound : pose.hand()).add(0, 0.7f * pose.beat(), 0);
+				if (works) { // two fingers on top, quite still
+					hand.set(pose.hand() == null ? wound : pose.hand());
 				} else { // carries the arm from below
 					hand.add(side * 1.5f, 2.6f, 0.5f);
 				}
@@ -44,7 +46,12 @@ public final class Reaching {
 			} else {
 				hand.add(busy(pose, side));
 			}
-			aim(side < 0 ? model.rightArm : model.leftArm, hand, pose.weight());
+			ModelPart arm = side < 0 ? model.rightArm : model.leftArm;
+			if (works && Holding.instrument(pose.item())) { // its point is at the wound, not the hand
+				Vector3f back = new Vector3f(arm.x, arm.y, arm.z).sub(hand);
+				hand.add(back.mul(INSTRUMENT / Math.max(back.length(), 0.01f)));
+			}
+			aim(arm, hand, pose.weight());
 		}
 	}
 
@@ -61,7 +68,7 @@ public final class Reaching {
 			if (work != null) {
 				hand.add(-0.5f * work.right(), -1.5f * work.off(), -0.5f * work.lower());
 			}
-			aim(pose.rightWorks() ? model.rightArm : model.leftArm, hand.add(0, 0.6f * pose.beat() - 0.6f, 0), pose.weight());
+			aim(pose.rightWorks() ? model.rightArm : model.leftArm, hand.add(0, -0.6f, 0), pose.weight());
 			return;
 		}
 		if (work == null) {

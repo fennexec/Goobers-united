@@ -1,6 +1,6 @@
 # Organs — design draft
 
-Asked for and approved 2026-12-26. Steps 1 to 3 are built (2026-12-26). Fish, birds, squids and other small animals have no anatomy yet. Steps 4 and 5 are still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
+Asked for and approved 2026-12-26. Steps 1 to 4 are built (2026-12-26). Fish, birds, squids and other small animals have no anatomy yet. Step 5 is still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
 
 ## Core idea
 
@@ -117,6 +117,23 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
   It tells the rate and one thing more: blood lost inside, thin, hot, cold, fast, calm, or a hurt heart that stumbles. In a hurry the rate is rough and nobody can tell that the blood is lost inside.
   There is none below a tourniquet; the other wrist is taken if that one is free.
 - The game rule `maladyOrgans` turns it off for players.
+
+## How step 4 works
+
+- For organs of torso and neck, once they are known; not for the spine, and not for arms and legs. Another player has to do it. The patient is unconscious, asleep, or lies down (the key for crawling) and turns on the back;
+  who is awake needs 45 % pain relief before the cut, that is two painkillers. Getting up again: the same key, or by itself 30 seconds after the last stitch.
+
+| Step | Takes | Game | Else |
+|---|---|---|---|
+| Open | scalpel | one cut along a line, without haste | bleeds a little; germs get in |
+| Clamp: liver, kidney, artery | clamp | wipe the blood away, find where it comes from, click exactly there before it is covered again | up to three places |
+| Rinse, if one likes | clean water | as for wounds | fewer germs while it is open |
+| Sew | suture kit | the stitches, on an organ that moves with breath and heart | stops the bleeding, the leak of guts and the air of a lung |
+| Close | suture kit | stitches | leaves a stitched cut in the skin, which heals like any other |
+
+- Sewn, an organ heals 2 to 4 times as fast; packed only 1.3 to 2 times. While the body is open nothing heals, it hurts, and the infection rises. It may be packed for the time being.
+- Sterile instruments and a surgical mask keep germs out; rain brings more in. In the dark (light below 9) the surgeon sees little. In a hurry it works as well, for half the effect.
+- Whoever stops halfway can go on later: how far it is belongs to the injury (`Care.surgery`).
 
 ## Fitting in
 

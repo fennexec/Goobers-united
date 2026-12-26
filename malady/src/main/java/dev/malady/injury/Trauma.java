@@ -3,6 +3,7 @@ package dev.malady.injury;
 import com.mojang.serialization.Codec;
 import dev.malady.Balance;
 import dev.malady.Malady;
+import dev.malady.agility.Agility;
 import dev.malady.api.HealthEvents;
 import dev.malady.api.Rate;
 import dev.malady.body.Bodies;
@@ -23,6 +24,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -85,6 +87,10 @@ public final class Trauma {
 			.persistent(Injuries.CODEC).syncWith(Injuries.STREAM_CODEC, AttachmentSyncPredicate.all()));
 	private static final AttachmentType<Collapse> COLLAPSE = AttachmentRegistry.create(Malady.id("collapse"), builder -> builder
 			.persistent(Collapse.CODEC).syncWith(Collapse.STREAM_CODEC, AttachmentSyncPredicate.all()));
+	/** Awake, but lying on the back to be operated: since when, or since a surgeon last did something. */
+	private static final AttachmentType<Long> ON_BACK = AttachmentRegistry.create(Malady.id("on_back"), builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all()));
+	/** So long after the last cut or stitch one gets up again. */
+	private static final int LIES_STILL = 600;
 	/** The game time until which the next collapse is death. */
 	private static final AttachmentType<Long> FRAIL_UNTIL = AttachmentRegistry.createPersistent(Malady.id("frail_until"), Codec.LONG);
 
@@ -124,6 +130,23 @@ public final class Trauma {
 
 	public static boolean collapsed(Player player) {
 		return player.hasAttached(COLLAPSE);
+	}
+
+	/** Whether a player lies on the back, unconscious or because they are operated. */
+	public static boolean onBack(Player player) {
+		return collapsed(player) || player.hasAttached(ON_BACK);
+	}
+
+	/** An awake patient who already lies on the floor turns around, or goes on lying there. */
+	public static void layDown(ServerPlayer player) {
+		if (!collapsed(player) && !player.isSleeping()) {
+			player.setAttached(ON_BACK, player.level().getGameTime());
+		}
+	}
+
+	/** Lets who was operated get up. */
+	public static void letGo(ServerPlayer player) {
+		player.removeAttached(ON_BACK);
 	}
 
 	/** What a player feels, 0 to 100. */
@@ -322,6 +345,10 @@ public final class Trauma {
 	public static void tick(ServerPlayer player) {
 		if (player.tickCount % 20 != 0 || !player.isAlive()) {
 			return;
+		}
+		Long lies = player.getAttached(ON_BACK);
+		if (lies != null && (collapsed(player) || !Agility.crawls(player) || player.level().getGameTime() - lies > LIES_STILL)) {
+			letGo(player);
 		}
 		if (player.getAbilities().invulnerable) {
 			player.removeAttached(COLLAPSE);

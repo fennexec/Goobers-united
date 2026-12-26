@@ -233,7 +233,7 @@ or off**. The laptop's Devices app has the same switch and a redstone setting, a
 | Device | FE/t | Does | Features for automations |
 |---|---|---|---|
 | Water Purifier | 32 | makes a bottle of clean water in 10 seconds. Two tanks of 4 bottles; filled with bottles or a bucket (3), or by itself from a water source beside or under it. Glass bottles, waterskins and canteens fill at it, an empty hand drinks 35 % | levels `clean`, `raw` |
-| Sterilizer | 48 | 4 kinds of things, 8 of each, in 20 seconds: dirty rags become clean, and rags, bandages, tweezers and suture kits **sterile**. Starts 2 seconds after it was filled; taking things out early spoils it. Hoppers fill it, and take out from below | state `cycle`, level `progress`, event `finished` |
+| Sterilizer | 48 | 4 kinds of things, 8 of each, in 20 seconds: dirty rags become clean, and rags, bandages, tweezers, scalpels, clamps and suture kits **sterile**. Starts 2 seconds after it was filled; taking things out early spoils it. Hoppers fill it, and take out from below | state `cycle`, level `progress`, event `finished` |
 | Medical Fridge | 12 | 18 places. Blood does not age in it, cold packs get cold in half a minute | state `inside`, level `stock` |
 | Patient Monitor | 8 | shows pulse, oxygen, temperature, blood and vitality of a player within 16 blocks **who wears a charged smart watch**: whoever has collapsed, else sleeps, else is nearest. Beeps with the heart, sounds an alarm; use it to mute | state `patient`, levels `blood`, `vitality`, setting `sound`, event `alarm` |
 | Room Heater | up to 64 | holds 17, 20 or 23 °C in a closed room | setting `target`, states `air`, `room` |

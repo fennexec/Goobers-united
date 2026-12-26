@@ -9,6 +9,7 @@ import dev.malady.injury.BodyPart;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
+import dev.malady.treatment.Operating;
 import dev.malady.treatment.Pulse;
 import dev.malady.treatment.TreatResultPayload;
 import dev.malady.treatment.TreatWork;
@@ -290,6 +291,10 @@ public final class TreatmentScreen extends Screen implements WoundScreen {
 			restingHand(graphics);
 		}
 		game.render(new Canvas(graphics, mirrored()), partialTick);
+		float dark = treatment.surgical() ? Operating.dark(patient) : 0;
+		if (dark > 0) {
+			graphics.fill(0, 0, Minigame.WIDTH, Minigame.HEIGHT, ARGB.color(Math.round(225 * dark), 0x05070C));
+		}
 		if (doneAt < 0) {
 			workingHand(graphics);
 		}
@@ -311,10 +316,11 @@ public final class TreatmentScreen extends Screen implements WoundScreen {
 		graphics.fill(x, y + Minigame.HEIGHT + 3, x + Minigame.WIDTH, y + Minigame.HEIGHT + 6, 0xFF101010);
 		graphics.fill(x, y + Minigame.HEIGHT + 3, x + bar, y + Minigame.HEIGHT + 6, 0xFFD8D2C4);
 		boolean shaking = CloseUp.tremor(rightWorks) > 0.15f && ticks / 60 % 3 == 2;
-		Component hint = Component.translatable(shaking ? "malady.game.tremor" : "malady.game." + game.hint());
+		boolean blind = !shaking && dark > 0.3f && ticks / 60 % 3 == 1;
+		Component hint = Component.translatable("malady.game." + (shaking ? "tremor" : blind ? "dark" : game.hint()));
 		int lineY = y + Minigame.HEIGHT + 9;
 		for (var line : font.split(hint, Minigame.WIDTH)) {
-			graphics.drawString(font, line, x + (Minigame.WIDTH - font.width(line)) / 2, lineY, shaking ? 0xFFE09060 : Panel.FAINT);
+			graphics.drawString(font, line, x + (Minigame.WIDTH - font.width(line)) / 2, lineY, shaking || blind ? 0xFFE09060 : Panel.FAINT);
 			lineY += 10;
 		}
 	}

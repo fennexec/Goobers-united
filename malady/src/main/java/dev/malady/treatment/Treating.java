@@ -136,6 +136,15 @@ public final class Treating {
 		if (active(player) != null || index < 0 || index >= injuries.size() || !treatment.applies(injuries.get(index)) || !can(player, patient, treatment)) {
 			return;
 		}
+		var obstacle = Operating.obstacle(player, patient, treatment);
+		if (obstacle != null) {
+			player.displayClientMessage(obstacle.text(), true);
+			return;
+		}
+		if (treatment.surgical()) {
+			Trauma.layDown(patient);
+			patient.displayClientMessage(Component.translatable("malady.surgery.lie", player.getDisplayName()), true);
+		}
 		begin(player, patient, index, injuries.get(index).type(), injuries.get(index).part(), treatment, quick);
 	}
 
@@ -165,7 +174,7 @@ public final class Treating {
 	}
 
 	private static boolean can(ServerPlayer player, ServerPlayer patient, Treatment treatment) {
-		return player.isAlive() && patient.isAlive() && !Trauma.collapsed(player) && !player.isSpectator() && !player.isSleeping()
+		return player.isAlive() && patient.isAlive() && !Trauma.onBack(player) && !player.isSpectator() && !player.isSleeping()
 				&& !patient.isSpectator() && reaches(player, patient) && has(player, treatment);
 	}
 
@@ -187,7 +196,7 @@ public final class Treating {
 			return;
 		}
 		if (!(player.level().getEntity(active.patient) instanceof ServerPlayer patient) || !can(player, patient, active.treatment)
-				|| left(player, patient, session) || attacked(player)) {
+				|| Operating.obstacle(player, patient, active.treatment == Treatment.OPEN ? Treatment.SEW : active.treatment) != null || left(player, patient, session) || attacked(player)) {
 			stop(player);
 			player.displayClientMessage(Component.translatable("malady.treat.interrupted"), true);
 			return;
@@ -195,6 +204,9 @@ public final class Treating {
 		long time = player.level().getGameTime() - active.startedAt;
 		if (time % 20 == 5 && (active.treatment != Treatment.PULSE || time == 5)) { // who feels it is quiet
 			player.level().playSound(null, patient.blockPosition(), sound(active.treatment), SoundSource.PLAYERS, 0.5f, 0.9f + 0.2f * player.getRandom().nextFloat());
+		}
+		if (active.treatment.surgical() && time % 100 == 0) {
+			Trauma.layDown(patient);
 		}
 		if (session.well == null && time > LONGEST) {
 			stop(player);
@@ -222,6 +234,9 @@ public final class Treating {
 			case WARM -> SoundEvents.WOOL_STEP;
 			case STITCH -> SoundEvents.SHEEP_SHEAR;
 			case PACK -> SoundEvents.WOOL_PLACE;
+			case OPEN -> SoundEvents.SLIME_SQUISH_SMALL;
+			case CLAMP -> SoundEvents.CHAIN_PLACE;
+			case SEW, CLOSE -> SoundEvents.SHEEP_SHEAR;
 			case SEAL -> SoundEvents.HONEY_BLOCK_PLACE;
 			case LISTEN, PRESS -> SoundEvents.WOOL_STEP;
 			case RELIEVE -> SoundEvents.SLIME_SQUISH_SMALL;
@@ -254,7 +269,15 @@ public final class Treating {
 		}
 		Injury ready = Wearing.wears(player, Wearing.COVERS_BREATH) ? unbreathed(before) : before;
 		Injury after = treatment.apply(sterile ? sterilized(ready) : ready, session.well);
-		Trauma.change(patient, injuries -> injuries.with(index, after));
+		if (treatment == Treatment.OPEN) {
+			after = after.withCare(after.care().withInfection(after.care().infection() + Operating.germs(player, patient, sterile)));
+		}
+		Injury now = after;
+		Trauma.change(patient, injuries -> injuries.with(index, now));
+		if (treatment == Treatment.CLOSE) { // the cut itself has to heal
+			Injury cut = Injury.fresh(InjuryType.LACERATION, before.part(), 25).withBleeding(0);
+			Trauma.change(patient, injuries -> injuries.with(cut.withCare(cut.care().withCleaned(sterile ? 2 : 1, 0).withClosed(session.well))));
+		}
 		if (treatment.painful()) {
 			Bodies.update(patient, body -> body.add(BodyStat.PAIN_RELIEF, -PAIN * (1.5f - session.well)));
 		}

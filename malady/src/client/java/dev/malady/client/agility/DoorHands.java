@@ -48,7 +48,7 @@ public final class DoorHands {
 	/** Null for whoever has nothing to do with a door. */
 	public static Pose of(Player player, float partialTick) {
 		Doors.Touch touch = Doors.of(player);
-		if (touch == null || Trauma.collapsed(player) || AgilityClient.over(player, partialTick) != null || Hanging.of(player, partialTick) != null) {
+		if (touch == null || Trauma.onBack(player) || AgilityClient.over(player, partialTick) != null || Hanging.of(player, partialTick) != null) {
 			return null;
 		}
 		float ticks = player.level().getGameTime() - touch.since() + partialTick - (player == Minecraft.getInstance().player ? 0 : SEEN_LATE);

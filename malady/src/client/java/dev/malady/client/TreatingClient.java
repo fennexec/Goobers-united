@@ -6,7 +6,6 @@ import dev.malady.client.animation.Stance;
 import dev.malady.client.animation.Wound;
 import dev.malady.client.screen.BodyScreen;
 import dev.malady.client.screen.TreatmentScreen;
-import dev.malady.body.Vitals;
 import dev.malady.injury.BodyPart;
 import dev.malady.injury.Trauma;
 import dev.malady.treatment.Pulse;
@@ -83,10 +82,10 @@ public final class TreatingClient {
 	 * @param at         the wound of another player in the world, or null
 	 * @param wound      its place in pixels of the model, once it is about to be drawn
 	 * @param hand       the place of the working hand in the same way, or null
-	 * @param beat       while a pulse is felt: how much the fingers feel now, 0 to 1; else less than 0
+	 * @param pulse      whether it is a pulse that is felt
 	 */
 	public record Pose(float ticks, float weight, Stance stance, boolean wraps, boolean rightWorks, ItemStack item, BodyPart part, Work work, Wound at,
-			Vector3f wound, Vector3f hand, float beat) {
+			Vector3f wound, Vector3f hand, boolean pulse) {
 		public Vec3 place() {
 			return at == null ? null : at.place();
 		}
@@ -97,16 +96,12 @@ public final class TreatingClient {
 		}
 
 		public Pose inModel(Vector3f wound, Vector3f hand) {
-			return new Pose(ticks, weight, stance, wraps, rightWorks, item, part, work, at, wound, hand, beat);
-		}
-
-		public boolean pulse() {
-			return beat >= 0;
+			return new Pose(ticks, weight, stance, wraps, rightWorks, item, part, work, at, wound, hand, pulse);
 		}
 
 		/** See {@link TreatingClient#lower}. */
 		public float lower() {
-			return pulse() ? WRIST : 0;
+			return pulse ? WRIST : 0;
 		}
 	}
 
@@ -163,9 +158,6 @@ public final class TreatingClient {
 		/** Kept for the way back, when the patient may be gone. */
 		Wound at;
 		Work workBefore;
-		/** Of the heart, 0 to 1 between two beats. */
-		float beat;
-		float beats;
 		Work work;
 	}
 
@@ -247,10 +239,6 @@ public final class TreatingClient {
 			blend.stance = Stance.of(active.part(), active.patient() == player.getId(), lies);
 			blend.item = active.treatment().item() == null ? ItemStack.EMPTY : new ItemStack(active.treatment().item());
 		}
-		if (active != null && active.treatment() == Treatment.PULSE && client.level.getEntity(active.patient()) instanceof Player patient) {
-			blend.beats = Vitals.of(patient).pulse() / 1200f;
-			blend.beat = (blend.beat + blend.beats) % 1;
-		}
 		if (active != null) {
 			TreatWork told = client.player == player && client.screen instanceof TreatmentScreen screen ? screen.work() : Treating.work(player);
 			Work next = told == null || active.ticks() > 0 ? null : work(told, active.part(), active.patient() == player.getId());
@@ -281,7 +269,7 @@ public final class TreatingClient {
 		return new Pose(Math.max(0, player.level().getGameTime() - blend.last.startedAt() + partialTick), weight, blend.stance, blend.last.treatment().wraps(),
 				Treating.rightWorks(player, self, blend.last.part()), blend.item, blend.last.part(),
 				blend.work == null || blend.workBefore == null ? null : blend.workBefore.towards(blend.work, partialTick), self ? null : blend.at, null, null,
-				blend.last.treatment() == Treatment.PULSE ? (float) Math.exp(-7 * ((blend.beat + blend.beats * partialTick) % 1)) : -1);
+				blend.last.treatment() == Treatment.PULSE);
 	}
 
 	private static Vec3 chest(Player player, float partialTick) {

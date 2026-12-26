@@ -219,12 +219,15 @@ final class TwoPlayers {
 				server.runCommand("gamemode survival @a");
 				server.runCommand("time set noon");
 				String parts = System.getenv("MALADY_PARTS"); // while working on them
-				List<String> wanted = parts == null ? List.of("together", "pulse", "work", "moves", "doors") : List.of(parts.split(","));
+				List<String> wanted = parts == null ? List.of("together", "pulse", "surgery", "work", "moves", "doors") : List.of(parts.split(","));
 				if (wanted.contains("together")) {
 					together(context, server, guest);
 				}
 				if (wanted.contains("pulse")) {
 					pulse(context, server, guest);
+				}
+				if (wanted.contains("surgery")) {
+					surgery(context, server, guest);
 				}
 				if (wanted.contains("work")) {
 					work(context, server, guest);
@@ -520,10 +523,6 @@ final class TwoPlayers {
 	// ------------------------------------------------------------------ doors
 
 	private static final int DOOR = 8;
-
-	private static net.minecraft.world.entity.player.Player other(net.minecraft.client.Minecraft client) {
-		return client.level.players().stream().filter(each -> each != client.player).findFirst().orElseThrow();
-	}
 
 	private static boolean isOpen(net.minecraft.world.level.Level level, int x) {
 		return level.getBlockState(new net.minecraft.core.BlockPos(x, Y, DOOR)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)
@@ -832,6 +831,75 @@ final class TwoPlayers {
 			}
 		}
 		server.runCommand("malady body reset Patient");
+	}
+
+	/** A whole operation on a patient who is awake, lies down for it and has taken painkillers. */
+	private static void surgery(ClientGameTestContext context, TestServerContext server, Guest guest) {
+		for (String item : new String[] {"scalpel", "clamp", "suture_kit 24", "clean_water_bottle 4", "surgical_mask"}) {
+			server.runCommand("give Healer malady:" + item);
+		}
+		hand(context, "right");
+		String only = System.getenv("MALADY_ONLY");
+		for (InjuryType type : List.of(InjuryType.HURT_LIVER, InjuryType.HURT_GUTS, InjuryType.HURT_LUNG, InjuryType.HURT_STOMACH, InjuryType.HURT_KIDNEY, InjuryType.HURT_HEART, InjuryType.TORN_ARTERY)) {
+			String organ = type.getSerializedName();
+			if (only != null && !List.of(only.split(",")).contains(organ)) {
+				continue;
+			}
+			boolean first = type == InjuryType.HURT_LIVER;
+			server.runCommand("malady body reset Healer");
+			server.runCommand("malady body reset Patient");
+			server.runCommand("tp Healer 0.5 " + Y + " 0.5 0 45");
+			server.runCommand("tp Patient 0.5 " + Y + " 2.1 90 0");
+			server.runOnServer(s -> {
+				ServerPlayer patient = player(s, "Patient");
+				Injury injury = Injury.fresh(type, BodyPart.TORSO, 60);
+				Trauma.injure(patient, injury.withCare(injury.care().withFound(true)));
+				dev.malady.agility.AgilityAccess.crawl(patient, true);
+			});
+			context.waitTicks(20);
+			for (Treatment step : new Treatment[] {Treatment.OPEN, Treatment.CLAMP, Treatment.SEW, Treatment.CLOSE}) {
+				server.runCommand("malady body set Patient pain_relief 100");
+				server.runCommand("malady body set Patient blood 90");
+				context.waitTicks(25);
+				boolean applies = context.computeOnClient(client -> step.applies(Trauma.injuries(other(client)).list().getFirst()));
+				if (!applies) {
+					continue;
+				}
+				String name = "surgery-" + organ + "-" + step.id();
+				if (first) {
+					context.setScreen(() -> new BodyScreen(other(net.minecraft.client.Minecraft.getInstance())));
+					context.waitTicks(3);
+					context.takeScreenshot("malady-" + name + "-body");
+					context.runOnClient(client -> TreatingClient.treat(other(client), 0, step, true));
+					context.waitTicks(40);
+					context.takeScreenshot("malady-" + name + "-hands");
+					guest.tell(context, "picture malady-" + name + "-patient");
+					guest.tell(context, "camera -1.5 " + (Y + 1.7) + " 1.2 -75 28");
+					guest.tell(context, "picture malady-" + name + "-near");
+					guest.tell(context, "camera");
+					context.runOnClient(client -> net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new dev.malady.treatment.TreatResultPayload(-1)));
+					server.runCommand("tp Healer 0.5 " + Y + " -8");
+					context.waitFor(client -> Treating.active(client.player) == null, 40);
+					server.runCommand("tp Healer 0.5 " + Y + " 0.5 0 45");
+					context.waitTicks(10);
+				}
+				context.runOnClient(client -> TreatingClient.treat(other(client), 0, step, false));
+				MaladyPictures.play(context, name, picture -> guest.tell(context, "live"));
+				context.waitFor(client -> Treating.active(client.player) == null && client.screen instanceof BodyScreen);
+				context.setScreen(() -> null);
+			}
+			server.runOnServer(s -> {
+				var list = Trauma.injuries(player(s, "Patient")).list();
+				if (list.size() != 2 || !list.getFirst().care().closed() || list.getFirst().care().opened()) {
+					throw new AssertionError(organ + " is not sewn: " + list);
+				}
+			});
+		}
+		server.runCommand("malady body reset Patient");
+	}
+
+	private static net.minecraft.world.entity.player.Player other(net.minecraft.client.Minecraft client) {
+		return client.level.players().stream().filter(each -> each != client.player).findFirst().orElseThrow();
 	}
 
 	/** After the steps the healer is where the hands reach the wound. */

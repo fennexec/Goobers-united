@@ -25,7 +25,7 @@ public record Injuries(List<Injury> list) {
 	}
 
 	/** With one more. Burns, frostbite, bruises and scratches of a part grow into one, others too when there are very many. */
-	Injuries with(Injury fresh) {
+	public Injuries with(Injury fresh) {
 		boolean merges = fresh.type().merges() || list.size() >= MOST;
 		List<Injury> next = new ArrayList<>(list);
 		if (merges) {

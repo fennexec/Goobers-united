@@ -532,7 +532,7 @@ public final class MaladyPictures implements FabricClientGameTest {
 			}
 			double scale = ((Number) now[4]).doubleValue();
 			context.getInput().setCursorPos(at[0] * scale, at[1] * scale);
-			boolean stitching = now[5].equals("stitch");
+			boolean stitching = now[5].equals("stitch") || now[5].equals("sew");
 			boolean hold = aim.hold() && (!stitching || distance < 1 && !held);
 			if (hold != held) {
 				context.waitTick();

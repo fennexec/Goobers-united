@@ -4,7 +4,7 @@ import dev.malady.injury.Injury;
 import net.minecraft.util.Mth;
 
 /** The needle goes in below and out above the wound, again and again, and each stitch draws it together. */
-final class StitchGame extends Minigame {
+class StitchGame extends Minigame {
 	private static final int AWAY = 17;
 	private static final int REACH = 13;
 	private static final int CLOSING = 8;

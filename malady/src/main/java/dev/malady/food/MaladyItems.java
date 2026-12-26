@@ -66,6 +66,9 @@ public final class MaladyItems {
 	public static final Item CHEST_SEAL = register("chest_seal", Item::new, new Item.Properties().stacksTo(16));
 	/** Hollow, against the pressure of air around a lung. */
 	public static final Item CHEST_NEEDLE = register("chest_needle", Item::new, new Item.Properties().stacksTo(16));
+	/** For surgery, see {@link dev.malady.treatment.Operating}. */
+	public static final Item SCALPEL = register("scalpel", Item::new, new Item.Properties().durability(24));
+	public static final Item CLAMP = register("clamp", Item::new, new Item.Properties().durability(24));
 	public static final Item BURN_SALVE = register("burn_salve");
 	public static final Item PAINKILLERS = register("painkillers", properties -> new Medicine(properties, BodyStat.PAIN_RELIEF, 30, true), pills());
 	public static final Item ANTIBIOTICS = register("antibiotics", properties -> new Medicine(properties, BodyStat.ANTIBIOTICS, 20, false), pills());
@@ -122,7 +125,7 @@ public final class MaladyItems {
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Malady.id("malady"), FabricItemGroup.builder()
 				.title(Component.translatable("itemGroup.malady")).icon(() -> new ItemStack(BANDAGE))
 				.displayItems((parameters, output) -> {
-					for (Item item : new Item[] {CLEAN_WATER_BOTTLE, WATERSKIN, CANTEEN, CLEAN_WATER_BUCKET, WATER_FILTER, RAG, DIRTY_RAG, BANDAGE, DISINFECTANT, TWEEZERS, SUTURE_KIT, SPLINT, STETHOSCOPE, TOURNIQUET, GAUZE, CHEST_SEAL, CHEST_NEEDLE, BURN_SALVE, PAINKILLERS, ANTIBIOTICS,
+					for (Item item : new Item[] {CLEAN_WATER_BOTTLE, WATERSKIN, CANTEEN, CLEAN_WATER_BUCKET, WATER_FILTER, RAG, DIRTY_RAG, BANDAGE, DISINFECTANT, TWEEZERS, SUTURE_KIT, SPLINT, STETHOSCOPE, TOURNIQUET, GAUZE, CHEST_SEAL, CHEST_NEEDLE, SCALPEL, CLAMP, BURN_SALVE, PAINKILLERS, ANTIBIOTICS,
 							COLD_PACK, EMPTY_BLOOD_BAG, BLOOD_BAG, SMART_WATCH, SURGICAL_MASK, SUNGLASSES, SCARF,
 							WOOL_CAP, WOOL_COAT, WOOL_TROUSERS, WOOL_BOOTS}) {
 						output.accept(item);

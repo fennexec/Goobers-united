@@ -60,8 +60,10 @@ final class CloseUp {
 	/** Where a hand is, seen from what it works with. */
 	static double[] grip(Treatment treatment) {
 		return switch (treatment) {
-			case STITCH -> new double[] {13, 14};
+			case STITCH, SEW, CLOSE -> new double[] {13, 14};
 			case EXTRACT -> new double[] {27, 28};
+			case OPEN -> new double[] {20, 22};
+			case CLAMP -> new double[] {24, 24};
 			case BANDAGE, RAG, SPLINT -> new double[] {12, 5};
 			default -> new double[] {6, 4};
 		};

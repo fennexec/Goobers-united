@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 
 /** What to do first for an injury of an organ. */
 public final class Advice {
-	private static final Treatment[] ORDER = {Treatment.LISTEN, Treatment.PRESS, Treatment.TOURNIQUET, Treatment.PACK, Treatment.SEAL, Treatment.RELIEVE, Treatment.SPLINT};
+	private static final Treatment[] ORDER = {Treatment.CLAMP, Treatment.RINSE, Treatment.SEW, Treatment.CLOSE, Treatment.LISTEN, Treatment.PRESS, Treatment.TOURNIQUET, Treatment.PACK, Treatment.SEAL, Treatment.RELIEVE, Treatment.SPLINT, Treatment.OPEN};
 	/** With that much air in the chest a needle comes before all else. */
 	private static final float URGENT = 45;
 	/** The blood has clotted. */

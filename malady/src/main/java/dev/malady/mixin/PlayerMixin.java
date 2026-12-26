@@ -62,7 +62,7 @@ abstract class PlayerMixin {
 
 	@Inject(method = "isImmobile", at = @At("HEAD"), cancellable = true)
 	private void malady$unconscious(CallbackInfoReturnable<Boolean> info) {
-		if (Trauma.collapsed((Player) (Object) this)) {
+		if (Trauma.onBack((Player) (Object) this)) {
 			info.setReturnValue(true);
 		}
 	}
@@ -70,7 +70,7 @@ abstract class PlayerMixin {
 	/** Lies on the ground, crawls or slides: small, and with the eyes low. */
 	@Inject(method = "getDesiredPose", at = @At("HEAD"), cancellable = true)
 	private void malady$lying(CallbackInfoReturnable<Pose> info) {
-		if (Trauma.collapsed((Player) (Object) this) || Agility.crawls((Player) (Object) this) || Agility.sliding((Player) (Object) this) != null) {
+		if (Trauma.onBack((Player) (Object) this) || Agility.crawls((Player) (Object) this) || Agility.sliding((Player) (Object) this) != null) {
 			info.setReturnValue(Pose.SWIMMING);
 		}
 	}

@@ -16,9 +16,11 @@ import dev.malady.injury.Dressing;
 import dev.malady.injury.Injuries;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
+import dev.malady.injury.Surgery;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Condition;
 import dev.malady.treatment.Advice;
+import dev.malady.treatment.Operating;
 import dev.malady.treatment.Pulse;
 import dev.malady.treatment.Treating;
 import dev.malady.treatment.Treatment;
@@ -154,7 +156,7 @@ public final class BodyScreen extends Screen {
 	/** The best thing to do now with what one has, or null. */
 	private Treatment next(Injury injury) {
 		if (injury.type().organ() != null) {
-			return Advice.inside(injury, treatment -> Treating.has(minecraft.player, treatment));
+			return Advice.inside(injury, treatment -> Treating.has(minecraft.player, treatment) && Operating.obstacle(minecraft.player, patient, treatment) == null);
 		}
 		if (injury.care().dressed()) {
 			boolean change = injury.care().dirty() || injury.infected() || injury.leftInside() || Treatment.STITCH.applies(injury.withCare(Care.NONE)) && !injury.care().closed() && injury.flow() > 2;
@@ -304,7 +306,7 @@ public final class BodyScreen extends Screen {
 			return "critical";
 		}
 		for (Injury injury : injuries.list()) {
-			if (injury.flow() > 1 || injury.infected() || injury.care().lodged() || injury.care().dirty() || injury.leftInside() || injury.type().bone() && Treatment.SPLINT.applies(injury)) {
+			if (injury.flow() > 1 || injury.care().opened() || injury.infected() || injury.care().lodged() || injury.care().dirty() || injury.leftInside() || injury.type().bone() && Treatment.SPLINT.applies(injury)) {
 				return "care";
 			}
 		}
@@ -460,11 +462,13 @@ public final class BodyScreen extends Screen {
 		for (int i = 0; i < treatments.size(); i++) {
 			Treatment treatment = treatments.get(i);
 			Box box = button(row, i);
+			var obstacle = Operating.obstacle(minecraft.player, patient, treatment);
 			boolean has = Treating.has(minecraft.player, treatment);
+			boolean can = has && obstacle == null;
 			boolean over = box.has(mouseX, mouseY);
-			int border = treatment == next ? ARGB.lerp(0.5f + 0.5f * Mth.sin(ticks * 0.25f), 0xFF9A8450, GOLD) : over && has ? 0xFFD8D2C4 : 0xFF141210;
+			int border = treatment == next ? ARGB.lerp(0.5f + 0.5f * Mth.sin(ticks * 0.25f), 0xFF9A8450, GOLD) : over && can ? 0xFFD8D2C4 : 0xFF141210;
 			graphics.fill(box.x - 1, box.y - 1, box.x + 19, box.y + 19, border);
-			graphics.fill(box.x, box.y, box.x + 18, box.y + 18, !has ? 0xFF24211E : over ? 0xFF7A7368 : 0xFF4E4942);
+			graphics.fill(box.x, box.y, box.x + 18, box.y + 18, !can ? 0xFF24211E : over ? 0xFF7A7368 : 0xFF4E4942);
 			if (treatment == Treatment.WARM || treatment == Treatment.PRESS) {
 				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Malady.id(treatment == Treatment.WARM ? "condition/warm" : "condition/hurt_inside"), box.x + 1, box.y + 1, 16, 16);
 			} else if (treatment.item() == null) {
@@ -476,16 +480,16 @@ public final class BodyScreen extends Screen {
 					graphics.renderItemDecorations(font, new ItemStack(treatment.item(), count), box.x + 1, box.y + 1, String.valueOf(count));
 				}
 			}
-			if (!has) {
+			if (!can) {
 				graphics.fill(box.x, box.y, box.x + 18, box.y + 18, 0xB024211E);
 			}
 			if (over) {
-				tooltip(graphics, treatment, has, treatment == next, mouseX, mouseY);
+				tooltip(graphics, treatment, has, obstacle, treatment == next, mouseX, mouseY);
 			}
 		}
 	}
 
-	private void tooltip(GuiGraphics graphics, Treatment treatment, boolean has, boolean next, int mouseX, int mouseY) {
+	private void tooltip(GuiGraphics graphics, Treatment treatment, boolean has, Operating.Obstacle obstacle, boolean next, int mouseX, int mouseY) {
 		List<Component> lines = new ArrayList<>();
 		lines.add(Component.translatable("malady.treat." + treatment.id()));
 		lines.add(Component.translatable("malady.treat." + treatment.id() + ".hint").withColor(0xB0AAA0));
@@ -494,6 +498,9 @@ public final class BodyScreen extends Screen {
 		}
 		if (!has) {
 			lines.add(Component.translatable("malady.treat.needs", treatment.item().getName()).withColor(0xFF7060));
+		}
+		if (obstacle != null) {
+			lines.add(obstacle.text().copy().withColor(0xFF7060));
 		}
 		graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
 	}
@@ -518,6 +525,8 @@ public final class BodyScreen extends Screen {
 			add(words, colours, tied && care.strain() >= 75, "tied_long", bad);
 			add(words, colours, !tied && care.strain() >= 20, care.strain() >= Injury.PRESSED ? "pressed" : "air", bad);
 		}
+		add(words, colours, care.opened(), "opened", bad);
+		add(words, colours, care.surgery() == Surgery.CLAMPED && !care.closed(), "clamped", good);
 		add(words, colours, injury.leftInside(), "left_inside", bad);
 		add(words, colours, injury.known() && injury.flow() > 0.05f, "bleeding", bad);
 		add(words, colours, injury.known() && injury.infected(), care.infection() < Injury.SPREADING ? "infected" : "spreading", 0xFF90C850);
@@ -581,7 +590,8 @@ public final class BodyScreen extends Screen {
 			Row at = rows.get(row + scroll);
 			List<Treatment> treatments = treatments(at.injury);
 			for (int i = 0; i < treatments.size(); i++) {
-				if (button(row, i).has(event.x(), event.y()) && Treating.has(minecraft.player, treatments.get(i))) {
+				if (button(row, i).has(event.x(), event.y()) && Treating.has(minecraft.player, treatments.get(i))
+						&& Operating.obstacle(minecraft.player, patient, treatments.get(i)) == null) {
 					TreatingClient.treat(patient, at.index, treatments.get(i), event.hasShiftDown() || minecraft.hasShiftDown());
 					return true;
 				}

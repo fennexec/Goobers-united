@@ -17,7 +17,7 @@ public record TraumaPose(float fallen, BodyPart limp) {
 	public static final RenderStateDataKey<TraumaPose> KEY = RenderStateDataKey.create(() -> "malady trauma");
 
 	public static TraumaPose of(Player player, float partialTick) {
-		if (Trauma.collapsed(player)) {
+		if (Trauma.onBack(player)) {
 			return new TraumaPose(TraumaClient.fallen(player) + partialTick, null);
 		}
 		BodyPart limp = player.onGround() ? Trauma.limp(player) : null;
@@ -26,7 +26,7 @@ public record TraumaPose(float fallen, BodyPart limp) {
 
 	/** How far the view sinks now, in blocks: with each step on the bad leg. */
 	public static float limpDip(Player player, float partialTick) {
-		BodyPart limp = player.onGround() && !Trauma.collapsed(player) ? Trauma.limp(player) : null;
+		BodyPart limp = player.onGround() && !Trauma.onBack(player) ? Trauma.limp(player) : null;
 		if (limp == null) {
 			return 0;
 		}

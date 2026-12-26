@@ -59,7 +59,7 @@ public final class Sterilizer extends StockedDevice {
 			return ItemStack.EMPTY;
 		}
 		ItemStack made = stack.is(MaladyItems.DIRTY_RAG) ? new ItemStack(MaladyItems.RAG, stack.getCount())
-				: stack.is(MaladyItems.RAG) || stack.is(MaladyItems.BANDAGE) || stack.is(MaladyItems.TWEEZERS) || stack.is(MaladyItems.SUTURE_KIT) ? stack.copy() : ItemStack.EMPTY;
+				: stack.is(MaladyItems.RAG) || stack.is(MaladyItems.BANDAGE) || stack.is(MaladyItems.TWEEZERS) || stack.is(MaladyItems.SUTURE_KIT) || stack.is(MaladyItems.SCALPEL) || stack.is(MaladyItems.CLAMP) ? stack.copy() : ItemStack.EMPTY;
 		if (!made.isEmpty()) {
 			made.set(Kept.STERILE, Unit.INSTANCE);
 		}

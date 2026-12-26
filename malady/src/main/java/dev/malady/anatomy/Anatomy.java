@@ -172,11 +172,11 @@ public record Anatomy(HolderSet<EntityType<?>> entities, float scale, List<Part>
 		SWIMMING,
 		/** On the belly, with the head up and the arms ahead. */
 		CRAWLING,
-		/** Unconscious on the back, the feet where the body looks. */
+		/** On the back, the feet where the body looks. */
 		LYING;
 
 		static Stance of(LivingEntity entity) {
-			if (entity instanceof Player player && Trauma.collapsed(player)) {
+			if (entity instanceof Player player && Trauma.onBack(player)) {
 				return LYING;
 			}
 			return switch (entity.getPose()) {

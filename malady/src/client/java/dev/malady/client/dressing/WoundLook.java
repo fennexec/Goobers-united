@@ -8,6 +8,7 @@ import dev.malady.injury.ForeignBody;
 import dev.malady.injury.Injury;
 import dev.malady.injury.InjuryType;
 import dev.malady.injury.Lodged;
+import dev.malady.injury.Surgery;
 import dev.malady.injury.Trauma;
 import dev.malady.treatment.Treatment;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
@@ -133,6 +134,14 @@ public record WoundLook(List<Layer> layers, List<Stuck> stuck) {
 	private static void inside(List<Layer> layers, Injury injury, Treatment treatment, float progress, String place) {
 		if (!injury.type().hidden() && injury.flow() > 1.5f) {
 			layers.add(new Layer(injury.part(), wound("blood_" + (injury.flow() > 7 ? 2 : 1) + place)));
+		}
+		var care = injury.care();
+		int open = treatment == Treatment.OPEN ? Math.round(progress * 3) : care.opened() ? 3 : 0;
+		if (treatment == Treatment.CLOSE && progress > 0.2f) {
+			layers.add(new Layer(injury.part(), wound("deep_wound_large_" + Math.min(4, 1 + (int) (progress * 3.5f)) + place)));
+		} else if (open > 0) {
+			boolean clamped = care.surgery() == Surgery.CLAMPED && !care.closed() || treatment == Treatment.CLAMP && progress > 0.4f;
+			layers.add(new Layer(injury.part(), wound("incision_" + (clamped ? "clamped" : String.valueOf(open)) + place)));
 		}
 		Dressing dressing = progress <= 0.5f ? injury.care().dressing() : switch (treatment) {
 			case PACK -> Dressing.GAUZE;

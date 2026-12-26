@@ -40,11 +40,10 @@ public final class FirstPersonTend {
 			case FRONT -> new Vector3f(0.14f, -0.18f, -0.95f);
 			default -> new Vector3f(0.13f, -0.3f, -0.8f);
 		};
-		if (pose.pulse()) { // still, but for what the fingers feel
+		if (pose.pulse()) { // still
 			if (wound != null) {
 				hand.add(works ? -0.02f : 0.04f, works ? 0.03f : -0.09f, 0);
 			}
-			hand.add(0, works ? 0.022f * pose.beat() : 0.006f * pose.beat(), 0);
 		} else if (works) {
 			float turn = pose.ticks() / 20 * Mth.TWO_PI;
 			if (pose.wraps()) {
@@ -78,7 +77,11 @@ public final class FirstPersonTend {
 		float side = pose.rightWorks() ? 1 : -1;
 		boolean low = pose.stance() != Stance.RIGHT_ARM && pose.stance() != Stance.LEFT_ARM && pose.stance() != Stance.HEAD;
 		poses.translate(side * (hand.x - (low ? 0.13f : 0.05f)), hand.y + (low ? 0.11f : 0.05f), hand.z - 0.02f);
+		if (Holding.instrument(pose.item())) {
+			poses.translate(side * 0.03f, 0.07f, 0.02f);
+		}
 		poses.mulPose(Holding.atWork(pose.item(), pose.rightWorks()));
-		poses.scale(0.25f, 0.25f, 0.25f);
+		float scale = Holding.instrument(pose.item()) ? 0.36f : 0.25f;
+		poses.scale(scale, scale, scale);
 	}
 }

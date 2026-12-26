@@ -150,6 +150,34 @@ hollow.round(1.3, 0.4, 10, 14, plain("#e8f0f4"))
 hollow.round(1.8, 0.6, 14, 15, plain("#b85a20"))
 hollow.write(gui=(20, -25, -45), size=1.15)
 
+# ---------------------------------------------------------------- surgery, the points up
+
+scalpel = Item("scalpel")
+grip = lambda x, y, z, side: shade("#b4bcc8" if side in ("south", "up", "east") else "#7d8694", (0.72 if 3 < y < 7 and int(y * 2) % 2 else 1) + 0.05 * grain(x, y, z))
+scalpel.box((7.2, -2, 7.4), (8.8, 8, 8.6), grip)
+scalpel.box((7.45, 8, 7.55), (8.55, 10, 8.45), grip)
+edge = lambda x, y, z, side: shade("#ffffff" if x > 8.4 else "#ccd4de", 1)
+scalpel.box((7.3, 10, 7.8), (8.9, 13, 8.2), edge)
+scalpel.box((7.3, 13, 7.8), (8.5, 14.5, 8.2), edge)
+scalpel.box((7.3, 14.5, 7.8), (7.9, 16, 8.2), edge)
+scalpel.write(gui=(15, -20, -45), size=1.15)
+
+clamp = Item("clamp")  # like scissors with blunt jaws and a catch between the rings
+for i, angle in enumerate((13, 2)):
+    if i:
+        clamp.frame()
+    for side in (-1, 1):
+        turn = ("z", side * angle, (8, 8, 8))
+        z = 7.7 + 0.35 * side
+        clamp.box((7.5 - 0.3 * side, 8, z - 0.4), (8.5 - 0.3 * side, 16, z + 0.4), metal, turn)
+        x = 8 + side * 0.6
+        clamp.box((x - 0.5, 1, z - 0.4), (x + 0.5, 8, z + 0.4), metal, turn)
+        x = 8 + side * 1.6
+        for a, b in (((x - 1.7, 0.6), (x + 1.7, 1.4)), ((x - 1.7, -2.6), (x + 1.7, -1.8)), ((x - 1.7, -1.8), (x - 0.9, 0.6)), ((x + 0.9, -1.8), (x + 1.7, 0.6))):
+            clamp.box((*a, z - 0.4), (*b, z + 0.4), metal, turn)
+    clamp.box((7.2, 7.2, 6.8), (8.8, 8.8, 8.8), plain("#6a7280"))
+clamp.write(gui=(15, -20, -45), size=1.05)
+
 # ---------------------------------------------------------------- splint
 
 plank = lambda x, y, z, side: shade(WOOD, (0.78 if grain(x, 1, z) > 0.62 or grain(x, y // 3, z) > 0.9 else 1) * (0.96 + 0.08 * grain(x, y, z)))

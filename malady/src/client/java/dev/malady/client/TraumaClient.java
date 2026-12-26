@@ -17,6 +17,8 @@ import java.util.WeakHashMap;
 /** Injuries on the client: who has just collapsed, blurred sight and the heartbeat. */
 public final class TraumaClient {
 	private static final ResourceLocation CONCUSSION = Malady.id("concussion");
+	/** Who already lies there and is about to be operated only sinks back: the animation without its beginning. */
+	private static final int TURNS_AROUND = 15;
 	private static final Map<Player, Integer> FALLEN_AT = new WeakHashMap<>();
 
 	private TraumaClient() {
@@ -32,10 +34,10 @@ public final class TraumaClient {
 			return;
 		}
 		for (Player player : client.level.players()) {
-			if (!Trauma.collapsed(player)) {
+			if (!Trauma.onBack(player)) {
 				FALLEN_AT.remove(player);
 			} else if (!FALLEN_AT.containsKey(player)) {
-				FALLEN_AT.put(player, player.tickCount - (Trauma.collapse(player).seconds() > 2 ? 100 : 0));
+				FALLEN_AT.put(player, player.tickCount - (!Trauma.collapsed(player) ? TURNS_AROUND : Trauma.collapse(player).seconds() > 2 ? 100 : 0));
 			}
 		}
 		blur(client);

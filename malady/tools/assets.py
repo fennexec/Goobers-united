@@ -433,6 +433,8 @@ RECIPES = {
     "gauze": ("gauze", 2, ["malady:rag", "malady:disinfectant", "string"]),
     "chest_seal": ("chest_seal", 2, ["honeycomb", "paper", "paper"]),
     "chest_needle": ("chest_needle", 2, ["iron_nugget", "iron_nugget", "feather"]),
+    "scalpel": ("scalpel", 1, (["n", "n", "i"], {"i": "iron_ingot", "n": "iron_nugget"})),
+    "clamp": ("clamp", 1, (["n n", " n ", "i i"], {"i": "iron_ingot", "n": "iron_nugget"})),
     "tweezers": ("tweezers", 1, (["# #", " # "], {"#": "iron_nugget"})),
     "wool_cap": ("wool_cap", 1, (["www", "w w"], {"w": "#minecraft:wool"})),
     "wool_coat": ("wool_coat", 1, (["w w", "wsw", "www"], {"w": "#minecraft:wool", "s": "string"})),
@@ -656,6 +658,21 @@ for k, length in ((1, 1.7), (2, 3.6)):  # runs down, whichever way the wound lie
                 return "7a1814" if grain(i, j) > 0.4 else "8e1f1a"
         return None
     wound(f"blood_{k}", trickle)
+
+def incision(half, clamps=False):
+    """A body that is open: skin, fat, and the dark below."""
+    def paint(a, c, i, j, limb):
+        if clamps and abs(abs(a) - 0.9) < 0.2 and -0.3 < c < 2:
+            return "e4e8ee" if c > 1.6 or (i + j) % 2 else "9aa2ae"
+        if abs(a) >= half:
+            return None
+        open_ = 1.15 * math.sqrt(1 - (a / half) ** 2) + 0.1 * grain(i, 3)
+        off = abs(c)
+        return ("2e0807" if grain(i, j) > 0.4 else "4e0d0c") if off < open_ * 0.6 else "8e1f1a" if off < open_ * 0.82 else "e0b45c" if off < open_ else "b8584a" if off < open_ + 0.25 else None
+    return paint
+for k, half in ((1, 0.9), (2, 1.8), (3, 2.7)):
+    wound(f"incision_{k}", incision(half))
+wound("incision_clamped", incision(2.7, True))
 
 metal = Image.new("RGBA", (16, 16))  # splinters and bullets, tinted by the game
 for j in range(16):
