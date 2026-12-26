@@ -6,6 +6,7 @@ import dev.malady.anatomy.Anatomy;
 import dev.malady.anatomy.Organ;
 import dev.malady.anatomy.Passage;
 import dev.malady.hearth.Work;
+import dev.malady.treatment.Treatment;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -33,12 +34,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.Item;
@@ -73,6 +72,8 @@ public final class Hunting {
 	private static final int SCARED = 300;
 	private static final double RUNS = 1.9;
 	private static final double HERD = 14;
+	/** Pets bleed as much, but lose only this part of the blood: there has to be time to help them. */
+	private static final float PETS_LOSE = 0.2f;
 
 	private static final AttachmentType<Wounded> WOUNDED = AttachmentRegistry.createPersistent(Malady.id("wounded"), Wounded.CODEC);
 	private static final AttachmentType<Trail> TRAIL = AttachmentRegistry.create(Malady.id("trail"), builder -> builder.syncWith(Trail.STREAM_CODEC, AttachmentSyncPredicate.all()));
@@ -99,6 +100,7 @@ public final class Hunting {
 
 	public static void register() {
 		HuntingSounds.register();
+		Pets.register();
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
 			if (entity instanceof LivingEntity living && living.hasAttached(WOUNDED)) {
 				HURT.add(living);
@@ -217,6 +219,7 @@ public final class Hunting {
 		if (!java.util.Objects.equals(trail, body.getAttached(TRAIL))) {
 			body.setAttached(TRAIL, trail);
 		}
+		Pets.show(body, wounded);
 		var speed = body.getAttribute(Attributes.MOVEMENT_SPEED);
 		if (speed != null) {
 			if (wounded == null) {
@@ -228,7 +231,16 @@ public final class Hunting {
 	}
 
 	private static boolean tame(LivingEntity body) {
-		return body instanceof TamableAnimal pet && pet.isTame() || body instanceof AbstractHorse horse && horse.isTamed();
+		return Pets.tame(body);
+	}
+
+	/** First aid for one that is hurt. */
+	static void treat(LivingEntity body, Treatment treatment, float well) {
+		Wounded wounded = body.getAttached(WOUNDED);
+		if (wounded != null) {
+			body.setAttached(WOUNDED, wounded.treated(treatment, well));
+			show(body);
+		}
 	}
 
 	/** Whether an animal still runs from who shot it. */
@@ -270,7 +282,7 @@ public final class Hunting {
 			HURT.remove(body);
 			return;
 		}
-		wounded = wounded.second();
+		wounded = wounded.second(tame(body) ? PETS_LOSE : 1);
 		if (wounded.healed()) {
 			body.removeAttached(WOUNDED);
 			HURT.remove(body);

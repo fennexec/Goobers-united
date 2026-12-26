@@ -204,7 +204,7 @@ public final class Treating {
 		return player.hurtTime > 0 && player.getLastDamageSource() != null && player.getLastDamageSource().getEntity() != null;
 	}
 
-	private static SoundEvent sound(Treatment treatment) {
+	public static SoundEvent sound(Treatment treatment) {
 		return switch (treatment) {
 			case RINSE, DISINFECT -> SoundEvents.BOTTLE_EMPTY;
 			case SALVE, POULTICE, HERB_SALVE -> SoundEvents.HONEY_BLOCK_SLIDE;
@@ -273,7 +273,7 @@ public final class Treating {
 	}
 
 	/** Uses up what a treatment takes, something sterile first. Tells whether it was sterile. */
-	private static boolean take(ServerPlayer player, Treatment treatment) {
+	public static boolean take(ServerPlayer player, Treatment treatment) {
 		if (treatment.item() == null) {
 			return false;
 		}

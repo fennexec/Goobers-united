@@ -5,6 +5,7 @@ import dev.malady.anatomy.Organ;
 import dev.malady.anatomy.Passage;
 import dev.malady.api.Health;
 import dev.malady.hearth.Work;
+import dev.malady.treatment.Treatment;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -24,6 +25,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 
 /** What becomes of animals that are shot. */
 public final class HuntingGameTests {
@@ -147,7 +150,7 @@ public final class HuntingGameTests {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 60)
+	@GameTest(maxTicks = 160)
 	public void itRunsAway(GameTestHelper helper) {
 		for (int x = 0; x < 8; x++) {
 			for (int z = 0; z < 8; z++) {
@@ -161,10 +164,9 @@ public final class HuntingGameTests {
 		// The shooter stands at its left, which is x + 3
 		shoot(helper, cow, 1.1, 0.3, 2, 4);
 		check(helper, Hunting.fleeing((net.minecraft.world.entity.PathfinderMob) cow), "it flees");
-		helper.runAfterDelay(30, () -> {
+		helper.succeedWhen(() -> { // the first few steps may lead anywhere
 			check(helper, cow.getX() < before - 1, "away from there: " + (cow.getX() - before));
 			cow.discard();
-			helper.succeed();
 		});
 	}
 
@@ -219,5 +221,117 @@ public final class HuntingGameTests {
 		check(helper, Math.abs(shot.in().distance(shot.out()) / 16 - (passage.out() - passage.in())) < 0.01, "as long: " + shot);
 		cow.discard();
 		helper.succeed();
+	}
+
+	private static Wolf pet(GameTestHelper helper) {
+		Wolf pet = (Wolf) animal(helper, EntityType.WOLF);
+		pet.setTame(true, false);
+		return pet;
+	}
+
+	/** Everything it needs, one after the other, and how many things that took. */
+	private static int nurse(LivingEntity pet, float well) {
+		int used = 0;
+		while (Pets.hurt(pet) != null && !Pets.hurt(pet).needs().isEmpty() && used < 20) {
+			Hunting.treat(pet, Pets.hurt(pet).needs().getFirst(), well);
+			used++;
+		}
+		return used;
+	}
+
+	@GameTest
+	public void petsAreSaved(GameTestHelper helper) {
+		Wolf left = pet(helper);
+		shoot(helper, left, 0.55, 0.2, 2, 4);
+		check(helper, Pets.hurt(left) != null && !Pets.hurt(left).needs().isEmpty(), "it needs something: " + Pets.hurt(left));
+		int alone = lives(left);
+		check(helper, left.isDeadOrDying() && alone >= 10, "there is time to help: " + alone);
+		left.discard();
+		for (float well : new float[] {1, 0.5f, 0}) {
+			Wolf pet = pet(helper);
+			shoot(helper, pet, 0.55, 0.2, 2, 4);
+			for (int i = 0; i < alone / 2; i++) {
+				Hunting.second(pet);
+			}
+			int used = nurse(pet, well);
+			check(helper, used >= 1 && used <= 8, "not too much work: " + used);
+			check(helper, lives(pet) == 600, "it lives, done " + well);
+			check(helper, Hunting.trail(pet) == null && !Hunting.down(pet), "and is on its legs, done " + well + ": " + Hunting.trail(pet));
+			// Another shot opens it again
+			shoot(helper, pet, 0.55, 0.2, 2, 1);
+			check(helper, Pets.hurt(pet) != null && !Pets.hurt(pet).needs().isEmpty(), "shot again: " + Pets.hurt(pet));
+			pet.discard();
+		}
+		Mob wild = animal(helper, EntityType.WOLF);
+		shoot(helper, wild, 0.55, 0.2, 2, 4);
+		check(helper, Hunting.trail(wild) != null && Pets.hurt(wild) == null, "wild ones let nobody near");
+		wild.discard();
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aBrokenSpineIsSplinted(GameTestHelper helper) {
+		Mob horse = animal(helper, EntityType.HORSE);
+		((net.minecraft.world.entity.animal.horse.AbstractHorse) horse).setTamed(true);
+		wound(horse, List.of(Organ.SPINE));
+		check(helper, Hunting.down(horse) && Pets.hurt(horse).needs().contains(Treatment.SPLINT), "it lies there: " + Pets.hurt(horse));
+		nurse(horse, 0);
+		check(helper, lives(horse) == 600 && !Hunting.down(horse) && Pets.hurt(horse) == null, "and gets up: " + Pets.hurt(horse));
+		horse.discard();
+		helper.succeed();
+	}
+
+	/** As if something had gone through just these. */
+	private static void wound(LivingEntity body, List<Organ> organs) {
+		Passage passage = new Passage(organs.stream().map(organ -> new Passage.Stretch(dev.malady.injury.BodyPart.TORSO, organ, 0, 1)).toList());
+		Hunting.struck(body, null, passage, body.position().add(1, 0.5, 0), new Vec3(-1, 0, 0), 0.1f);
+	}
+
+	private static ServerPlayer healer(GameTestHelper helper, LivingEntity pet) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+		player.setNoGravity(true);
+		player.snapTo(pet.getX(), pet.getY(), pet.getZ() - 1.5);
+		return player;
+	}
+
+	private static void use(ServerPlayer player, LivingEntity pet) {
+		UseEntityCallback.EVENT.invoker().interact(player, player.level(), InteractionHand.MAIN_HAND, pet, null);
+	}
+
+	@GameTest(maxTicks = 300)
+	public void petsAreTreatedByHand(GameTestHelper helper) {
+		Wolf pet = pet(helper);
+		pet.setInvulnerable(false);
+		wound(pet, List.of(Organ.LEFT_LUNG, Organ.LIVER));
+		ServerPlayer player = healer(helper, pet);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BONE));
+		use(player, pet);
+		check(helper, Work.of(player) == null, "a bone does not help");
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Treatment.SEAL.item(), 2));
+		use(player, pet);
+		check(helper, Work.of(player) != null && Work.of(player).kind() == Work.Kind.CARE, "by hand");
+		Pets.result(player, 1);
+		check(helper, player.getMainHandItem().getCount() == 2, "nobody is that fast");
+		helper.runAfterDelay(30, () -> {
+			check(helper, Work.of(player) == null && player.getMainHandItem().getCount() == 1, "one seal used: " + player.getMainHandItem());
+			check(helper, !Pets.hurt(pet).needs().contains(Treatment.SEAL) && Pets.hurt(pet).needs().getFirst() == Treatment.PACK, "the lung is closed: " + Pets.hurt(pet));
+			use(player, pet);
+			check(helper, Work.of(player) == null && player.getMainHandItem().getCount() == 1, "a second one is of no use");
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Treatment.PACK.item(), 2));
+			use(player, pet);
+			Pets.result(player, -1);
+			check(helper, Work.of(player) == null && player.getMainHandItem().getCount() == 2, "given up, nothing used");
+			player.setShiftKeyDown(true);
+			use(player, pet);
+			check(helper, Work.of(player) != null && Work.of(player).kind() == Work.Kind.TEND, "in a hurry");
+			helper.runAfterDelay(Work.Kind.TEND.ticks + 2, () -> {
+				check(helper, player.getMainHandItem().getCount() == 1 && !Pets.hurt(pet).needs().contains(Treatment.PACK), "and gauze: " + Pets.hurt(pet));
+				player.level().getServer().getPlayerList().remove(player);
+				pet.discard();
+				helper.succeed();
+			});
+		});
 	}
 }

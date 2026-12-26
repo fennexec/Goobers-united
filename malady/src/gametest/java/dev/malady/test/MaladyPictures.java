@@ -115,6 +115,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("hunting")) {
 				hunting(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("pets")) {
+				pets(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("doors")) {
 				doors(context, server);
 			}
@@ -493,7 +496,7 @@ public final class MaladyPictures implements FabricClientGameTest {
 		boolean held = false;
 		int pictures = 0;
 		for (int tick = 0; tick < 600; tick++) {
-			Object[] now = context.computeOnClient(client -> client.screen instanceof TreatmentScreen screen
+			Object[] now = context.computeOnClient(client -> client.screen instanceof dev.malady.client.screen.WoundScreen screen
 					? new Object[] {screen.game().aim(), screen.game().done(), screen.game().progress(), screen.game().well(), client.getWindow().getGuiScale(), screen.game().hint()} : null);
 			if (now == null) {
 				throw new AssertionError(name + ": the screen closed too early");
@@ -520,7 +523,7 @@ public final class MaladyPictures implements FabricClientGameTest {
 			double step = distance < 1e-6 ? 0 : Math.min(1, aim.speed() / distance);
 			hand[0] += dx * step;
 			hand[1] += dy * step;
-			double[] at = context.computeOnClient(client -> client.screen instanceof TreatmentScreen screen ? screen.onScreen(hand[0], hand[1]) : null);
+			double[] at = context.computeOnClient(client -> client.screen instanceof dev.malady.client.screen.WoundScreen screen ? screen.onScreen(hand[0], hand[1]) : null);
 			if (at == null) {
 				throw new AssertionError(name + ": the screen closed too early");
 			}
@@ -1200,6 +1203,79 @@ public final class MaladyPictures implements FabricClientGameTest {
 			body.invulnerableTime = 0;
 			body.hurtServer(player.level(), body.damageSources().generic(), dev.malady.api.Health.struck(body, player, passage, from, way, damage));
 		});
+	}
+
+	/** First aid for a wolf and a horse, by hand and in a hurry. */
+	private static void pets(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		server.runCommand("time set noon");
+		server.runCommand("tp @p 540.5 " + Y + " 0.5 0 40");
+		context.waitTicks(30);
+		server.runCommand("summon wolf 540.5 " + Y + " 2.1 {Silent:1b,Rotation:[90f,0f]}");
+		server.runCommand("summon horse 546.5 " + Y + " 2.6 {NoAI:1b,Silent:1b,Tame:1b,Rotation:[90f,0f]}");
+		context.waitTicks(5);
+		server.runOnServer(running -> {
+			var player = running.getPlayerList().getPlayers().getFirst();
+			var wolf = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.wolf.Wolf.class, player.getBoundingBox().inflate(6)).getFirst();
+			wolf.tame(player);
+			wolf.setOrderedToSit(true);
+		});
+		context.waitTicks(5);
+		server.runOnServer(running -> { // through a lung, the liver and a bone
+			var player = running.getPlayerList().getPlayers().getFirst();
+			var wolf = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.wolf.Wolf.class, player.getBoundingBox().inflate(6)).getFirst();
+			var part = BodyPart.TORSO;
+			var passage = new dev.malady.anatomy.Passage(java.util.stream.Stream.of(dev.malady.anatomy.Organ.LEFT_LUNG, dev.malady.anatomy.Organ.LIVER, dev.malady.anatomy.Organ.BONE)
+					.map(organ -> new dev.malady.anatomy.Passage.Stretch(part, organ, 3.9, 4.1)).toList());
+			dev.malady.api.Health.struck(wolf, player, passage, wolf.position().add(0, 0.5, -4), new net.minecraft.world.phys.Vec3(0, 0, 1), 0.1f);
+		});
+		shoot(server, "horse", 1.0, -0.2, 1);
+		context.runOnClient(client -> client.options.hideGui = false);
+		for (Treatment treatment : new Treatment[] {Treatment.SEAL, Treatment.PACK, Treatment.BANDAGE, Treatment.SPLINT}) {
+			server.runOnServer(running -> {
+				var player = running.getPlayerList().getPlayers().getFirst();
+				var wolf = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.wolf.Wolf.class, player.getBoundingBox().inflate(6)).getFirst();
+				System.out.println("pet before " + treatment + ": " + dev.malady.hunting.Pets.hurt(wolf));
+				player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(treatment.item(), 4));
+			});
+			context.waitTicks(10);
+			boolean needed = context.computeOnClient(client -> client.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && dev.malady.hunting.Pets.fits(hit.getEntity(), client.player.getMainHandItem()) != null);
+			context.takeScreenshot("malady-pet-" + treatment.id());
+			if (!needed) {
+				continue;
+			}
+			context.getInput().pressMouse(1);
+			play(context, "pet-" + treatment.id(), picture -> { });
+			context.waitFor(client -> client.screen == null);
+			context.waitTicks(12);
+		}
+		context.takeScreenshot("malady-pet-after");
+		server.runCommand("tp @p 546.5 " + Y + " 0.7 0 25");
+		context.waitTicks(15);
+		context.takeScreenshot("malady-pet-horse");
+		server.runOnServer(running -> {
+			var player = running.getPlayerList().getPlayers().getFirst();
+			var horse = player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Horse.class, player.getBoundingBox().inflate(6)).getFirst();
+			System.out.println("horse: " + dev.malady.hunting.Pets.hurt(horse));
+			player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(dev.malady.hunting.Pets.hurt(horse).needs().getFirst().item(), 4));
+		});
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keyShift);
+		context.waitTicks(3);
+		context.getInput().pressMouse(1);
+		context.waitTicks(3);
+		context.getInput().releaseKey(options -> options.keyShift);
+		context.waitTicks(22);
+		context.takeScreenshot("malady-pet-hands");
+		side(context, true);
+		context.waitTicks(6);
+		context.takeScreenshot("malady-pet-tend");
+		side(context, false);
+		context.waitTicks(60);
+		context.takeScreenshot("malady-pet-horse-after");
+		server.runCommand("kill @e[type=!player]");
+		server.runCommand("clear @p");
 	}
 
 	/** A blood trail, animals that lie, a carcass that tells how it died, and dressing it. */

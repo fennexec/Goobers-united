@@ -30,6 +30,7 @@ public final class HuntingClient {
 	public static void register() {
 		ClientTickEvents.END_CLIENT_TICK.register(Blood::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CarcassView::tick);
+		PetView.register();
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Malady.id("carcass"), CarcassView::render);
 		ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
 			if (stack.is(Hunting.KNIFE)) {

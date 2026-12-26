@@ -1,6 +1,6 @@
 # Organs — design draft
 
-Asked for and approved 2026-12-26. Steps 1 to 3 are built (2026-12-26), but for the treatment of pets. Fish, birds, squids and other small animals have no anatomy yet. Steps 4 and 5 are still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
+Asked for and approved 2026-12-26. Steps 1 to 3 are built (2026-12-26), but for feeling the pulse. Fish, birds, squids and other small animals have no anatomy yet. Steps 4 and 5 are still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
 
 ## Core idea
 
@@ -89,6 +89,9 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
 - **Dressing** takes 3 seconds with a hunting knife. A sword works too, but halves hides, wool and feathers. Stomach and guts spoil half of the meat, each further hole 12 %; more than two holes halve the hide.
   A clean kill, one shot that hit neither, gives the best of three rolls of Minecraft's loot.
 - Villagers, illagers and piglins bleed and limp too, but drop their loot as before. Undead, spiders, creepers and endermen (tag `malady:bloodless`) only have weak places. Pets are left out of flight and carcass.
+- **Pets** (tame ones, horses too) bleed as much, but lose only a fifth of that blood, so that there is time. Looking at one tells what it needs: a chest seal for the lungs, gauze for each other organ,
+  a bandage or rag for muscle, a splint for bones and the spine. Used on it, the item opens the same game as for players; sneaking does it in a hurry for half the effect. Treated, it always lives:
+  how well it was done decides how much still seeps out. A splint heals eight times as fast. Another shot opens the wound again.
 - The game rule `maladyHunting` turns all of this off.
 
 ## How step 3 works

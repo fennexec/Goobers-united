@@ -26,7 +26,9 @@ public final class Work {
 		/** At a mortar, see {@link dev.malady.herbs.Mortar}: a herb into it, its pestle, and the paste out of it. */
 		PUT(14, 8, true), GRIND(86, 80, true), SCOOP(20, 11, true),
 		/** A dead animal, see {@link dev.malady.hunting.Hunting}. */
-		DRESS(70, 64, true);
+		DRESS(70, 64, true),
+		/** First aid for a pet, see {@link dev.malady.hunting.Pets}: in a hurry, and by hand, which ends when it is done. */
+		TEND(70, 64, true), CARE(1800, 1799, true);
 
 		/** How long it takes, and when it has its effect, in ticks. */
 		public final int ticks;

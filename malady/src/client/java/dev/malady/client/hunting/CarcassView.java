@@ -88,8 +88,6 @@ public final class CarcassView {
 		if (alpha < 8) {
 			return;
 		}
-		record Line(Component text, int colour) {
-		}
 		List<Line> lines = new ArrayList<>();
 		lines.add(new Line(body.getType().getDescription(), 0xFFFFFF));
 		for (Shot shot : carcass.shots().subList(0, Math.min(4, carcass.shots().size()))) {
@@ -105,6 +103,14 @@ public final class CarcassView {
 		if (!carcass.hide()) {
 			lines.add(new Line(Component.translatable("malady.hunting.hide"), 0xD8B060));
 		}
+		panel(graphics, client, lines, alpha);
+	}
+
+	/** A line of the panel beside an animal. */
+	record Line(Component text, int colour) {
+	}
+
+	static void panel(GuiGraphics graphics, Minecraft client, List<Line> lines, int alpha) {
 		int wide = 0;
 		for (Line line : lines) {
 			wide = Math.max(wide, Math.min(WIDTH, client.font.width(line.text)));

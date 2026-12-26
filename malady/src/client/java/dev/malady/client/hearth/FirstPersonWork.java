@@ -111,6 +111,7 @@ final class FirstPersonWork {
 			case MASON -> mason(pose.ticks());
 			case STRIKE -> strike(pose.ticks());
 			case DRESS -> dress(pose.ticks());
+			case TEND, CARE -> tend(pose.ticks());
 			case PUT, GRIND, SCOOP -> throw new IllegalArgumentException("the hands are at a mortar"); // see MortarWork
 		};
 		return blend(scene, pose.weight(), stack);
@@ -200,6 +201,16 @@ final class FirstPersonWork {
 		Quaternionf turn = Shape.TOOL.to(along, new Vector3f(0.05f, -0.95f, 0.3f));
 		return new Scene(hand(new Vector3f(along).mul(0.1f).add(end), true), hand(-0.27f + 0.4f * aside, -0.27f + 0.05f * cut, -1.05f + 0.06f * cut, false),
 				new Item(new Vector3f(along).mul(HANDLE * 0.62f).add(end), turn, 0.62f));
+	}
+
+	/** Something is pressed into the fur with small pushes, while the other hand holds the animal. */
+	private static Scene tend(float tick) {
+		float there = smooth(tick / 8);
+		float push = 0.5f + 0.5f * Mth.sin(tick * 0.35f);
+		float round = Mth.sin(tick * 0.11f);
+		Vector3f at = mix(new Vector3f(0.2f, -0.45f, -0.7f), new Vector3f(0.06f + 0.06f * round, -0.24f - 0.03f * push, -0.98f - 0.05f * push), there);
+		Quaternionf turn = Shape.TOOL.to(new Vector3f(-0.35f, 0.75f, -0.55f).normalize(), new Vector3f(-0.8f, 0, 0.5f));
+		return new Scene(hand(at.x + 0.09f, at.y - 0.07f, at.z + 0.06f, true), hand(-0.27f, -0.27f + 0.01f * round, -1.02f, false), new Item(at, turn, 0.46f));
 	}
 
 	/** Three strikes past the other hand, down into the wood. */

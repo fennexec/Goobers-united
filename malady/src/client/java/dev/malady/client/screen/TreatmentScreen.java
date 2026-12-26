@@ -1,8 +1,5 @@
 package dev.malady.client.screen;
 
-import dev.malady.body.Bodies;
-import dev.malady.body.BodyStat;
-import dev.malady.climate.Climate;
 import dev.malady.client.animation.Wound;
 import dev.malady.client.minigame.Canvas;
 import dev.malady.client.minigame.Minigame;
@@ -28,7 +25,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /** The wound from near, and one's own hand at it. The game goes on around it; being attacked ends it. */
-public final class TreatmentScreen extends Screen {
+public final class TreatmentScreen extends Screen implements WoundScreen {
 	private static final int WIDTH = Minigame.WIDTH + 16;
 	private static final int HEIGHT = Minigame.HEIGHT + 52;
 	private static final int RESULT_TICKS = 24;
@@ -75,11 +72,13 @@ public final class TreatmentScreen extends Screen {
 	}
 
 	/** For the pictures, whose hands are steady. */
+	@Override
 	public Minigame game() {
 		return game;
 	}
 
 	/** Where a place of the game is on the screen. */
+	@Override
 	public double[] onScreen(double x, double y) {
 		return new double[] {canvasX() + (mirrored() ? Minigame.WIDTH - x : x), canvasY() + y};
 	}
@@ -164,18 +163,9 @@ public final class TreatmentScreen extends Screen {
 		return false;
 	}
 
-	/** How much the hands shake, 0 to 1: from pain, a hurt arm, tiredness and cold. */
-	private float tremor() {
-		var body = Bodies.get(minecraft.player);
-		BodyPart hand = rightWorks ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM;
-		float pain = Math.max(0, Trauma.pain(minecraft.player) - 25) / 75;
-		float tired = Math.max(0, body.get(BodyStat.FATIGUE) - 70) / 30;
-		return Mth.clamp(0.6f * pain + 0.5f * Trauma.injuries(minecraft.player).impairment(hand) + 0.4f * tired + 0.8f * Climate.chill(body), 0, 1);
-	}
-
 	private void moveHand(float partialTick) {
 		float time = ticks + partialTick;
-		float shake = 5 * tremor();
+		float shake = 5 * CloseUp.tremor(rightWorks);
 		double x = mouseX - canvasX() + shake * (0.6f * Mth.sin(time * 1.1f) + 0.4f * Mth.sin(time * 2.7f));
 		double y = mouseY - canvasY() + shake * (0.6f * Mth.cos(time * 1.3f) + 0.4f * Mth.sin(time * 2.3f));
 		if (doneAt < 0) {
@@ -280,7 +270,7 @@ public final class TreatmentScreen extends Screen {
 		graphics.enableScissor(x, y, x + Minigame.WIDTH, y + Minigame.HEIGHT);
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(x, y);
-		table(graphics);
+		CloseUp.table(graphics);
 		limb(graphics, partialTick);
 		if (doneAt < 0) {
 			restingHand(graphics);
@@ -294,7 +284,7 @@ public final class TreatmentScreen extends Screen {
 			graphics.fill(0, 0, Minigame.WIDTH, Minigame.HEIGHT, ARGB.color(Math.round(90 * flash), 0xC01010));
 		}
 		if (doneAt >= 0) {
-			result(graphics);
+			CloseUp.result(graphics, game.well());
 		}
 		graphics.pose().popMatrix();
 		graphics.disableScissor();
@@ -306,23 +296,12 @@ public final class TreatmentScreen extends Screen {
 		int bar = Math.round(Minigame.WIDTH * game.progress());
 		graphics.fill(x, y + Minigame.HEIGHT + 3, x + Minigame.WIDTH, y + Minigame.HEIGHT + 6, 0xFF101010);
 		graphics.fill(x, y + Minigame.HEIGHT + 3, x + bar, y + Minigame.HEIGHT + 6, 0xFFD8D2C4);
-		boolean shaking = tremor() > 0.15f && ticks / 60 % 3 == 2;
+		boolean shaking = CloseUp.tremor(rightWorks) > 0.15f && ticks / 60 % 3 == 2;
 		Component hint = Component.translatable(shaking ? "malady.game.tremor" : "malady.game." + game.hint());
 		int lineY = y + Minigame.HEIGHT + 9;
 		for (var line : font.split(hint, Minigame.WIDTH)) {
 			graphics.drawString(font, line, x + (Minigame.WIDTH - font.width(line)) / 2, lineY, shaking ? 0xFFE09060 : Panel.FAINT);
 			lineY += 10;
-		}
-	}
-
-	/** A cloth under the limb. */
-	private static void table(GuiGraphics graphics) {
-		graphics.fill(0, 0, Minigame.WIDTH, Minigame.HEIGHT, 0xFF2F3A3C);
-		for (int px = 0; px < Minigame.WIDTH; px += 20) {
-			graphics.fill(px, 0, px + 1, Minigame.HEIGHT, 0xFF38464A);
-		}
-		for (int py = 10; py < Minigame.HEIGHT; py += 20) {
-			graphics.fill(0, py, Minigame.WIDTH, py + 1, 0xFF38464A);
 		}
 	}
 
@@ -375,47 +354,16 @@ public final class TreatmentScreen extends Screen {
 		graphics.fillGradient(x1, middle, x1 + length, Minigame.BOTTOM, 0x00000000, 0x90000000);
 	}
 
-	/** An arm of one's own, its fingertips at a place, coming from a direction in degrees; 0 is straight from below. */
-	private void arm(GuiGraphics graphics, BodyPart arm, double x, double y, float angle) {
-		boolean slim = SkinArt.slim(minecraft.player);
-		SkinArt.Region front = SkinArt.front(arm, slim);
-		SkinArt.Region sleeve = SkinArt.clothes(arm, slim);
-		ResourceLocation texture = SkinArt.texture(minecraft.player);
-		int wide = 11 * front.width();
-		graphics.pose().pushMatrix();
-		graphics.pose().translate((float) x, (float) y);
-		graphics.pose().rotate((float) Math.toRadians(angle + 180)); // the hand is the lower end of the skin
-		graphics.fill(-wide / 2 - 1, -133, wide / 2 + 1, 1, 0x60000000);
-		SkinArt.draw(graphics, texture, -wide / 2, -132, wide, 132, front);
-		SkinArt.draw(graphics, texture, -wide / 2, -132, wide, 132, sleeve);
-		graphics.fillGradient(-wide / 2, -132, wide / 2, 0, 0x50000000, 0x00000000);
-		graphics.pose().popMatrix();
-	}
-
 	/** Holds the limb still, unless it is the one that is treated. */
 	private void restingHand(GuiGraphics graphics) {
 		if (patient != minecraft.player || part != BodyPart.LEFT_ARM && part != BodyPart.RIGHT_ARM) {
-			arm(graphics, rightWorks ? BodyPart.LEFT_ARM : BodyPart.RIGHT_ARM, rightWorks ? 12 : Minigame.WIDTH - 12, Minigame.BOTTOM - 14, rightWorks ? 24 : -24);
+			CloseUp.arm(graphics, rightWorks ? BodyPart.LEFT_ARM : BodyPart.RIGHT_ARM, rightWorks ? 12 : Minigame.WIDTH - 12, Minigame.BOTTOM - 14, rightWorks ? 24 : -24);
 		}
 	}
 
 	private void workingHand(GuiGraphics graphics) {
-		double[] grip = switch (treatment) {
-			case STITCH -> new double[] {13, 14};
-			case EXTRACT -> new double[] {27, 28};
-			case BANDAGE, RAG, SPLINT -> new double[] {12, 5};
-			default -> new double[] {6, 4};
-		};
+		double[] grip = CloseUp.grip(treatment);
 		double x = mouseX - canvasX() + (rightWorks ? grip[0] : -grip[0]);
-		arm(graphics, rightWorks ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM, x, mouseY - canvasY() + grip[1], rightWorks ? -34 : 34);
-	}
-
-	private void result(GuiGraphics graphics) {
-		float well = game.well();
-		String word = well >= 0.8f ? "good" : well >= 0.45f ? "fair" : "poor";
-		int colour = well >= 0.8f ? 0xFFA8E090 : well >= 0.45f ? 0xFFF0DC90 : 0xFFF09070;
-		int y = Minigame.HEIGHT - 12;
-		graphics.fill(0, y - 12, Minigame.WIDTH, y + 12, 0xC0101010);
-		graphics.drawCenteredString(font, Component.translatable("malady.game.result." + word), Minigame.WIDTH / 2, y - 4, colour);
+		CloseUp.arm(graphics, rightWorks ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM, x, mouseY - canvasY() + grip[1], rightWorks ? -34 : 34);
 	}
 }

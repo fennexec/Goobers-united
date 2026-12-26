@@ -519,5 +519,13 @@
 	"item.malady.gauze": "Gauze",
 	"item.malady.chest_seal": "Chest Seal",
 	"item.malady.chest_needle": "Chest Needle",
-	"subtitles.malady.cough": "Someone coughs"
+	"subtitles.malady.cough": "Someone coughs",
+	"malady.pet.blood": "%s%% of its blood left",
+	"malady.pet.rest": "Out of danger, it needs rest",
+	"malady.pet.saved": "%s will make it",
+	"malady.pet.need.seal": "Shot in the lung: chest seal",
+	"malady.pet.need.pack": "Bleeds inside: gauze",
+	"malady.pet.need.bandage": "Bleeds: bandage or rag",
+	"malady.pet.need.splint": "Broken bone: splint",
+	"malady.pet.hint": "Use: by hand. Sneak and use: quick, but rough"
 }

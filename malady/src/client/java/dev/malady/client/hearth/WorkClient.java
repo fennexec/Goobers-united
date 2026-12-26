@@ -228,6 +228,10 @@ public final class WorkClient {
 			float cut = beat < 4 ? 0 : beat < 12 ? (float) Mth.smoothstep((beat - 4) / 8) : 1 - (float) Mth.smoothstep((beat - 12) / 4);
 			to.set(side * (2.5f + 1.5f * Mth.sin((int) (pose.ticks / 16) * 2.1f)), low - 1.5f * (beat >= 12 ? Mth.sin((beat - 12) / 4 * Mth.PI) : 0), -13 + 5.5f * cut);
 			and.set(-side * 3, low - 1 - cut, -12 + cut);
+		} else if (pose.kind == Work.Kind.TEND || pose.kind == Work.Kind.CARE) {
+			float there = (float) Mth.smoothstep(Mth.clamp(pose.ticks / 8, 0, 1));
+			to.set(side * (1.5f + Mth.sin(pose.ticks * 0.11f)), Mth.lerp(there, 14, low - 3 + 0.7f * Mth.sin(pose.ticks * 0.35f)), -8 - 4.5f * there);
+			and.set(-side * 3.5f, Mth.lerp(there, 14, low - 3), -8 - 3.5f * there);
 		} else if (pose.kind == Work.Kind.STRIKE) { // hits at 5, 11 and 17
 			float beat = (pose.ticks + 1) % 6;
 			float hit = pose.ticks > 18 ? 0 : beat < 4 ? 1 - beat / 4 : (beat - 4) / 2;
