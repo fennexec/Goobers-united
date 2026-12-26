@@ -27,7 +27,7 @@ public final class Advice {
 			return Treatment.RELIEVE;
 		}
 		for (Treatment treatment : ORDER) {
-			boolean needed = treatment != Treatment.PACK || injury.bleeding() > CLOSED || injury.type().hidden();
+			boolean needed = treatment != Treatment.TOURNIQUET || injury.bleeding() > CLOSED; // nothing heals below it; then gauze is better
 			if (needed && treatment.applies(injury) && possible.test(treatment)) {
 				return treatment;
 			}

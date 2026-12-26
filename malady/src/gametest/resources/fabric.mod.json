@@ -19,6 +19,7 @@
 			"dev.malady.test.FirearmGameTests",
 			"dev.malady.test.AnatomyGameTests",
 			"dev.malady.test.InsideGameTests",
+			"dev.malady.test.OrganTimesGameTests",
 			"dev.malady.hunting.HuntingGameTests",
 			"dev.malady.water.WaterGameTests",
 			"dev.malady.hearth.HearthGameTests",

@@ -104,7 +104,7 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
 
 | Injury | Blood at the worst, % a minute | Else | First aid |
 |---|---|---|---|
-| Artery | 40, seen outside | collapse within one to three minutes | tourniquet for about five minutes, on neck and torso gauze |
+| Artery | 40, seen outside | collapse within one to three minutes | tourniquet until it has clotted, up to about three minutes, then gauze; on neck and torso gauze at once |
 | Lung | 5 | takes breath; air gathers beside it, and past 50 % costs vitality | seal, and a needle against the air |
 | Heart, if the rule spares it | 22 | | gauze |
 | Liver, kidney | 16, 15 | the kidney hurts most | gauze |
@@ -131,9 +131,28 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
 | Sew | suture kit | the stitches, on an organ that moves with breath and heart | stops the bleeding, the leak of guts and the air of a lung |
 | Close | suture kit | stitches | leaves a stitched cut in the skin, which heals like any other |
 
-- Sewn, an organ heals 2 to 4 times as fast; packed only 1.3 to 2 times. While the body is open nothing heals, it hurts, and the infection rises. It may be packed for the time being.
+- Sewn, an organ heals 3 to 6 times as fast; packed only 1.3 to 2 times. While the body is open nothing heals, it hurts, and the infection rises. It may be packed for the time being.
 - Sterile instruments and a surgical mask keep germs out; rain brings more in. In the dark (light below 9) the surgeon sees little. In a hurry it works as well, for half the effect.
 - Whoever stops halfway can go on later: how far it is belongs to the injury (`Care.surgery`).
+
+## Times
+
+Minutes for a bad injury (65 %), standing still, with ordinary work (70 %), first aid after 30 seconds and the operation from the fourth minute on. `OrganTimesGameTests` measures them, writes all of them to the log and
+holds the limits down. With the two holes of a bullet one falls earlier, as in the second column.
+
+| Injury | Nobody helps: falls after | Shot | First aid: healed after | Operated |
+|---|---|---|---|---|
+| Artery, leg | 2:30 | 1:40 | 12 | - |
+| Artery, torso | 2:30 | 1:40 | 10 | 7 |
+| Heart | 4:30 | 3 | 20 | 10 |
+| Liver | 7 | 4:20 | 18 | 9:30 |
+| Kidney | 8 | 4:50 | 18 | 9:30 |
+| Lung | 10 | 10 | 15 | 8:30 |
+| Guts | 20, of the infection | 20 | 18 | 9:20 |
+| Stomach | 26, of the infection | 25 | 18 | 9:20 |
+| Spine | does not kill; 27 to heal | 25, of the infected holes | 6 | - |
+
+The cut in the skin takes about four minutes to heal after an operation, so that small injuries (30 %) are better left to first aid.
 
 ## Fitting in
 

@@ -52,7 +52,7 @@ public final class InjuryType implements StringRepresentable {
 	public static final InjuryType FROSTBITE = own("frostbite", new Properties().pain(35).impairment(0.5f).healing(1.5f).germs(3).merges().closedBy(Closing.WARMTH).look(Look.FROSTBITE));
 
 	/** Bright blood in spurts: seconds count. Closes by itself only when nothing flows through it. */
-	public static final InjuryType TORN_ARTERY = own("torn_artery", new Properties().bleeding(40, 2).pain(25).impairment(0.3f).healing(4).merges().of(Organ.ARTERY));
+	public static final InjuryType TORN_ARTERY = own("torn_artery", new Properties().bleeding(40, 2).pain(25).impairment(0.3f).healing(2.5f).merges().of(Organ.ARTERY));
 	/** Air gets in beside it and presses it together. */
 	public static final InjuryType HURT_LUNG = own("hurt_lung", new Properties().bleeding(5, 0.8f).pain(35).impairment(0.5f).healing(1.6f).merges().look(Look.HOLE).of(Organ.LEFT_LUNG));
 	public static final InjuryType HURT_HEART = own("hurt_heart", new Properties().bleeding(22, 0.6f).pain(45).impairment(0.6f).healing(1.2f).merges().of(Organ.HEART));
@@ -61,7 +61,7 @@ public final class InjuryType implements StringRepresentable {
 	public static final InjuryType HURT_STOMACH = own("hurt_stomach", new Properties().bleeding(4, 1.2f).pain(35).impairment(0.3f).healing(1.4f).germs(7).merges().of(Organ.STOMACH));
 	public static final InjuryType HURT_GUTS = own("hurt_guts", new Properties().bleeding(4, 1.2f).pain(35).impairment(0.3f).healing(1.4f).germs(8).merges().of(Organ.GUTS));
 	/** The legs give way until it is better. */
-	public static final InjuryType HURT_SPINE = own("hurt_spine", new Properties().pain(60).impairment(0.4f).healing(2.5f).merges().closedBy(Closing.SPLINT).look(Look.BRUISE).of(Organ.SPINE));
+	public static final InjuryType HURT_SPINE = own("hurt_spine", new Properties().pain(60).impairment(0.4f).healing(1.6f).merges().closedBy(Closing.SPLINT).look(Look.BRUISE).of(Organ.SPINE));
 
 	public static final Codec<InjuryType> CODEC = Codec.STRING.comapFlatMap(id -> {
 		InjuryType type = byId(id);

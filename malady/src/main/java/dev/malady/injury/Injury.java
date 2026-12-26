@@ -177,7 +177,7 @@ public record Injury(InjuryType type, BodyPart part, float severity, float bleed
 
 	private Injury laterInside(Healing with) {
 		boolean tied = care.dressing() == Dressing.TOURNIQUET;
-		float cared = tied ? 0 : type.bone() ? careFactor() : (care.opened() ? 0 : care.closed() ? 2.2f + 2 * care.closedWell() : care.dressed() ? 1.3f + 0.7f * care.dressedWell() : 1) * (1 - care.infection() / 100);
+		float cared = tied ? 0 : type.bone() ? careFactor() : (care.opened() ? 0 : care.closed() ? 3 + 3 * care.closedWell() : care.dressed() ? 1.3f + 0.7f * care.dressedWell() : 1) * (1 - care.infection() / 100);
 		float left = severity - type.healing() * with.healing * cared * with.minutes;
 		float strain = 0;
 		if (tied) {
