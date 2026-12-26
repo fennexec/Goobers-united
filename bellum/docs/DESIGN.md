@@ -110,7 +110,7 @@ Recipes are game recipes, not instructions: they name materials of the game and 
 ## Milestones
 
 1. **Shooting** (built 2026-12-25, except leaning on walls): the Corvus with model, animations and sounds; magazines and chamber; ballistics, materials, impacts. Items from the creative tab.
-2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with step 1 of Malady's organs); still to do: aiming with a hurt body, two-player test.
+2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with steps 1 and 2 of Malady's organs: bullets tell Malady what they went through, and it decides how animals die); still to do: aiming with a hurt body, two-player test.
 3. **Dirt, wear, jams,** cleaning and taking apart.
 4. **Handmade:** steel, bench, parts, assembly, hand press.
 5. **Machines** on NexTech power.

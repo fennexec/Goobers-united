@@ -100,6 +100,22 @@ public final class BellumGameTests {
 		helper.succeed();
 	}
 
+	/** Malady decides how an animal dies: a bullet tells it the way. */
+	@GameTest
+	public void animalsRunAndBleed(GameTestHelper helper) {
+		ServerPlayer shooter = player(helper, 1.5, 0.5, BellumItems.loaded(Cartridge.FMJ_9MM));
+		Mob cow = helper.spawnWithNoFreeWill(EntityType.COW, new Vec3(1.5, 2, 6.5));
+		cow.setNoGravity(true);
+		cow.setYRot(90);
+		cow.yBodyRot = 90;
+		check(helper, Guns.fire(shooter, cow.position().add(-0.3, 1.1, 0).subtract(shooter.getEyePosition())), "fired");
+		var trail = dev.malady.hunting.Hunting.trail(cow);
+		check(helper, cow.isAlive() && trail != null && trail.kind() == dev.malady.hunting.Trail.Kind.LUNG, "hit in the lung: " + trail + ", " + cow.getHealth());
+		cow.discard();
+		remove(shooter);
+		helper.succeed();
+	}
+
 	/** Shoots along +z at a mob without a mind. Returns the health it has lost. */
 	private static float shoot(GameTestHelper helper, double x, Cartridge cartridge, EntityType<? extends Mob> type, double height, BlockState... walls) {
 		return shoot(helper, x, cartridge, type, 0, height, walls);

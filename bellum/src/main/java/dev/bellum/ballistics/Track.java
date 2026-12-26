@@ -52,15 +52,6 @@ public record Track(Passage passage, List<Hole> parts, double after, BodyPart st
 		return parts.stream().mapToDouble(Hole::joules).sum();
 	}
 
-	/** How bad the worst of what was hit is, for creatures with nothing but Minecraft's health. */
-	public float gravity() {
-		float worst = 1;
-		for (Passage.Stretch stretch : passage.organs()) {
-			worst = Math.max(worst, stretch.organ().gravity());
-		}
-		return worst;
-	}
-
 	static Track of(LivingEntity body, Passage way, Cartridge cartridge, double energy, double spent, RandomSource random) {
 		List<Hole> holes = new ArrayList<>();
 		double left = energy;

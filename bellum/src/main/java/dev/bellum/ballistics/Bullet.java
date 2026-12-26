@@ -189,13 +189,16 @@ final class Bullet {
 	private boolean through(LivingEntity body, Target target) {
 		Track track = Track.of(body, target.passage, cartridge, energy(), SPENT, level.getRandom());
 		float damage = (float) (track.given() + track.blow()) / Bullets.JOULES_PER_DAMAGE;
+		Vec3 way = speed.normalize();
 		if (!(body instanceof ServerPlayer player)) {
-			damage *= track.gravity();
+			if (!track.parts().isEmpty()) {
+				Vec3 moved = target.box.getMinPosition().subtract(body.getBoundingBox().getMinPosition()); // since the shooter saw it
+				damage = Health.struck(body, shooter, track.passage(), target.in.subtract(way.scale(target.passage.in())).subtract(moved), way, damage);
+			}
 		} else if (Health.deadly(player, track.passage())) {
 			damage = DEADLY;
 		}
 		body.hurtServer(level, new BulletSource(level, shooter, target.in, cartridge, track), damage);
-		Vec3 way = speed.normalize();
 		send(track.stopped() == null || !track.parts().isEmpty() ? ImpactS2C.Kind.FLESH : ImpactS2C.Kind.ARMOR, target.in, way.scale(-1), BlockPos.containing(target.in), null);
 		if (track.after() <= 0) {
 			return false;
