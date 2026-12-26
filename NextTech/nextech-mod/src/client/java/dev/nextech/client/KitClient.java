@@ -6,6 +6,8 @@ import dev.nextech.mod.api.machine.MachineKitBlockEntity;
 import dev.nextech.mod.api.machine.MachineSize;
 import dev.nextech.mod.content.kit.KitContent;
 import dev.nextech.mod.content.kit.MachineKitMenu;
+import dev.nextech.mod.content.workbench.WorkbenchContent;
+import dev.nextech.mod.content.workbench.WorkbenchMenu;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -50,6 +52,13 @@ public final class KitClient {
 		KitModels.register();
 		MachineKit.all().forEach(kit -> BlockEntityRenderers.register(kit.blockEntityType(), KitRenderer::new));
 		MenuScreens.register(KitContent.MENU, KitScreen::new);
+		BlockEntityRenderers.register(WorkbenchContent.WORKBENCH.blockEntityType(), WorkbenchRenderer::new); // in place of the one above
+		MenuScreens.register(WorkbenchContent.MENU, WorkbenchScreen::new);
+		ClientPlayNetworking.registerGlobalReceiver(WorkbenchMenu.Payload.TYPE, (payload, context) -> {
+			if (context.player().containerMenu instanceof WorkbenchMenu menu && menu.containerId == payload.menu()) {
+				menu.show(payload.view());
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(MachineKitMenu.Payload.TYPE, (payload, context) -> {
 			if (context.player().containerMenu instanceof MachineKitMenu menu && menu.containerId == payload.menu()) {
 				menu.show(payload.view());
@@ -91,6 +100,7 @@ public final class KitClient {
 
 	private static void tick(MachineKitBlockEntity machine) {
 		machine.arrive();
+		WorkbenchRenderer.tick(machine);
 		int speed = machine.shownSpeed();
 		LocalPlayer player = Minecraft.getInstance().player;
 		if (speed == 0 || player == null || machine.getLevel() == null) {

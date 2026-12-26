@@ -1,0 +1,16 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "#c:plates/copper",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "nextech:copper_wire",
+    "count": 4
+  },
+  "station": "winder",
+  "work": 25,
+  "batch": 8
+}

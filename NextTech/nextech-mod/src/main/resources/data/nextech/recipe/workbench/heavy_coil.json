@@ -1,0 +1,25 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "nextech:reinforced_cable",
+      "count": 4
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 2
+    },
+    {
+      "item": "nextech:wire_coil",
+      "count": 3
+    }
+  ],
+  "result": {
+    "id": "nextech:heavy_coil",
+    "count": 1
+  },
+  "station": "winder",
+  "required": true,
+  "work": 120,
+  "batch": 1
+}

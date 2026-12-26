@@ -100,6 +100,8 @@ More to override: `work()` (once a tick), `speed()` (0 to 100: how fast parts tu
 
 - **Places** are sixteenths of a block for a machine that faces north, from the lower north-west corner of the control block: x to the east, y up, z to the south.
 - **Steps** are built in their order. Several `parts` in one step are upgrades of each other; each but the first needs an `id`, and a first material that tells it from the others.
+- **`"optional": true`** beside a step's `id`: the machine is finished without it, and a player adds it to the finished machine. Your own screen offers it and calls `mount(player, step)`; the Workbench
+  ([WORKBENCH.md](WORKBENCH.md)) is an example. Answer `used` to open that screen, `movement` if not everything moves at once, and `contents` for items you keep outside the slots.
 - **`needs`** is what a piece is made of: items or tags, up to a stack each.
 - **`moving`** turns while the machine runs; `turns` is turns per second at full speed. With `"swing": 15` it does not go round but rocks 15 degrees to each side, with `"slide": [0, 6, 0]` it goes
   6 sixteenths up and down; `turns` then counts strokes. `phase` (0 to 1) lets it rock a part of a stroke ahead. Parts with the same `turns` stay in step: crank, rods and beam of the pumpjack

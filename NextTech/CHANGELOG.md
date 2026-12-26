@@ -13,12 +13,16 @@ For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone o
   slowly by itself. Others see every bolt go in, and you at work with wrench, hammer or torch. Friends can help. A server can turn it off (`machines.fastenByHand`).
 - **The older blocks can be built like this too**, in a single frame: Melter, Mixer, Bottler, Crusher, Electric Furnace, Solar Panel, Battery and Generator. It is cheaper than the recipe, which stays. After three
   of a kind you know how, and the next ones are done in one go.
+- **Workbench:** a machine of its own, two blocks wide, on which the parts of machines are made. Choose what you want and hold the use key: what it needs is made too, so a Circuit Board
+  comes straight from copper, redstone and gold. You see the materials become the part, and so do others.
+- **Upgrades for the Workbench**, mounted by hand: a Press and a Coil Winder make up to four times as many at once, a Soldering Station, a Motor that works by itself with power, and Parts Drawers.
+  Circuit Boards, Solar Cells, Turbochargers and Heavy Coils can only be made there, with the right upgrade.
 - **Machine Panel and Vented Panel:** cover a finished machine from outside, block by block.
 - **Diesel Generator:** the first large machine, 3 by 2 blocks and 2 high, of 19 pieces from the engine block to the control panel. It makes up to 1,024 FE/t, with a Turbocharger and Heavy Coils 2,048.
   The shaft and the fan turn, and the exhaust smokes. Give it Reinforced Cable.
 - **Diesel:** a new fluid. A Melter makes 150 mB of it from a piece of coal.
 - **For addon mods (API 1.2):** the machine kit. A small class and a data file make a machine with power, tanks, slots, a screen, redstone, the laptop, models and animation
-  (docs/MACHINE_KIT.md). An ordinary block can be built in a frame too (`registerSite`). Pieces can be shapes of any form from Blender or Blockbench (.obj), and building ideas are data files.
+  (docs/MACHINE_KIT.md). An ordinary block can be built in a frame too (`registerSite`), pieces can be optional (`mount`), and workbench recipes are data files (docs/WORKBENCH.md). Pieces can be shapes of any form from Blender or Blockbench (.obj), and building ideas are data files.
   Parts turn, rock or slide in step (`swing`, `slide`), machines press fluid into pipes (`push`), and a laptop app may show a small picture, such as a map (`AppPage.Picture`).
 - **NexTech: Oil**, a mod of its own on top of this one, begins in the folder `nextech-oil` (its README says how to play): oil fields, surveyor, pumpjack and refinery.
 

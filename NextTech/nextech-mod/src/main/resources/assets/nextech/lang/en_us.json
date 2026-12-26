@@ -41,6 +41,8 @@
   "item.nextech.liquid_slime_bucket": "Bucket of Liquid Slime",
   "item.nextech.magma_cream_bucket": "Bucket of Magma Cream",
   "block.nextech.diesel_generator": "Diesel Generator",
+  "block.nextech.workbench": "Workbench",
+  "machine_stat.power": "Takes: %s FE/t",
   "block.nextech.machine_frame": "Machine Frame",
   "block.nextech.machine_space": "Machine",
   "item.nextech.machine_panel": "Machine Panel",

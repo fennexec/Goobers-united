@@ -1,0 +1,23 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "minecraft:dried_kelp",
+      "count": 6
+    },
+    {
+      "item": "#c:slime_balls",
+      "count": 2
+    },
+    {
+      "item": "minecraft:iron_nugget",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "nextech:rubber_hose",
+    "count": 4
+  },
+  "work": 40,
+  "batch": 4
+}

@@ -56,7 +56,7 @@ final class MachineGuide extends Guide {
 			for (int p = 1; p < step.parts().size(); p++) {
 				more.append(p == 1 ? "Better, now or later: " : ", ").append(step.parts().get(p).name());
 			}
-			add(HINT + SLIDE + (step.parts().size() > 1 ? REST : LOOK), part.icon(), Component.literal(i + 1 + ". ").append(part.name()), more, i, null, step.from().z > 0); // what slides in from the back
+			add(HINT + SLIDE + (step.parts().size() > 1 ? REST : LOOK), part.icon(), Component.literal(step.optional() ? "If you like: " : i + 1 + ". ").append(part.name()), more, i, null, step.from().z > 0); // what slides in from the back
 		}
 		int done = plan.steps().size();
 		Component finished = Component.empty().append(kit.block().getName()).append(" is finished");
@@ -95,7 +95,7 @@ final class MachineGuide extends Guide {
 	@Override
 	Component detail() {
 		MachineSize size = kit.size();
-		return Component.literal((size.blocks() > 1 ? size.width() + "×" + size.depth() + "×" + size.height() + ", " : "") + plan.steps().size() + (plan.steps().size() == 1 ? " piece" : " pieces"));
+		return Component.literal((size.blocks() > 1 ? size.width() + "×" + size.depth() + "×" + size.height() + ", " : "") + plan.pieces() + (plan.pieces() == 1 ? " piece" : " pieces"));
 	}
 
 	@Override
@@ -114,7 +114,7 @@ final class MachineGuide extends Guide {
 		if (kit.framed()) {
 			out.add(new ItemStack(kit.item(), kit.size().blocks()));
 		}
-		for (BuildPlan.Step step : plan.steps()) {
+		for (BuildPlan.Step step : plan.steps().stream().filter(s -> !s.optional()).toList()) {
 			for (BuildPlan.Need need : step.parts().getFirst().needs()) {
 				ItemStack item = need.shown();
 				ItemStack there = out.stream().filter(i -> ItemStack.isSameItemSameComponents(i, item)).findFirst().orElse(null);

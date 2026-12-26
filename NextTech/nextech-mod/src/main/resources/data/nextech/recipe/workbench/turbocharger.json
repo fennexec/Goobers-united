@@ -1,0 +1,29 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "minecraft:gold_ingot",
+      "count": 4
+    },
+    {
+      "item": "nextech:metal_pipe",
+      "count": 2
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 2
+    },
+    {
+      "item": "nextech:engine_piston",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "nextech:turbocharger",
+    "count": 1
+  },
+  "station": "press",
+  "required": true,
+  "work": 120,
+  "batch": 1
+}

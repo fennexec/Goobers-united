@@ -1,0 +1,25 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "minecraft:glass_pane",
+      "count": 3
+    },
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 2
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "nextech:solar_cell",
+    "count": 8
+  },
+  "station": "soldering",
+  "required": true,
+  "work": 60,
+  "batch": 4
+}

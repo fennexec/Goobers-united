@@ -1,0 +1,20 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "#c:rods/iron",
+      "count": 1
+    },
+    {
+      "item": "nextech:copper_wire",
+      "count": 8
+    }
+  ],
+  "result": {
+    "id": "nextech:wire_coil",
+    "count": 1
+  },
+  "station": "winder",
+  "work": 40,
+  "batch": 8
+}

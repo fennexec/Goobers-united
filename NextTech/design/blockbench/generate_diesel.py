@@ -740,10 +740,7 @@ def main():
     recipe("wire_coil", ["WWW", "WOW", "WWW"], O="#c:rods/iron", W="nextech:copper_wire")
     recipe("engine_piston", ["PPP", " O "], 2, P="#c:plates/iron", O="#c:rods/iron")
     recipe("rubber_hose", ["KKK", "LNL", "KKK"], 4, K="minecraft:dried_kelp", L="#c:slime_balls", N="minecraft:iron_nugget")
-    recipe("circuit_board", ["WRW", "GPG"], 2, W="nextech:copper_wire", R="minecraft:redstone", G="minecraft:gold_nugget", P="#c:plates/copper")
-    recipe("solar_cell", ["GGG", "LRL"], 8, G="minecraft:glass_pane", L="minecraft:lapis_lazuli", R="minecraft:redstone")
-    recipe("turbocharger", ["GPG", "DOD", "GPG"], G="minecraft:gold_ingot", D="minecraft:diamond", O="nextech:engine_piston")
-    recipe("heavy_coil", ["CDC", "WWW", "CDC"], C="nextech:reinforced_cable", D="minecraft:diamond", W="nextech:wire_coil")
+    # circuit boards, solar cells, turbochargers and heavy coils are made on the workbench only (generate_workbench.py)
     for tag, item_ in (("plates/iron", "iron_plate"), ("plates/copper", "copper_plate"), ("rods/iron", "iron_rod"), ("wires/copper", "copper_wire")):
         write(RESOURCES / f"data/c/tags/item/{tag}.json", {"values": [f"nextech:{item_}"]})
     print("the generator takes:", plan.totals())

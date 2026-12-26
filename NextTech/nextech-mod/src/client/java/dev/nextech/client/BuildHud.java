@@ -72,7 +72,7 @@ public final class BuildHud {
 			return;
 		}
 		Font font = client.font;
-		int all = shown.plan().steps().size();
+		int all = shown.plan().pieces();
 		BuildPlan.Step loose = shown.loose().orElse(null);
 		int room = g.guiWidth() / 2 - 24; // at the edge: the hands work in the middle
 		if (loose != null) {

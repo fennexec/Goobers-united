@@ -139,7 +139,8 @@ public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> run
 	 * @param count how many
 	 */
 	public record Need(Ingredient item, int count) {
-		static final Codec<Need> CODEC = RecordCodecBuilder.create(i -> i.group(
+		/** How a need is written. */
+		public static final Codec<Need> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Ingredient.CODEC.fieldOf("item").forGetter(Need::item),
 				Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(Need::count)
 		).apply(i, Need::new));
@@ -205,15 +206,18 @@ public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> run
 	 * @param sound  what is heard when it is put in
 	 * @param fasten what the player does so that it holds
 	 * @param spots  where; without any the game finds places on the piece itself
+	 * @param optional whether the machine is finished without it; a player adds it to the finished machine
+	 *                 ({@link MachineKitBlockEntity#mount})
 	 */
-	public record Step(String id, List<Part> parts, Vec3 from, SoundEvent sound, Fastening fasten, List<Spot> spots) {
+	public record Step(String id, List<Part> parts, Vec3 from, SoundEvent sound, Fastening fasten, List<Spot> spots, boolean optional) {
 		static final Codec<Step> CODEC = RecordCodecBuilder.<Step>create(i -> i.group(
 				Codec.string(1, 64).fieldOf("id").forGetter(Step::id),
 				Part.CODEC.listOf(1, 16).fieldOf("parts").forGetter(Step::parts),
 				Vec3.CODEC.optionalFieldOf("from", new Vec3(0, 12, 0)).forGetter(Step::from),
 				BuiltInRegistries.SOUND_EVENT.byNameCodec().optionalFieldOf("sound", SoundEvents.SMITHING_TABLE_USE).forGetter(Step::sound),
 				Fastening.CODEC.optionalFieldOf("fasten", Fastening.BOLTS).forGetter(Step::fasten),
-				Spot.CODEC.listOf(0, MAX_SPOTS).optionalFieldOf("spots", List.of()).forGetter(Step::spots)
+				Spot.CODEC.listOf(0, MAX_SPOTS).optionalFieldOf("spots", List.of()).forGetter(Step::spots),
+				Codec.BOOL.optionalFieldOf("optional", false).forGetter(Step::optional)
 		).apply(i, Step::new)).validate(step -> step.parts.stream().map(Part::id).distinct().count() == step.parts.size() ? DataResult.success(step)
 				: DataResult.error(() -> "two parts of step \"" + step.id + "\" have the same id"));
 
@@ -286,6 +290,11 @@ public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> run
 				ComponentSerialization.CODEC.fieldOf("text").forGetter(Note::text),
 				BlockPos.CODEC.optionalFieldOf("cell").forGetter(Note::cell)
 		).apply(i, Note::new));
+	}
+
+	/** @return how many pieces the machine needs to be finished: all but the optional ones */
+	public int pieces() {
+		return (int) steps.stream().filter(s -> !s.optional).count();
 	}
 
 	/** How a plan is written. */

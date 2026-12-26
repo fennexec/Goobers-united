@@ -104,7 +104,7 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 			float way = since == null ? 0 : (float) Math.clamp(1 - (time - since) / MachineKitBlockEntity.SLIDE_TICKS, 0, 1);
 			Vec3 away = way == 0 ? Vec3.ZERO : step.from().scale(way * way * (3 - 2 * way));
 			for (BuildPlan.Moving moving : part.moving()) {
-				state.turning.add(new Turning(moving, away, memory.turned));
+				state.turning.add(new Turning(moving, away, machine.movement(step.id(), memory.turned, partial)));
 			}
 			if (since != null) {
 				part.models().forEach(m -> state.sliding.add(new Sliding(m, away)));

@@ -39,7 +39,7 @@ import java.util.TreeSet;
 
 /**
  * A player builds the diesel generator, starts it, and looks at a hundred of them. {@code NEXTECH_CLIENT_ONLY=machinekit}; one part of it with
- * {@code NEXTECH_KIT_PART}: {@code guide}, {@code build}, {@code finish} (its second half), {@code sites}, {@code looks} or {@code crowd}.
+ * {@code NEXTECH_KIT_PART}: {@code guide}, {@code build}, {@code finish} (its second half), {@code sites}, {@code looks}, {@code bench} or {@code crowd}.
  */
 public final class MachineKitClientTest implements FabricClientGameTest {
 	private static final int Y = -60;
@@ -80,6 +80,9 @@ public final class MachineKitClientTest implements FabricClientGameTest {
 			}
 			if (part("looks")) {
 				looks(context, server, at);
+			}
+			if (part("bench")) {
+				bench(context, server);
 			}
 			if (part("crowd")) {
 				crowd(context, server);
@@ -143,7 +146,7 @@ public final class MachineKitClientTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			var plan = s.registryAccess().lookupOrThrow(dev.nextech.mod.api.machine.BuildPlan.KEY).getValue(ResourceLocation.fromNamespaceAndPath("nextech", kit));
 			var inventory = s.getPlayerList().getPlayers().getFirst().getInventory();
-			plan.steps().forEach(step -> step.parts().getFirst().needs().forEach(n -> inventory.add(n.shown().copyWithCount(n.count()))));
+			plan.steps().stream().filter(step -> !step.optional()).forEach(step -> step.parts().getFirst().needs().forEach(n -> inventory.add(n.shown().copyWithCount(n.count()))));
 		});
 	}
 
@@ -298,6 +301,111 @@ public final class MachineKitClientTest implements FabricClientGameTest {
 				c.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, at);
 			}
 		});
+	}
+
+	private static dev.nextech.mod.content.workbench.WorkbenchBlockEntity benchAt(net.minecraft.world.level.Level level) {
+		return (dev.nextech.mod.content.workbench.WorkbenchBlockEntity) level.getBlockEntity(AIMED);
+	}
+
+	private static void click(ClientGameTestContext context, int x, int y) {
+		double scale = context.computeOnClient(c -> (double) c.getWindow().getGuiScale());
+		int left = context.computeOnClient(c -> (c.getWindow().getGuiScaledWidth() - 248) / 2);
+		int top = context.computeOnClient(c -> (c.getWindow().getGuiScaledHeight() - 228) / 2);
+		context.getInput().setCursorPos((left + x) * scale, (top + y) * scale);
+		context.waitTicks(3);
+		context.takeScreenshot("nextech-bench-tip-" + x + "-" + y);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(6);
+	}
+
+	/** The workbench by hand: built, an upgrade mounted in its screen, something made by hand, and all its stations at work. */
+	private static void bench(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("fill 0 " + Y + " 3 2 " + (Y + 1) + " 4 air");
+		server.runCommand("clear @p");
+		server.runCommand("fill 0 " + Y + " 3 1 " + (Y + 1) + " 3 nextech:machine_frame");
+		String front = "1.0 " + Y + " 1.2 0 28";
+		look(context, server, front);
+		slot(context, 8);
+		choose(context, "Workbench");
+		materials(server, "workbench");
+		context.waitTicks(4);
+		for (String step : List.of("shelf", "top", "cabinet", "back", "lamp")) {
+			piece(context, server, step, new TreeSet<>(Arrays.asList(Fastening.values())), false);
+			context.takeScreenshot("nextech-bench-1-" + step);
+		}
+		check(server.computeOnServer(s -> benchAt(s.overworld()).finished()), "a player finished it by hand");
+		server.runCommand("clear @p"); // the upgrades' materials
+		for (String give : new String[] {"iron_ingot 64", "copper_ingot 32", "gold_nugget 16", "redstone 32"}) {
+			server.runCommand("give @p minecraft:" + give);
+		}
+		for (String give : new String[] {"engine_piston 2", "iron_plate 3", "bolts 2"}) {
+			server.runCommand("give @p nextech:" + give);
+		}
+		server.runCommand("give @p iron_block");
+		look(context, server, front);
+		slot(context, 8);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(12);
+		check(context.computeOnClient(c -> c.screen instanceof dev.nextech.client.WorkbenchScreen), "its screen opens");
+		context.takeScreenshot("nextech-bench-2-screen");
+		click(context, 17, 85); // the first upgrade: the press
+		check(context.computeOnClient(c -> c.screen == null), "the press is to be fastened now");
+		context.waitTicks(20);
+		fasten(context, server, "press", new TreeSet<>(Arrays.asList(Fastening.values())), false);
+		check(server.computeOnServer(s -> benchAt(s.overworld()).has("press")), "the press is mounted by hand");
+		look(context, server, front);
+		context.takeScreenshot("nextech-bench-3-press");
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(12);
+		int piston = context.computeOnClient(c -> {
+			var menu = (dev.nextech.mod.content.workbench.WorkbenchMenu) ((AbstractContainerScreen<?>) c.screen).getMenu();
+			return menu.recipes().stream().map(e -> e.id().getPath()).toList().indexOf("workbench/engine_piston");
+		});
+		click(context, 9 + 18 * (piston % 5) + 8, 19 + 18 * (piston / 5) + 8);
+		context.takeScreenshot("nextech-bench-4-chosen");
+		click(context, 223, 65); // Make
+		check(context.computeOnClient(c -> c.screen == null) && server.computeOnServer(s -> benchAt(s.overworld()).stages().size() >= 2), "what it needs is made first");
+		context.getInput().holdKey(options -> options.keyUse);
+		context.waitTicks(12);
+		context.takeScreenshot("nextech-bench-5-by-hand");
+		for (int i = 0; i < 40 && server.computeOnServer(s -> !benchAt(s.overworld()).stages().isEmpty()); i++) {
+			context.waitTicks(5);
+		}
+		context.waitTicks(10);
+		context.getInput().releaseKey(options -> options.keyUse);
+		check(context.computeOnClient(c -> c.screen == null && c.player.getInventory().countItem(BuiltInRegistries.ITEM.getValue(ResourceLocation.parse("nextech:engine_piston"))) == 2), "two pistons are in the pocket, and no screen in the way");
+		// every station at work: ordered on the server, worked at by hand
+		server.runOnServer(s -> List.of("winder", "soldering", "motor", "drawers").forEach(u -> benchAt(s.overworld()).change(u, "basic")));
+		context.waitTicks(25);
+		context.takeScreenshot("nextech-bench-6-all");
+		for (String make : new String[] {"iron_plate", "copper_wire", "circuit_board"}) {
+			server.runOnServer(s -> benchAt(s.overworld()).order(s.getPlayerList().getPlayers().getFirst(), ResourceLocation.parse("nextech:workbench/" + make), 4));
+			context.getInput().holdKey(options -> options.keyUse);
+			String station = make.equals("iron_plate") ? "press" : make.equals("copper_wire") ? "winder" : "soldering";
+			for (int i = 0; i < 100 && context.computeOnClient(c -> !benchAt(c.level).scene().station().equals(station)); i++) {
+				context.waitTick();
+			}
+			for (int i = 0; i < 60 && context.computeOnClient(c -> benchAt(c.level).shown(0) < 0.3f); i++) {
+				context.waitTick();
+			}
+			context.takeScreenshot("nextech-bench-7-" + station + "-begins");
+			for (int i = 0; i < 60 && context.computeOnClient(c -> benchAt(c.level).scene().station().equals(station) && benchAt(c.level).shown(0) < 0.8f); i++) {
+				context.waitTick();
+			}
+			context.takeScreenshot("nextech-bench-7-" + station + "-ends");
+			context.waitTicks(80);
+			context.getInput().releaseKey(options -> options.keyUse);
+			check(server.computeOnServer(s -> benchAt(s.overworld()).stages().isEmpty()), make + " is made");
+			context.waitTicks(20);
+		}
+		look(context, server, "3.6 " + (Y + 1) + " 1.6 40 35");
+		context.takeScreenshot("nextech-bench-8-side");
+		look(context, server, front);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(12);
+		context.takeScreenshot("nextech-bench-9-screen");
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitTicks(5);
 	}
 
 	/** A solar panel by hand in one frame; every block's site half built; and what others see. */
@@ -500,7 +608,7 @@ public final class MachineKitClientTest implements FabricClientGameTest {
 	private static void menu(ClientGameTestContext context, TestServerContext server) {
 		context.getInput().pressKey(options -> options.keyUse);
 		context.waitTicks(20);
-		check(context.computeOnClient(c -> c.screen instanceof BuildMenuScreen m && m.count() == 12), "the menu shows the generator, eight blocks and three ideas");
+		check(context.computeOnClient(c -> c.screen instanceof BuildMenuScreen m && m.count() == 13), "the menu shows two machines, eight blocks and three ideas");
 		context.getInput().setCursorPos(1, 1);
 		context.waitTicks(3);
 		context.takeScreenshot("nextech-kit-14-menu");

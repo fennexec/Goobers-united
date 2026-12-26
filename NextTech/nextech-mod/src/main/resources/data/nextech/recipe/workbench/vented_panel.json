@@ -1,0 +1,20 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "nextech:machine_panel",
+      "count": 2
+    },
+    {
+      "item": "minecraft:iron_bars",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "nextech:vented_panel",
+    "count": 2
+  },
+  "station": "press",
+  "work": 30,
+  "batch": 8
+}

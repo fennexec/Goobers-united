@@ -27,6 +27,7 @@
     "nextech:mixer",
     "nextech:bottler",
     "nextech:diesel_generator",
+    "nextech:workbench",
     "nextech:machine_frame",
     "nextech:machine_space",
     "nextech:melter_site",

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.nextech.mod.api.machine.BuildIdea;
 import dev.nextech.mod.api.machine.MachineKit;
 import dev.nextech.mod.content.kit.FrameSite;
+import dev.nextech.mod.content.workbench.WorkbenchContent;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -62,7 +63,7 @@ abstract class Guide {
 	/** @return the guides to all machines and ideas, machines first */
 	static List<Guide> all(Level level) {
 		List<Guide> out = new ArrayList<>();
-		MachineKit.all().stream().filter(k -> !FrameSite.plan(level, k).steps().isEmpty()).sorted(Comparator.comparing(k -> k.id().toString()))
+		MachineKit.all().stream().filter(k -> !FrameSite.plan(level, k).steps().isEmpty()).sorted(Comparator.<MachineKit<?>, Boolean>comparing(k -> k != WorkbenchContent.WORKBENCH).thenComparing(k -> k.id().toString())) // it comes first: the others need its parts
 				.forEach(k -> out.add(new MachineGuide(k, FrameSite.plan(level, k))));
 		level.registryAccess().lookup(BuildIdea.KEY).ifPresent(r -> r.entrySet().stream().sorted(Comparator.comparing(e -> e.getKey().location().toString()))
 				.forEach(e -> out.add(new IdeaGuide(e.getValue()))));

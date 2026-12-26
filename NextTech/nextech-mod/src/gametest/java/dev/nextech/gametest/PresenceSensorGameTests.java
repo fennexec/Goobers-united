@@ -457,7 +457,8 @@ public final class PresenceSensorGameTests {
 		AtomicReference<DeviceId> swId = new AtomicReference<>();
 		AtomicReference<UUID> any = new AtomicReference<>();
 		List<net.minecraft.world.level.ChunkPos> unloaded = new ArrayList<>();
-		away(p);
+		// this test runs alone, and other tests leave their players standing: within 32 blocks they would count
+		List.copyOf(helper.getLevel().players()).forEach(PresenceSensorGameTests::away);
 		TestPower.generator(helper, s.north());
 		owned(helper, s, EnergyContent.PRESENCE_SENSOR, me);
 		owned(helper, sw, EnergyContent.POWER_SWITCH, me);

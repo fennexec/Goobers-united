@@ -1,0 +1,29 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "nextech:copper_wire",
+      "count": 2
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 1
+    },
+    {
+      "item": "minecraft:gold_nugget",
+      "count": 2
+    },
+    {
+      "item": "#c:plates/copper",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "nextech:circuit_board",
+    "count": 2
+  },
+  "station": "soldering",
+  "required": true,
+  "work": 60,
+  "batch": 4
+}

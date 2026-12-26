@@ -1,0 +1,20 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:iron_nugget",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "nextech:machine_panel",
+    "count": 4
+  },
+  "station": "press",
+  "work": 30,
+  "batch": 8
+}

@@ -1020,6 +1020,7 @@ dev.nextech.mod.api.machine.BuildPlan$Moving | public float swing()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public float phase()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public net.minecraft.world.phys.Vec3 slide()
 public final class dev.nextech.mod.api.machine.BuildPlan$Need extends java.lang.Record
+dev.nextech.mod.api.machine.BuildPlan$Need | public static final com.mojang.serialization.Codec<dev.nextech.mod.api.machine.BuildPlan$Need> CODEC
 dev.nextech.mod.api.machine.BuildPlan$Need | public dev.nextech.mod.api.machine.BuildPlan$Need(net.minecraft.world.item.crafting.Ingredient, int)
 dev.nextech.mod.api.machine.BuildPlan$Need | public net.minecraft.world.item.ItemStack shown()
 dev.nextech.mod.api.machine.BuildPlan$Need | public final java.lang.String toString()
@@ -1066,7 +1067,7 @@ dev.nextech.mod.api.machine.BuildPlan$Spot | public net.minecraft.core.Direction
 dev.nextech.mod.api.machine.BuildPlan$Spot | public java.util.Optional<net.minecraft.world.phys.Vec3> from()
 dev.nextech.mod.api.machine.BuildPlan$Spot | public java.util.Optional<net.minecraft.resources.ResourceLocation> model()
 public final class dev.nextech.mod.api.machine.BuildPlan$Step extends java.lang.Record
-dev.nextech.mod.api.machine.BuildPlan$Step | public dev.nextech.mod.api.machine.BuildPlan$Step(java.lang.String, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Part>, net.minecraft.world.phys.Vec3, net.minecraft.sounds.SoundEvent, dev.nextech.mod.api.machine.Fastening, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Spot>)
+dev.nextech.mod.api.machine.BuildPlan$Step | public dev.nextech.mod.api.machine.BuildPlan$Step(java.lang.String, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Part>, net.minecraft.world.phys.Vec3, net.minecraft.sounds.SoundEvent, dev.nextech.mod.api.machine.Fastening, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Spot>, boolean)
 dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Part> part(java.lang.String)
 dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Part> better(net.minecraft.world.item.ItemStack)
 dev.nextech.mod.api.machine.BuildPlan$Step | public int work()
@@ -1080,6 +1081,7 @@ dev.nextech.mod.api.machine.BuildPlan$Step | public net.minecraft.world.phys.Vec
 dev.nextech.mod.api.machine.BuildPlan$Step | public net.minecraft.sounds.SoundEvent sound()
 dev.nextech.mod.api.machine.BuildPlan$Step | public dev.nextech.mod.api.machine.Fastening fasten()
 dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.List<dev.nextech.mod.api.machine.BuildPlan$Spot> spots()
+dev.nextech.mod.api.machine.BuildPlan$Step | public boolean optional()
 public final class dev.nextech.mod.api.machine.BuildPlan extends java.lang.Record
 dev.nextech.mod.api.machine.BuildPlan | public static final int MAX_STEPS = 64
 dev.nextech.mod.api.machine.BuildPlan | public static final int MAX_SPOTS = 16
@@ -1087,6 +1089,7 @@ dev.nextech.mod.api.machine.BuildPlan | public static final net.minecraft.resour
 dev.nextech.mod.api.machine.BuildPlan | public static final dev.nextech.mod.api.machine.BuildPlan NONE
 dev.nextech.mod.api.machine.BuildPlan | public static final com.mojang.serialization.Codec<dev.nextech.mod.api.machine.BuildPlan> CODEC
 dev.nextech.mod.api.machine.BuildPlan | public dev.nextech.mod.api.machine.BuildPlan(java.util.List<dev.nextech.mod.api.machine.BuildPlan$Model>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Step>, java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Sound>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Note>, net.minecraft.network.chat.Component, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Moving>)
+dev.nextech.mod.api.machine.BuildPlan | public int pieces()
 dev.nextech.mod.api.machine.BuildPlan | public final java.lang.String toString()
 dev.nextech.mod.api.machine.BuildPlan | public final int hashCode()
 dev.nextech.mod.api.machine.BuildPlan | public final boolean equals(java.lang.Object)
@@ -1170,6 +1173,9 @@ dev.nextech.mod.api.machine.MachineKitBlockEntity | protected int speed()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected float progress()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected java.lang.String activity()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected int signal()
+dev.nextech.mod.api.machine.MachineKitBlockEntity | protected boolean used(net.minecraft.world.entity.player.Player, boolean)
+dev.nextech.mod.api.machine.MachineKitBlockEntity | protected java.util.List<net.minecraft.world.item.ItemStack> contents()
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public double movement(java.lang.String, double, float)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected void partsChanged()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> fluids(net.minecraft.core.BlockPos, net.minecraft.core.Direction)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected final long push(dev.nextech.mod.api.machine.MachineTank, net.minecraft.core.BlockPos, net.minecraft.core.Direction, long)
@@ -1193,6 +1199,7 @@ dev.nextech.mod.api.machine.MachineKitBlockEntity | public final java.util.List<
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected void completed(net.minecraft.world.entity.player.Player)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final void work(net.minecraft.world.entity.player.Player, int)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final java.util.List<net.minecraft.world.item.ItemStack> takeLast()
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public final boolean mount(net.minecraft.world.entity.player.Player, java.lang.String)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.core.BlockPos cellAt(net.minecraft.world.phys.BlockHitResult)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.core.Direction sideAt(net.minecraft.world.phys.BlockHitResult)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final dev.nextech.mod.api.machine.MachineKitBlockEntity$Panel panelAt(net.minecraft.world.phys.BlockHitResult)

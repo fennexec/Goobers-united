@@ -35,6 +35,8 @@ import org.jetbrains.annotations.Nullable;
 public final class Assembly {
 	/** Ticks both hands push a piece in; the work begins after them. */
 	public static final int PUSH = MachineKitBlockEntity.SLIDE_TICKS;
+	/** In place of a spot: the player works at a workbench. */
+	public static final int AT_BENCH = -2;
 	/** Farthest a machine's middle may be from who works on it, on top of the machine's own size. */
 	private static final double REACH = 7;
 
@@ -45,7 +47,7 @@ public final class Assembly {
 	 * @param place   where the hands go
 	 * @param kind    what they do there; {@link Fastening#NONE} while something is only pushed in
 	 * @param since   the game time it began
-	 * @param spot    at which spot of the loose piece, -1 for none
+	 * @param spot    at which spot of the loose piece, -1 for none, {@link #AT_BENCH} at a workbench
 	 */
 	public record Work(BlockPos machine, Vec3 place, Fastening kind, long since, int spot) {
 		static final StreamCodec<ByteBuf, Work> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, Work::machine, Vec3.STREAM_CODEC, Work::place,
@@ -191,6 +193,12 @@ public final class Assembly {
 
 	private static void tick(ServerLevel level, ServerPlayer player, Work work) {
 		long ticks = level.getGameTime() - work.since;
+		if (work.spot == AT_BENCH) {
+			if (!(level.getBlockEntity(work.machine) instanceof dev.nextech.mod.content.workbench.WorkbenchBlockEntity bench) || !bench.workedBy(player)) {
+				player.removeAttached(WORK);
+			}
+			return;
+		}
 		if (work.kind == Fastening.NONE) {
 			if (ticks >= PUSH + 2 || ticks < 0) {
 				player.removeAttached(WORK);

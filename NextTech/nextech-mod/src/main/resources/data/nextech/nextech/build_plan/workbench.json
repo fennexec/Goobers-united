@@ -1,0 +1,645 @@
+{
+  "text": "Makes the parts of machines, and whatever goes into them, in one go.",
+  "frame": [
+    {
+      "model": "nextech:machine_part/workbench_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "shelf",
+      "parts": [
+        {
+          "name": "Shelf",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_shelf"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            6.0,
+            3.4,
+            5.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            26.0,
+            3.4,
+            5.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "top",
+      "parts": [
+        {
+          "name": "Worktop",
+          "needs": [
+            {
+              "item": "#minecraft:planks",
+              "count": 4
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_top"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            14.0,
+            3.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            30.0,
+            14.0,
+            3.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            2.0,
+            14.0,
+            13.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            30.0,
+            14.0,
+            13.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "cabinet",
+      "parts": [
+        {
+          "name": "Cabinet",
+          "needs": [
+            {
+              "item": "minecraft:chest",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_cabinet"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            25.1,
+            5.6,
+            1.9
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            25.1,
+            9.4,
+            1.9
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "back",
+      "parts": [
+        {
+          "name": "Tool Board",
+          "needs": [
+            {
+              "item": "#minecraft:planks",
+              "count": 3
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_back"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            3.0,
+            28.6,
+            14.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            29.0,
+            28.6,
+            14.4
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "lamp",
+      "parts": [
+        {
+          "name": "Work Lamp",
+          "needs": [
+            {
+              "item": "minecraft:glowstone_dust",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_lamp"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            16.0,
+            29.6,
+            10.0
+          ],
+          "side": "north",
+          "from": [
+            16.0,
+            30.6,
+            14.0
+          ],
+          "model": "nextech:machine_part/workbench_line_1"
+        }
+      ]
+    },
+    {
+      "id": "press",
+      "parts": [
+        {
+          "name": "Press",
+          "needs": [
+            {
+              "item": "nextech:engine_piston",
+              "count": 2
+            },
+            {
+              "item": "minecraft:iron_block",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 3
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_press"
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech:machine_part/workbench_press_ram",
+              "axis": "y",
+              "pivot": [
+                6,
+                0,
+                5.6
+              ],
+              "turns": 1,
+              "slide": [
+                0,
+                -2.5,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            2.8,
+            14.8,
+            9.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            9.2,
+            14.8,
+            9.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            4.0,
+            29.6,
+            5.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            8.0,
+            29.6,
+            5.0
+          ],
+          "side": "up"
+        }
+      ],
+      "optional": true
+    },
+    {
+      "id": "winder",
+      "parts": [
+        {
+          "name": "Coil Winder",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 3
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 2
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_winder"
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech:machine_part/workbench_winder_spindle",
+              "axis": "x",
+              "pivot": [
+                0,
+                19,
+                5
+              ],
+              "turns": 1
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            23.8,
+            14.7,
+            8.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            29.8,
+            14.7,
+            8.0
+          ],
+          "side": "up"
+        }
+      ],
+      "optional": true
+    },
+    {
+      "id": "soldering",
+      "parts": [
+        {
+          "name": "Soldering Station",
+          "needs": [
+            {
+              "item": "minecraft:redstone",
+              "count": 4
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 4
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_soldering"
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech:machine_part/workbench_soldering_iron",
+              "axis": "y",
+              "pivot": [
+                16,
+                0,
+                11.8
+              ],
+              "turns": 1,
+              "swing": 16
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            14.4,
+            14.6,
+            10.2
+          ],
+          "side": "north",
+          "from": [
+            14.4,
+            14.6,
+            13.0
+          ],
+          "model": "nextech:machine_part/workbench_line_2"
+        },
+        {
+          "at": [
+            18.8,
+            14.6,
+            10.2
+          ],
+          "side": "north",
+          "from": [
+            18.8,
+            14.6,
+            13.0
+          ],
+          "model": "nextech:machine_part/workbench_line_3"
+        }
+      ],
+      "optional": true
+    },
+    {
+      "id": "motor",
+      "parts": [
+        {
+          "name": "Motor",
+          "needs": [
+            {
+              "item": "nextech:wire_coil",
+              "count": 2
+            },
+            {
+              "item": "minecraft:redstone",
+              "count": 4
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_motor"
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech:machine_part/workbench_motor_wheel",
+              "axis": "x",
+              "pivot": [
+                0,
+                7.6,
+                8.2
+              ],
+              "turns": 1.5
+            }
+          ],
+          "stats": {
+            "power": 40
+          }
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            3.4,
+            3.9,
+            4.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            9.0,
+            3.9,
+            4.0
+          ],
+          "side": "north"
+        }
+      ],
+      "optional": true
+    },
+    {
+      "id": "drawers",
+      "parts": [
+        {
+          "name": "Parts Drawers",
+          "needs": [
+            {
+              "item": "minecraft:chest",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/workbench_drawers"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            11.7,
+            11.5,
+            2.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            19.9,
+            11.5,
+            2.4
+          ],
+          "side": "north"
+        }
+      ],
+      "optional": true
+    }
+  ],
+  "notes": [
+    {
+      "text": "Use it with an empty hand, choose what to make, and hold the use key on it to work. What a part needs is made, too."
+    },
+    {
+      "text": "Its upgrades are in its screen: click one to mount it. Some parts need one."
+    },
+    {
+      "text": "With a Motor it works by itself. Hoppers fill its slots and take out what is finished."
+    }
+  ]
+}

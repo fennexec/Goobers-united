@@ -130,6 +130,7 @@ Dependency direction: `nextech-mod → nextech-core → nextech-api`.
 - [docs/DEVICE_API.md](docs/DEVICE_API.md): device and capability API, identity rules, compatibility policy
 - [docs/DATA_SYSTEM.md](docs/DATA_SYSTEM.md): persistence, versioning, migration, recovery
 - [docs/FLUID_SYSTEM.md](docs/FLUID_SYSTEM.md): pipes, pumps, tanks, fluid machines and their recipes
+- [docs/WORKBENCH.md](docs/WORKBENCH.md): the workbench, its upgrades and recipes
 - [docs/MACHINE_KIT.md](docs/MACHINE_KIT.md): machines built piece by piece, for players and addon makers
 - [docs/OIL_DESIGN.md](docs/OIL_DESIGN.md): the design of the coming oil mod
 - [docs/POWER_SYSTEM.md](docs/POWER_SYSTEM.md): FE energy system (model, allocation policy, performance)

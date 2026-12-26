@@ -60,6 +60,11 @@ abstract class DevicePanel<M extends AbstractContainerMenu> extends AbstractCont
 		return addRenderableWidget(new Control(leftPos + x, topPos + y, width, action, tip, () -> label, () -> true, AMBER));
 	}
 
+	/** As {@link #button}, but its label and light follow the server. */
+	final AbstractButton toggle(int x, int y, int width, Runnable action, String tip, Supplier<String> label, BooleanSupplier lit) {
+		return addRenderableWidget(new Control(leftPos + x, topPos + y, width, action, tip, label, lit, GREEN));
+	}
+
 	final void panel(GuiGraphics g, int light) {
 		int x = leftPos;
 		int y = topPos;

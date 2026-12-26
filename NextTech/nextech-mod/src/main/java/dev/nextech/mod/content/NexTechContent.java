@@ -92,6 +92,7 @@ public final class NexTechContent {
 		dev.nextech.mod.content.machine.MachineContent.register();
 		dev.nextech.mod.content.fluid.FluidContent.register();
 		dev.nextech.mod.content.kit.KitContent.register();
+		dev.nextech.mod.content.workbench.WorkbenchContent.register();
 		dev.nextech.mod.cable.CableAttachment.register();
 		dev.nextech.mod.content.network.NetworkContent.register();
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, dev.nextech.mod.api.NexTechTab.KEY, net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup.builder()

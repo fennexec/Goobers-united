@@ -1,0 +1,16 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "nextech:copper_plate",
+    "count": 1
+  },
+  "station": "press",
+  "work": 20,
+  "batch": 8
+}

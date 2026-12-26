@@ -1,0 +1,16 @@
+{
+  "type": "nextech:workbench",
+  "needs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "nextech:iron_rod",
+    "count": 2
+  },
+  "station": "press",
+  "work": 20,
+  "batch": 8
+}
