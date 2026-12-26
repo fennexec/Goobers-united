@@ -133,6 +133,8 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
 
 - Sewn, an organ heals 3 to 6 times as fast; packed only 1.3 to 2 times. While the body is open nothing heals, it hurts, and the infection rises. It may be packed for the time being.
 - Sterile instruments and a surgical mask keep germs out; rain brings more in. In the dark (light below 9) the surgeon sees little. In a hurry it works as well, for half the effect.
+- `OperationStory` (`MALADY_PARTS=story ./gradlew runTwoPlayers`, three minutes) plays all of it with two real games: shot, helped up, first aid as advised, an operation that is broken off by the surgeon, the patient,
+  a zombie and a lost connection, at night too, healing, the other way round, and death on the table. After each chapter the server and both games have to know the same.
 - Whoever stops halfway can go on later: how far it is belongs to the injury (`Care.surgery`).
 
 ## Times

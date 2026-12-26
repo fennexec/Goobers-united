@@ -144,6 +144,10 @@ abstract class ItemInHandRendererMixin {
 	@Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
 	private void malady$busy(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing, ItemStack stack, float equip,
 			PoseStack poses, SubmitNodeCollector collector, int light, CallbackInfo info) {
+		if (Trauma.onBack(player) && !player.isUsingItem() && DrinkingClient.pose(player, partialTick) == null) { // lies there, the arms beside the body
+			info.cancel();
+			return;
+		}
 		TreatingClient.Offered offered = TreatingClient.offered(player, partialTick);
 		HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
 		if (player instanceof LocalPlayer self && FirstPersonAgility.busy(self, arm, partialTick) || WorkClient.pose(player, partialTick) != null || TreatingClient.pose(player, partialTick) != null || offered != null && offered.arm() == (arm == HumanoidArm.RIGHT ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM)) {

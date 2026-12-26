@@ -154,7 +154,7 @@ public final class BodyScreen extends Screen {
 	}
 
 	/** The best thing to do now with what one has, or null. */
-	private Treatment next(Injury injury) {
+	public Treatment next(Injury injury) {
 		if (injury.type().organ() != null) {
 			return Advice.inside(injury, treatment -> Treating.has(minecraft.player, treatment) && Operating.obstacle(minecraft.player, patient, treatment) == null);
 		}

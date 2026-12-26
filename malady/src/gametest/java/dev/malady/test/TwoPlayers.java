@@ -68,13 +68,7 @@ final class TwoPlayers {
 			BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
 			PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
 			in.readLine(); // the server is there
-			context.runOnClient(client -> {
-				client.options.pauseOnLostFocus = false;
-				ServerData data = new ServerData("host", server, ServerData.Type.OTHER);
-				ConnectScreen.startConnecting(new TitleScreen(), client, ServerAddress.parseString(server), data, false, null);
-			});
-			context.waitFor(client -> client.player != null && client.screen == null, 1200);
-			context.waitTicks(20);
+			join(context, server);
 			out.println("ready");
 			while (true) {
 				if (!in.ready()) { // the game goes on meanwhile
@@ -107,6 +101,44 @@ final class TwoPlayers {
 							throw new AssertionError("the hand of the other is not seen: " + work);
 						}
 					});
+					case "see" -> {
+						String seen = context.computeOnClient(client -> OperationStory.seen(client.level));
+						out.println(seen);
+					}
+					case "press" -> {
+						context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z);
+						context.waitTicks(2);
+					}
+					case "use" -> {
+						context.runOnClient(client -> client.player.getInventory().setSelectedSlot(Integer.parseInt(order[1])));
+						context.waitTicks(5);
+						context.getInput().holdKeyFor(options -> options.keyUse, Integer.parseInt(order[2]));
+						context.waitTicks(5);
+					}
+					case "treat" -> {
+						Treatment treatment = Treatment.valueOf(order[2]);
+						context.runOnClient(client -> TreatingClient.treat(other(client), Integer.parseInt(order[1]), treatment, false));
+						context.waitFor(client -> Treating.active(client.player) != null, 60);
+						MaladyPictures.play(context, "story-guest-" + treatment.id(), picture -> { });
+						context.waitFor(client -> Treating.active(client.player) == null, 60);
+						context.waitTicks(20);
+						context.setScreen(() -> null);
+					}
+					case "rejoin" -> {
+						context.runOnClient(client -> client.disconnectFromWorld(net.minecraft.network.chat.Component.literal("back soon")));
+						context.setScreen(TitleScreen::new);
+						context.waitTicks(40);
+						join(context, server);
+					}
+					case "respawn" -> {
+						context.waitFor(client -> client.screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
+						context.runOnClient(client -> {
+							client.player.respawn();
+							client.setScreen(null);
+						});
+						context.waitFor(client -> client.player != null && client.player.isAlive(), 100);
+						context.waitTicks(10);
+					}
 					case "quit" -> {
 						out.println("ok");
 						context.runOnClient(client -> client.disconnectFromWorld(net.minecraft.network.chat.Component.literal("done")));
@@ -118,6 +150,16 @@ final class TwoPlayers {
 				out.println("ok");
 			}
 		}
+	}
+
+	private static void join(ClientGameTestContext context, String server) {
+		context.runOnClient(client -> {
+			client.options.pauseOnLostFocus = false;
+			ServerData data = new ServerData("host", server, ServerData.Type.OTHER);
+			ConnectScreen.startConnecting(new TitleScreen(), client, ServerAddress.parseString(server), data, false, null);
+		});
+		context.waitFor(client -> client.player != null && client.screen == null, 1200);
+		context.waitTicks(20);
 	}
 
 	private static void camera(ClientGameTestContext context, String[] order) {
@@ -153,20 +195,32 @@ final class TwoPlayers {
 
 	// The first game
 
-	private record Guest(Process process, BufferedReader in, PrintWriter out) {
+	record Guest(Process process, BufferedReader in, PrintWriter out) {
 		void tell(ClientGameTestContext context, String order) {
 			out.println(order);
 			hear(context, "ok");
 		}
 
 		void hear(ClientGameTestContext context, String answer) {
+			String heard = line(context);
+			if (!answer.equals(heard)) {
+				throw new AssertionError("the second game says " + heard);
+			}
+		}
+
+		/** An order that is answered with something. */
+		String ask(ClientGameTestContext context, String order) {
+			out.println(order);
+			String answer = line(context);
+			hear(context, "ok");
+			return answer;
+		}
+
+		private String line(ClientGameTestContext context) {
 			try {
 				for (int i = 0; i < 2400; i++) {
 					if (in.ready()) {
-						if (!answer.equals(in.readLine())) {
-							throw new AssertionError("the second game says something else");
-						}
-						return;
+						return in.readLine();
 					}
 					if (!process.isAlive()) {
 						break;
@@ -219,7 +273,7 @@ final class TwoPlayers {
 				server.runCommand("gamemode survival @a");
 				server.runCommand("time set noon");
 				String parts = System.getenv("MALADY_PARTS"); // while working on them
-				List<String> wanted = parts == null ? List.of("together", "pulse", "surgery", "work", "moves", "doors") : List.of(parts.split(","));
+				List<String> wanted = parts == null ? List.of("together", "pulse", "surgery", "story", "work", "moves", "doors") : List.of(parts.split(","));
 				if (wanted.contains("together")) {
 					together(context, server, guest);
 				}
@@ -228,6 +282,9 @@ final class TwoPlayers {
 				}
 				if (wanted.contains("surgery")) {
 					surgery(context, server, guest);
+				}
+				if (wanted.contains("story")) {
+					OperationStory.tell(context, server, guest);
 				}
 				if (wanted.contains("work")) {
 					work(context, server, guest);
