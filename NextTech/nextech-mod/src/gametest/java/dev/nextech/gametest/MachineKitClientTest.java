@@ -262,6 +262,9 @@ public final class MachineKitClientTest implements FabricClientGameTest {
 						context.takeScreenshot("nextech-kit-17-hammer");
 					}
 					context.waitTicks(6);
+					if (first && i == 0 && blow == 0) {
+						context.takeScreenshot("nextech-kit-17-hammer-lifted");
+					}
 				}
 			} else {
 				context.getInput().holdKey(options -> options.keyUse);

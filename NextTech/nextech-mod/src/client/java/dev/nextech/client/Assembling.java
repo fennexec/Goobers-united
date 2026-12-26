@@ -207,7 +207,7 @@ public final class Assembling {
 		(pose.right ? model.rightArm : model.leftArm).translateAndRotate(stack);
 		stack.translate((pose.right ? -1 : 1) / 16f, 10 / 16f, 0);
 		stack.mulPose(Axis.XP.rotationDegrees(pose.kind == Fastening.WELD ? 90 : 45)); // ahead of the hand
-		stack.scale(0.6f, 0.6f, 0.6f);
+		stack.scale(0.9f, 0.9f, 0.9f);
 		stack.translate(-0.5f, -0.5f, -0.7f);
 		KitModels.draw(tool, stack, out, light);
 		stack.popPose();
@@ -252,7 +252,7 @@ public final class Assembling {
 			stack.translate(works.x, works.y + 0.04f, works.z);
 			stack.mulPose(Axis.YP.rotationDegrees(38 * side));
 			stack.mulPose(Axis.XP.rotationDegrees(35));
-			stack.scale(0.5f, 0.5f, 0.5f);
+			stack.scale(0.85f, 0.85f, 0.85f);
 			stack.translate(-0.5f, -0.5f, -0.75f);
 			KitModels.draw(tool, stack, out, light);
 			stack.popPose();
