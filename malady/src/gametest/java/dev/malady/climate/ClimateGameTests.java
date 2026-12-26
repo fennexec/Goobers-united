@@ -221,6 +221,35 @@ public final class ClimateGameTests {
 		return room != null && room.volume() <= 48 + 16;
 	}
 
+	/** A cave is remembered as no room for a second, wherever one stands in it, and a small room beside it still is one. */
+	@GameTest(maxTicks = 100)
+	public void cavesAreNoRooms(GameTestHelper helper) {
+		var level = helper.getLevel();
+		BlockPos low = helper.absolutePos(new BlockPos(0, 40, 0));
+		for (BlockPos pos : BlockPos.betweenClosed(low, low.offset(25, 9, 17))) {
+			int x = pos.getX() - low.getX();
+			int y = pos.getY() - low.getY();
+			int z = pos.getZ() - low.getZ();
+			boolean wall = x == 0 || x == 21 || x == 25 || y == 0 || y == 9 || z == 0 || z == 17;
+			level.setBlock(pos, (wall ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+		}
+		check(helper, Room.around(level, low.offset(2, 2, 2)) == null && Room.around(level, low.offset(19, 7, 15)) == null && Room.around(level, low.offset(3, 2, 2)) == null, "too large");
+		Room room = Room.around(level, low.offset(23, 3, 3));
+		check(helper, room != null && room.volume() == 3 * 8 * 16, "the one beside it: " + (room == null ? null : room.volume()));
+		for (BlockPos pos : BlockPos.betweenClosed(low.offset(5, 1, 1), low.offset(5, 8, 16))) { // a wall makes a room of its end
+			level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+		}
+		check(helper, Room.at(level, low.offset(2, 2, 2)) != null, "a device knows at once");
+		helper.runAfterDelay(25, () -> {
+			Room end = Room.around(level, low.offset(2, 2, 2));
+			check(helper, end != null && end.volume() == 4 * 8 * 16, "a second later it is known: " + (end == null ? null : end.volume()));
+			for (BlockPos pos : BlockPos.betweenClosed(low, low.offset(25, 9, 17))) {
+				level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+			}
+			helper.succeed();
+		});
+	}
+
 	/** Closed, and what opens it: doors, holes, leaves, bars. */
 	@GameTest
 	public void closedRoomsAreFound(GameTestHelper helper) {

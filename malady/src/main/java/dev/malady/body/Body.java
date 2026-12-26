@@ -42,6 +42,21 @@ public final class Body {
 		return values[stat.ordinal()];
 	}
 
+	/** Whether someone else would notice no difference. */
+	boolean looksLike(Body other) {
+		for (BodyStat stat : STATS) {
+			float step = switch (stat) {
+				case TEMPERATURE, FEVER -> 0.1f;
+				case STAMINA -> 5;
+				default -> 1;
+			};
+			if (Math.abs(get(stat) - other.get(stat)) >= step) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** This body with one value changed, kept within the stat's limits. */
 	public Body with(BodyStat stat, float value) {
 		float[] changed = values.clone();

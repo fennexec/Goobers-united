@@ -189,7 +189,7 @@ public final class Climate {
 	static Surroundings measure(ServerPlayer player) {
 		Level level = player.level();
 		BlockPos eye = BlockPos.containing(player.getEyePosition());
-		Room room = Room.at(level, eye);
+		Room room = Room.around(level, eye);
 		float open = room != null ? 0 : Weather.open(level, player.getEyePosition());
 		float fire = Weather.heat(level, player.getEyePosition(), room != null);
 		float air = Weather.air(level, eye, open, room != null);

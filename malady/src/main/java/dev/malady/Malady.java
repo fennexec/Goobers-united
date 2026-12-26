@@ -74,6 +74,7 @@ public final class Malady implements ModInitializer {
 			Needs.tick(player);
 			Trauma.tick(player);
 			SmartWatch.tick(player);
+			Bodies.tick(player); // last
 		}));
 		AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
 			if (player instanceof ServerPlayer attacker) {

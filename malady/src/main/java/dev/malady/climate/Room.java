@@ -43,6 +43,13 @@ public final class Room {
 	private static final TagKey<Block> DRAFTY = TagKey.create(Registries.BLOCK, Malady.id("drafty"));
 
 	private static final Map<Level, List<Room>> FOUND = new WeakHashMap<>();
+	/** Places that a longer search has shown to be no room, as in caves: nobody else there has to search again. */
+	private static final Map<Level, List<Outside>> OUTSIDE = new WeakHashMap<>();
+	/** Shorter searches are not worth remembering. */
+	private static final int LONG_SEARCH = 100;
+
+	private record Outside(LongSet air, long foundAt) {
+	}
 
 	private final LongSet air;
 	private final float heat;
@@ -86,8 +93,17 @@ public final class Room {
 		return volume() + WALLS;
 	}
 
-	/** The room around a place, or null if it is not closed. For the server; at most a second old. */
+	/** The room around a place, or null if it is not closed. For the server; a room is at most a second old, and one that was just closed is found at once. */
 	public static Room at(Level level, BlockPos pos) {
+		return at(level, pos, false);
+	}
+
+	/** The same for all the players, who are asked about each second: that a cave is no room is remembered as long as a room is. */
+	static Room around(Level level, BlockPos pos) {
+		return at(level, pos, true);
+	}
+
+	private static Room at(Level level, BlockPos pos, boolean remembers) {
 		long now = level.getGameTime();
 		List<Room> found = FOUND.computeIfAbsent(level, key -> new ArrayList<>());
 		for (Iterator<Room> each = found.iterator(); each.hasNext(); ) {
@@ -98,16 +114,32 @@ public final class Room {
 				return room;
 			}
 		}
-		Room room = find(level, pos);
+		List<Outside> outside = OUTSIDE.computeIfAbsent(level, key -> new ArrayList<>());
+		for (Iterator<Outside> each = outside.iterator(); remembers && each.hasNext(); ) {
+			Outside place = each.next();
+			if (now - place.foundAt >= FRESH_TICKS || now < place.foundAt) {
+				each.remove();
+			} else if (place.air.contains(pos.asLong())) {
+				return null;
+			}
+		}
+		LongSet air = new LongOpenHashSet();
+		Room room = find(level, pos, air);
 		if (room != null) {
 			found.add(room);
+		} else if (remembers && air.size() >= LONG_SEARCH) {
+			outside.add(new Outside(air, now));
 		}
 		return room;
 	}
 
 	/** Follows the air from a place until there is no more, or it got outside. */
 	static Room find(Level level, BlockPos start) {
-		LongSet air = new LongOpenHashSet();
+		return find(level, start, new LongOpenHashSet());
+	}
+
+	/** @param air empty; afterwards all that was reached, also if it is no room */
+	private static Room find(Level level, BlockPos start, LongSet air) {
 		LongSet walls = new LongOpenHashSet();
 		ArrayDeque<BlockPos> next = new ArrayDeque<>();
 		if (!level.isLoaded(start) || solid(level, start, level.getBlockState(start))) {

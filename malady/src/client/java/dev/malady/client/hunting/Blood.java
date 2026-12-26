@@ -61,8 +61,10 @@ public final class Blood {
 	private static final class Stain {
 		final Vec3 at;
 		final Direction side;
-		final float size;
-		final float turn;
+		/** Half of its sides when it is as large as it gets, and what it looks towards. */
+		final Vector3f a;
+		final Vector3f b;
+		final Vector3f out;
 		final int cell;
 		final int colour;
 		int age;
@@ -71,8 +73,11 @@ public final class Blood {
 		Stain(Vec3 at, Direction side, float size, float turn, int cell, int colour, int light) {
 			this.at = at;
 			this.side = side;
-			this.size = size;
-			this.turn = turn;
+			boolean flat = side.getAxis() == Direction.Axis.Y;
+			this.out = side.step();
+			this.a = new Vector3f(flat ? 1 : 0, flat ? 0 : 1, 0).rotateAxis(turn, out.x, out.y, out.z);
+			this.b = new Vector3f(out).cross(a).mul(size);
+			this.a.mul(size);
 			this.cell = cell;
 			this.colour = colour;
 			this.light = light;
@@ -232,42 +237,46 @@ public final class Blood {
 		}
 	}
 
-	/** With the world. */
+	/** With the world. Every frame, so nothing is made anew for each stain. */
 	public static void submit(PoseStack poses, Vec3 camera, SubmitNodeCollector collector) {
 		if (level == null || STAINS.isEmpty() && DROPS.isEmpty()) {
 			return;
 		}
 		Minecraft client = Minecraft.getInstance();
 		float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-		List<Stain> near = STAINS.stream().filter(stain -> stain.at.distanceToSqr(camera) < SEEN * SEEN).toList();
-		List<Drop> falling = DROPS.stream().filter(drop -> drop.at.distanceToSqr(camera) < SEEN_DROPS * SEEN_DROPS).toList();
-		if (near.isEmpty() && falling.isEmpty()) {
-			return;
-		}
-		// Before all else: a body that one looks through would hide it
 		Quaternionf eyes = new Quaternionf(client.gameRenderer.getMainCamera().rotation());
+		// Before all else: a body that one looks through would hide it
 		collector.order(-1).submitCustomGeometry(poses, RenderType.entityTranslucent(SHEET), (pose, buffer) -> {
-			near.forEach(stain -> stain(pose, buffer, stain, camera));
-			falling.forEach(drop -> drop(pose, buffer, drop, camera, eyes, partialTick));
+			Vector3f ahead = eyes.transform(new Vector3f(0, 0, -1));
+			for (Stain stain : STAINS) {
+				float x = (float) (stain.at.x - camera.x);
+				float y = (float) (stain.at.y - camera.y);
+				float z = (float) (stain.at.z - camera.z);
+				if (x * x + y * y + z * z < SEEN * SEEN && x * ahead.x + y * ahead.y + z * ahead.z > -1) {
+					stain(pose, buffer, stain, x, y, z);
+				}
+			}
+			for (Drop drop : DROPS) {
+				if (drop.at.distanceToSqr(camera) < SEEN_DROPS * SEEN_DROPS) {
+					drop(pose, buffer, drop, camera, eyes, partialTick);
+				}
+			}
 		});
 	}
 
-	private static void stain(PoseStack.Pose pose, VertexConsumer buffer, Stain stain, Vec3 camera) {
-		Vector3f out = stain.side.step();
-		Vector3f a = new Vector3f(stain.side.getAxis() == Direction.Axis.Y ? 1 : 0, stain.side.getAxis() == Direction.Axis.Y ? 0 : 1, 0).rotateAxis(stain.turn, out.x, out.y, out.z);
-		Vector3f b = new Vector3f(out).cross(a);
+	private static void stain(PoseStack.Pose pose, VertexConsumer buffer, Stain stain, float x, float y, float z) {
 		// Grows where it falls, gets dark when it dries, and fades
-		float grown = stain.size * Math.min(1, 0.6f + stain.age / 100f);
+		float grown = Math.min(1, 0.6f + stain.age / 100f);
 		float dry = 1 - 0.45f * Math.min(1, stain.age / (float) DRIES);
 		int alpha = Mth.clamp((STAYS - stain.age) / 6, 0, 235);
-		quad(pose, buffer, new Vector3f((float) (stain.at.x - camera.x), (float) (stain.at.y - camera.y), (float) (stain.at.z - camera.z)), a.mul(grown), b.mul(grown), out, stain.cell, alpha << 24 | darker(stain.colour, dry), stain.light);
+		quad(pose, buffer, x, y, z, stain.a, stain.b, grown, stain.out, stain.cell, alpha << 24 | darker(stain.colour, dry), stain.light);
 	}
 
 	private static void drop(PoseStack.Pose pose, VertexConsumer buffer, Drop drop, Vec3 camera, Quaternionf eyes, float partialTick) {
 		Vec3 at = drop.before.lerp(drop.at, partialTick).subtract(camera);
 		float size = 0.018f * drop.size;
 		float longer = 1 + 3 * (float) Math.min(1, Math.abs(drop.speed.y)); // stretched by its fall
-		quad(pose, buffer, at.toVector3f(), eyes.transform(new Vector3f(size, 0, 0)), eyes.transform(new Vector3f(0, size * longer, 0)), new Vector3f(0, 1, 0), PLAIN, 0xFF000000 | drop.kind.colour(),
+		quad(pose, buffer, (float) at.x, (float) at.y, (float) at.z, eyes.transform(new Vector3f(size, 0, 0)), eyes.transform(new Vector3f(0, size * longer, 0)), 1, new Vector3f(0, 1, 0), PLAIN, 0xFF000000 | drop.kind.colour(),
 				LevelRenderer.getLightColor(level, BlockPos.containing(drop.at)));
 	}
 
@@ -275,14 +284,19 @@ public final class Blood {
 		return (int) ((colour >> 16 & 255) * by) << 16 | (int) ((colour >> 8 & 255) * by) << 8 | (int) ((colour & 255) * by);
 	}
 
-	private static void quad(PoseStack.Pose pose, VertexConsumer buffer, Vector3f at, Vector3f a, Vector3f b, Vector3f out, int cell, int colour, int light) {
+	/** @param a half of one side, and b of the other, before they are scaled */
+	private static void quad(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z, Vector3f a, Vector3f b, float scale, Vector3f out, int cell, int colour, int light) {
 		float u = cell % CELLS / (float) CELLS;
 		float v = cell / CELLS / 2f;
-		float[][] corners = {{-1, 1, 0, 0}, {-1, -1, 0, 0.5f}, {1, -1, 1f / CELLS, 0.5f}, {1, 1, 1f / CELLS, 0}};
-		for (float[] c : corners) {
-			buffer.addVertex(pose, at.x + a.x * c[0] + b.x * c[1], at.y + a.y * c[0] + b.y * c[1], at.z + a.z * c[0] + b.z * c[1]).setColor(colour).setUv(u + c[2], v + c[3])
-					.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, out.x, out.y, out.z);
-		}
+		corner(pose, buffer, x, y, z, a, b, -scale, scale, out, u, v, colour, light);
+		corner(pose, buffer, x, y, z, a, b, -scale, -scale, out, u, v + 0.5f, colour, light);
+		corner(pose, buffer, x, y, z, a, b, scale, -scale, out, u + 1f / CELLS, v + 0.5f, colour, light);
+		corner(pose, buffer, x, y, z, a, b, scale, scale, out, u + 1f / CELLS, v, colour, light);
+	}
+
+	private static void corner(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z, Vector3f a, Vector3f b, float s, float t, Vector3f out, float u, float v, int colour, int light) {
+		buffer.addVertex(pose, x + a.x * s + b.x * t, y + a.y * s + b.y * t, z + a.z * s + b.z * t).setColor(colour).setUv(u, v)
+				.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, out.x, out.y, out.z);
 	}
 
 	/** For tests. */
