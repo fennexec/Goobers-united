@@ -2,6 +2,7 @@ package dev.malady.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.malady.client.agility.DoorSwings;
+import dev.malady.client.anatomy.AnatomyView;
 import dev.malady.client.device.HiddenDuctRenderer;
 import dev.malady.client.hearth.FallingTrees;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -20,5 +21,6 @@ abstract class LevelRendererMixin {
 		HiddenDuctRenderer.submit(poses, state.cameraRenderState.pos, collector);
 		FallingTrees.submit(poses, state.cameraRenderState.pos, collector);
 		DoorSwings.submit(poses, state.cameraRenderState.pos, collector);
+		AnatomyView.submit(poses, state.cameraRenderState.pos, collector);
 	}
 }

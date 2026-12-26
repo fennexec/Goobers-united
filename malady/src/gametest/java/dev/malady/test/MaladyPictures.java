@@ -106,6 +106,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("herbs")) {
 				herbs(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("anatomy")) {
+				anatomy(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("doors")) {
 				doors(context, server);
 			}
@@ -1107,6 +1110,68 @@ public final class MaladyPictures implements FabricClientGameTest {
 	}
 
 	/** By hand from both sides, and through closed ones at a run with the real keys. Then jumping and vaulting out of a sprint. */
+	/** Organs have to lie where the models are, in every stance. */
+	private static void anatomy(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		server.runCommand("time set midnight"); // the undead do not burn
+		server.runCommand("effect give @p minecraft:night_vision infinite 0 true");
+		server.runOnServer(running -> { // the view is for operators, whom a world of one's own does not have
+			running.getPlayerList().setAllowCommandsForAllPlayers(true);
+			running.getPlayerList().sendPlayerPermissionLevel(running.getPlayerList().getPlayers().getFirst());
+		});
+		server.runCommand("tp @p 420.5 " + Y + " 0.5 0 0");
+		context.waitTicks(30);
+		String[] mobs = {"cow", "pig", "sheep", "wolf", "horse", "chicken", "fox", "rabbit", "donkey", "zombie", "villager", "skeleton"};
+		for (int i = 0; i < mobs.length; i++) {
+			server.runCommand("summon " + mobs[i] + " " + (411.5 + i % 6 * 3) + " " + Y + " " + (8.5 + i / 6 * 4) + " {NoAI:1b,Silent:1b,Rotation:[90f,0f],PersistenceRequired:1b,Tame:1b}");
+		}
+		server.runCommand("execute as @e[type=!player,distance=..40] at @s run rotate @s 65 0");
+		context.waitTicks(20);
+		for (boolean inside : new boolean[] {false, true}) {
+			context.runOnClient(client -> dev.malady.client.anatomy.AnatomyView.show(inside));
+			String name = inside ? "-inside" : "";
+			look(context, 415.5, Y + 1.7, 3.3, 0, 12);
+			context.waitTicks(3);
+			context.takeScreenshot("malady-anatomy-left" + name);
+			look(context, 423.5, Y + 1.7, 3.3, 0, 12);
+			context.waitTicks(3);
+			context.takeScreenshot("malady-anatomy-right" + name);
+			look(context, 419.5, Y + 4.5, 6.5, 0, 35);
+			context.waitTicks(3);
+			context.takeScreenshot("malady-anatomy-back" + name);
+			for (int i = 0; i < mobs.length; i++) { // each from its left side
+				look(context, 411.5 + i % 6 * 3 + 0.9, Y + 1.5, 8.5 + i / 6 * 4 - 2.1, 25, 22);
+				context.takeScreenshot("malady-organs-" + mobs[i] + name);
+			}
+		}
+		server.runCommand("kill @e[type=!player]");
+		var input = context.getInput();
+		look(context, 418.3, Y + 1.2, 1.3, -110, 18);
+		context.waitTicks(25);
+		context.takeScreenshot("malady-anatomy-player");
+		input.holdKey(options -> options.keyShift);
+		context.waitTicks(10);
+		context.takeScreenshot("malady-anatomy-crouching");
+		input.releaseKey(options -> options.keyShift);
+		context.waitTicks(5);
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z);
+		context.waitTicks(15);
+		context.takeScreenshot("malady-anatomy-crawling");
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_Z);
+		context.waitTicks(10);
+		server.runCommand("damage @p 24");
+		context.waitTicks(40);
+		context.takeScreenshot("malady-anatomy-collapsed");
+		look(context, 420.5, Y + 3.2, 0.5, 0, 90);
+		context.takeScreenshot("malady-anatomy-collapsed-above");
+		server.runCommand("malady body reset @p");
+		context.runOnClient(client -> {
+			dev.malady.client.anatomy.AnatomyView.show(false);
+			camera = null;
+		});
+	}
+
 	private static void doors(ClientGameTestContext context, TestServerContext server) {
 		var input = context.getInput();
 		server.runCommand("clear @p");

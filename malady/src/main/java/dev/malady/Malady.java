@@ -1,6 +1,7 @@
 package dev.malady;
 
 import dev.malady.agility.Agility;
+import dev.malady.anatomy.Anatomy;
 import dev.malady.body.Bodies;
 import dev.malady.body.BodyCommand;
 import dev.malady.body.BodyRates;
@@ -39,6 +40,7 @@ public final class Malady implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Balance.register();
+		Anatomy.register();
 		Bodies.register();
 		BodyRates.register();
 		Needs.register();

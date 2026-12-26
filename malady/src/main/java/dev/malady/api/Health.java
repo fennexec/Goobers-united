@@ -1,5 +1,7 @@
 package dev.malady.api;
 
+import dev.malady.Balance;
+import dev.malady.anatomy.Passage;
 import dev.malady.body.Bodies;
 import dev.malady.body.Body;
 import dev.malady.climate.Climate;
@@ -58,6 +60,11 @@ public final class Health {
 	/** The weather around a player, and the closed room if there is one. */
 	public static Surroundings surroundings(Player player) {
 		return Climate.around(player);
+	}
+
+	/** Whether something that goes this way through a player kills at once: it hits the brain or the heart, and the game rule does not spare them. */
+	public static boolean deadly(ServerPlayer player, Passage passage) {
+		return passage.vital() && Balance.deadlyOrgans(player.level());
 	}
 
 	/** Whether the body changes at all: not in creative or spectator mode, and not in peaceful. An illness should then stand still too. */

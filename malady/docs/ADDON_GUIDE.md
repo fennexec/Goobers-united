@@ -24,6 +24,7 @@ Only this is stable. It is written down in `api/malady.txt`, and Malady's own bu
 | `injury.Injury`, `Injuries`, `InjuryType`, `BodyPart`, `Care`, `Dressing`, `treatment.Treatment` | wounds and what was done for them |
 | `injury.ForeignBody`, `Lodged` | things that are stuck in wounds |
 | `climate.Surroundings`, `climate.Clothing`, `food.Nutrition` | the weather around a player, and data about items |
+| `anatomy.Anatomy`, `Passage`, `Organ` | what lies on a straight way through a body: parts, organs and bones, of players and of mobs |
 | `client.api.Hands` | on the client: whether an arm of a player is busy with something of Malady's, how they run, and keeping an arm that holds something from crawling; for mods with holding animations of their own |
 | `wear.Wearable`, `Wearing`, `WearSlot`, `WearSlots`; on the client `client.wear.WearRenderer`, `ItemOnBody` | things to wear, see docs/DESIGN.md |
 
@@ -77,6 +78,10 @@ Register all of this in your `ModInitializer`, on both sides. Ids are saved in w
   ```
   `BodyPart.at` tells what a hit at some place in the world hits, `BodyPart.hit` chooses by chance. Severity 5 to 100. A bullet that goes through leaves two
   wounds with nothing in them. Each point of damage costs 3.5 % vitality besides.
+- **What it goes through:** `Anatomy.passage(entity, from, way)` gives the body parts, organs and bones on a line, in order and with their depth, in the
+  stance the entity has now; null if nothing is known about such a body, empty if the line misses it. How far your weapon gets is up to you:
+  `passage.until(blocks)` cuts it off there. `Organ.gravity()` says how much worse than muscle it is, for mobs. `Health.deadly(player, passage)` says whether
+  it kills a player at once.
 - **To try it:** `/malady injure <player> <type> <part> <severity> [<foreign body> <count>]`.
 
 When a mod is taken out of a world, its wounds disappear and all others stay.
@@ -86,6 +91,7 @@ When a mod is taken out of a world, its wounds disappear and all others stay.
 | What | Where |
 |---|---|
 | what food gives | `data/<namespace>/malady/nutrition/*.json` |
+| where organs are, for mobs of your own (`tools/anatomy.py` writes Malady's) | `data/<namespace>/malady/anatomy/*.json` |
 | what keeps warm and dry | `data/<namespace>/malady/clothing/*.json` |
 | covers the breath, shades the eyes, measures vital signs | item tags `malady:covers_breath`, `malady:shades_eyes`, `malady:measures_vitals` |
 | who bites, who hits bluntly | entity tags `malady:bites`, `malady:blunt` |

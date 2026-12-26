@@ -1,3 +1,90 @@
+public final class dev.malady.anatomy.Anatomy$Box extends java.lang.Record
+dev.malady.anatomy.Anatomy$Box | public dev.malady.anatomy.Anatomy$Box(org.joml.Vector3f, org.joml.Vector3f)
+dev.malady.anatomy.Anatomy$Box | public final java.lang.String toString()
+dev.malady.anatomy.Anatomy$Box | public final int hashCode()
+dev.malady.anatomy.Anatomy$Box | public final boolean equals(java.lang.Object)
+dev.malady.anatomy.Anatomy$Box | public org.joml.Vector3f from()
+dev.malady.anatomy.Anatomy$Box | public org.joml.Vector3f to()
+public final class dev.malady.anatomy.Anatomy$Inside extends java.lang.Record
+dev.malady.anatomy.Anatomy$Inside | public dev.malady.anatomy.Anatomy$Inside(dev.malady.anatomy.Organ, dev.malady.anatomy.Anatomy$Box)
+dev.malady.anatomy.Anatomy$Inside | public final java.lang.String toString()
+dev.malady.anatomy.Anatomy$Inside | public final int hashCode()
+dev.malady.anatomy.Anatomy$Inside | public final boolean equals(java.lang.Object)
+dev.malady.anatomy.Anatomy$Inside | public dev.malady.anatomy.Organ organ()
+dev.malady.anatomy.Anatomy$Inside | public dev.malady.anatomy.Anatomy$Box box()
+public final class dev.malady.anatomy.Anatomy$Part extends java.lang.Record
+dev.malady.anatomy.Anatomy$Part | public dev.malady.anatomy.Anatomy$Part(dev.malady.injury.BodyPart, dev.malady.anatomy.Anatomy$Box, org.joml.Vector3f, float, boolean, java.util.List<dev.malady.anatomy.Anatomy$Inside>)
+dev.malady.anatomy.Anatomy$Part | public final java.lang.String toString()
+dev.malady.anatomy.Anatomy$Part | public final int hashCode()
+dev.malady.anatomy.Anatomy$Part | public final boolean equals(java.lang.Object)
+dev.malady.anatomy.Anatomy$Part | public dev.malady.injury.BodyPart part()
+dev.malady.anatomy.Anatomy$Part | public dev.malady.anatomy.Anatomy$Box box()
+dev.malady.anatomy.Anatomy$Part | public org.joml.Vector3f pivot()
+dev.malady.anatomy.Anatomy$Part | public float pitch()
+dev.malady.anatomy.Anatomy$Part | public boolean looks()
+dev.malady.anatomy.Anatomy$Part | public java.util.List<dev.malady.anatomy.Anatomy$Inside> inside()
+public final class dev.malady.anatomy.Anatomy extends java.lang.Record
+dev.malady.anatomy.Anatomy | public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<dev.malady.anatomy.Anatomy>> REGISTRY
+dev.malady.anatomy.Anatomy | public static final com.mojang.serialization.Codec<dev.malady.anatomy.Anatomy> CODEC
+dev.malady.anatomy.Anatomy | public dev.malady.anatomy.Anatomy(net.minecraft.core.HolderSet<net.minecraft.world.entity.EntityType<?>>, float, java.util.List<dev.malady.anatomy.Anatomy$Part>)
+dev.malady.anatomy.Anatomy | public static void register()
+dev.malady.anatomy.Anatomy | public static dev.malady.anatomy.Anatomy of(net.minecraft.world.entity.LivingEntity)
+dev.malady.anatomy.Anatomy | public static dev.malady.anatomy.Passage passage(net.minecraft.world.entity.LivingEntity, net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3)
+dev.malady.anatomy.Anatomy | public org.joml.Matrix4d place(net.minecraft.world.entity.LivingEntity, dev.malady.anatomy.Anatomy$Part, net.minecraft.world.phys.Vec3)
+dev.malady.anatomy.Anatomy | public final java.lang.String toString()
+dev.malady.anatomy.Anatomy | public final int hashCode()
+dev.malady.anatomy.Anatomy | public final boolean equals(java.lang.Object)
+dev.malady.anatomy.Anatomy | public net.minecraft.core.HolderSet<net.minecraft.world.entity.EntityType<?>> entities()
+dev.malady.anatomy.Anatomy | public float scale()
+dev.malady.anatomy.Anatomy | public java.util.List<dev.malady.anatomy.Anatomy$Part> parts()
+public final class dev.malady.anatomy.Organ extends java.lang.Enum<dev.malady.anatomy.Organ> implements net.minecraft.util.StringRepresentable
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ BRAIN
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ HEART
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ RIGHT_LUNG
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ LEFT_LUNG
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ LIVER
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ STOMACH
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ GUTS
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ RIGHT_KIDNEY
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ LEFT_KIDNEY
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ ARTERY
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ SPINE
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ SKULL
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ RIBS
+dev.malady.anatomy.Organ | public static final dev.malady.anatomy.Organ BONE
+dev.malady.anatomy.Organ | public static final com.mojang.serialization.Codec<dev.malady.anatomy.Organ> CODEC
+dev.malady.anatomy.Organ | public static dev.malady.anatomy.Organ[] values()
+dev.malady.anatomy.Organ | public static dev.malady.anatomy.Organ valueOf(java.lang.String)
+dev.malady.anatomy.Organ | public java.lang.String getSerializedName()
+dev.malady.anatomy.Organ | public boolean bone()
+dev.malady.anatomy.Organ | public float gravity()
+dev.malady.anatomy.Organ | public boolean vital()
+dev.malady.anatomy.Organ | public int colour()
+public final class dev.malady.anatomy.Passage$Stretch extends java.lang.Record
+dev.malady.anatomy.Passage$Stretch | public dev.malady.anatomy.Passage$Stretch(dev.malady.injury.BodyPart, dev.malady.anatomy.Organ, double, double)
+dev.malady.anatomy.Passage$Stretch | public double length()
+dev.malady.anatomy.Passage$Stretch | public final java.lang.String toString()
+dev.malady.anatomy.Passage$Stretch | public final int hashCode()
+dev.malady.anatomy.Passage$Stretch | public final boolean equals(java.lang.Object)
+dev.malady.anatomy.Passage$Stretch | public dev.malady.injury.BodyPart part()
+dev.malady.anatomy.Passage$Stretch | public dev.malady.anatomy.Organ organ()
+dev.malady.anatomy.Passage$Stretch | public double in()
+dev.malady.anatomy.Passage$Stretch | public double out()
+public final class dev.malady.anatomy.Passage extends java.lang.Record
+dev.malady.anatomy.Passage | public static final dev.malady.anatomy.Passage MISS
+dev.malady.anatomy.Passage | public dev.malady.anatomy.Passage(java.util.List<dev.malady.anatomy.Passage$Stretch>)
+dev.malady.anatomy.Passage | public boolean missed()
+dev.malady.anatomy.Passage | public double in()
+dev.malady.anatomy.Passage | public double out()
+dev.malady.anatomy.Passage | public java.util.List<dev.malady.anatomy.Passage$Stretch> parts()
+dev.malady.anatomy.Passage | public java.util.List<dev.malady.anatomy.Passage$Stretch> organs()
+dev.malady.anatomy.Passage | public boolean hits(dev.malady.anatomy.Organ)
+dev.malady.anatomy.Passage | public boolean vital()
+dev.malady.anatomy.Passage | public dev.malady.anatomy.Passage until(double)
+dev.malady.anatomy.Passage | public final java.lang.String toString()
+dev.malady.anatomy.Passage | public final int hashCode()
+dev.malady.anatomy.Passage | public final boolean equals(java.lang.Object)
+dev.malady.anatomy.Passage | public java.util.List<dev.malady.anatomy.Passage$Stretch> stretches()
 public final class dev.malady.api.Ailment$Side extends java.lang.Enum<dev.malady.api.Ailment$Side>
 dev.malady.api.Ailment$Side | public static final dev.malady.api.Ailment$Side INJURY
 dev.malady.api.Ailment$Side | public static final dev.malady.api.Ailment$Side NEED
@@ -24,6 +111,7 @@ dev.malady.api.Health | public static void changeInjuries(net.minecraft.server.l
 dev.malady.api.Health | public static float pain(net.minecraft.world.entity.player.Player)
 dev.malady.api.Health | public static boolean collapsed(net.minecraft.world.entity.player.Player)
 dev.malady.api.Health | public static dev.malady.climate.Surroundings surroundings(net.minecraft.world.entity.player.Player)
+dev.malady.api.Health | public static boolean deadly(net.minecraft.server.level.ServerPlayer, dev.malady.anatomy.Passage)
 dev.malady.api.Health | public static boolean active(net.minecraft.server.level.ServerPlayer)
 dev.malady.api.Health | public static void healFully(net.minecraft.server.level.ServerPlayer)
 public interface dev.malady.api.HealthEvents$Collapsed

@@ -1,0 +1,91 @@
+# Organs — design draft
+
+Asked for and approved 2026-12-26. Step 1 is built (2026-12-26): players, villagers and illagers, piglins, zombies, skeletons, cow, mooshroom, pig, sheep, wolf, fox, rabbit, chicken, horse, donkey, mule. The rest is still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
+
+## Core idea
+
+What a bullet, an arrow or a blade does depends on **what lies on its way through the body**. Players and mobs share one anatomy, but not one simulation:
+players get wounds to find and to treat, mobs get a light version that is made for hunting.
+
+Malady's rules stay: every danger announces itself, and everything survivable can be treated without electricity.
+
+Malady owns the anatomy and knows no guns. A weapon mod asks: this line, through this body, what does it hit, in which order and how deep? Malady uses the same for arrows and tridents.
+
+## Zones
+
+| Zone | A hit on a player | A hit on an animal |
+|---|---|---|
+| Brain | death | drops at once |
+| Heart | death within seconds | a short run, then dead |
+| Lung (2) | short of breath, stamina gone, slowly worse; may collapse | runs, dies soon; frothy, bright blood |
+| Liver | heavy bleeding inside | dies after a while; dark blood |
+| Stomach, guts | little at first, then a severe infection | runs far, dies late; some of the meat is spoiled |
+| Kidney (2) | bleeding inside, strong pain | as the liver |
+| Spine | the legs give way until it has healed | falls and cannot run |
+| Large artery (neck, arms, thighs) | very fast bleeding: seconds count | strong trail, dies soon |
+| Bones (skull, ribs, limbs) | break, turn a bullet or slow it, splinters | limps |
+| Muscle only | today's wounds | may recover |
+
+Nothing is permanent: a spine heals too, with a brace and rest.
+
+## Players: finding it, then treating it
+
+**Bleeding inside** is the new danger. It costs blood like any other, but no dressing stops it. It shows: pale sight at the edges, cold hands, a fast pulse, a hard belly,
+coughing blood. The body screen names only what is known: "hurt inside" at first, the organ after an examination.
+
+| Step | New work by hand | For |
+|---|---|---|
+| Examine | feel the pulse; listen at the right places with a stethoscope; press the belly | says which organ it is |
+| Tourniquet | wind it tight, but not too tight; it must come off in time | arteries of arms and legs |
+| Pack | press gauze in and hold the pressure steady | deep bleeding, neck |
+| Seal the chest | stick it on while breathing out | a hole in the lung |
+| Relieve the chest | find the gap between the ribs | a collapsed lung |
+| Open | one steady cut along a line | before any surgery |
+| Clamp | find the source under the welling blood and close it | liver, kidney, arteries |
+| Sew an organ | the stitches, on something that moves with breath and pulse | lung, stomach, guts |
+
+Washing out, removing bullets and splinters, and closing the skin use the minigames that exist.
+
+- **First aid** works anywhere and buys time; alone one can do it on oneself, except behind one's own back.
+- **Surgery** is for torso and neck. It needs a patient who lies still and something against the pain. Dirt, bad light and shaking hands make it worse.
+- **Without a surgeon** nobody is lost for certain: packed and at rest, a moderate injury heals slowly by itself, with a risk.
+- As now, everything can be done in a hurry for half the effect.
+
+## Mobs and hunting
+
+- **Anatomy is data:** boxes for organs and bones, fixed to the parts of the body, one file per shape (human, four-legged, bird, fish ...) with sizes per animal. Other mods' mobs can get one;
+  without one they take plain damage as today.
+- **Undead and odd ones:** zombies fall only to brain and spine and hardly bleed; skeletons are only bone; slimes, golems and the like have no organs.
+- **A hurt animal** flees, slows down, limps, lies down and dies of blood loss, with drops of blood to follow. Their colour tells what was hit.
+- **At the carcass** one can look at the way of the shot: skeleton and organs, the line, distance and what killed it. A clean kill gives all meat and a whole hide.
+
+## Cheap enough for 20 players
+
+- An anatomy is looked at only when something hits. Unhurt mobs cost nothing.
+- Hurt mobs keep a few numbers and are looked at once a second. Blood on the ground exists only on the client and is limited.
+- Minigames run on the healer's own computer, as all others do.
+- The server does not know the exact pose of an animated model, only place, turn of body and head, and stance. Organs follow those, so legs in mid-stride are approximate.
+
+## How step 1 works
+
+- `data/<namespace>/malady/anatomy/*.json` hold boxes for parts and organs in the pixels of Minecraft's models; `tools/anatomy.py` writes them. Synchronised, so the client can draw them.
+- `Anatomy.passage(entity, from, way)` puts them into the stance the entity has (turned, looking, crouching, lying, small as a baby) and cuts the line with each. A line that passes within 2.5 pixels
+  grazes: the server does not know how far a leg is swung.
+- `/anatomy` (operators, on the client) shows parts and organs through the skin.
+- Arrows and tridents hit the part they strike, no longer one by chance. What they do to organs comes with steps 2 and 3.
+
+## Fitting in
+
+- The six body parts and all saved ids stay; worlds keep working. An organ belongs to a body part, its injury is a new kind of injury there.
+- Game rules: organs on or off, for players and for mobs separately; how deadly brain and heart are.
+- New for the stable API: asking for the way through a body, and adding an anatomy.
+
+## Order of work
+
+1. **Anatomy:** organs and bones of the player and the first animals, the way through them, a see-through view for testing. Bellum's bullets use it: exits, bones, fragments, armor.
+2. **Hunting:** hurt animals, blood trails, the look at the carcass, meat and hides; then all other mobs of Minecraft.
+3. **Hurt inside:** what organs do to players, how it shows, examining, first aid.
+4. **Surgery:** opening, clamping, sewing organs, with animations for both players.
+5. **Balance** and the test with two players.
+
+1 and 2 are playable without 3 and 4. Bellum's milestone 2 becomes part of 1 and 3.

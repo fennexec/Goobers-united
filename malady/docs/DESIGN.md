@@ -300,6 +300,7 @@ Everything is in `dev.malady.wear`, and `dev.malady.client.wear` for the looks. 
 | `maladyHealing` | how fast bodies heal |
 | `maladyClimate` | what cold and heat do; 0 nothing |
 | `maladyCollapse` (yes/no) | whether a body collapses before it dies |
+| `maladyDeadlyOrgans` (yes/no) | whether a hit in the brain or the heart kills a player at once ([ORGANS.md](ORGANS.md)) |
 | `maladyDifficulty` (yes/no) | on Easy thirst, hunger, tiredness, infection, cold and heat are a quarter weaker, on Hard a quarter stronger |
 
 `config/malady.json` holds the same names: what they are in **new** worlds, for servers and modpacks. Worlds that exist keep theirs.

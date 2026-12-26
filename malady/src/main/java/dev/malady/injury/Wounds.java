@@ -1,6 +1,8 @@
 package dev.malady.injury;
 
 import dev.malady.Malady;
+import dev.malady.anatomy.Anatomy;
+import dev.malady.anatomy.Passage;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.ItemTags;
@@ -13,6 +15,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +29,8 @@ final class Wounds {
 	}
 
 	/** The wounds, or none if the damage hurts the body as a whole: drowning, poison, hunger. */
-	static List<Injury> of(DamageSource source, float damage, RandomSource random) {
+	static List<Injury> of(Player player, DamageSource source, float damage) {
+		RandomSource random = player.getRandom();
 		if (source.is(DamageTypes.HOT_FLOOR)) {
 			return List.of(Injury.fresh(InjuryType.BURN, BodyPart.leg(random), damage * 6));
 		}
@@ -64,7 +68,7 @@ final class Wounds {
 			return List.of(Injury.fresh(InjuryType.BRUISE, BodyPart.TORSO, damage * 8), Injury.fresh(InjuryType.BRUISE, BodyPart.HEAD, damage * 6));
 		}
 		if (source.is(DamageTypes.ARROW) || source.is(DamageTypes.TRIDENT)) {
-			return List.of(Injury.fresh(InjuryType.DEEP_WOUND, BodyPart.hit(random), damage * 8).lodged());
+			return List.of(Injury.fresh(InjuryType.DEEP_WOUND, struck(player, source, random), damage * 8).lodged());
 		}
 		if (source.is(DamageTypeTags.IS_PROJECTILE) && !source.is(DamageTypes.WITHER_SKULL)) {
 			return List.of(blow(BodyPart.hit(random), damage, random));
@@ -73,6 +77,19 @@ final class Wounds {
 			return List.of(melee(source, damage, random));
 		}
 		return List.of();
+	}
+
+	/** The part in which an arrow or a trident ends. */
+	private static BodyPart struck(Player player, DamageSource source, RandomSource random) {
+		Entity arrow = source.getDirectEntity();
+		if (arrow != null && arrow.getDeltaMovement().lengthSqr() > 1.0E-4) {
+			Vec3 way = arrow.getDeltaMovement().normalize();
+			Passage passage = Anatomy.passage(player, arrow.position().subtract(way.scale(2)), way);
+			if (passage != null && !passage.missed()) {
+				return passage.stretches().getFirst().part();
+			}
+		}
+		return BodyPart.hit(random);
 	}
 
 	private static Injury melee(DamageSource source, float damage, RandomSource random) {
