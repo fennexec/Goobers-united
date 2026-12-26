@@ -54,6 +54,11 @@ public final class CarcassView {
 		return Mth.lerp(partialTick, before, shown) / FADE;
 	}
 
+	/** 0 to 1: how much one looks into this one now, while its hide fades. */
+	public static float into(LivingEntity body, float partialTick) {
+		return body == seen ? weight(partialTick) : 0;
+	}
+
 	private static Set<Organ> hit(Carcass carcass) {
 		Set<Organ> hit = EnumSet.noneOf(Organ.class);
 		carcass.shots().forEach(shot -> hit.addAll(shot.organs()));
@@ -108,7 +113,7 @@ public final class CarcassView {
 		for (Line line : lines) {
 			high += 10 * client.font.split(line.text, WIDTH).size();
 		}
-		int x = graphics.guiWidth() / 2 + 40;
+		int x = graphics.guiWidth() - wide - 24; // beside the animal, not on it
 		int y = graphics.guiHeight() / 2 - high / 2;
 		graphics.fill(x, y, x + wide + 12, y + high, alpha * 2 / 3 << 24 | 0x14110F);
 		graphics.fill(x, y, x + 1, y + high, alpha << 24 | 0xB03028);

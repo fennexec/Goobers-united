@@ -84,6 +84,8 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
 - **Trail:** bright red from arteries, pink with bubbles from the lung, nearly black from liver and kidneys, brown from the guts. It stays for about 6 minutes, less in rain, at most 700 spots, and only
   for those who had the animal loaded: it is gone after joining again.
 - **Carcass:** a wild, grown animal that a player has shot lies there for 5 minutes. Looking at it shows bones, organs, the way of each shot, the distance and how far it ran.
+- **What is seen inside:** the hide fades to glass. Organs and bones are models of small cubes in `assets/malady/organs/*.json`, stretched into the boxes of the anatomy; `tools/organs.py` sculpts them,
+  and resource packs can replace them. What was hit keeps its colours and shows the wound channel, the rest is greyish.
 - **Dressing** takes 3 seconds with a hunting knife. A sword works too, but halves hides, wool and feathers. Stomach and guts spoil half of the meat, each further hole 12 %; more than two holes halve the hide.
   A clean kill, one shot that hit neither, gives the best of three rolls of Minecraft's loot.
 - Villagers, illagers and piglins bleed and limp too, but drop their loot as before. Undead, spiders, creepers and endermen (tag `malady:bloodless`) only have weak places. Pets are left out of flight and carcass.

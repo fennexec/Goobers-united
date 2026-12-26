@@ -244,8 +244,9 @@ public final class Blood {
 		if (near.isEmpty() && falling.isEmpty()) {
 			return;
 		}
+		// Before all else: a body that one looks through would hide it
 		Quaternionf eyes = new Quaternionf(client.gameRenderer.getMainCamera().rotation());
-		collector.submitCustomGeometry(poses, RenderType.entityTranslucent(SHEET), (pose, buffer) -> {
+		collector.order(-1).submitCustomGeometry(poses, RenderType.entityTranslucent(SHEET), (pose, buffer) -> {
 			near.forEach(stain -> stain(pose, buffer, stain, camera));
 			falling.forEach(drop -> drop(pose, buffer, drop, camera, eyes, partialTick));
 		});

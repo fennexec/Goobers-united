@@ -1250,6 +1250,31 @@ public final class MaladyPictures implements FabricClientGameTest {
 		server.runCommand("tp @p 515.5 " + Y + " 6.4 0 38");
 		context.waitTicks(20);
 		context.takeScreenshot("malady-hunt-told-horse");
+		String[] near = {"cow 506.5 8.5", "pig 509.5 8.5", "sheep 512.5 8.5", "horse 515.5 8.5", "wolf 506.5 12.5", "chicken 512.5 12.5"};
+		for (String each : near) { // from its back and above, where the organs are seen best
+			String[] it = each.split(" ");
+			double x = Double.parseDouble(it[1]);
+			double z = Double.parseDouble(it[2]);
+			boolean small = z > 10;
+			server.runCommand("tp @p " + (x + 0.2) + " " + Y + " " + (z - (small ? 1.2 : 1.9)) + " 0 " + (small ? 48 : 32));
+			context.waitTicks(16);
+			context.takeScreenshot("malady-organs-near-" + it[0]);
+			context.runOnClient(client -> {
+				client.options.hideGui = true;
+				client.options.fov().set(small || it[0].equals("pig") ? 30 : 38);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("malady-organs-close-" + it[0]);
+			if (it[0].equals("cow")) {
+				look(context, 506.7, Y + 1.7, 7.3, 0, 48);
+				context.takeScreenshot("malady-organs-wound");
+				context.runOnClient(client -> camera = null);
+			}
+			context.runOnClient(client -> {
+				client.options.hideGui = false;
+				client.options.fov().set(70);
+			});
+		}
 		server.runCommand("tp @p 506.5 " + Y + " 6.4 0 38");
 		server.runCommand("give @p malady:hunting_knife");
 		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));

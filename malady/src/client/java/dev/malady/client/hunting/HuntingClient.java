@@ -21,6 +21,9 @@ public final class HuntingClient {
 
 	public static final RenderStateDataKey<Lying> KEY = RenderStateDataKey.create(() -> "malady lying");
 
+	/** How much one looks through the hide, 0 to 1. */
+	public static final RenderStateDataKey<Float> GLASS = RenderStateDataKey.create(() -> "malady glass");
+
 	private HuntingClient() {
 	}
 

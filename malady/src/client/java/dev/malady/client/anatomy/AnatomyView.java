@@ -2,19 +2,24 @@ package dev.malady.client.anatomy;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import dev.malady.Malady;
 import dev.malady.anatomy.Anatomy;
 import dev.malady.anatomy.Organ;
 import dev.malady.hunting.Shot;
+import dev.malady.injury.BodyPart;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
+import org.joml.Matrix4f;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -38,12 +43,17 @@ public final class AnatomyView {
 			{{1, 1, 1}, {1, 0, 1}, {1, 0, 0}, {1, 1, 0}}};
 	private static final int[] SHADE = {50, 100, 80, 80, 65, 65};
 
+	/** Drawn as if it was nearer than all else, but one organ still covers another. */
+	private static final RenderType INSIDE = RenderType.create("malady_inside", 1 << 18, RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+			.withLocation(Malady.id("pipeline/inside")).withCull(false).withDepthBias(0, -7.0E6f).build()), RenderType.CompositeState.builder().createCompositeState(false));
+
 	private static boolean shown;
 
 	private AnatomyView() {
 	}
 
 	public static void register() {
+		OrganModel.register();
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(ClientCommandManager.literal("anatomy")
 				.requires(source -> source.getPlayer().hasPermissions(OPERATOR)).executes(command -> {
 					show(!shown);
@@ -87,28 +97,38 @@ public final class AnatomyView {
 	/**
 	 * Into one body, with the ways through it.
 	 *
-	 * @param hit    the organs that are shown strongly
+	 * @param hit    the organs that keep their colours
 	 * @param weight 0 to 1, to fade it in
 	 */
 	public static void inside(PoseStack poses, SubmitNodeCollector collector, Anatomy anatomy, LivingEntity body, Vec3 feet, Set<Organ> hit, List<Shot> shots, float weight) {
-		collector.order(LAST).submitCustomGeometry(poses, RenderType.textBackgroundSeeThrough(), (pose, buffer) -> {
-			for (boolean strong : new boolean[] {false, true}) { // the later ones cover the others
+		boolean lies = anatomy.parts().stream().filter(part -> part.part() == BodyPart.TORSO).anyMatch(part -> part.box().to().z - part.box().from().z > part.box().to().y - part.box().from().y);
+		collector.order(LAST).submitCustomGeometry(poses, INSIDE, (pose, buffer) -> {
+			Matrix4d whole = anatomy.body(body, feet);
+			for (boolean bones : new boolean[] {false, true}) { // one looks through those, so they come last
 				for (Anatomy.Part part : anatomy.parts()) {
 					Matrix4d place = anatomy.place(body, part, feet);
+					Matrix4d into = new Matrix4d(place).invert().mul(whole);
+					List<OrganModel.Way> ways = shots.stream().map(shot -> new OrganModel.Way(moved(into, shot.in()), moved(into, shot.out()))).toList();
+					Matrix4f near = new Matrix4f(place);
 					for (Anatomy.Inside inside : part.inside()) {
-						Organ organ = inside.organ();
-						if ((hit.contains(organ) && !organ.bone()) == strong) {
-							int alpha = strong ? 0xE0 : organ.bone() ? 0x68 : 0x58;
-							box(pose, buffer, place, inside.box(), (int) (alpha * weight) << 24 | organ.colour());
+						if (inside.organ().bone() == bones) {
+							boolean struck = hit.contains(inside.organ());
+							OrganModel.draw(pose, buffer, near, inside, lies && part.part() == BodyPart.TORSO, lies, (bones ? 0.5f : 1) * weight, struck || bones ? 0 : 0.35f, struck ? ways : List.of());
 						}
 					}
 				}
 			}
+		});
+		collector.order(LAST + 1).submitCustomGeometry(poses, RenderType.textBackgroundSeeThrough(), (pose, buffer) -> {
 			Matrix4d place = anatomy.body(body, feet);
 			for (Shot shot : shots) {
 				line(pose, buffer, place, shot, weight);
 			}
 		});
+	}
+
+	private static Vector3f moved(Matrix4d by, Vector3f point) {
+		return new Vector3f(by.transformPosition(new Vector3d(point)));
 	}
 
 	/** Thin inside of the body, and a mark where it went in. */
@@ -122,7 +142,7 @@ public final class AnatomyView {
 		Matrix4d along = new Matrix4d(place).translate(in).rotate(new Quaterniond().rotationTo(new Vector3d(0, 0, 1), way.normalize()));
 		float far = (float) length;
 		box(pose, buffer, along, new Anatomy.Box(new Vector3f(-0.16f, -0.16f, -8), new Vector3f(0.16f, 0.16f, 0)), (int) (0x70 * weight) << 24 | 0xFFE9A0);
-		box(pose, buffer, along, new Anatomy.Box(new Vector3f(-0.22f, -0.22f, 0), new Vector3f(0.22f, 0.22f, far)), (int) (0xFF * weight) << 24 | 0xFFD23C);
+		box(pose, buffer, along, new Anatomy.Box(new Vector3f(-0.1f, -0.1f, 0), new Vector3f(0.1f, 0.1f, far)), (int) (0xC0 * weight) << 24 | 0xFFD23C);
 		box(pose, buffer, along, new Anatomy.Box(new Vector3f(-0.6f, -0.6f, -0.15f), new Vector3f(0.6f, 0.6f, 0.15f)), (int) (0xFF * weight) << 24 | 0xFF5A3C);
 	}
 
