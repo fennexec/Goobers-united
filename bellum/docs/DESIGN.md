@@ -64,7 +64,7 @@ into the chest.
 - Hollow points open up: worse wounds, poor against armor. Full metal jacket goes through more.
 - **Minecraft's armor** stops bullets by material and by the part it covers: leather nothing, iron a pistol bullet at a distance, netherite nearly
   always. Ballistic vests come later, as something to wear through Malady.
-- **Mobs** have no Malady body. They take normal damage from the same energy and place of the hit.
+- **Mobs** have no Malady body. They take normal damage from the energy left in them, times how bad the worst organ on the way is. Mobs without an anatomy (slimes and the like) are hit in their box.
 - Head and heart shots are usually deadly; others mostly bring a collapse first, so that friends can save someone.
 
 ## Dirt, wear and jams
@@ -110,7 +110,7 @@ Recipes are game recipes, not instructions: they name materials of the game and 
 ## Milestones
 
 1. **Shooting** (built 2026-12-25, except leaning on walls): the Corvus with model, animations and sounds; magazines and chamber; ballistics, materials, impacts. Items from the creative tab.
-2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet; aiming with a hurt body; two-player test.
+2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with step 1 of Malady's organs); still to do: aiming with a hurt body, two-player test.
 3. **Dirt, wear, jams,** cleaning and taking apart.
 4. **Handmade:** steel, bench, parts, assembly, hand press.
 5. **Machines** on NexTech power.
@@ -124,7 +124,10 @@ Recipes are game recipes, not instructions: they name materials of the game and 
   with the wounds it worked out.
 - A gun is a data component (parts, dirt, chamber, magazine); a gun type is data, so that later guns need little code.
 - **From Malady:** its running poses move the same arms. `dev.malady.client.api.Hands` tells which arms Malady needs and how a player runs; Bellum's poses come after Malady's.
-- Not possible yet: blood-pressure effects or organs. Malady knows six body parts, and that is enough for now.
+- **Organs** come from Malady (`Anatomy.passage`, its `docs/ORGANS.md`). `Track` follows one bullet through one body: armor, flesh by the block, bones that cost energy, break and turn it aside,
+  and where it stops. `BulletWounds` makes wounds of it: entry and larger exit, bullet or fragments inside, bone splinters, broken bones, bruises behind armor, one cut for a graze.
+  A 9 mm full metal jacket leaves about 350 of its 520 joules in a chest, a hollow point all. A player hit in heart or brain dies (`maladyDeadlyOrgans`).
+- **Armor** counts by the piece that covers the part (`Armor`): diamond holds a 9 mm, iron takes about 380 joules, leather nearly nothing; what is through once has to get out through it again.
 - **Making things:** `python3 tools/corvus.py [preview folder]`, `tools/animations.py`, `tools/sounds.py`. Animations are Bedrock files. The geometry is a Bedrock `poly_mesh` with rounded edges; whether Blockbench opens it has not been tried.
 - **Tests:** `./gradlew runGameTest` (server), `BELLUM_SCENE=hip,reload,rack,check,others,walls,prone,walk,impacts,water,fresh,icons,items ./gradlew runClientGameTest` (pictures; any of these).
 - **Effects:** none of Minecraft's particles. `client/effect/Particles` (at most 500: smoke, dust, sparks, drops, shards), `Chips` (at most 220 pieces with the block's texture), at most 120 cases and 200 marks; all only on the client, and fewer with Minecraft's particle setting.

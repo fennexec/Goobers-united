@@ -18,7 +18,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public record ImpactS2C(Kind kind, Vec3 place, Vec3 out, BlockPos pos, int state) implements CustomPacketPayload {
 	public enum Kind {
-		HIT, EXIT, RICOCHET, FLESH, SPLASH;
+		HIT, EXIT, RICOCHET, FLESH, SPLASH,
+		/** Held by what someone wears. */
+		ARMOR;
 
 		static final StreamCodec<ByteBuf, Kind> STREAM_CODEC = ByteBufCodecs.idMapper(ByIdMap.continuous(Kind::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO), Kind::ordinal);
 	}

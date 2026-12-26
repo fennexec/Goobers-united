@@ -3,6 +3,10 @@ package dev.bellum.ballistics;
 import dev.bellum.Bellum;
 import dev.bellum.gun.Cartridge;
 import dev.bellum.net.ImpactS2C;
+import dev.bellum.wound.BulletWounds;
+import dev.malady.anatomy.Anatomy;
+import dev.malady.anatomy.Passage;
+import dev.malady.api.Health;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +40,12 @@ final class Bullet {
 	/** The part of its speed that water takes on each block. */
 	private static final double IN_WATER = 1.6;
 	private static final int MOST_HITS_A_TICK = 24;
+	/** How far heads, arms and whoever lies reach out of the box that Minecraft gives them. */
+	private static final double REACH = 1.3;
+	/** A body fills about so much of its box. */
+	private static final double BOX_IS_BODY = 0.5;
+	/** Kills a player, whatever softens it, unless the world has no damage at all. */
+	private static final float DEADLY = 900;
 
 	private final ServerLevel level;
 	private final ServerPlayer shooter;
@@ -108,7 +118,8 @@ final class Bullet {
 
 	// ------------------------------------------------------------------ bodies
 
-	private record Target(Entity entity, Vec3 in, Vec3 out, AABB box) {
+	/** @param passage what lies on its way, or null if nothing is known about such a body */
+	private record Target(Entity entity, Vec3 in, Vec3 out, AABB box, Passage passage) {
 	}
 
 	private Target first(Vec3 from, Vec3 to) {
@@ -116,22 +127,40 @@ final class Bullet {
 		double nearest = Double.MAX_VALUE;
 		Vec3 way = to.subtract(from).normalize();
 		int ago = age == 0 ? rewind : 0;
-		for (Entity entity : level.getEntities(shooter, new AABB(from, to).inflate(ago > 0 ? 4 : 1), entity -> !entity.isSpectator() && entity.isPickable() && !met.contains(entity))) {
+		for (Entity entity : level.getEntities(shooter, new AABB(from, to).inflate(ago > 0 ? 4 : 1.5), entity -> !entity.isSpectator() && entity.isPickable() && !met.contains(entity))) {
 			AABB box = Bullets.box(entity, ago);
+			if (entity instanceof LivingEntity living && box.inflate(REACH).clip(from, to).isEmpty() && !box.inflate(REACH).contains(from)) {
+				continue;
+			}
+			if (entity instanceof LivingEntity living) { // its real shape, with nothing hit beside a neck or between two legs
+				Vec3 moved = box.getMinPosition().subtract(entity.getBoundingBox().getMinPosition());
+				Passage passage = Anatomy.passage(living, from.subtract(moved), way);
+				if (passage != null) {
+					double far = passage.in();
+					if (!passage.missed() && far <= from.distanceTo(to) && far * far < nearest) {
+						nearest = far * far;
+						first = new Target(entity, from.add(way.scale(far)), from.add(way.scale(passage.out())), box, passage);
+					}
+					continue;
+				}
+			}
 			Vec3 in = box.contains(from) ? from : box.clip(from, to).orElse(null);
 			if (in == null || in.distanceToSqr(from) >= nearest) {
 				continue;
 			}
 			nearest = in.distanceToSqr(from);
-			first = new Target(entity, in, box.clip(in.add(way.scale(20)), in).orElse(in), box);
+			first = new Target(entity, in, box.clip(in.add(way.scale(20)), in).orElse(in), box, null);
 		}
 		return first;
 	}
 
 	private boolean through(Target target) {
 		met.add(target.entity);
+		if (target.passage != null) {
+			return through((LivingEntity) target.entity, target);
+		}
 		double before = energy();
-		double thick = Math.max(0.1, target.in.distanceTo(target.out));
+		double thick = Math.max(0.1, target.in.distanceTo(target.out)) * BOX_IS_BODY;
 		double after = before - thick * cartridge.inBody();
 		double given = before - Math.max(0, after);
 		if (after < SPENT) {
@@ -146,13 +175,38 @@ final class Bullet {
 				damage *= Bullets.HEAD;
 			}
 		}
-		target.entity.hurtServer(level, new BulletSource(level, shooter, target.in, cartridge), damage);
+		target.entity.hurtServer(level, new BulletSource(level, shooter, target.in, cartridge, null), damage);
 		send(ImpactS2C.Kind.FLESH, target.in, speed.normalize().scale(-1), BlockPos.containing(target.in), null);
 		if (after <= 0) {
 			return false;
 		}
 		at = target.out;
 		energy(after);
+		return true;
+	}
+
+	/** A body of which it is known what is where. */
+	private boolean through(LivingEntity body, Target target) {
+		Track track = Track.of(body, target.passage, cartridge, energy(), SPENT, level.getRandom());
+		float damage = (float) (track.given() + track.blow()) / Bullets.JOULES_PER_DAMAGE;
+		if (!(body instanceof ServerPlayer player)) {
+			damage *= track.gravity();
+		} else if (Health.deadly(player, track.passage())) {
+			damage = DEADLY;
+		}
+		body.hurtServer(level, new BulletSource(level, shooter, target.in, cartridge, track), damage);
+		Vec3 way = speed.normalize();
+		send(track.stopped() == null || !track.parts().isEmpty() ? ImpactS2C.Kind.FLESH : ImpactS2C.Kind.ARMOR, target.in, way.scale(-1), BlockPos.containing(target.in), null);
+		if (track.after() <= 0) {
+			return false;
+		}
+		send(ImpactS2C.Kind.FLESH, target.out, way, BlockPos.containing(target.out), null);
+		at = target.out;
+		energy(track.after());
+		if (track.parts().stream().anyMatch(hole -> !hole.broken().isEmpty())) { // bones turn it aside
+			RandomSource random = level.getRandom();
+			speed = way.add(new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(0.06)).normalize().scale(speed.length());
+		}
 		return true;
 	}
 
@@ -187,6 +241,9 @@ final class Bullet {
 			return true;
 		}
 		send(ImpactS2C.Kind.HIT, at, out, pos, state);
+		if (material == Material.STONE || material == Material.METAL || material == Material.WOOD) {
+			BulletWounds.splinters(level, at.add(out.scale(0.1)), (float) (energy() / cartridge.energy(cartridge.speed())));
+		}
 		if (material == Material.GLASS && level.getGameRules().getBoolean(Bellum.SHOTS_BREAK_GLASS) && shooter.mayInteract(level, pos)) {
 			// As destroyBlock does, but without Minecraft's particles: players see shards instead
 			level.setBlock(pos, level.getFluidState(pos).createLegacyBlock(), net.minecraft.world.level.block.Block.UPDATE_ALL);

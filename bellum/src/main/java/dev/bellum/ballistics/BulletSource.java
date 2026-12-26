@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /** Knows where the bullet went in, and what it was. */
 public final class BulletSource extends DamageSource {
@@ -16,11 +17,14 @@ public final class BulletSource extends DamageSource {
 
 	private final Vec3 place;
 	private final Cartridge cartridge;
+	private final Track track;
 
-	BulletSource(ServerLevel level, ServerPlayer shooter, Vec3 place, Cartridge cartridge) {
+	/** @param track null for bodies of which nothing is known */
+	BulletSource(ServerLevel level, ServerPlayer shooter, Vec3 place, Cartridge cartridge, @Nullable Track track) {
 		super(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(BULLET), shooter);
 		this.place = place;
 		this.cartridge = cartridge;
+		this.track = track;
 	}
 
 	/** In the world. */
@@ -30,5 +34,11 @@ public final class BulletSource extends DamageSource {
 
 	public Cartridge cartridge() {
 		return cartridge;
+	}
+
+	/** What it went through, or null for bodies of which nothing is known. */
+	@Nullable
+	public Track track() {
+		return track;
 	}
 }

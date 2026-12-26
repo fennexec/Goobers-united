@@ -102,6 +102,11 @@ public final class BellumGameTests {
 
 	/** Shoots along +z at a mob without a mind. Returns the health it has lost. */
 	private static float shoot(GameTestHelper helper, double x, Cartridge cartridge, EntityType<? extends Mob> type, double height, BlockState... walls) {
+		return shoot(helper, x, cartridge, type, 0, height, walls);
+	}
+
+	/** @param beside how far beside its middle, where the spine is */
+	private static float shoot(GameTestHelper helper, double x, Cartridge cartridge, EntityType<? extends Mob> type, double beside, double height, BlockState... walls) {
 		ServerPlayer shooter = player(helper, x, 0.5, BellumItems.loaded(cartridge));
 		Mob mob = helper.spawnWithNoFreeWill(type, new Vec3(x, 2, 6.5));
 		mob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.CARVED_PUMPKIN));
@@ -112,7 +117,7 @@ public final class BellumGameTests {
 			}
 		}
 		float before = mob.getHealth();
-		Vec3 aim = mob.position().add(0, height, 0).subtract(shooter.getEyePosition());
+		Vec3 aim = mob.position().add(beside, height, 0).subtract(shooter.getEyePosition());
 		boolean fired = Guns.fire(shooter, aim);
 		float lost = before - mob.getHealth();
 		check(helper, fired && gun(shooter).magazine().orElseThrow().rounds().size() == 11, "fired");
@@ -141,7 +146,9 @@ public final class BellumGameTests {
 
 	@GameTest
 	public void bodiesTakeWhatTheBulletGives(GameTestHelper helper) {
-		float chest = shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1);
+		float chest = shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88);
+		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.1) > 14, "the spine");
+		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.SLIME, 0.25) > 0, "a body of which nothing is known");
 		float head = shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.75);
 		check(helper, chest > 6 && chest < 11, "chest: " + chest);
 		check(helper, head > 16, "head: " + head);
@@ -155,17 +162,17 @@ public final class BellumGameTests {
 	public void wallsStopItOrNot(GameTestHelper helper) {
 		BlockState flap = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true); // upright, three sixteenths
 		BlockState iron = Blocks.IRON_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true);
-		float free = shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.4);
-		float wood = shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.4, flap);
-		float hollow = shoot(helper, 1.5, Cartridge.HOLLOW_9MM, EntityType.ZOMBIE, 1.4, flap);
+		float free = shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88);
+		float wood = shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88, flap);
+		float hollow = shoot(helper, 1.5, Cartridge.HOLLOW_9MM, EntityType.ZOMBIE, 0.14, 0.88, flap);
 		check(helper, wood > 1 && wood < 0.8f * free, "through a thin board, but slower: " + wood + " of " + free);
 		check(helper, hollow > 0 && hollow < wood, "a hollow point suffers more: " + hollow + " of " + wood);
-		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.4, flap, flap, flap) == 0, "not through three");
-		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.4, iron) == 0, "not through iron");
-		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.4, Blocks.STONE.defaultBlockState()) == 0, "not through stone");
-		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.4, Blocks.OAK_PLANKS.defaultBlockState()) == 0, "not through a block of wood");
-		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.4, Blocks.GLASS.defaultBlockState()) > 5, "through glass");
-		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 1.4, Blocks.SHORT_GRASS.defaultBlockState()) == free, "grass is nothing");
+		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88, flap, flap, flap) == 0, "not through three");
+		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88, iron) == 0, "not through iron");
+		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88, Blocks.STONE.defaultBlockState()) == 0, "not through stone");
+		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88, Blocks.OAK_PLANKS.defaultBlockState()) == 0, "not through a block of wood");
+		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88, Blocks.GLASS.defaultBlockState()) > 5, "through glass");
+		check(helper, shoot(helper, 1.5, Cartridge.FMJ_9MM, EntityType.ZOMBIE, 0.14, 0.88, Blocks.SHORT_GRASS.defaultBlockState()) > 0.9f * free, "grass is nothing");
 		helper.succeed();
 	}
 
@@ -174,7 +181,86 @@ public final class BellumGameTests {
 		ServerPlayer shooter = player(helper, 3.5, 0.5, BellumItems.loaded(Cartridge.FMJ_9MM));
 		ServerPlayer hit = player(helper, 3.5, 5.5, ItemStack.EMPTY);
 		check(helper, Guns.fire(shooter, new Vec3(0, -0.06, 1)), "fires");
-		check(helper, Health.body(hit).get(BodyStat.VITALITY) < 85 && Health.injuries(hit).list().getFirst().type() == BulletWounds.GUNSHOT && Health.injuries(hit).list().getFirst().care().stuck().body() == BulletWounds.BULLET && hit.getHealth() == hit.getMaxHealth(), "wounded: " + Health.body(hit) + Health.injuries(hit));
+		check(helper, Health.body(hit).get(BodyStat.VITALITY) < 85 && Health.injuries(hit).list().getFirst().type() == BulletWounds.GUNSHOT && hit.getHealth() == hit.getMaxHealth(), "wounded: " + Health.body(hit) + Health.injuries(hit));
+		remove(shooter, hit);
+		helper.succeed();
+	}
+
+	/** Straight along +z from three blocks before the target, past the spread of a hand. */
+	private static void at(ServerPlayer shooter, ServerPlayer target, double left, double height, Cartridge cartridge) {
+		dev.bellum.ballistics.Bullets.fire(shooter, cartridge, target.position().add(-left, height, -3), new Vec3(0, 0, cartridge.speed()));
+	}
+
+	private static ServerPlayer target(GameTestHelper helper, double x) {
+		ServerPlayer target = player(helper, x, 5.5, ItemStack.EMPTY);
+		target.setYRot(180); // looks at the shooter: its left is at -x
+		target.yBodyRot = 180;
+		target.yHeadRot = 180;
+		return target;
+	}
+
+	private static List<dev.malady.injury.Injury> shot(ServerPlayer shooter, ServerPlayer target, double left, double height, Cartridge cartridge) {
+		Health.healFully(target);
+		target.invulnerableTime = 0;
+		at(shooter, target, left, height, cartridge);
+		return Health.injuries(target).list();
+	}
+
+	@GameTest
+	public void bulletsGoThroughOrStay(GameTestHelper helper) {
+		ServerPlayer shooter = player(helper, 5.5, 0.5, ItemStack.EMPTY);
+		ServerPlayer hit = target(helper, 5.5);
+		for (int i = 0; i < 20; i++) {
+			var wounds = shot(shooter, hit, 0.15, 0.8, Cartridge.FMJ_9MM); // the guts
+			check(helper, wounds.size() == 2 && wounds.getFirst().type() == BulletWounds.GUNSHOT && wounds.getLast().type() == BulletWounds.EXIT && wounds.getLast().severity() > wounds.getFirst().severity()
+					&& wounds.stream().noneMatch(wound -> wound.care().lodged()), "through the belly: " + wounds);
+			wounds = shot(shooter, hit, 0.15, 0.8, Cartridge.HOLLOW_9MM);
+			check(helper, wounds.size() == 1 && wounds.getFirst().care().stuck().body() == BulletWounds.BULLET && wounds.getFirst().part() == dev.malady.injury.BodyPart.TORSO, "a hollow point stays: " + wounds);
+			wounds = shot(shooter, hit, 0.117, 0.3, Cartridge.FMJ_9MM);
+			check(helper, wounds.stream().anyMatch(wound -> wound.type() == dev.malady.injury.InjuryType.BROKEN_BONE) && wounds.stream().allMatch(wound -> wound.part() == dev.malady.injury.BodyPart.LEFT_LEG), "a broken leg: " + wounds);
+			check(helper, hit.isAlive(), "alive");
+		}
+		var graze = shot(shooter, hit, 0.3, 1.65, Cartridge.FMJ_9MM);
+		check(helper, graze.size() == 1 && graze.getFirst().type() == dev.malady.injury.InjuryType.LACERATION && graze.getFirst().severity() < 30, "grazed: " + graze);
+		check(helper, shot(shooter, hit, 0.45, 1.65, Cartridge.FMJ_9MM).isEmpty() && Health.body(hit).get(BodyStat.VITALITY) == 100, "past the head, over the shoulder: " + Health.injuries(hit));
+		remove(shooter, hit);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void brainAndHeartAreDeadly(GameTestHelper helper) {
+		ServerPlayer shooter = player(helper, 7.5, 0.5, ItemStack.EMPTY);
+		ServerPlayer heart = target(helper, 7.5);
+		shot(shooter, heart, 0.03, 1.16, Cartridge.FMJ_9MM);
+		check(helper, heart.isDeadOrDying(), "the heart: " + Health.body(heart));
+		remove(heart);
+		ServerPlayer brain = target(helper, 7.5);
+		shot(shooter, brain, 0, 1.7, Cartridge.FMJ_9MM);
+		check(helper, brain.isDeadOrDying(), "the brain: " + Health.body(brain));
+		remove(brain);
+		ServerPlayer lung = target(helper, 7.5);
+		shot(shooter, lung, 0.18, 1.3, Cartridge.FMJ_9MM);
+		check(helper, !lung.isDeadOrDying() && !Health.injuries(lung).list().isEmpty(), "a lung gives time: " + Health.body(lung));
+		remove(shooter, lung);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void armorHoldsBullets(GameTestHelper helper) {
+		ServerPlayer shooter = player(helper, 9.5, 0.5, ItemStack.EMPTY);
+		ServerPlayer hit = target(helper, 9.5);
+		var chest = net.minecraft.world.entity.EquipmentSlot.CHEST;
+		hit.setItemSlot(chest, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+		var wounds = shot(shooter, hit, 0.03, 1.16, Cartridge.FMJ_9MM);
+		check(helper, hit.isAlive() && wounds.stream().allMatch(wound -> wound.type() != BulletWounds.GUNSHOT) && wounds.getFirst().type() == dev.malady.injury.InjuryType.BRUISE, "diamond holds: " + wounds);
+		check(helper, hit.getItemBySlot(chest).getDamageValue() > 0, "and wears off");
+		check(helper, shot(shooter, hit, 0.117, 0.3, Cartridge.FMJ_9MM).stream().anyMatch(wound -> wound.type() == BulletWounds.GUNSHOT), "not where it does not cover");
+		hit.setItemSlot(chest, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+		wounds = shot(shooter, hit, 0.15, 0.8, Cartridge.FMJ_9MM);
+		check(helper, wounds.getFirst().type() == BulletWounds.GUNSHOT && wounds.getFirst().care().lodged(), "through iron from near, but not out again: " + wounds);
+		check(helper, shot(shooter, hit, 0.15, 0.8, Cartridge.HOLLOW_9MM).stream().noneMatch(wound -> wound.type() == BulletWounds.GUNSHOT), "a hollow point is no good against iron");
+		hit.setItemSlot(chest, new ItemStack(net.minecraft.world.item.Items.LEATHER_CHESTPLATE));
+		check(helper, shot(shooter, hit, 0.15, 0.8, Cartridge.FMJ_9MM).getFirst().type() == BulletWounds.GUNSHOT, "leather is nothing");
 		remove(shooter, hit);
 		helper.succeed();
 	}

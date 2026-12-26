@@ -256,6 +256,12 @@ public final class Effects {
 				}
 				hear(BellumSounds.HIT_FLESH, at, 0.9f, 0);
 			}
+			case ARMOR -> {
+				for (int i = Particles.count(6); i > 0; i--) {
+					Particles.add(level, Particles.SPARK, 1, at, out.scale(0.1 + 0.2 * random.nextDouble()).add(Particles.scatter(random, 0.09))).life(4 + random.nextInt(5)).size(0.016, 0.004).falls(0.03, 0.94).colour(0xFFD08A, 1);
+				}
+				hear(BellumSounds.HIT_METAL, at, 0.9f, 0);
+			}
 			case SPLASH -> {
 				int water = blend(BiomeColors.getAverageWaterColor(level, BlockPos.containing(at)), 0xFFFFFF, 0.62f);
 				Vec3 top = at.add(0, 0.02, 0);

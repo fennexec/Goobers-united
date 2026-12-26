@@ -43,5 +43,10 @@
 	"subtitles.bellum.hit_flesh": "Bullet hits a body",
 	"subtitles.bellum.case": "Case falls",
 	"malady.injury.bellum.gunshot": "Gunshot Wound",
+	"malady.injury.bellum.exit": "Exit Wound",
+	"malady.injury.bellum.splinters": "Splinter Wound",
+	"malady.foreign_body.bellum.fragment": "bullet fragments inside",
+	"malady.foreign_body.bellum.bone_splinter": "bone splinters inside",
+	"malady.foreign_body.bellum.splinter": "splinters inside",
 	"malady.foreign_body.bellum.bullet": "bullet inside"
 }
