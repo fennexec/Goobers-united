@@ -1,8 +1,9 @@
-"""Shapes for the parts of machines: boxes with bevelled edges, turned and bent things, blades, with soft shadows.
+"""Shapes for the parts of machines: boxes with bevelled edges, blades, with soft shadows. Like Minecraft itself they are square: what is
+round in the world is a square rod, or a wheel or drum drawn in steps, as a circle is in pixel art. Only a fan's blades are bent.
 
 A Mesh is a list of faces measured in pixels (16 to a block). It is written as a Wavefront file (docs/MACHINE_KIT.md §4), which Shape.java
 reads: a corner has a place, a place on its texture, a direction (so round things are lit as round) and a colour (its shadow).
-The textures stay pixel art of 16 pixels to a block: only the outlines are smooth.
+The textures are pixel art of 16 pixels to a block.
 
 Needs numpy, for the shadows.
 """
@@ -14,6 +15,8 @@ SIDES = {"north": (2, -1), "south": (2, 1), "west": (0, -1), "east": (0, 1), "do
 BEVEL = 0.35
 # the rows of kit_edges.png: the worn edges of each material
 EDGES = {"steel": 0, "dark": 1, "pale": 2, "engine": 3, "red": 4, "copper": 5, "brass": 6, "rubber": 7}
+# a quarter of a circle of radius 1 in steps, for thin, middle and thick things: (largest radius, places)
+STEPS = ((2.99, [(1, 1)]), (5.4, [(1, 0.7), (0.7, 0.7), (0.7, 1)]), (99, [(1, 0.4), (0.75, 0.4), (0.75, 0.75), (0.4, 0.75), (0.4, 1)]))
 LARGEST = 8.0   # a face is cut into pieces no longer than this, so that shadows have corners to fall on
 
 
@@ -141,115 +144,98 @@ class Mesh:
                     self.flat(edge, ps, [(0, 0), (1, 0), (0, 1)], s)
         return self
 
-    def lathe(self, axis, centre, profile, sides=16, sharp=40, turn=0.5):
-        """Turned about an axis. profile: (along, radius, texture of the piece from here to the next); centre: the two other coordinates.
-        Pieces that meet at less than `sharp` degrees run smoothly into each other."""
+    def lathe(self, axis, centre, profile):
+        """A drum, wheel or square rod along an axis. profile: (along, radius, texture of the piece from here to the next); centre: the two
+        other coordinates. The whole has the outline that fits its largest radius (STEPS). Slopes become a step, but for worn edges."""
         o = [i for i in range(3) if i != axis]
-        slopes = [math.atan2(r1 - r2, x2 - x1) for (x1, r1, _), (x2, r2, _) in zip(profile, profile[1:])]  # of the direction outward
+        quarter = next(q for most, q in STEPS if max(r for _, r, _ in profile) <= most)
+        outline = []
+        for _ in range(4):
+            outline += quarter
+            quarter = [(-b, a) for a, b in quarter]
+        n = len(outline)
+        steps = []
+        for (x1, r1, tex), (x2, r2, _) in zip(profile, profile[1:]):
+            if min(abs(x2 - x1), abs(r2 - r1)) > 0.45:
+                middle = (x1 + x2) / 2
+                steps += [(x1, r1, middle, r1, tex), (middle, r1, middle, r2, tex), (middle, r2, x2, r2, tex)]
+            else:
+                steps.append((x1, r1, x2, r2, tex))
 
-        def bend(i, j):
-            return slopes[i] if j < 0 or j >= len(slopes) or abs(slopes[i] - slopes[j]) > math.radians(sharp) else (slopes[i] + slopes[j]) / 2
-
-        def place(x, r, angle):
-            p = np.zeros(3)
-            p[axis], p[o[0]], p[o[1]] = x, centre[0] + r * math.cos(angle), centre[1] + r * math.sin(angle)
-            return p
-
-        def way(slope, angle):
-            w = np.zeros(3)
-            w[axis], w[o[0]], w[o[1]] = math.sin(slope), math.cos(slope) * math.cos(angle), math.cos(slope) * math.sin(angle)
-            return w
-        for i, ((x1, r1, tex), (x2, r2, _)) in enumerate(zip(profile, profile[1:])):
-            if tex is None or math.hypot(x2 - x1, r2 - r1) < 1e-6:
+        def place(x, r, corner):
+            q = np.zeros(3)
+            q[axis], q[o[0]], q[o[1]] = x, centre[0] + r * corner[0], centre[1] + r * corner[1]
+            return q
+        for x1, r1, x2, r2, tex in steps:
+            long = math.hypot(x2 - x1, r2 - r1)
+            if tex is None or long < 1e-6:
                 continue
-            low, high = min(slopes[i], slopes[i]), slopes[i]
-            before, after = bend(i, i - 1), bend(i, i + 1)
-            disc = abs(abs(high) - math.pi / 2) < 0.2  # an end: its texture lies flat on it
-            pieces = 1 if disc else max(1, math.ceil(abs(x2 - x1) / 8))
-            for k in range(pieces):
-                t1, t2 = k / pieces, (k + 1) / pieces
-                xa, xb, ra, rb = x1 + (x2 - x1) * t1, x1 + (x2 - x1) * t2, r1 + (r2 - r1) * t1, r1 + (r2 - r1) * t2
-                sa, sb = before if k == 0 else slopes[i], after if k == pieces - 1 else slopes[i]
-                step = 2 * math.pi / sides
-                if disc and min(ra, rb) < 1e-6 and sides % 2 == 0:  # to its middle: two sides in one face
-                    r, x, w = max(ra, rb), xa if ra > rb else xb, way(sa, 0) * abs(np.eye(3)[axis])
-                    s = min(1, 7.9 / r)
-                    for n in range(0, sides, 2):
-                        q = [(n + d + turn) * step for d in range(3)]
-                        self.add(tex, [place(x, 0, 0)] + [place(x, r, a) for a in q], [(8, 8)] + [(8 + r * s * math.cos(a), 8 + r * s * math.sin(a)) for a in q], [w] * 4)
-                    continue
-                for n in range(sides):
-                    a, b = (n + turn) * step, (n + 1 + turn) * step
-                    ps = [place(xa, ra, a), place(xb, rb, a), place(xb, rb, b), place(xa, ra, b)]
-                    ws = [way(sa, a), way(sb, a), way(sb, b), way(sa, b)]
-                    if disc:
-                        big = max(r1, r2, 1e-6)
-                        s = min(1, 7.9 / big)
-                        uv = [(8 + r * s * math.cos(q), 8 + r * s * math.sin(q)) for r, q in ((ra, a), (rb, a), (rb, b), (ra, b))]
-                    else:
-                        wide = max(ra, rb) * step
-                        v = n * wide
-                        uv = inside([(xa - x1, v), (xb - x1, v), (xb - x1, v + wide), (xa - x1, v + wide)])
-                    if ra < 1e-6:
-                        ps, ws, uv = ps[1:], ws[1:], uv[1:]
-                    elif rb < 1e-6:
-                        ps, ws, uv = [ps[0], ps[1], ps[3]], [ws[0], ws[1], ws[3]], [uv[0], uv[1], uv[3]]
-                    self.add(tex, ps, uv, ws)
+            along, out = (r1 - r2) / long, (x2 - x1) / long  # its direction outward
+            disc, big = abs(along) > 0.98, max(r1, r2)
+            pieces = 1 if disc else math.ceil(abs(x2 - x1) / LARGEST)
+            for i in range(n):
+                a, b = outline[i], outline[(i + 1) % n]
+                w = np.zeros(3)
+                w[axis], w[o[0]], w[o[1]] = along, out * (b[1] - a[1]) / math.dist(a, b), out * (a[0] - b[0]) / math.dist(a, b)
+                for k in range(pieces):
+                    (xa, ra), (xb, rb) = [(x1 + (x2 - x1) * t, r1 + (r2 - r1) * t) for t in (k / pieces, (k + 1) / pieces)]
+                    corners = [(xa, ra, a), (xb, rb, a), (xb, rb, b), (xa, ra, b)]
+                    if disc:  # its texture lies flat on it
+                        uv = [tuple(8 + r * min(1, 7.9 / big) * c for c in q) for _, r, q in corners]
+                    else:  # the texture's rows follow the place, so that sides beside each other fit
+                        e = 0 if abs(a[0] - b[0]) > abs(a[1] - b[1]) else 1
+                        va, vb = 8 + a[e] * big, 8 + b[e] * big
+                        uv = inside([(xa - min(x1, x2), va), (xb - min(x1, x2), va), (xb - min(x1, x2), vb), (xa - min(x1, x2), vb)])
+                    if min(ra, rb) < 1e-6:
+                        keep = [0, 1, 3] if rb < 1e-6 else [1, 2, 0]
+                        corners, uv = [corners[j] for j in keep], [uv[j] for j in keep]
+                    self.flat(tex, [place(*c) for c in corners], uv, w)
         return self
 
-    def rod(self, axis, a, b, centre, r, texture, sides=12, bevel=0.3, ends=None):
-        """A cylinder with bevelled ends."""
+    def rod(self, axis, a, b, centre, r, texture, bevel=0.3):
+        """A square rod, or a drum, with bevelled ends."""
         e = texture + "_edge"
         bevel = min(bevel, r / 2, (b - a) / 3)
-        return self.lathe(axis, centre, [(a, 0, ends or texture), (a, r - bevel, e), (a + bevel, r, texture), (b - bevel, r, e), (b, r - bevel, ends or texture), (b, 0, None)], sides)
+        return self.lathe(axis, centre, [(a, 0, texture), (a, r - bevel, e), (a + bevel, r, texture), (b - bevel, r, e), (b, r - bevel, texture), (b, 0, None)])
 
     def bolt(self, axis, sign, at, centre, r=0.55, high=0.45, texture="pale"):
-        """A hexagonal head on a plane."""
+        """A square head on a plane."""
         a, b = (at, at + high) if sign > 0 else (at - high, at)
         e = texture + "_edge"
-        p = [(a, r, texture), (b, r, e), (b, 0, None)] if sign > 0 else [(a, 0, e), (a, r, texture), (b, r, None)]
-        return self.lathe(axis, centre, p, 6, sharp=5)
+        return self.lathe(axis, centre, [(a, r, texture), (b, r, e), (b, 0, None)] if sign > 0 else [(a, 0, e), (a, r, texture), (b, r, None)])
 
-    def pipe(self, points, r, texture, sides=8, smooth=3, ends=True):
-        """A round pipe through some places, its bends rounded; r: one radius or one for each place."""
-        pts = [np.asarray(p, float) for p in points]
-        radii = list(r) if isinstance(r, (list, tuple)) else [r] * len(pts)
-        path, rs = [pts[0]], [radii[0]]
-        for i in range(1, len(pts) - 1):  # each corner becomes an arc
-            a, b, c = pts[i - 1], pts[i], pts[i + 1]
-            cut = min(np.linalg.norm(b - a) / 2, np.linalg.norm(c - b) / 2, radii[i] * 2.4)
-            p, q = b + norm(a - b) * cut, b + norm(c - b) * cut
-            for k in range(smooth + 1):
-                t = k / smooth
-                path.append((1 - t) ** 2 * p + 2 * t * (1 - t) * b + t * t * q)
-                rs.append(radii[i])
-        path.append(pts[-1])
-        rs.append(radii[-1])
-        ways = [norm(path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]) for i in range(len(path))]
-        side = norm(np.cross(ways[0], [0.31, 0.9, 0.17]))
-        rings, along = [], [0.0]
-        for i, (p, w) in enumerate(zip(path, ways)):
-            side = norm(side - w * np.dot(side, w))  # carried along without twisting
-            up = np.cross(w, side)
-            rings.append([(p + rs[i] * (math.cos(t) * side + math.sin(t) * up), math.cos(t) * side + math.sin(t) * up) for t in (2 * math.pi * n / sides for n in range(sides + 1))])
-            if i:
-                along.append(along[-1] + float(np.linalg.norm(p - path[i - 1])))
-        for i in range(len(path) - 1):
-            pieces = max(1, math.ceil((along[i + 1] - along[i]) / 8))
-            for k in range(pieces):
-                t1, t2 = k / pieces, (k + 1) / pieces
-                for n in range(sides):
-                    wide = 2 * math.pi * max(rs) / sides
-                    q = [rings[i][n], rings[i + 1][n], rings[i + 1][n + 1], rings[i][n + 1]]
-                    mix = [(q[0], q[1], t1), (q[0], q[1], t2), (q[3], q[2], t2), (q[3], q[2], t1)]
-                    x1, x2 = along[i] + (along[i + 1] - along[i]) * t1, along[i] + (along[i + 1] - along[i]) * t2
-                    self.add(texture, [a[0] * (1 - t) + b[0] * t for a, b, t in mix], inside([(x1, n * wide), (x2, n * wide), (x2, (n + 1) * wide), (x1, (n + 1) * wide)]),
-                             [a[1] * (1 - t) + b[1] * t for a, b, t in mix])
-        if ends:
-            for ring, w in ((rings[0], -ways[0]), (rings[-1], ways[-1])):
-                middle = sum(p for p, _ in ring[:-1]) / sides
-                for n in range(sides):
-                    self.flat(texture, [middle, ring[n][0], ring[n + 1][0]], [(2, 2), (3, 2), (2, 3)], w)
+    def pipe(self, points, r, texture, ends=True):
+        """A square pipe through some places, with hard corners. Only a straight one, such as a brace, may run aslant."""
+        points = [np.asarray(p, float) for p in points]
+        for i, (a, b) in enumerate(zip(points, points[1:])):
+            way = norm(b - a)
+            axis = int(np.argmax(abs(way)))
+            straight = abs(way[axis]) > 0.9999
+            assert straight or len(points) == 2, f"a pipe with corners may not run aslant: {a} {b}"
+            low, high = (a, b) if way[axis] > 0 else (b, a)
+            if straight:  # each piece takes the corner at its end
+                low, high = low.copy(), high.copy()
+                if i:
+                    (low if way[axis] > 0 else high)[axis] += r * (1 if way[axis] > 0 else -1)
+                if i < len(points) - 2:
+                    (high if way[axis] > 0 else low)[axis] += r * (1 if way[axis] > 0 else -1)
+                wide = np.array([0 if k == axis else r for k in range(3)])
+                self.box(low - wide, high + wide, texture, min(0.2, r / 3))
+                continue
+            across = [np.eye(3)[k] - way * way[k] for k in range(3) if k != axis]
+            u = norm(across[0])
+            v = np.cross(way, u)
+            corners = [r * (x * u + y * v) for x, y in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+            long = float(np.linalg.norm(b - a))
+            pieces = math.ceil(long / LARGEST)
+            for k in range(4):
+                c, d = corners[k], corners[(k + 1) % 4]
+                for j in range(pieces):
+                    x1, x2 = long * j / pieces, long * (j + 1) / pieces
+                    self.flat(texture, [a + way * x1 + c, a + way * x2 + c, a + way * x2 + d, a + way * x1 + d], inside([(x1, 0), (x2, 0), (x2, 2 * r), (x1, 2 * r)]), c + d)
+            if ends:
+                for at, w in ((a, -way), (b, way)):
+                    self.flat(texture, [at + c for c in corners], [(0, 0), (2 * r, 0), (2 * r, 2 * r), (0, 2 * r)], w)
         return self
 
     def bar(self, x1, x2, outline, texture, sharp=40, ends=None):

@@ -208,24 +208,26 @@ def frame():
     for x in (5.4, 13.4, 27.6, 38.8):  # what engine and generator stand on, on rubber feet
         m.box([x, 1.6, 7.6], [x + 2.6, 4, 24.4], "steel")
         for z in (9, 23):
-            m.lathe(1, (x + 1.3, z), [(4, 1.1, "rubber"), (4.8, 1.1, "rubber"), (4.8, 0, None)], 10)
+            m.lathe(1, (x + 1.3, z), [(4, 1.1, "rubber"), (4.8, 1.1, "rubber"), (4.8, 0, None)])
     return m
 
 
 def alternator(heavy):
     m = Mesh()
-    fins, n = ("dark", 18) if heavy else ("steel", 14)
+    fins = "dark" if heavy else "steel"
     shell = "steel" if heavy else "dark"
     # the drum: copper windings behind fins, between two flanges, a domed end
     m.lathe(0, AXLE, [(2.6, 0, "vent"), (2.6, 5.4, shell + "_edge"), (3, 5.9, shell), (4.4, 7.4, shell), (5.2, 7.6, "dark"), (5.2, 8.7, fins + "_edge"), (5.5, 9, fins), (6.7, 9, fins + "_edge"),
                       (7, 8.7, fins), (7, 8, "windings"), (15, 8, fins), (15, 8.7, fins + "_edge"), (15.3, 9, fins), (16.5, 9, fins + "_edge"), (16.8, 8.7, "vent"), (16.8, 4.6, "dark"), (17.8, 4, "dark_edge"),
-                      (18, 3.6, "dark"), (18, 0, None)], 20)
-    fin = Mesh().box([6.9, AXLE[0] + 7.6, 15.55], [15.1, AXLE[0] + 9, 16.45], fins, 0.2, skip=("east", "west", "down"))
-    for i in range(n):
-        m.join(fin.turned(0, 360 * (i + 0.5) / n, (0, *AXLE)))
-    for i in range(6):
-        a = math.radians(60 * i + 30)
-        m.bolt(0, -1, 5.2, (AXLE[0] + 8.15 * math.cos(a), AXLE[1] + 8.15 * math.sin(a)), 0.5)
+                      (18, 3.6, "dark"), (18, 0, None)])
+    for quarter in range(4):
+        fin = Mesh()
+        for i in ((-2.4, -0.8, 0.8, 2.4) if heavy else (-2, 0, 2)):  # cooling fins on each side, the windings show between them
+            fin.box([6.9, AXLE[0] + 7.6, AXLE[1] + i - 0.5], [15.1, AXLE[0] + 9, AXLE[1] + i + 0.5], fins, 0.2, skip=("east", "west", "down"))
+        m.join(fin.turned(0, 90 * quarter, (0, *AXLE)))
+        for y, z in ((8, 0), (5.6, 5.6)):
+            spot = Mesh().bolt(0, -1, 5.2, (AXLE[0] + y, AXLE[1] + z), 0.5)
+            m.join(spot.turned(0, 90 * quarter, (0, *AXLE)))
     for z1, z2 in ((8.6, 11.4), (20.6, 23.4)):  # feet
         m.box([6.4, 4.8, z1], [15.6, 6, z2], "dark")
         for x in (7, 13):
@@ -234,86 +236,83 @@ def alternator(heavy):
     m.box([4, 4.4, 3.4], [13, 10.6, 9.4], "dark", 0.45)
     m.box([4.8, 5.1, 3], [12.2, 9.9, 3.5], "steel", 0.25, skip=("south",))
     for x in (6.2, 8.5, 10.8):
-        m.lathe(2, (x, 7), [(1.7, 0, "copper"), (1.7, 0.5, "copper_edge"), (1.9, 0.7, "copper"), (2.5, 0.7, "dark"), (2.5, 1, "dark"), (3, 1.1, None)], 10)
+        m.lathe(2, (x, 7), [(1.7, 0, "copper"), (1.7, 0.5, "copper_edge"), (1.9, 0.7, "copper"), (2.5, 0.7, "dark"), (2.5, 1, "dark"), (3, 1.1, None)])
     for x in (5.3, 11.7):
         m.bolt(2, -1, 3, (x, 9.4), 0.4, 0.3, "dark")
     m.panel("lit", "north", 2.95, 8.1, 8.9, 8.9, 9.5, uv=(10, 10, 14, 14))
-    m.pipe([(8.5, 9.6, 7.5), (8.5, 12, 7.2), (8.5, 13, 8.6)], 0.9, "rubber")
+    m.pipe([(8.5, 9.6, 7.4), (8.5, 13, 7.4), (8.5, 13, 9.6)], 0.9, "rubber")
     # an eye to lift it by
     top = AXLE[0] + 8.8
-    m.pipe([(11 + 1.5 * math.cos(t), top + 1.4 + 1.5 * math.sin(t), 16) for t in [math.radians(a) for a in range(-90, 271, 45)]], 0.45, "pale", 6, 1, ends=False)
+    m.pipe([(9.5, top - 0.5, 16), (9.5, top + 2.4, 16), (12.5, top + 2.4, 16), (12.5, top - 0.5, 16)], 0.5, "pale")
     if heavy:
         for x in (8.6, 12.4):
-            m.lathe(0, AXLE, [(x, 8.4, "hazard"), (x, 9.3, "hazard"), (x + 1, 9.3, "hazard"), (x + 1, 8.4, None)], 20)
+            m.lathe(0, AXLE, [(x, 8.4, "hazard"), (x, 9.3, "hazard"), (x + 1, 9.3, "hazard"), (x + 1, 8.4, None)])
     return m
 
 
 def shaft():
     m = Mesh()
     m.group = "far"
-    m.lathe(0, AXLE, [(17.6, 1.7, "pale"), (19.2, 1.7, "steel"), (19.2, 3.6, "steel"), (23, 3.6, "steel"), (23, 1.7, "pale"), (25.8, 1.7, None)], 8)
+    m.lathe(0, AXLE, [(17.6, 1.7, "pale"), (19.2, 1.7, "steel"), (19.2, 3.6, "steel"), (23, 3.6, "steel"), (23, 1.7, "pale"), (25.8, 1.7, None)])
     m.group = "near"
     m.lathe(0, AXLE, [(17.6, 1.7, "pale"), (19.2, 1.7, "steel"), (19.2, 3.3, "steel_edge"), (19.5, 3.6, "steel"), (20.7, 3.6, "steel"), (20.7, 3, "rubber"), (21.5, 3, "steel"), (21.5, 3.6, "steel"), (22.7, 3.6, "steel_edge"),
-                      (23, 3.3, "steel"), (23, 2.2, "pale"), (24, 1.7, "pale"), (25.8, 1.7, None)], 16)
-    m.group = "near"
-    for i in range(6):
-        a = math.radians(60 * i)
-        c = (AXLE[0] + 2.7 * math.cos(a), AXLE[1] + 2.7 * math.sin(a))
-        m.bolt(0, -1, 19.2, c, 0.6, 0.5, "red" if i == 0 else "dark")
-        m.bolt(0, 1, 23, c, 0.6, 0.5, "red" if i == 0 else "dark")
+                      (23, 3.3, "steel"), (23, 1.7, "pale"), (25.8, 1.7, None)])
+    for i, (y, z) in enumerate(((2.6, 0), (0, 2.6), (-2.6, 0), (0, -2.6))):
+        for sign, x in ((-1, 19.2), (1, 23)):
+            m.bolt(0, sign, x, (AXLE[0] + y, AXLE[1] + z), 0.6, 0.5, "red" if i == 0 else "dark")
     return m
 
 
 def engine(turbo):
     m = Mesh()
-    m.bar(26.8, 41.2, [(4.8, 12.6), (4.8, 19.4), (5.4, 20.4), (8, 21), (8, 11), (5.4, 11.6)], "dark")  # the sump
+    m.box([26.8, 5, 11], [41.2, 7.6, 21], "dark", skip=("up",))  # the sump
     m.box([25.5, 7.6, 9.6], [42, 18, 22.4], "engine", 0.6, faces={"north": ("side", (0, 0, 16, 13)), "south": ("side", (0, 0, 16, 13))})
     m.box([25.2, 17.8, 10.2], [42.2, 18.5, 21.8], "dark", 0.2)
     m.box([26, 18.5, 10.8], [41.5, 21, 21.2], "steel", 0.4)
-    cover, soft = "red" if turbo else "engine", [(21, 12.4), (22.6, 12.5), (23.7, 13.2), (24.3, 14.6), (24.3, 17.4), (23.7, 18.8), (22.6, 19.5), (21, 19.6)]
-    m.bar(27, 40.6, soft, cover)
+    cover = "red" if turbo else "engine"
+    m.box([27, 21, 12], [40.6, 23, 19.4], cover, skip=("down",)).box([27.6, 23, 13.5], [40, 24.3, 18], cover, skip=("down",))
     for x in (28.4, 38):
         m.bolt(1, 1, 24.3, (x, 16), 0.7, 0.5)
-    m.lathe(1, (33.6, 16), [(24.2, 1.5, "dark"), (24.7, 1.5, "dark_edge"), (25, 1.2, "dark"), (25, 0, None)], 12)  # where the oil goes in
+    m.lathe(1, (33.6, 16), [(24.2, 1.5, "dark"), (24.7, 1.5, "dark_edge"), (25, 1.2, "dark"), (25, 0, None)])  # where the oil goes in
     for x in (28, 31.4, 34.8, 38.2):  # injectors and their pipes, at the back
-        m.lathe(1, (x, 20.4), [(20.8, 0.8, "pale"), (22, 0.8, "pale_edge"), (22.3, 0.5, "brass"), (23.2, 0.5, "brass"), (23.2, 0, None)], 8)
-        m.pipe([(x, 23, 20.4), (x, 24, 20.8), (x + 0.4, 23, 22.6), (x + 0.4, 16.6, 23), (x + 0.4, 16.2, 22.2)], 0.28, "copper", 6, 2, ends=False)
+        m.lathe(1, (x, 20.4), [(20.8, 0.8, "pale"), (22, 0.8, "pale_edge"), (22.3, 0.5, "brass"), (23.2, 0.5, "brass"), (23.2, 0, None)])
+        m.pipe([(x, 23, 20.4), (x, 23.8, 20.4), (x, 23.8, 22.8), (x, 16.6, 22.8)], 0.4, "copper")
     m.box([27, 15.6, 22.2], [40.4, 16.8, 23.2], "steel", 0.25)
-    m.lathe(1, (29.6, 8), [(8.6, 0, "red" if not turbo else "pale"), (8.6, 1.3, "red_edge" if not turbo else "pale_edge"), (8.9, 1.6, "red" if not turbo else "pale"), (13, 1.6, "dark"), (13, 1.8, "dark"), (13.8, 1.8, "dark"), (13.8, 0, None)], 12)
+    m.lathe(1, (29.6, 8), [(8.6, 0, "red" if not turbo else "pale"), (8.6, 1.3, "red_edge" if not turbo else "pale_edge"), (8.9, 1.6, "red" if not turbo else "pale"), (13, 1.6, "dark"), (13, 1.8, "dark"), (13.8, 1.8, "dark"), (13.8, 0, None)])
     m.box([28.4, 11.8, 8.6], [30.8, 15, 9.8], "dark", 0.3)
-    m.rod(0, 33.4, 39.4, (9.6, 8.2), 1.5, "steel", 12, 0.4)  # the starter
-    m.rod(0, 34.4, 37.6, (11.4, 8.4), 0.8, "copper", 10)
+    m.rod(0, 33.4, 39.4, (9.6, 8.2), 1.5, "steel", 0.4)  # the starter
+    m.rod(0, 34.4, 37.6, (11.4, 8.4), 0.8, "copper")
     # the belt side: a pulley on the crankshaft, a smaller one above
-    m.lathe(0, AXLE, [(41.8, 2.6, "dark"), (42.1, 2.9, "dark"), (42.4, 2.4, "rubber"), (43, 2.4, "dark"), (43.2, 2.9, "dark"), (43.4, 2.6, "dark"), (43.4, 0, None)], 16)
+    m.lathe(0, AXLE, [(41.8, 2.6, "dark"), (42.1, 2.9, "dark"), (42.4, 2.4, "rubber"), (43, 2.4, "dark"), (43.2, 2.9, "dark"), (43.4, 2.6, "dark"), (43.4, 0, None)])
     # the radiator: a core in a frame, the tanks above and below
     m.box([44.9, 5, 7.4], [46.5, 24.6, 24.6], "grille", 0)
     for z in (6.4, 23.8):
         m.box([44.4, 3.8, z], [47, 25.4, z + 1.8], "dark", 0.35)
-    m.bar(44.2, 47.2, [(25, 6.2), (26.6, 6.2), (27.4, 7), (27.4, 25), (26.6, 25.8), (25, 25.8)], cover)
+    m.box([44.2, 25, 6.2], [47.2, 27.4, 25.8], cover, 0.4)
     m.box([44.2, 3.4, 6.2], [47.2, 5.4, 25.8], cover, 0.4)
     for z in (10.4, 14.8, 19.2):
         m.box([46.5, 5.2, z], [46.9, 25, z + 0.7], "steel", 0.12, skip=("up", "down", "west"))
-    m.lathe(1, (45.7, 16), [(27.3, 1.3, "pale"), (27.8, 1.3, "pale_edge"), (28.1, 1, "pale"), (28.1, 0, None)], 12)
-    m.lathe(0, AXLE, [(44.95, 9.2, "dark"), (44.2, 9.2, "dark_edge"), (44, 8.9, "dark"), (44.95, 8.5, None)], 20, sharp=5)  # the ring around the fan
-    m.pipe([(41, 20, 13), (43.2, 20.4, 12.6), (43.4, 24, 12), (45, 25.6, 12)], 0.95, "rubber")
-    m.pipe([(41.6, 9, 20.4), (43, 8.6, 21), (43.6, 6.6, 22), (45, 6, 22.2)], 0.95, "rubber")
+    m.lathe(1, (45.7, 16), [(27.3, 1.3, "pale"), (27.8, 1.3, "pale_edge"), (28.1, 1, "pale"), (28.1, 0, None)])
+    m.lathe(0, AXLE, [(44.95, 9.2, "dark"), (44.2, 9.2, "dark_edge"), (44, 8.9, "dark"), (44.95, 8.5, None)])  # the ring around the fan
+    m.pipe([(41, 20, 11.8), (42, 20, 11.8), (42, 26.2, 11.8), (44.4, 26.2, 11.8)], 0.9, "rubber")
+    m.pipe([(41.6, 9, 21), (42.9, 9, 21), (42.9, 4.6, 21), (44.4, 4.6, 21)], 0.8, "rubber")
     if turbo:
         c = (20.4, 6.6)
         m.lathe(0, c, [(30.4, 0, "dark"), (30.4, 1.3, "copper"), (30.8, 2.4, "copper"), (32.4, 2.9, "copper"), (33.4, 2.2, "copper"), (33.6, 1.4, "dark"), (34.6, 1.4, "pale"), (34.8, 2.6, "pale"), (35.8, 3.3, "pale"),
-                        (37.2, 2.8, "pale"), (37.6, 1.9, "pale_edge"), (38.6, 1.9, "pale_edge"), (38.8, 1.6, "vent"), (38.2, 0, None)], 14)
-        m.pipe([(36, 23, 6.4), (36, 25.6, 6.8), (36, 26.2, 10), (36, 25.6, 13.4), (36, 23.8, 14)], [1.2, 1.2, 1.1, 1.1, 1.1], "pale", 10)
-        m.lathe(2, (36, 26), [(9, 1.2, "dark"), (9, 1.45, "dark"), (9.8, 1.45, "dark"), (9.8, 1.2, None)], 12)
+                        (37.2, 2.8, "pale"), (37.6, 1.9, "pale_edge"), (38.6, 1.9, "pale_edge"), (38.8, 1.6, "vent"), (38.2, 0, None)])
+        m.pipe([(36, 23, 6.4), (36, 26, 6.4), (36, 26, 15), (36, 24, 15)], 1.1, "pale")
+        m.lathe(2, (36, 26), [(9, 1.2, "dark"), (9, 1.45, "dark"), (9.8, 1.45, "dark"), (9.8, 1.2, None)])
     return m
 
 
 def fan():
     m = Mesh()
     m.group = "far"
-    m.rod(0, 42.9, 44.6, AXLE, 1.6, "dark", 6, 0)
+    m.rod(0, 42.9, 44.6, AXLE, 1.6, "dark", 0)
     for i in range(7):
         m.blade(43.7, AXLE, 1.5, 8.2, 4.6, 52, 24, 360 * i / 7, "pale", 0, 1)
     m.group = "near"
-    m.lathe(0, AXLE, [(42.9, 1.7, "dark"), (44.2, 1.7, "dark_edge"), (44.5, 1.4, "steel"), (44.9, 0.6, "pale"), (44.9, 0, None)], 14)
+    m.lathe(0, AXLE, [(42.9, 1.7, "dark"), (44.2, 1.7, "dark_edge"), (44.5, 1.4, "steel"), (44.9, 0.6, "pale"), (44.9, 0, None)])
     for i in range(7):
         m.blade(43.7, AXLE, 1.5, 8.2, 4.6, 52, 24, 360 * i / 7, "pale", 0.28, 3)
     return m
@@ -321,16 +320,16 @@ def fan():
 
 def fuel_line():
     m = Mesh()
-    c = (8, 26)
-    m.lathe(0, c, [(19.6, 0, "red"), (19.8, 1.2, "red"), (20.4, 2.4, "red"), (21.4, 3.1, "red"), (22, 3.2, "red"), (37, 3.2, "red"), (37.6, 3.1, "red"), (38.6, 2.4, "red"), (39.2, 1.2, "red"), (39.4, 0, None)], 14, sharp=60)
+    m.box([20, 5, 23], [39, 11, 29], "red", 0.4)
+    m.box([19.4, 6, 24], [20, 10, 28], "red", 0.2, skip=("east",)).box([39, 6, 24], [39.6, 10, 28], "red", 0.2, skip=("west",))
     for x in (23, 34.6):
-        m.lathe(0, c, [(x, 3.1, "dark"), (x, 3.45, "dark"), (x + 1.4, 3.45, "dark"), (x + 1.4, 3.1, None)], 14)
-        m.box([x - 0.2, 1.6, 24], [x + 1.6, 5.4, 28], "dark", skip=("down",))
-        m.bolt(1, 1, 11.4, (x + 0.7, 26), 0.6, 0.6)
-    m.lathe(1, (31.5, 26), [(10.8, 1, "steel"), (12, 1, "steel"), (12, 1.5, "brass"), (13, 1.5, "brass_edge"), (13.3, 1.2, "brass"), (13.3, 0, None)], 12)
-    m.lathe(1, (26.6, 25.4), [(12.4, 0, "pale"), (12.4, 1.1, "pale_edge"), (12.7, 1.4, "pale"), (15.2, 1.4, "dark"), (15.2, 1.7, "dark"), (16, 1.7, "dark"), (16, 0, None)], 12)
-    m.pipe([(28.6, 10.8, 25.4), (28.6, 13.8, 25.4), (27.6, 13.8, 25.4)], 0.42, "copper", 8)
-    m.pipe([(26.6, 15.6, 25.4), (26.6, 17.6, 25.4), (27.6, 17.6, 24), (27.6, 16.4, 23)], 0.42, "copper", 8)
+        m.box([x, 4.7, 22.7], [x + 1.4, 11.3, 29.3], "dark", 0.15)
+        m.box([x - 0.2, 1.6, 24], [x + 1.6, 4.7, 28], "dark", skip=("down", "up"))
+        m.bolt(1, 1, 11.3, (x + 0.7, 26), 0.6, 0.6)
+    m.lathe(1, (31.5, 26), [(10.8, 1, "steel"), (12, 1, "steel"), (12, 1.5, "brass"), (13, 1.5, "brass_edge"), (13.3, 1.2, "brass"), (13.3, 0, None)])
+    m.lathe(1, (26.6, 25.4), [(12.4, 0, "pale"), (12.4, 1.1, "pale_edge"), (12.7, 1.4, "pale"), (15.2, 1.4, "dark"), (15.2, 1.7, "dark"), (16, 1.7, "dark"), (16, 0, None)])
+    m.pipe([(29.2, 10.8, 25.4), (29.2, 14, 25.4), (27.6, 14, 25.4)], 0.5, "copper")
+    m.pipe([(26.6, 15.6, 25.4), (26.6, 17.6, 25.4), (26.6, 17.6, 22.3)], 0.5, "copper")
     return m
 
 
@@ -338,27 +337,27 @@ def exhaust():
     m = Mesh()
     for x in (28, 31.4, 34.8, 38.2):  # one pipe from each cylinder into the collector
         m.box([x - 1.1, 18.9, 10.2], [x + 1.1, 20.7, 10.9], "steel", 0.2)
-        m.pipe([(x, 19.8, 10.6), (x, 19.8, 8.8), (x + 0.4, 17.2, 8.2)], 0.75, "dark", 8, ends=False)
-    m.rod(0, 26.8, 40.4, (16.8, 8.2), 1.15, "dark", 12, 0.4)
-    m.pipe([(39.6, 16.8, 8.2), (41.9, 16.8, 8.2), (41.9, 22, 8.2), (41.9, 27.6, 8.2), (39.6, 27.6, 8.2)], 0.95, "copper", 10, ends=False)
-    m.lathe(0, (27.6, 8.3), [(25.8, 0, "dark"), (25.8, 1.1, "steel"), (27, 2.6, "steel_edge"), (27.3, 2.8, "steel"), (38.6, 2.8, "steel_edge"), (38.9, 2.6, "steel"), (40, 1.1, "dark"), (40, 0, None)], 14)
+        m.pipe([(x, 19.8, 10.6), (x, 19.8, 8.2), (x, 17.6, 8.2)], 0.8, "dark")
+    m.rod(0, 26.8, 40.4, (16.8, 8.2), 1.15, "dark", 0.4)
+    m.pipe([(39.6, 16.8, 8.2), (41.9, 16.8, 8.2), (41.9, 22, 8.2), (41.9, 27.6, 8.2), (39.6, 27.6, 8.2)], 1, "copper")
+    m.lathe(0, (27.6, 8.3), [(25.8, 0, "dark"), (25.8, 1.1, "steel"), (27, 2.6, "steel_edge"), (27.3, 2.8, "steel"), (38.6, 2.8, "steel_edge"), (38.9, 2.6, "steel"), (40, 1.1, "dark"), (40, 0, None)])
     for x in (29.4, 35.4):
-        m.lathe(0, (27.6, 8.3), [(x, 2.8, "dark"), (x, 3.05, "dark"), (x + 1, 3.05, "dark"), (x + 1, 2.8, None)], 14)
-    m.lathe(1, (28.7, 8.3), [(30, 1.5, "dark"), (30.6, 1.5, "dark"), (30.6, 1.05, "dark"), (35.4, 1.05, "pale"), (35.4, 1.3, "pale"), (36.4, 1.35, "pale_edge"), (36.4, 1, "rubber"), (33.6, 0.9, "rubber"), (33.6, 0, None)], 12)
+        m.lathe(0, (27.6, 8.3), [(x, 2.8, "dark"), (x, 3.05, "dark"), (x + 1, 3.05, "dark"), (x + 1, 2.8, None)])
+    m.lathe(1, (28.7, 8.3), [(30, 1.5, "dark"), (30.6, 1.5, "dark"), (30.6, 1.05, "dark"), (35.4, 1.05, "pale"), (35.4, 1.3, "pale"), (36.4, 1.35, "pale_edge"), (36.4, 1, "rubber"), (33.6, 0.9, "rubber"), (33.6, 0, None)])
     return m
 
 
 def control_panel():
     m = Mesh()
     for x in (5.6, 13):
-        m.pipe([(x, 21, 9.6), (x, 23, 7.4), (x, 25, 7)], 0.6, "steel", 8)
+        m.box([x - 0.6, 17, 8], [x + 0.6, 23.8, 9.2], "steel", 0.2, skip=("up", "down"))
     m.box([2.6, 23.8, 4.8], [16, 30, 9.6], "dark", 0.5)
     m.box([2.2, 23.4, 4.2], [16.4, 24.3, 5], "steel", 0.25).box([2.2, 29.5, 4.2], [16.4, 30.4, 5], "steel", 0.25)
     m.box([2.2, 24.2, 4.2], [3, 29.6, 5], "steel", 0.25, skip=("up", "down")).box([15.6, 24.2, 4.2], [16.4, 29.6, 5], "steel", 0.25, skip=("up", "down"))
     m.panel("panel", "north", 4.75, 3, 24.3, 15.6, 29.5, uv=(0, 0, 16, 8))
     m.panel("lit", "north", 4.7, 10.1, 25.6, 14, 28.2, uv=(2, 2, 7, 6))
-    m.lathe(2, (6.7, 27.6), [(4.2, 1.6, "brass"), (4.75, 1.7, None)], 14).lathe(2, (6.7, 27.6), [(4.75, 1.3, "brass"), (4.2, 1.45, "brass_edge"), (4.2, 1.6, None)], 14, sharp=5)  # the gauge's ring
-    m.lathe(2, (4.4, 25.4), [(3.5, 0, "red"), (3.5, 0.6, "red_edge"), (3.7, 0.85, "red"), (4.1, 0.85, "red"), (4.1, 0.5, "pale"), (4.75, 0.5, None)], 12)
+    m.lathe(2, (6.7, 27.6), [(4.2, 1.6, "brass"), (4.75, 1.7, None)]).lathe(2, (6.7, 27.6), [(4.75, 1.3, "brass"), (4.2, 1.45, "brass_edge"), (4.2, 1.6, None)])  # the gauge's ring
+    m.lathe(2, (4.4, 25.4), [(3.5, 0, "red"), (3.5, 0.6, "red_edge"), (3.7, 0.85, "red"), (4.1, 0.85, "red"), (4.1, 0.5, "pale"), (4.75, 0.5, None)])
     m.panel("lit", "north", 4.68, 3.9, 28.4, 4.9, 29.1, uv=(2, 10, 6, 14))
     return m
 
@@ -401,7 +400,7 @@ def wrench():
     m = Mesh()
     m.box([7.3, 7.6, 3.5], [8.7, 8.4, 13], "pale", 0.3)
     m.box([7.65, 8.35, 5.5], [8.35, 8.5, 11.5], "steel", 0.05, skip=("down",))
-    m.lathe(1, (8, 13.2), [(7.4, 0, "pale"), (7.4, 1.5, "pale_edge"), (7.6, 1.7, "pale"), (8.4, 1.7, "pale_edge"), (8.6, 1.5, "pale"), (8.6, 0, None)], 12)
+    m.lathe(1, (8, 13.2), [(7.4, 0, "pale"), (7.4, 1.5, "pale_edge"), (7.6, 1.7, "pale"), (8.4, 1.7, "pale_edge"), (8.6, 1.5, "pale"), (8.6, 0, None)])
     m.box([6.2, 7.4, 1.6], [9.8, 8.6, 3.8], "pale", 0.4)
     for x in (6, 8.9):
         m.box([x, 7.4, -0.8], [x + 1.1, 8.6, 2.2], "pale", 0.35)
@@ -410,8 +409,8 @@ def wrench():
 
 def screwdriver():
     m = Mesh()
-    m.lathe(2, (8, 8), [(8.4, 0, "red"), (8.4, 0.9, "red"), (9, 1.25, "red"), (13.4, 1.25, "red"), (14.4, 1, "dark"), (14.6, 0, None)], 10)
-    m.rod(2, 1.6, 8.6, (8, 8), 0.4, "pale", 8, 0.1)
+    m.lathe(2, (8, 8), [(8.4, 0, "red"), (8.4, 0.9, "red"), (9, 1.25, "red"), (13.4, 1.25, "red"), (14.4, 1, "dark"), (14.6, 0, None)])
+    m.rod(2, 1.6, 8.6, (8, 8), 0.4, "pale", 0.1)
     m.box([7.3, 7.8, 0.4], [8.7, 8.2, 1.9], "pale", 0.1)
     return m
 

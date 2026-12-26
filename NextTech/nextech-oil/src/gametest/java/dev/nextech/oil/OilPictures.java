@@ -51,11 +51,19 @@ public final class OilPictures implements FabricClientGameTest {
 				OilGameTests.PARTS.subList(4, 7).forEach(p -> jack.fit(OilGameTests.part(p)));
 				s.overworld().setBlockAndUpdate(JACK.east(5), block("nextech", "tank"));
 			});
+			for (int z = 5; z > 2; z--) { // set by command, so that they join
+				server.runCommand("setblock 4 " + Y + " " + z + " nextech:metal_pipe");
+			}
 			battery(context, server, JACK.west());
 			server.runCommand("item replace entity @p weapon.mainhand with air");
 			context.waitTicks(110);
 			for (int i = 0; i < 6; i++) { // a stroke takes 57 ticks
 				context.takeScreenshot("oil-2-pumping-" + i);
+				context.waitTicks(10);
+			}
+			look(context, server, "5.5 " + (Y + 1) + " 3.4 18 -8");
+			for (int i = 0; i < 6; i++) { // the cables stay on the beam's head all the way
+				context.takeScreenshot("oil-3-cables-" + i);
 				context.waitTicks(10);
 			}
 			look(context, server, "8 " + (Y + 3) + " 2 50 22");

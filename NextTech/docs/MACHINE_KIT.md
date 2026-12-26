@@ -136,8 +136,8 @@ Every file in `assets/<mod>/models/machine_part/` is loaded, of two kinds:
 Groups (`g`) whose names begin with `near` are left out of **moving** parts more than 20 blocks away, those with `far` are drawn instead. Everything else always shows. Give a moving part with more than
 about 50 faces a simple `far` group: it is drawn anew in every picture.
 
-**The look:** smooth outlines, but textures of 16 pixels to a block, without smoothing (VISUAL_STYLE.md §4). NexTech's own shapes are written by `design/blockbench/kit_mesh.py`: boxes with bevelled
-edges, turned parts, pipes, blades, bolts, and the soft shadows. Keep a part below 2,000 faces.
+**The look:** square, like Minecraft, with textures of 16 pixels to a block (VISUAL_STYLE.md §4). NexTech's own shapes are written by `design/blockbench/kit_mesh.py`: boxes with small bevelled
+edges, square pipes and bolts, drums and wheels in steps like a pixel art circle, fan blades, and the soft shadows. A connection for a pipe is 6 pixels wide, as the pipe is. Keep a part below 2,000 faces.
 
 The block state of a machine with a plan is:
 

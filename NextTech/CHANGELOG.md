@@ -12,10 +12,10 @@ For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone o
   A server can turn the games off (`machines.fastenByHand`).
 - **Machine Panel and Vented Panel:** cover a finished machine from outside, block by block.
 - **Diesel Generator:** the first of them, 3 by 2 blocks and 2 high: engine, electrical generator, drive shaft, fuel line, exhaust pipe and control panel. It makes up to
-  1,024 FE/t, with the Turbo Diesel Engine and the Heavy Electrical Generator 2,048. The shaft and the fan turn, and the exhaust smokes. Its parts are round where they should be, with bolts, pipes and real fan blades. Give it Reinforced Cable.
+  1,024 FE/t, with the Turbo Diesel Engine and the Heavy Electrical Generator 2,048. The shaft and the fan turn, and the exhaust smokes. Its parts are square and stepped, as fits Minecraft, with bolts, pipes and real fan blades. Give it Reinforced Cable.
 - **Diesel:** a new fluid. A Melter makes 150 mB of it from a piece of coal.
 - **For addon mods (API 1.2):** the machine kit. A small class and a data file make a machine with power, tanks, slots, a screen, redstone, the laptop, models and animation
-  (docs/MACHINE_KIT.md). Parts can be smooth shapes from Blender or Blockbench (.obj), and building ideas are data files.
+  (docs/MACHINE_KIT.md). Parts can be shapes of any form from Blender or Blockbench (.obj), and building ideas are data files.
   Parts turn, rock or slide in step (`swing`, `slide`), machines press fluid into pipes (`push`), and a laptop app may show a small picture, such as a map (`AppPage.Picture`).
 - **NexTech: Oil**, a mod of its own on top of this one, begins in the folder `nextech-oil` (its README says how to play).
 
