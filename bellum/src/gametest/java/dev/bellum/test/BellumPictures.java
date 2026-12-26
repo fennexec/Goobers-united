@@ -26,7 +26,7 @@ public final class BellumPictures implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		String only = System.getenv("BELLUM_SCENE");
-		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "impacts", "items") : List.of(only.split(","));
+		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "impacts", "fresh", "icons", "items") : List.of(only.split(","));
 		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
 			TestServerContext server = world.getServer();
 			server.runCommand("gamemode survival @p");
@@ -49,6 +49,8 @@ public final class BellumPictures implements FabricClientGameTest {
 					case "walls" -> walls(context, server);
 					case "prone" -> prone(context, server);
 					case "walk" -> walk(context, server);
+					case "icons" -> icons(context, server);
+					case "fresh" -> fresh(context, server);
 					case "water" -> water(context, server);
 					case "impacts" -> impacts(context, server);
 					case "items" -> items(context, server);
@@ -281,6 +283,78 @@ public final class BellumPictures implements FabricClientGameTest {
 			moments(context, "impact-" + blocks[i].replaceAll("\\[.*", ""), 2, 5);
 		}
 		water(context, server);
+	}
+
+	/** All pictures in the inventory, as large as players set it. */
+	private static void icons(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(running -> {
+			ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+			player.getInventory().clearContent();
+			GunState open = GunState.EMPTY.withMagazine(java.util.Optional.of(Magazine.empty(12)));
+			ItemStack emptied = new ItemStack(BellumItems.CORVUS);
+			GunItem.state(emptied, open);
+			ItemStack closed = new ItemStack(BellumItems.CORVUS);
+			GunItem.state(closed, GunState.EMPTY.slideForward());
+			ItemStack[] all = {BellumItems.loaded(Cartridge.FMJ_9MM), closed, emptied, new ItemStack(BellumItems.CORVUS), BellumItems.magazine(Magazine.full(12, Cartridge.FMJ_9MM)), new ItemStack(BellumItems.CORVUS_MAGAZINE),
+					new ItemStack(BellumItems.CARTRIDGE_9MM, 20), new ItemStack(BellumItems.CARTRIDGE_9MM_HOLLOW, 20), new ItemStack(BellumItems.CASE_9MM, 5)};
+			ItemStack[] minecraft = {new ItemStack(net.minecraft.world.item.Items.IRON_SWORD), new ItemStack(net.minecraft.world.item.Items.CROSSBOW), new ItemStack(net.minecraft.world.item.Items.SPYGLASS)};
+			for (int i = 0; i < all.length; i++) {
+				player.getInventory().setItem(i, all[i]);
+			}
+			for (int i = 0; i < minecraft.length; i++) {
+				player.getInventory().setItem(27 + i, minecraft[i]);
+			}
+		});
+		context.waitTicks(10);
+		int before = context.computeOnClient(client -> client.options.guiScale().get());
+		for (int scale = 1; scale <= 2; scale++) {
+			int now = scale;
+			context.runOnClient(client -> {
+				client.options.guiScale().set(now);
+				client.resizeDisplay();
+				client.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(client.player));
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("icons-" + scale);
+			context.runOnClient(client -> client.setScreen(null));
+		}
+		context.runOnClient(client -> client.getWindow().setWindowed(1708, 960));
+		for (int scale = 3; scale <= 4; scale++) {
+			int now = scale;
+			context.runOnClient(client -> {
+				client.options.guiScale().set(now);
+				client.resizeDisplay();
+				client.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(client.player));
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("icons-" + scale);
+			context.runOnClient(client -> client.setScreen(null));
+		}
+		context.runOnClient(client -> {
+			client.options.guiScale().set(before);
+			client.getWindow().setWindowed(854, 480);
+			client.resizeDisplay();
+		});
+	}
+
+	/** A new gun, then its first magazine; and the pictures in the inventory. */
+	private static void fresh(ClientGameTestContext context, TestServerContext server) {
+		server.runOnServer(running -> {
+			ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+			player.getInventory().clearContent();
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BellumItems.CORVUS));
+			player.getInventory().setItem(1, BellumItems.loaded(Cartridge.FMJ_9MM));
+			player.getInventory().setItem(20, BellumItems.magazine(Magazine.full(12, Cartridge.FMJ_9MM)));
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("fresh");
+		expect(rounds(context), -1, "new");
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_R);
+		context.waitTicks(27);
+		context.takeScreenshot("fresh-magazine");
+		context.waitTicks(20);
+		expect(rounds(context), 111, "loaded for the first time");
+		context.takeScreenshot("fresh-loaded");
 	}
 
 	private static void water(ClientGameTestContext context, TestServerContext server) {

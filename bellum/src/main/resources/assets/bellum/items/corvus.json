@@ -8,8 +8,35 @@
 					"gui"
 				],
 				"model": {
-					"type": "minecraft:model",
-					"model": "bellum:item/corvus"
+					"type": "minecraft:condition",
+					"property": "bellum:gun",
+					"is": "open",
+					"on_true": {
+						"type": "minecraft:condition",
+						"property": "bellum:gun",
+						"is": "magazine",
+						"on_true": {
+							"type": "minecraft:model",
+							"model": "bellum:item/corvus_open"
+						},
+						"on_false": {
+							"type": "minecraft:model",
+							"model": "bellum:item/corvus_open_empty"
+						}
+					},
+					"on_false": {
+						"type": "minecraft:condition",
+						"property": "bellum:gun",
+						"is": "magazine",
+						"on_true": {
+							"type": "minecraft:model",
+							"model": "bellum:item/corvus"
+						},
+						"on_false": {
+							"type": "minecraft:model",
+							"model": "bellum:item/corvus_empty"
+						}
+					}
 				}
 			}
 		],

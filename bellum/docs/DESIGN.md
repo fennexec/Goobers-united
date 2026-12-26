@@ -126,7 +126,9 @@ Recipes are game recipes, not instructions: they name materials of the game and 
 - **From Malady:** its running poses move the same arms. `dev.malady.client.api.Hands` tells which arms Malady needs and how a player runs; Bellum's poses come after Malady's.
 - Not possible yet: blood-pressure effects or organs. Malady knows six body parts, and that is enough for now.
 - **Making things:** `python3 tools/corvus.py [preview folder]`, `tools/animations.py`, `tools/sounds.py`. Animations are Bedrock files. The geometry is a Bedrock `poly_mesh` with rounded edges; whether Blockbench opens it has not been tried.
-- **Tests:** `./gradlew runGameTest` (server), `BELLUM_SCENE=hip,reload,rack,check,others,walls,prone,walk,impacts,water,items ./gradlew runClientGameTest` (pictures; any of these).
+- **Tests:** `./gradlew runGameTest` (server), `BELLUM_SCENE=hip,reload,rack,check,others,walls,prone,walk,impacts,water,fresh,icons,items ./gradlew runClientGameTest` (pictures; any of these).
 - **Effects:** none of Minecraft's particles. `client/effect/Particles` (at most 500: smoke, dust, sparks, drops, shards), `Chips` (at most 220 pieces with the block's texture), at most 120 cases and 200 marks; all only on the client, and fewer with Minecraft's particle setting.
-- **Three versions of a gun:** full before one's own eyes (5184 sides), `_far` within 6 blocks (2386), `_low` beyond (894).
+- **Three versions of a gun:** full before one's own eyes (5444 sides), `_far` within 6 blocks (2508), `_low` beyond (1000).
 - **Lying down:** still, both hands hold the gun and it is steadier; crawling along, one hand holds it, and it can be fired but shakes and kicks more.
+- **Sounds:** handling is cut from CC0 recordings (`tools/recordings/CREDITS.md`); shots, hits and cases are made by `tools/sounds.py`.
+- **A new gun** is empty, without a magazine, and its slide stands open.

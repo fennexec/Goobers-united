@@ -8,8 +8,17 @@
 					"gui"
 				],
 				"model": {
-					"type": "minecraft:model",
-					"model": "bellum:item/corvus_magazine"
+					"type": "minecraft:condition",
+					"property": "bellum:gun",
+					"is": "rounds",
+					"on_true": {
+						"type": "minecraft:model",
+						"model": "bellum:item/corvus_magazine"
+					},
+					"on_false": {
+						"type": "minecraft:model",
+						"model": "bellum:item/corvus_magazine_empty"
+					}
 				}
 			}
 		],

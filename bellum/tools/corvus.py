@@ -1,4 +1,5 @@
 """The Corvus, a 9 mm pistol of our own design, with its magazine and cartridges. Run in the bellum folder: python3 tools/corvus.py [preview folder]"""
+import numpy as np
 import math, sys, os
 from geo import *
 
@@ -91,10 +92,10 @@ def gun():
     m.bone("trigger", "frame", (0, 0, -35))
     m.extrude("trigger", "x", band(rounded([(-35, 3, 0), (-36, -6, 0), (-37.5, -13, 14), (-40.5, -20.5, 0)], 6), [6.5, 6, 5.4, 5, 4.7, 4.3, 4, 3.6, 3.2, 3][:len(rounded([(-35, 3, 0), (-36, -6, 0), (-37.5, -13, 14), (-40.5, -20.5, 0)], 6))]), -3.6, 3.6, bright, bevel=1.3)
     m.bone("hammer", "frame", (0, 14, 28))
-    ring = [(31 + 5.2 * math.cos(math.radians(a)), 32 + 5.2 * math.sin(math.radians(a))) for a in range(-110, 240, 30)]
+    ring = [(31 + 5.2 * math.cos(math.radians(a)), 28.6 + 5.2 * math.sin(math.radians(a))) for a in range(-110, 240, 30)]
     m.extrude("hammer ring", "x", band(ring, 3.6), -3.4, 3.4, dark, bevel=0.9)
-    m.extrude("hammer leg", "x", rounded([(25.5, 12, 2), (32, 12, 2), (32.5, 27.5, 0), (26, 28, 0)]), -3.4, 3.4, dark, bevel=0.9)
-    m.extrude("hammer spur", "x", rounded([(33, 34, 0), (39, 38.8, 1.2), (41, 37, 1.2), (36, 30, 0)]), -3.4, 3.4, ribbed(dark, 2, "v"), bevel=0.8)
+    m.extrude("hammer leg", "x", rounded([(25.5, 12, 2), (32, 12, 2), (32.5, 24, 0), (26, 24.5, 0)]), -3.4, 3.4, dark, bevel=0.9)
+    m.extrude("hammer spur", "x", rounded([(33, 30.6, 0), (39, 35.4, 1.2), (41, 33.6, 1.2), (36, 26.6, 0)]), -3.4, 3.4, ribbed(dark, 2, "v"), bevel=0.8)
     # ---------------------------------------------------------------- barrel, seen at the muzzle and through the opening
     m.bone("barrel", "root", (0, 20, -40))
     m.lathe("barrel", "z", (0, 26), [(-140, 3.9), (-152.2, 4.1), (-153, 5), (-153, 6.4), (-152, 7.4), (-40, 7.4)], bright, 16)
@@ -106,8 +107,14 @@ def gun():
     whole = slide_outline()
     m.extrude("slide front", "z", whole, -148, -46, slide, bevels=(2, 0), cap=dark)
     m.extrude("slide port", "z", slide_outline(True), -46, -10, slide, caps=(False, False))
-    m.extrude("slide rear", "z", whole, -10, 28, slide, bevels=(0, 1.6))
+    m.extrude("slide rear", "z", whole, -10, 20, slide)
+    # behind it a slot, open below, in which the hammer comes down on the firing pin
+    m.extrude("slide tail", "z", rounded([(13, 13, 1.2), (13, 31.5, 4.5), (8.2, 38.2, 2.4), (-8.2, 38.2, 2.4), (-13, 31.5, 4.5), (-13, 13, 1.2), (-4.6, 13, 0.6), (-4.6, 35.4, 1.6), (4.6, 35.4, 1.6), (4.6, 13, 0.6)]), 20, 28, slide, bevels=(0, 1.2))
+    m.extrude("pin plate", "z", rounded([(4.4, 14, 0.6), (4.4, 34.6, 1.4), (-4.4, 34.6, 1.4), (-4.4, 14, 0.6)]), 19.8, 20.7, bright, bevels=(0, 0.3), steps=1)
+    m.lathe("pin hole", "z", (0, 27), [(20.8, 2.5), (20.8, 0)], hole, 12)
+    m.lathe("firing pin", "z", (0, 27), [(20.6, 1.4), (22.6, 1.4), (23.1, 0.9), (23.1, 0)], bright, 10)
     m.extrude("breech", "z", rounded([(9, 17, 0), (9, 32, 3), (-9, 32, 3), (-9, 17, 0)]), -12, -9.9, bright)
+    m.lathe("pin hole", "z", (0, 26), [(-12.1, 0), (-12.1, 1.3)], hole, 10)  # through which it strikes the primer
     if DETAIL == 1:
         for i in range(8): m.both("rib", slant(0 + i * 3.1, 1.7, 15, 31, 2.4), 12.9, 13.75, dark, bevel=0.45, steps=1)
         for i in range(6): m.both("rib", slant(-143 + i * 3.1, 1.7, 15, 31, 2.4), 12.9, 13.75, dark, bevel=0.45, steps=1)
@@ -176,24 +183,58 @@ def case():
     m.lathe("case", "z", (0, 0), [(6, 0), (6, 3.9), (-9.5, 4), (-9.5, 4.55), (6.5, 4.95), (7.1, 4.3), (7.8, 4.3), (8.3, 4.95), (9.2, 4.95), (9.5, 4.6), (9.5, 0)], lambda s: shade("#4a3210", 1) if s.u < 19 else brass(s), 12)
     return m.paint()
 
-def icon(m, view, scale, centre, turned=0, hidden=(), size=32, name=None, copies=((0, 0),)):
-    """The picture in the inventory: the model itself, outlined as Minecraft's items are."""
-    big = look([(m.image, m.quads(hidden=hidden))], view, 256, 256, scale * 256 / size, centre, over=1)
-    if turned: big = big.rotate(turned, Image.BICUBIC)
-    small = big.resize((size, size), Image.BOX)
-    one = Image.new("RGBA", (size, size))
-    for dx, dy in copies:
-        layer = Image.new("RGBA", (size, size)); layer.paste(small, (dx, dy))
-        layer.putalpha(layer.getchannel("A").point(lambda a: 255 if a > 105 else 0))
-        px = layer.load()
-        edge = Image.new("RGBA", (size, size))
-        for y in range(size):
-            for x in range(size):
-                if px[x, y][3] == 0 and any(0 <= x + i < size and 0 <= y + j < size and px[x + i, y + j][3] for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                    edge.putpixel((x, y), (20, 20, 24, 255))
-        one.alpha_composite(edge); one.alpha_composite(layer)
+def fit(parts, view, turned, size, room):
+    """The scale and middle with which all parts just fill a picture."""
+    r = turn((0, 0, turned)) @ turn((view[0], 0, 0)) @ turn((0, view[1], 0))
+    p = np.array([c for _, quads in parts for f in quads for c in f[0]]) @ r.T
+    lo, hi = p.min(0), p.max(0)
+    return (size - room) / max(hi[0] - lo[0], hi[1] - lo[1]), r.T @ ((lo + hi) / 2)
+
+def icon(name, parts, view, turned=0, size=64, light=(-0.45, 0.8, 0.5), strong=1.0, frame=None):
+    """Art for the inventory from the model itself: brighter and with harder light than in the world, few shades, a dark line around it and light on its upper edges.
+    parts: [(model, pose, hidden)]; frame: parts that decide the size, so that pictures of one thing in several states match."""
+    over = 8
+    drawn = lambda ps: [(m.image, list(m.quads(pose, hidden=hidden))) for m, pose, hidden in ps]
+    scale, middle = fit(drawn(frame or parts), view, turned, size, 5)
+    # turning the picture turns the light, which therefore is turned back first
+    l = turn((0, 0, -turned)) @ np.array(light, float)
+    wide = int(size * 1.6)
+    big = look(drawn(parts), view, wide * over, wide * over, scale * over, middle, over=1, light=l)
+    big = big.rotate(turned, Image.BICUBIC)
+    cut = (wide - size) * over // 2
+    x = np.asarray(big.crop((cut, cut, cut + size * over, cut + size * over))).astype(float) / 255
+    # shrink, each pixel weighted by how much of it is covered
+    cells = x.reshape(size, over, size, over, 4)
+    cover = cells[..., 3].mean((1, 3))
+    rgb = (cells[..., :3] * cells[..., 3:]).sum((1, 3)) / np.maximum(cells[..., 3].sum((1, 3)), 1e-6)[..., None]
+    solid = cover > 0.45
+    # local contrast, so that ribs, levers and lines stay readable when small
+    blur = np.zeros_like(rgb); weight = np.zeros((size, size, 1))
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            m = np.roll(solid, (dy, dx), (0, 1))[..., None]; blur += np.roll(rgb, (dy, dx), (0, 1)) * m; weight += m
+    blur /= np.maximum(weight, 1)
+    rgb = blur + (rgb - blur) * (1 + 0.9 * strong)
+    value = rgb.max(2, keepdims=True)
+    lifted = np.clip(value, 0, 1) ** 0.72 * 1.12
+    rgb = np.clip(rgb / np.maximum(value, 1e-3) * lifted, 0, 1)
+    off = lambda dy, dx: np.roll(solid, (dy, dx), (0, 1))
+    rim = solid & (~off(1, 0) | ~off(1, 1) & ~off(0, 1))   # its upper left edge
+    low = solid & (~off(-1, 0) | ~off(0, -1)) & ~rim
+    rgb[rim] = rgb[rim] * 0.62 + np.array((0.86, 0.90, 0.96)) * 0.38 * (0.45 + rgb[rim].max(1, keepdims=True))
+    rgb[low] *= 0.72
+    grey = rgb.mean(2, keepdims=True)
+    rgb = np.clip(grey + (rgb - grey) * 1.18, 0, 1)
+    rgb = np.round(rgb * 17) / 17
+    out = np.zeros((size, size, 4)); out[solid, :3] = rgb[solid]; out[solid, 3] = 1
+    line = ~solid & (off(1, 0) | off(-1, 0) | off(0, 1) | off(0, -1))
+    near = np.zeros((size, size, 3)); many = np.zeros((size, size, 1))
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        near += np.roll(rgb * solid[..., None], (dy, dx), (0, 1)); many += off(dy, dx)[..., None]
+    out[line, :3] = (near / np.maximum(many, 1))[line] * 0.16 + np.array((0.035, 0.035, 0.05)); out[line, 3] = 1
+    one = Image.fromarray((out * 255).astype("uint8"), "RGBA")
     os.makedirs(f"{ASSETS}/textures/item", exist_ok=True)
-    one.save(f"{ASSETS}/textures/item/{name or m.name}.png", optimize=True)
+    one.save(f"{ASSETS}/textures/item/{name}.png", optimize=True)
     return one
 
 def effects():
@@ -331,8 +372,13 @@ if __name__ == "__main__":
     geo.DETAIL = globals()["DETAIL"] = 0.2
     gun().write(name="corvus_low")
     geo.DETAIL = globals()["DETAIL"] = 1.0
-    icons = [icon(g, (0, 90), 0.155, (0, -28, -52), size=32), icon(g, (0, 90), 0.155, (0, -28, -52), size=32, hidden=("magazine", "round", "follower"), name="corvus_empty"),
-             icon(mag, (10, 60), 0.235, (0, -45, 0), size=32), icon(fmj, (0, 90), 0.95, (0, 0, 0), 45, size=32, copies=((0, 0),)), icon(hp, (0, 90), 0.95, (0, 0, 0), 45, size=32), icon(spent, (0, 90), 1.1, (0, 0, 0), 45, size=32)]
+    NONE, BACK, COCKED = ("magazine", "round", "follower"), {"slide": ((0, 0, 36), (0, 0, 0)), "hammer": ((0, 0, 0), (30, 0, 0))}, {"hammer": ((0, 0, 0), (30, 0, 0))}
+    gun_view, both = dict(view=(10, 106), turned=-24, light=(-0.35, 0.75, 0.75), strong=1.35), [(g, None, ()), (g, BACK, ())]
+    shot_view = dict(view=(14, 128), turned=-38, strong=0.7)
+    icons = [icon("corvus", [(g, COCKED, ())], frame=both, **gun_view), icon("corvus_empty", [(g, None, NONE)], frame=both, **gun_view),
+             icon("corvus_open", [(g, BACK, ())], frame=both, **gun_view), icon("corvus_open_empty", [(g, BACK, NONE)], frame=both, **gun_view),
+             icon("corvus_magazine", [(mag, None, ())], (34, 118), -24, strong=1.2), icon("corvus_magazine_empty", [(mag, None, ("round", "follower"))], (34, 118), -24, strong=1.2, frame=[(mag, None, ())]), icon("cartridge_9mm", [(fmj, None, ())], **shot_view), icon("cartridge_9mm_hollow", [(hp, None, ())], **shot_view),
+             icon("case_9mm", [(spent, None, ())], **shot_view)]
     if len(sys.argv) > 1:
         out = sys.argv[1]; os.makedirs(out, exist_ok=True)
         bg = (120, 128, 138, 255)
@@ -344,8 +390,13 @@ if __name__ == "__main__":
         put(look([(g.image, g.quads(open_))], (22, 50), 600, 560, 2.7, (0, -40, -40), bg), 0, 480)
         put(look([(g.image, g.quads())], (18, -150), 450, 420, 2.7, (0, -28, -45), bg), 600, 480)
         put(look([(g.image, g.quads())], (6, 0), 330, 420, 5, (0, 20, 0), bg), 1050, 480)
-        x = 610
+        put(look([(g.image, g.quads({"hammer": ((0, 0, 0), (30, 0, 0))}))], (12, 28), 330, 330, 5.5, (0, 20, 20), bg), 1160, 800)
+        x = 30
         for i in icons:
-            put(i.resize((128, 128), Image.NEAREST), x, 930); x += 145
+            put(i.resize((128, 128), Image.NEAREST), x, 930); x += 135
+        slots = Image.new("RGBA", (5 * 270, 2 * 270 + 70), (139, 139, 139, 255))
+        for k, i in enumerate(icons):
+            slots.alpha_composite(i.resize((256, 256), Image.NEAREST), (k % 5 * 270 + 7, k // 5 * 270 + 7)); slots.alpha_composite(i.resize((48, 48), Image.NEAREST), (k * 60 + 10, 548))
+        slots.save(out + "/icons.png")
         sheet.save(out + "/corvus.png")
         big = Image.new("RGBA", (1024, 640), (96, 104, 112, 255)); big.alpha_composite(sheet_.crop((0, 0, 256, 160)).resize((1024, 640), Image.NEAREST)); big.save(out + "/effects.png")

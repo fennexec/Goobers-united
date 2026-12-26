@@ -1,4 +1,4 @@
-"""Makes Bellum's sounds from nothing. Needs numpy and ffmpeg with libvorbis. Run in the bellum folder: python3 tools/sounds.py"""
+"""Makes Bellum's sounds: what hands do with a gun from recordings (tools/recordings), all else from nothing. Needs numpy and ffmpeg with libvorbis. Run in the bellum folder: python3 tools/sounds.py"""
 import json, os, subprocess
 import numpy as np
 RATE, ASSETS = 44100, "src/main/resources/assets/bellum"
@@ -57,6 +57,18 @@ heavy = lambda r: click(r, (920, 1730, 2610), 0.16)
 light = lambda r: click(r, (2300, 3900, 5200), 0.07, 9000, 0.35)
 thud = lambda r: click(r, (310, 640, 1240), 0.14, 3000)
 
+def recorded(name, start, end, low=None):
+    """A piece of a recording, as loud as 1 at most, without clicks at its ends."""
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", f"tools/recordings/{name}.flac", "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, "<f4").astype(float)[int(start * RATE):int(end * RATE)]
+    if low: x = band(x, low)
+    x[:44] *= np.linspace(0, 1, 44); n = min(len(x) // 3, 2200); x[-n:] *= np.linspace(1, 0, n) ** 2
+    return x / np.max(np.abs(x))
+def mix(length, *pieces):
+    x = np.zeros(int(length * RATE))
+    for at, loud, piece in pieces: add(x, piece, at, loud)
+    return x
+
 def crackle(seed, length, low, high, grains, fall):
     """Something breaks: many small grains, dense at first."""
     r = np.random.default_rng(seed); t = seconds(length)
@@ -104,13 +116,14 @@ def save(name, samples, loud=0.9, subtitle=None, distance=None):
 os.makedirs(OUT, exist_ok=True)
 for i in (1, 2, 3): save(f"shot{i}", shot(i), 0.98, distance=64)
 for i in (1, 2): save(f"shot_far{i}", far(20 + i), 0.9, distance=200)
-save("magazine_out", parts(31, 0.35, (0, 0.8, light), (0.03, 0.5, lambda r: scrape(r, 0.16, 700, 4200)), (0.17, 0.35, thud)), 0.6)
-save("magazine_in", parts(32, 0.35, (0, 0.45, lambda r: scrape(r, 0.10, 600, 3800)), (0.10, 1.0, thud), (0.104, 0.9, heavy)), 0.75)
-save("slide_back", parts(33, 0.3, (0, 0.7, lambda r: scrape(r, 0.12, 900, 5200)), (0.10, 0.9, heavy)), 0.65)
-save("slide_forward", parts(34, 0.3, (0, 0.5, lambda r: scrape(r, 0.05, 900, 5200)), (0.035, 1.2, heavy), (0.037, 0.8, thud)), 0.8)
-save("dry", parts(35, 0.12, (0, 1, light), (0.004, 0.4, thud)), 0.5)
-save("safety", parts(36, 0.1, (0, 1, light)), 0.35)
-for i in (1, 2): save(f"round_in{i}", parts(40 + i, 0.2, (0, 0.5, lambda r: scrape(r, 0.06, 1500, 6000)), (0.055, 1, light), (0.057, 0.3, thud)), 0.45)
+save("magazine_out", mix(0.4, (0, 1, recorded("handgun_reload", 0.085, 0.22)), (0.03, 0.55, recorded("airsoft_magazine", 0.11, 0.33))), 0.6)
+save("magazine_in", recorded("handgun_reload", 0.60, 0.90), 0.8)
+save("slide_back", recorded("handgun_reload", 1.03, 1.175), 0.6)
+save("slide_forward", recorded("handgun_reload", 1.178, 1.55), 0.68)
+save("dry", recorded("bolt_click", 0.12, 0.36), 0.55)
+save("safety", recorded("small_click", 0.11, 0.26), 0.35)
+save("round_in1", recorded("single_round", 0.09, 0.27), 0.45)
+save("round_in2", recorded("clip", 0.055, 0.2), 0.45)
 for i in (1, 2): save(f"whizz{i}", whizz(50 + i), 0.8)
 for i in (1, 2): save(f"ricochet{i}", whine(60 + i), 0.6, distance=32)
 for i in (1, 2): save(f"hit_stone{i}", crackle(70 + i, 0.35, 700, 7000, 26, 0.05), 0.75, distance=32)

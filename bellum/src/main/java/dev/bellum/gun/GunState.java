@@ -12,10 +12,11 @@ import java.util.Optional;
  * What is in a gun and how it stands. It never changes itself: each step gives a new one, the same on the server and, ahead of it, on the shooter's computer.
  *
  * @param chamber the round that the next shot fires
- * @param open    the slide is held back, after the last round
+ * @param open    the slide is held back, after the last round or to show that nothing is in it
  */
 public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine, boolean open, boolean safe) {
-	public static final GunState EMPTY = new GunState(Optional.empty(), Optional.empty(), false, false);
+	/** As a new one is handed over: no magazine, an empty chamber, and open so that everybody sees it. */
+	public static final GunState EMPTY = new GunState(Optional.empty(), Optional.empty(), true, false);
 	public static final Codec<GunState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Cartridge.CODEC.optionalFieldOf("chamber").forGetter(GunState::chamber),
 			Magazine.CODEC.optionalFieldOf("magazine").forGetter(GunState::magazine),

@@ -88,6 +88,18 @@ public final class BellumGameTests {
 		helper.succeed();
 	}
 
+	@GameTest
+	public void aNewOneIsEmptyAndOpen(GameTestHelper helper) {
+		ServerPlayer player = player(helper, 1.5, 1.5, new ItemStack(BellumItems.CORVUS));
+		GunState state = gun(player);
+		check(helper, state.open() && state.chamber().isEmpty() && state.magazine().isEmpty() && !state.canFire(), "new: " + state);
+		check(helper, !Guns.fire(player, new Vec3(0, 0, 1)), "does not fire");
+		remove(player);
+		GunState loaded = state.withMagazine(Optional.of(Magazine.full(12, Cartridge.FMJ_9MM))).slideForward();
+		check(helper, loaded.canFire() && loaded.magazine().orElseThrow().rounds().size() == 11, "a magazine and the slide let go: " + loaded);
+		helper.succeed();
+	}
+
 	/** Shoots along +z at a mob without a mind. Returns the health it has lost. */
 	private static float shoot(GameTestHelper helper, double x, Cartridge cartridge, EntityType<? extends Mob> type, double height, BlockState... walls) {
 		ServerPlayer shooter = player(helper, x, 0.5, BellumItems.loaded(cartridge));

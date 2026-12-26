@@ -22,8 +22,8 @@ public record HeldModel(String geometry) implements SpecialModelRenderer<HeldMod
 	/** Blocks for a millimetre: larger than life, as all that Minecraft's hands hold. */
 	private static final float SCALE = 1 / 330f;
 
-	public record Look(Set<String> hidden, boolean open) {
-		static final Look PLAIN = new Look(Set.of(), false);
+	public record Look(Set<String> hidden, boolean open, boolean cocked) {
+		static final Look PLAIN = new Look(Set.of(), false, false);
 	}
 
 	/** Which parts of a gun or magazine are not there. */
@@ -38,10 +38,10 @@ public record HeldModel(String geometry) implements SpecialModelRenderer<HeldMod
 	public Look extractArgument(ItemStack stack) {
 		if (stack.getItem() instanceof GunItem) {
 			GunState state = GunItem.state(stack);
-			return new Look(missing(state.magazine().orElse(null)), state.open());
+			return new Look(missing(state.magazine().orElse(null)), state.open(), state.open() || state.chamber().isPresent());
 		}
 		Magazine magazine = stack.get(BellumItems.MAGAZINE_CONTENTS);
-		return magazine == null ? Look.PLAIN : new Look(missing(magazine), false);
+		return magazine == null ? Look.PLAIN : new Look(missing(magazine), false, false);
 	}
 
 	/** Nobody sees each screw from far away, and there may be many players. */
@@ -60,6 +60,9 @@ public record HeldModel(String geometry) implements SpecialModelRenderer<HeldMod
 			return;
 		}
 		Movement.Pose pose = new Movement.Pose();
+		if (look != null && look.cocked) {
+			pose.at("hammer").rotation().x = 30;
+		}
 		if (look != null && look.open) {
 			pose.at("slide").position().z = dev.bellum.client.gun.GunView.OPEN;
 		}
