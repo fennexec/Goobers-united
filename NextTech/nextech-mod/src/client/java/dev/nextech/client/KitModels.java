@@ -368,14 +368,15 @@ final class KitModels {
 		pose.translate(at.x / 16, at.y / 16, at.z / 16);
 	}
 
-	/** Turns the pose about an axis of a part. */
-	static void turn(PoseStack pose, BuildPlan.Moving part, float degrees) {
+	/** Moves the pose to where a moving part stands after so many seconds at full speed. */
+	static void turn(PoseStack pose, BuildPlan.Moving part, double seconds) {
+		move(pose, part.slid(seconds));
 		move(pose, part.pivot());
 		pose.mulPose((switch (part.axis()) {
 			case X -> Axis.XP;
 			case Y -> Axis.YP;
 			case Z -> Axis.ZP;
-		}).rotationDegrees(degrees));
+		}).rotationDegrees(part.angle(seconds)));
 		move(pose, part.pivot().reverse());
 	}
 

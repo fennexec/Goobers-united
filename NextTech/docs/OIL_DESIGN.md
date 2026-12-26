@@ -1,7 +1,7 @@
 # Oil: the design
 
-What the oil mod shall do. It is a mod of its own, built on NexTech ([MACHINE_KIT.md](MACHINE_KIT.md), [FLUID_SYSTEM.md](FLUID_SYSTEM.md)). **Nothing of this is built yet**
-but the diesel generator and diesel itself, which are in NexTech. Decided with the user on 2026-12-25: fields are hidden, slow down but never run dry, and there is oil below bedrock.
+What the oil mod shall do. It is a mod of its own, built on NexTech ([MACHINE_KIT.md](MACHINE_KIT.md), [FLUID_SYSTEM.md](FLUID_SYSTEM.md)). **Built are** the diesel
+generator and diesel (in NexTech), and stage 3 below: the mod `nextech-oil` in this repository, with a jar of its own. How to play with it: [its README](../nextech-oil/README.md). Decided with the user on 2026-12-25: fields are hidden, slow down but never run dry, and there is oil below bedrock.
 
 ## 1. Fields
 
@@ -29,10 +29,30 @@ Crude oil goes by pipe to a refinery (a large box of machine frames), which make
 
 1. ☑ Machine kit in NexTech.
 2. ☑ Diesel generator, and 100 of them measured.
-3. ☐ The mod: fields, survey, pumpjack, crude oil.
+3. ☑ The mod: fields, survey, pumpjack, crude oil, seeps.
 4. ☐ Refinery, then the deep drill.
 5. ☐ Load test with whole oil factories, then a release.
 
-## 5. Open
+## 5. The numbers (stage 3)
 
-How large a field's area is, how much it holds, and what the trickle gives. To be set by trying it in the game.
+First values, chosen at the desk and not yet proved in a long game. All but the places of the fields can still be changed at any time.
+
+| | |
+|---|---|
+| Regions | 384 x 384 blocks; half of them have one field, which lies inside its region |
+| A field | 48 to 112 blocks in radius, uneven; its middle is rich, its edge a fifth of that; large ones are rare |
+| It holds | 4,000 to 40,000 buckets |
+| It gives when fresh | 20 to 60 mB/t, all pumpjacks on it together |
+| Trickle | a tenth of that, for ever |
+| Seeps | one to three above each field from 0.35 of the largest size on; only on land |
+| Pumpjack | 10 mB/t for 128 FE/t, or 20 mB/t for 256 FE/t with the Heavy Electric Motor, times how good the place is |
+| Surveyor | 12,800 FE, at most 64 FE/t; sees 132 blocks to each side |
+
+What a field gives falls evenly with what was taken. Several pumpjacks share it, so more of them empty a field faster, but do not multiply the trickle.
+
+**In the code:** `OilMap` works out the fields from the seed (**never change it**: the fields of every world would move; `OilMapTest` watches over it). `OilUse` shares a field out.
+`OilFields` saves what was taken in `data/nextech_oil_fields.dat` of the dimension. Which dimensions have oil says the dimension type tag `nextech_oil:has_oil`.
+
+## 6. Open
+
+Whether the amounts feel right in a long game. Seeps on the sea floor. What the refinery makes besides diesel.

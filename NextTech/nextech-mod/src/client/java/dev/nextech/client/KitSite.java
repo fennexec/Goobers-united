@@ -140,7 +140,7 @@ public final class KitSite {
 			pose.translate(at.x, at.y, at.z);
 			ScreenCanvas.face(pose, shown.facing());
 			part.models().forEach(m -> KitRenderer.ghost(m.model(), m.at(), glow, pose, out));
-			part.moving().forEach(m -> KitRenderer.ghost(m.model(), m.at(), glow, pose, out));
+			part.moving().forEach(m -> KitRenderer.ghost(m, glow, pose, out));
 			pose.popPose();
 		}
 	}

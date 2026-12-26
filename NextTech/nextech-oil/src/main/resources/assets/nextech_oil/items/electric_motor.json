@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech_oil:item/electric_motor",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech_oil:machine_part/electric_motor"
+    }
+  }
+}

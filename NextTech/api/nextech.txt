@@ -278,6 +278,7 @@ dev.nextech.api.laptop.AppPage$Builder | public dev.nextech.api.laptop.AppPage$B
 dev.nextech.api.laptop.AppPage$Builder | public dev.nextech.api.laptop.AppPage$Builder gap()
 dev.nextech.api.laptop.AppPage$Builder | public dev.nextech.api.laptop.AppPage$Builder field(java.lang.String, java.lang.String, java.lang.String, int)
 dev.nextech.api.laptop.AppPage$Builder | public dev.nextech.api.laptop.AppPage$Builder submit(dev.nextech.api.laptop.AppPage$Button)
+dev.nextech.api.laptop.AppPage$Builder | public dev.nextech.api.laptop.AppPage$Builder picture(dev.nextech.api.laptop.AppPage$Picture)
 dev.nextech.api.laptop.AppPage$Builder | public dev.nextech.api.laptop.AppPage build()
 public final class dev.nextech.api.laptop.AppPage$Button extends java.lang.Record
 dev.nextech.api.laptop.AppPage$Button | public dev.nextech.api.laptop.AppPage$Button(java.lang.String, java.lang.String, boolean)
@@ -304,6 +305,16 @@ dev.nextech.api.laptop.AppPage$Line | public final int hashCode()
 dev.nextech.api.laptop.AppPage$Line | public final boolean equals(java.lang.Object)
 dev.nextech.api.laptop.AppPage$Line | public java.util.List<dev.nextech.api.laptop.AppPage$Text> texts()
 dev.nextech.api.laptop.AppPage$Line | public java.util.List<dev.nextech.api.laptop.AppPage$Button> buttons()
+public final class dev.nextech.api.laptop.AppPage$Picture extends java.lang.Record
+dev.nextech.api.laptop.AppPage$Picture | public static final dev.nextech.api.laptop.AppPage$Picture NONE
+dev.nextech.api.laptop.AppPage$Picture | public static final int CLEAR = -1
+dev.nextech.api.laptop.AppPage$Picture | public dev.nextech.api.laptop.AppPage$Picture(int, java.util.List<java.lang.Integer>)
+dev.nextech.api.laptop.AppPage$Picture | public int height()
+dev.nextech.api.laptop.AppPage$Picture | public final java.lang.String toString()
+dev.nextech.api.laptop.AppPage$Picture | public final int hashCode()
+dev.nextech.api.laptop.AppPage$Picture | public final boolean equals(java.lang.Object)
+dev.nextech.api.laptop.AppPage$Picture | public int width()
+dev.nextech.api.laptop.AppPage$Picture | public java.util.List<java.lang.Integer> pixels()
 public final class dev.nextech.api.laptop.AppPage$Text extends java.lang.Record
 dev.nextech.api.laptop.AppPage$Text | public dev.nextech.api.laptop.AppPage$Text(java.lang.String, dev.nextech.api.laptop.AppPage$Tone)
 dev.nextech.api.laptop.AppPage$Text | public final java.lang.String toString()
@@ -327,8 +338,10 @@ dev.nextech.api.laptop.AppPage | public static final int MAX_TEXTS = 8
 dev.nextech.api.laptop.AppPage | public static final int MAX_BUTTONS = 4
 dev.nextech.api.laptop.AppPage | public static final int MAX_FIELDS = 4
 dev.nextech.api.laptop.AppPage | public static final int MAX_TEXT = 128
+dev.nextech.api.laptop.AppPage | public static final int MAX_PICTURE = 64
 dev.nextech.api.laptop.AppPage | public static final int MAX_ACTION = 100
 dev.nextech.api.laptop.AppPage | public dev.nextech.api.laptop.AppPage(java.lang.String, java.util.List<dev.nextech.api.laptop.AppPage$Line>, java.util.List<dev.nextech.api.laptop.AppPage$Field>, java.util.List<dev.nextech.api.laptop.AppPage$Button>)
+dev.nextech.api.laptop.AppPage | public dev.nextech.api.laptop.AppPage(java.lang.String, java.util.List<dev.nextech.api.laptop.AppPage$Line>, java.util.List<dev.nextech.api.laptop.AppPage$Field>, java.util.List<dev.nextech.api.laptop.AppPage$Button>, dev.nextech.api.laptop.AppPage$Picture)
 dev.nextech.api.laptop.AppPage | public boolean offers(java.lang.String)
 dev.nextech.api.laptop.AppPage | public static dev.nextech.api.laptop.AppPage$Builder builder(java.lang.String)
 dev.nextech.api.laptop.AppPage | public final java.lang.String toString()
@@ -338,6 +351,7 @@ dev.nextech.api.laptop.AppPage | public java.lang.String title()
 dev.nextech.api.laptop.AppPage | public java.util.List<dev.nextech.api.laptop.AppPage$Line> lines()
 dev.nextech.api.laptop.AppPage | public java.util.List<dev.nextech.api.laptop.AppPage$Field> fields()
 dev.nextech.api.laptop.AppPage | public java.util.List<dev.nextech.api.laptop.AppPage$Button> submits()
+dev.nextech.api.laptop.AppPage | public dev.nextech.api.laptop.AppPage$Picture picture()
 public interface dev.nextech.api.laptop.LaptopApp
 dev.nextech.api.laptop.LaptopApp | public static final int MAX_ID = 64
 dev.nextech.api.laptop.LaptopApp | public static final int MAX_TITLE = 12
@@ -991,7 +1005,9 @@ dev.nextech.mod.api.machine.BuildPlan$Model | public final boolean equals(java.l
 dev.nextech.mod.api.machine.BuildPlan$Model | public net.minecraft.resources.ResourceLocation model()
 dev.nextech.mod.api.machine.BuildPlan$Model | public net.minecraft.world.phys.Vec3 at()
 public final class dev.nextech.mod.api.machine.BuildPlan$Moving extends java.lang.Record
-dev.nextech.mod.api.machine.BuildPlan$Moving | public dev.nextech.mod.api.machine.BuildPlan$Moving(net.minecraft.resources.ResourceLocation, net.minecraft.world.phys.Vec3, net.minecraft.core.Direction$Axis, net.minecraft.world.phys.Vec3, float)
+dev.nextech.mod.api.machine.BuildPlan$Moving | public dev.nextech.mod.api.machine.BuildPlan$Moving(net.minecraft.resources.ResourceLocation, net.minecraft.world.phys.Vec3, net.minecraft.core.Direction$Axis, net.minecraft.world.phys.Vec3, float, float, float, net.minecraft.world.phys.Vec3)
+dev.nextech.mod.api.machine.BuildPlan$Moving | public float angle(double)
+dev.nextech.mod.api.machine.BuildPlan$Moving | public net.minecraft.world.phys.Vec3 slid(double)
 dev.nextech.mod.api.machine.BuildPlan$Moving | public final java.lang.String toString()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public final int hashCode()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public final boolean equals(java.lang.Object)
@@ -1000,6 +1016,9 @@ dev.nextech.mod.api.machine.BuildPlan$Moving | public net.minecraft.world.phys.V
 dev.nextech.mod.api.machine.BuildPlan$Moving | public net.minecraft.core.Direction$Axis axis()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public net.minecraft.world.phys.Vec3 pivot()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public float turns()
+dev.nextech.mod.api.machine.BuildPlan$Moving | public float swing()
+dev.nextech.mod.api.machine.BuildPlan$Moving | public float phase()
+dev.nextech.mod.api.machine.BuildPlan$Moving | public net.minecraft.world.phys.Vec3 slide()
 public final class dev.nextech.mod.api.machine.BuildPlan$Note extends java.lang.Record
 dev.nextech.mod.api.machine.BuildPlan$Note | public dev.nextech.mod.api.machine.BuildPlan$Note(net.minecraft.network.chat.Component, java.util.Optional<net.minecraft.core.BlockPos>)
 dev.nextech.mod.api.machine.BuildPlan$Note | public final java.lang.String toString()
@@ -1042,7 +1061,7 @@ dev.nextech.mod.api.machine.BuildPlan | public static final int MAX_STEPS = 16
 dev.nextech.mod.api.machine.BuildPlan | public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<dev.nextech.mod.api.machine.BuildPlan>> KEY
 dev.nextech.mod.api.machine.BuildPlan | public static final dev.nextech.mod.api.machine.BuildPlan NONE
 dev.nextech.mod.api.machine.BuildPlan | public static final com.mojang.serialization.Codec<dev.nextech.mod.api.machine.BuildPlan> CODEC
-dev.nextech.mod.api.machine.BuildPlan | public dev.nextech.mod.api.machine.BuildPlan(java.util.List<dev.nextech.mod.api.machine.BuildPlan$Model>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Step>, java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Sound>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Note>, net.minecraft.network.chat.Component)
+dev.nextech.mod.api.machine.BuildPlan | public dev.nextech.mod.api.machine.BuildPlan(java.util.List<dev.nextech.mod.api.machine.BuildPlan$Model>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Step>, java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Sound>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Note>, net.minecraft.network.chat.Component, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Moving>)
 dev.nextech.mod.api.machine.BuildPlan | public final java.lang.String toString()
 dev.nextech.mod.api.machine.BuildPlan | public final int hashCode()
 dev.nextech.mod.api.machine.BuildPlan | public final boolean equals(java.lang.Object)
@@ -1051,6 +1070,7 @@ dev.nextech.mod.api.machine.BuildPlan | public java.util.List<dev.nextech.mod.ap
 dev.nextech.mod.api.machine.BuildPlan | public java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Sound> running()
 dev.nextech.mod.api.machine.BuildPlan | public java.util.List<dev.nextech.mod.api.machine.BuildPlan$Note> notes()
 dev.nextech.mod.api.machine.BuildPlan | public net.minecraft.network.chat.Component text()
+dev.nextech.mod.api.machine.BuildPlan | public java.util.List<dev.nextech.mod.api.machine.BuildPlan$Moving> moving()
 public final class dev.nextech.mod.api.machine.Fastening extends java.lang.Enum<dev.nextech.mod.api.machine.Fastening> implements net.minecraft.util.StringRepresentable
 dev.nextech.mod.api.machine.Fastening | public static final dev.nextech.mod.api.machine.Fastening NONE
 dev.nextech.mod.api.machine.Fastening | public static final dev.nextech.mod.api.machine.Fastening BOLTS
@@ -1122,6 +1142,7 @@ dev.nextech.mod.api.machine.MachineKitBlockEntity | protected java.lang.String a
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected int signal()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected void partsChanged()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> fluids(net.minecraft.core.BlockPos, net.minecraft.core.Direction)
+dev.nextech.mod.api.machine.MachineKitBlockEntity | protected final long push(dev.nextech.mod.api.machine.MachineTank, net.minecraft.core.BlockPos, net.minecraft.core.Direction, long)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final dev.nextech.mod.api.machine.MachineKit<?> kit()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.core.Direction facing()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final java.util.List<dev.nextech.mod.api.machine.MachineTank> tanks()

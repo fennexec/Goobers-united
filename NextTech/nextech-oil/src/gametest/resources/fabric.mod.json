@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "nextech-oil-gametest",
+	"version": "1",
+	"name": "NexTech: Oil tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": ["dev.nextech.oil.OilGameTests"],
+		"fabric-client-gametest": ["dev.nextech.oil.OilPictures"]
+	}
+}

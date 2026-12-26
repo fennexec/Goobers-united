@@ -101,6 +101,8 @@ scripts/server-integration-test.sh      # dedicated-server restart/unload/corrup
 ./gradlew :nextech-mod:runServer        # development dedicated server (type commands into the console)
 ./gradlew :nextech-core:energyBenchmark # energy engine benchmark (100 / 1,000 / 10,000 nodes)
 ```
+**NexTech: Oil** is a second mod in this repository, built on this one: [nextech-oil/README.md](nextech-oil/README.md).
+
 The release jar is `nextech-mod/build/libs/nextech-<version>.jar`. It bundles the API and core
 libraries. See [docs/TESTING.md](docs/TESTING.md) for what each test covers.
 

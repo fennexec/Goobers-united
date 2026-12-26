@@ -1,0 +1,70 @@
+// NexTech: Oil. A mod of its own (docs/OIL_DESIGN.md); of NexTech it uses only what docs/ADDON_GUIDE.md allows.
+plugins {
+	id 'net.fabricmc.fabric-loom-remap'
+	id 'java-library'
+}
+
+version = project.oil_version
+base { archivesName = 'nextech-oil' }
+
+loom {
+	mods {
+		"nextech_oil" {
+			sourceSet sourceSets.main
+		}
+	}
+	runs {
+		client { runDir 'run/client' }
+		server { runDir 'run/server' }
+	}
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'nextech-oil-gametest'
+		enableGameTests = true
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	implementation project(path: ':nextech-mod', configuration: 'namedElements')
+	implementation project(':nextech-api')
+	runtimeOnly project(':nextech-core') // inside NexTech's jar for players
+
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') { expand 'version': version }
+}
+
+// An addon may not use NexTech's inner classes: they change without notice (docs/ADDON_GUIDE.md §2).
+tasks.register('publicApiOnly') {
+	def sources = fileTree('src/main/java')
+	inputs.files sources
+	doLast {
+		sources.each { f ->
+			f.eachLine { line, n ->
+				def m = line =~ /dev\.nextech\.(core|mod|client)\.[A-Za-z.]+/
+				while (m.find()) {
+					if (!(m.group() ==~ /dev\.nextech\.mod\.(api\..*|device\.DeviceHostBlock(Entity)?)/)) {
+						throw new GradleException("$f.name:$n uses ${m.group()}, which is not for addons")
+					}
+				}
+			}
+		}
+	}
+}
+tasks.named('check') { dependsOn 'publicApiOnly' }

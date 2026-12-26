@@ -22,6 +22,17 @@ class AppPageTest {
 	}
 
 	@Test
+	void aPictureHasWholeRowsAndALimit() {
+		assertEquals(AppPage.Picture.NONE, AppPage.builder("t").build().picture());
+		AppPage.Picture map = new AppPage.Picture(3, List.of(1, 2, 3, 4, 5, AppPage.Picture.CLEAR));
+		assertEquals(2, AppPage.builder("t").picture(map).build().picture().height());
+		assertThrows(IllegalArgumentException.class, () -> new AppPage.Picture(3, List.of(1, 2)));
+		assertThrows(IllegalArgumentException.class, () -> new AppPage.Picture(3, List.of()));
+		assertThrows(IllegalArgumentException.class, () -> new AppPage.Picture(65, java.util.Collections.nCopies(65, 0)));
+		assertThrows(IllegalArgumentException.class, () -> new AppPage.Picture(1, java.util.Collections.nCopies(65, 0)));
+	}
+
+	@Test
 	void limitsAreSaidAtOnceAndLongPagesEnd() {
 		AppPage.Builder b = AppPage.builder("t");
 		for (int i = 0; i < 200; i++) {

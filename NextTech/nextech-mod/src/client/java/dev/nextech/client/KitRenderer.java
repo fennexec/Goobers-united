@@ -33,7 +33,7 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 		private float speed;
 	}
 
-	private record Turning(BuildPlan.Moving part, Vec3 away, float degrees) {
+	private record Turning(BuildPlan.Moving part, Vec3 away, double seconds) {
 	}
 
 	private record Sliding(BuildPlan.Model part, Vec3 away) {
@@ -90,6 +90,7 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 			memory.speed = 0;
 		}
 		memory.turned += memory.speed * ticks / 20;
+		machine.plan().moving().forEach(m -> state.turning.add(new Turning(m, Vec3.ZERO, memory.turned)));
 		for (BuildPlan.Step step : machine.plan().steps()) {
 			BuildPlan.Part part = machine.part(step.id()).orElse(null);
 			if (part == null) {
@@ -99,7 +100,7 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 			float way = since == null ? 0 : (float) Math.clamp(1 - (time - since) / MachineKitBlockEntity.SLIDE_TICKS, 0, 1);
 			Vec3 away = way == 0 ? Vec3.ZERO : step.from().scale(way * way * (3 - 2 * way));
 			for (BuildPlan.Moving moving : part.moving()) {
-				state.turning.add(new Turning(moving, away, (float) (memory.turned * moving.turns() * 360 % 360)));
+				state.turning.add(new Turning(moving, away, memory.turned));
 			}
 			if (since != null) {
 				part.models().forEach(m -> state.sliding.add(new Sliding(m, away)));
@@ -122,7 +123,7 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 		for (Turning part : state.turning) {
 			pose.pushPose();
 			KitModels.move(pose, part.away());
-			KitModels.turn(pose, part.part(), part.degrees());
+			KitModels.turn(pose, part.part(), part.seconds());
 			KitModels.move(pose, part.part().at());
 			KitModels.draw(part.part().model(), state.far, pose, out, state.lightCoords);
 			pose.popPose();
@@ -135,8 +136,16 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 		}
 		if (state.hint != null) {
 			state.hint.models().forEach(m -> ghost(m.model(), m.at(), state.glow, pose, out));
-			state.hint.moving().forEach(m -> ghost(m.model(), m.at(), state.glow, pose, out));
+			state.hint.moving().forEach(m -> ghost(m, state.glow, pose, out));
 		}
+		pose.popPose();
+	}
+
+	/** A moving part, at rest. */
+	static void ghost(BuildPlan.Moving part, float glow, PoseStack pose, SubmitNodeCollector out) {
+		pose.pushPose();
+		KitModels.turn(pose, part, 0);
+		ghost(part.model(), part.at(), glow, pose, out);
 		pose.popPose();
 	}
 

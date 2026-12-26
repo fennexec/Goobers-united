@@ -110,6 +110,7 @@ public final class FastenScreen extends Screen {
 				}
 				for (BuildPlan.Moving m : part.moving()) {
 					pose.pushPose();
+					KitModels.turn(pose, m, 0);
 					KitModels.move(pose, m.at());
 					KitModels.draw(m.model(), pose, out, 0xF000F0);
 					pose.popPose();

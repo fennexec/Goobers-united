@@ -79,6 +79,7 @@ NexTech/
 ├── nextech-api/     java-library, pure Java     → artifact dev.nextech:nextech-api
 ├── nextech-core/    java-library, pure Java     → artifact dev.nextech:nextech-core (internal)
 ├── nextech-mod/     Fabric Loom                 → the mod jar "nextech" (bundles api + core, jar-in-jar)
+├── nextech-oil/     Fabric Loom                 → a mod of its own, "nextech_oil"; uses NexTech like any addon
 │   ├── src/main      common/server-safe code
 │   ├── src/client    client-only code (Loom split source sets)
 │   ├── src/test      JUnit with Minecraft classes (Fabric Loader JUnit)

@@ -1,5 +1,6 @@
 package dev.nextech.client;
 
+import dev.nextech.api.laptop.AppPage;
 import dev.nextech.mod.laptop.AppView;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -165,7 +166,7 @@ final class AppPanel {
 		int shown = visibleLines();
 		for (int i = 0; i < shown && scroll + i < view.lines().size(); i++) {
 			AppView.Line line = view.lines().get(scroll + i);
-			int x = x1;
+			int x = textEnd();
 			int y = y0 + i * LINE;
 			for (int b = line.buttons().size() - 1; b >= 0; b--) {
 				AppView.Button spec = line.buttons().get(b);
@@ -181,18 +182,49 @@ final class AppPanel {
 		}
 	}
 
+	/** @return the size of a pixel of the picture: whole, and the picture leaves more than half of the width to the lines */
+	private int pixel() {
+		AppPage.Picture picture = view.picture();
+		return picture.width() == 0 ? 0 : Math.max(1, Math.min((x1 - x0) * 9 / 20 / picture.width(), (y1 - y0 - formHeight()) / picture.height()));
+	}
+
+	/** @return where lines end on the right */
+	private int textEnd() {
+		return view.picture().width() == 0 ? x1 : x1 - view.picture().width() * pixel() - 6;
+	}
+
+	/** Draws the picture, neighbours of one colour in one go. */
+	private void picture(GuiGraphics g) {
+		AppPage.Picture picture = view.picture();
+		int size = pixel();
+		int left = x1 - picture.width() * size;
+		for (int y = 0; y < picture.height(); y++) {
+			for (int x = 0; x < picture.width();) {
+				int from = x;
+				int colour = picture.pixels().get(y * picture.width() + x);
+				while (x < picture.width() && picture.pixels().get(y * picture.width() + x) == colour) {
+					x++;
+				}
+				if (colour != AppPage.Picture.CLEAR) {
+					g.fill(left + from * size, y0 + y * size, left + x * size, y0 + (y + 1) * size, 0xFF000000 | colour);
+				}
+			}
+		}
+	}
+
 	/** Draws the text (widgets draw themselves). */
 	void render(GuiGraphics g) {
 		if (view == null) {
 			g.drawString(font, "Loading...", x0, y0, LaptopScreen.DIM, false);
 			return;
 		}
+		picture(g);
 		int shown = visibleLines();
 		for (int i = 0; i < shown && scroll + i < view.lines().size(); i++) {
 			AppView.Line line = view.lines().get(scroll + i);
 			int buttonsWidth = line.buttons().stream().mapToInt(b -> font.width(b.label()) + 10).sum();
 			int x = x0;
-			int limit = x1 - buttonsWidth - 2;
+			int limit = textEnd() - buttonsWidth - 2;
 			for (AppView.Span span : line.spans()) {
 				if (x >= limit) {
 					break;

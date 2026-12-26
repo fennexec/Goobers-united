@@ -1,0 +1,31 @@
+{
+  "frame": [
+    {
+      "model": "nextech_oil:machine_part/oil_surveyor"
+    }
+  ],
+  "steps": [],
+  "moving": [
+    {
+      "model": "nextech_oil:machine_part/oil_surveyor_stamper",
+      "axis": "y",
+      "pivot": [
+        8,
+        0,
+        8
+      ],
+      "turns": 1.5,
+      "slide": [
+        0,
+        1.5,
+        0
+      ]
+    }
+  ],
+  "running": {
+    "sound": "minecraft:block.piston.extend",
+    "every": 13,
+    "volume": 0.18,
+    "pitch": 0.55
+  }
+}

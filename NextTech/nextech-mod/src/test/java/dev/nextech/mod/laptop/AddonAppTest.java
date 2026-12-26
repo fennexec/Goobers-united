@@ -51,6 +51,17 @@ class AddonAppTest {
 	}
 
 	@Test
+	void aPictureArrivesAsItWasSent() {
+		var picture = new AppPage.Picture(2, java.util.List.of(0xFF0000, AppPage.Picture.CLEAR, 0x00FF00, 0xFF0000));
+		for (AppView view : new AppView[] {AppView.builder("t").picture(picture).build(), AppView.builder("t").text("x", AppView.Tone.TEXT).build()}) {
+			var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+			view.write(buf);
+			assertEquals(view, AppView.read(buf));
+			assertEquals(0, buf.readableBytes());
+		}
+	}
+
+	@Test
 	void everyLaptopMessageHasRoomForAllApps() {
 		int own = 7;
 		assertTrue(own + LaptopApps.MAX_ADDON_APPS <= dev.nextech.mod.sync.LaptopScreenPayload.MAX_APPS);

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech_oil:item/oil_surveyor",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech_oil:machine_part/oil_surveyor"
+    }
+  }
+}

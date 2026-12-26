@@ -6,14 +6,15 @@ import java.util.Objects;
 
 /**
  * What a {@link LaptopApp} shows: lines of coloured text with buttons on the right, then text fields with the buttons that
- * send them. Texts longer than {@link #MAX_TEXT} are cut; a line wider than the window is cut there.
+ * send them, and one picture at most, such as a map. Texts longer than {@link #MAX_TEXT} are cut; a line wider than the window is cut there.
  *
  * @param title   the window's title
  * @param lines   the lines, top to bottom; longer pages scroll
  * @param fields  the text fields
  * @param submits the buttons under the fields
+ * @param picture a picture on the right (API 1.2), or {@link Picture#NONE}
  */
-public record AppPage(String title, List<Line> lines, List<Field> fields, List<Button> submits) {
+public record AppPage(String title, List<Line> lines, List<Field> fields, List<Button> submits, Picture picture) {
 	/** Most lines; the builder leaves out what is over it. */
 	public static final int MAX_LINES = 96;
 	/** Most pieces of text on a line. */
@@ -24,6 +25,8 @@ public record AppPage(String title, List<Line> lines, List<Field> fields, List<B
 	public static final int MAX_FIELDS = 4;
 	/** Longest text, characters. */
 	public static final int MAX_TEXT = 128;
+	/** Largest width and height of a picture, pixels. */
+	public static final int MAX_PICTURE = 64;
 	/** Longest action, characters. */
 	public static final int MAX_ACTION = 100;
 
@@ -122,8 +125,49 @@ public record AppPage(String title, List<Line> lines, List<Field> fields, List<B
 		}
 	}
 
+	/**
+	 * A small picture, such as a map or a plan (API 1.2). NexTech draws it on the right of the page, as large as there is room for,
+	 * with square pixels. Lines and their buttons end left of it. Give it few colours and the same content while nothing changes.
+	 *
+	 * @param width  its width, 0 to {@link #MAX_PICTURE}
+	 * @param pixels its colours {@code 0xRRGGBB}, row by row from the upper left; {@link #CLEAR} shows the window behind it
+	 */
+	public record Picture(int width, List<Integer> pixels) {
+		/** No picture. */
+		public static final Picture NONE = new Picture(0, List.of());
+		/** A pixel that is left out. */
+		public static final int CLEAR = -1;
+
+		/** Checks the limits. */
+		public Picture {
+			pixels = List.copyOf(pixels);
+			boolean fits = width == 0 ? pixels.isEmpty() : width > 0 && width <= MAX_PICTURE && !pixels.isEmpty() && pixels.size() % width == 0 && pixels.size() / width <= MAX_PICTURE;
+			if (!fits) {
+				throw new IllegalArgumentException("A picture has whole rows and at most " + MAX_PICTURE + " x " + MAX_PICTURE + " pixels, not " + pixels.size() + " in rows of " + width);
+			}
+		}
+
+		/** @return its height */
+		public int height() {
+			return width == 0 ? 0 : pixels.size() / width;
+		}
+	}
+
+	/**
+	 * A page without a picture.
+	 *
+	 * @param title   the window's title
+	 * @param lines   the lines
+	 * @param fields  the text fields
+	 * @param submits the buttons under the fields
+	 */
+	public AppPage(String title, List<Line> lines, List<Field> fields, List<Button> submits) {
+		this(title, lines, fields, submits, Picture.NONE);
+	}
+
 	/** Checks the limits. */
 	public AppPage {
+		Objects.requireNonNull(picture, "picture");
 		Objects.requireNonNull(title, "title");
 		lines = atMost(lines, MAX_LINES, "lines");
 		fields = atMost(fields, MAX_FIELDS, "fields");
@@ -164,6 +208,7 @@ public record AppPage(String title, List<Line> lines, List<Field> fields, List<B
 		private final List<Line> lines = new ArrayList<>();
 		private final List<Field> fields = new ArrayList<>();
 		private final List<Button> submits = new ArrayList<>();
+		private Picture picture = Picture.NONE;
 
 		private Builder(String title) {
 			this.title = title;
@@ -254,12 +299,23 @@ public record AppPage(String title, List<Line> lines, List<Field> fields, List<B
 		}
 
 		/**
+		 * Shows a picture on the right (API 1.2).
+		 *
+		 * @param shown the picture
+		 * @return this
+		 */
+		public Builder picture(Picture shown) {
+			picture = Objects.requireNonNull(shown, "picture");
+			return this;
+		}
+
+		/**
 		 * Finishes the page.
 		 *
 		 * @return the page
 		 */
 		public AppPage build() {
-			return new AppPage(title, lines, fields, submits);
+			return new AppPage(title, lines, fields, submits, picture);
 		}
 	}
 }

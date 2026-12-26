@@ -89,7 +89,7 @@ public final class AddonApp implements LaptopApp {
 		}
 		p.fields().forEach(f -> view.field(f.id(), clean(f.label()), clean(f.value()), f.maxLength()));
 		buttons(p.submits()).forEach(b -> view.formButton(b.label(), b.action(), b.enabled()));
-		return view.feedback(session.feedback(), session.feedbackOk()).build();
+		return view.picture(p.picture()).feedback(session.feedback(), session.feedbackOk()).build();
 	}
 
 	@Override

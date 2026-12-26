@@ -151,6 +151,11 @@ public final class MachineTank {
 		return added;
 	}
 
+	/** @return the tank as the machine itself sees it */
+	Storage<FluidVariant> inside() {
+		return inside;
+	}
+
 	/** @return the tank as pipes and buckets see it */
 	Storage<FluidVariant> outside() {
 		return outside;

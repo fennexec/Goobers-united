@@ -37,14 +37,15 @@ import java.util.Set;
  * @param running the sound of the running machine
  * @param notes   what the build guide says of the finished machine
  * @param text    what the machine is good for, in a line, for the menu of builds; may be empty
+ * @param moving  what moves and belongs to no part, for a machine without steps
  */
-public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> running, List<Note> notes, Component text) {
+public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> running, List<Note> notes, Component text, List<Moving> moving) {
 	/** Most steps of a machine. */
 	public static final int MAX_STEPS = 16;
 	/** The registry of all plans; a machine's plan has the machine's id. */
 	public static final ResourceKey<Registry<BuildPlan>> KEY = ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath("nextech", "build_plan"));
 	/** The plan of a machine that has none: finished as soon as it is placed. */
-	public static final BuildPlan NONE = new BuildPlan(List.of(), List.of(), Optional.empty(), List.of(), Component.empty());
+	public static final BuildPlan NONE = new BuildPlan(List.of(), List.of(), Optional.empty(), List.of(), Component.empty(), List.of());
 
 	/**
 	 * A model that stands still. It becomes part of the world like any block and costs nothing per picture.
@@ -60,22 +61,56 @@ public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> run
 	}
 
 	/**
-	 * A model that turns while the machine runs. It is drawn anew in every picture, so keep it small.
+	 * A model that turns, rocks or slides while the machine runs. It is drawn anew in every picture, so keep it small.
+	 * All parts of a machine with the same number of turns stay in step: a crank turns, a beam rocks, a rod goes up and down.
+	 *
+	 * <p>With {@code turns} strokes a second, a part stands at time {@code t} at
+	 * {@code swing * sin(360° * (turns * t + phase))} and {@code slide * sin(360° * turns * t)}.
 	 *
 	 * @param model the model
 	 * @param at    where its corner is
 	 * @param axis  about which axis it turns
 	 * @param pivot a point on that axis
-	 * @param turns turns per second at full speed; negative the other way
+	 * @param turns turns, or strokes to and fro, per second at full speed; negative the other way
+	 * @param swing if not 0 it does not go round but rocks, so many degrees to each side
+	 * @param phase how far it rocks ahead of the others, 0 to 1 of a stroke
+	 * @param slide if not zero it slides so far to each side, and only turns if it has a swing too
 	 */
-	public record Moving(ResourceLocation model, Vec3 at, Direction.Axis axis, Vec3 pivot, float turns) {
+	public record Moving(ResourceLocation model, Vec3 at, Direction.Axis axis, Vec3 pivot, float turns, float swing, float phase, Vec3 slide) {
 		static final Codec<Moving> CODEC = RecordCodecBuilder.create(i -> i.group(
 				ResourceLocation.CODEC.fieldOf("model").forGetter(Moving::model),
 				Vec3.CODEC.optionalFieldOf("at", Vec3.ZERO).forGetter(Moving::at),
 				Direction.Axis.CODEC.fieldOf("axis").forGetter(Moving::axis),
 				Vec3.CODEC.fieldOf("pivot").forGetter(Moving::pivot),
-				Codec.floatRange(-10, 10).optionalFieldOf("turns", 1f).forGetter(Moving::turns)
+				Codec.floatRange(-10, 10).optionalFieldOf("turns", 1f).forGetter(Moving::turns),
+				Codec.floatRange(-90, 90).optionalFieldOf("swing", 0f).forGetter(Moving::swing),
+				Codec.floatRange(0, 1).optionalFieldOf("phase", 0f).forGetter(Moving::phase),
+				Vec3.CODEC.optionalFieldOf("slide", Vec3.ZERO).forGetter(Moving::slide)
 		).apply(i, Moving::new));
+
+		/**
+		 * Where it stands.
+		 *
+		 * @param seconds how long the machine has run at full speed
+		 * @return its angle, degrees
+		 */
+		public float angle(double seconds) {
+			double strokes = seconds * turns;
+			if (swing != 0) {
+				return (float) (swing * Math.sin((strokes + phase) % 1 * 2 * Math.PI));
+			}
+			return slide.equals(Vec3.ZERO) ? (float) (strokes % 1 * 360) : 0;
+		}
+
+		/**
+		 * How far it has slid.
+		 *
+		 * @param seconds how long the machine has run at full speed
+		 * @return the way from where it rests, sixteenths of a block
+		 */
+		public Vec3 slid(double seconds) {
+			return slide.equals(Vec3.ZERO) ? slide : slide.scale(Math.sin(seconds * turns % 1 * 2 * Math.PI));
+		}
 	}
 
 	/**
@@ -179,7 +214,8 @@ public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> run
 			Step.CODEC.listOf(0, MAX_STEPS).fieldOf("steps").forGetter(BuildPlan::steps),
 			Sound.CODEC.optionalFieldOf("running").forGetter(BuildPlan::running),
 			Note.CODEC.listOf(0, 8).optionalFieldOf("notes", List.of()).forGetter(BuildPlan::notes),
-			ComponentSerialization.CODEC.optionalFieldOf("text", Component.empty()).forGetter(BuildPlan::text)
+			ComponentSerialization.CODEC.optionalFieldOf("text", Component.empty()).forGetter(BuildPlan::text),
+			Moving.CODEC.listOf().optionalFieldOf("moving", List.of()).forGetter(BuildPlan::moving)
 	).apply(i, BuildPlan::new)).validate(BuildPlan::check);
 
 	private static DataResult<BuildPlan> check(BuildPlan plan) {

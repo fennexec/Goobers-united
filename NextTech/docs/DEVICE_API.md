@@ -265,6 +265,9 @@ public final class DoorsApp implements LaptopApp {
 ```
 Register it in your plugin: `r.laptopApp(new DoorsApp());`
 
+A page may have one picture on its right (API 1.2), such as a map: `page.picture(new AppPage.Picture(width, pixels))`, up to 64 x 64 pixels, each `0xRRGGBB` or `Picture.CLEAR`.
+The page is built about once a second while its window is in front, so keep the pixels while nothing changes. An example is `SurveyApp` in `nextech-oil`.
+
 - **One object for everyone.** Keep nothing about a player or laptop in its fields. `c.state()` remembers a text per window until it
   closes. What must last goes in your own saved data under `c.laptop()`, an id that stays when the laptop is carried.
 - **Pages** are built again about once a second while in front, and after each press: be quick, load no chunks. Limits: 96 lines,

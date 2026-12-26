@@ -15,3 +15,5 @@ rootProject.name = 'nextech'
 include 'nextech-api'
 include 'nextech-core'
 include 'nextech-mod'
+// A mod of its own on top of NexTech, with a jar and a version of its own. It uses what every addon may use, nothing else.
+include 'nextech-oil'

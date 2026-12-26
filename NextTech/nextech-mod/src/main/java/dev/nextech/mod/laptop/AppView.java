@@ -1,5 +1,6 @@
 package dev.nextech.mod.laptop;
 
+import dev.nextech.api.laptop.AppPage;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;
@@ -17,8 +18,9 @@ import java.util.List;
  * @param formButtons buttons sent with the fields' texts
  * @param feedback   the result of the last action, or empty
  * @param feedbackOk whether that action succeeded
+ * @param picture    a picture on the right, or none
  */
-public record AppView(String title, List<Line> lines, List<Field> fields, List<Button> formButtons, String feedback, boolean feedbackOk) {
+public record AppView(String title, List<Line> lines, List<Field> fields, List<Button> formButtons, String feedback, boolean feedbackOk, AppPage.Picture picture) {
 	/** Most lines. */
 	public static final int MAX_LINES = 96;
 	/** Most fields. */
@@ -104,6 +106,7 @@ public record AppView(String title, List<Line> lines, List<Field> fields, List<B
 		private final List<Button> form = new ArrayList<>();
 		private String feedback = "";
 		private boolean ok = true;
+		private AppPage.Picture picture = AppPage.Picture.NONE;
 
 		private Builder(String title) {
 			this.title = title;
@@ -149,6 +152,12 @@ public record AppView(String title, List<Line> lines, List<Field> fields, List<B
 			return this;
 		}
 
+		/** Shows a picture. */
+		public Builder picture(AppPage.Picture shown) {
+			this.picture = shown;
+			return this;
+		}
+
 		/** Sets the feedback line. */
 		public Builder feedback(String text, boolean success) {
 			this.feedback = text;
@@ -158,7 +167,7 @@ public record AppView(String title, List<Line> lines, List<Field> fields, List<B
 
 		/** @return the view */
 		public AppView build() {
-			return new AppView(title, lines, fields, form, feedback, ok);
+			return new AppView(title, lines, fields, form, feedback, ok, picture);
 		}
 	}
 
@@ -189,6 +198,35 @@ public record AppView(String title, List<Line> lines, List<Field> fields, List<B
 		buttons(buf, formButtons);
 		utf(buf, feedback);
 		buf.writeBoolean(feedbackOk);
+		List<Integer> colours = picture.pixels().stream().distinct().toList(); // each once, then a number for each pixel
+		buf.writeVarInt(picture.width());
+		if (picture.width() > 0) {
+			java.util.Map<Integer, Integer> numbers = new java.util.HashMap<>();
+			buf.writeVarInt(picture.height());
+			buf.writeVarInt(colours.size());
+			for (int colour : colours) {
+				numbers.put(colour, numbers.size());
+				buf.writeInt(colour);
+			}
+			picture.pixels().forEach(p -> buf.writeVarInt(numbers.get(p)));
+		}
+	}
+
+	private static AppPage.Picture readPicture(FriendlyByteBuf buf) {
+		int width = count(buf, AppPage.MAX_PICTURE);
+		if (width == 0) {
+			return AppPage.Picture.NONE;
+		}
+		int size = width * count(buf, AppPage.MAX_PICTURE);
+		int[] colours = new int[count(buf, size)];
+		for (int i = 0; i < colours.length; i++) {
+			colours[i] = buf.readInt();
+		}
+		List<Integer> pixels = new ArrayList<>(size);
+		for (int i = 0; i < size; i++) {
+			pixels.add(colours[count(buf, colours.length - 1)]);
+		}
+		return new AppPage.Picture(width, pixels);
 	}
 
 	/** Reads a view, refusing anything over the bounds. */
@@ -210,7 +248,7 @@ public record AppView(String title, List<Line> lines, List<Field> fields, List<B
 			fields.add(new Field(buf.readUtf(MAX_TEXT), buf.readUtf(MAX_TEXT), buf.readUtf(MAX_TEXT), Math.min(MAX_TEXT, buf.readVarInt())));
 		}
 		List<Button> form = readButtons(buf);
-		return new AppView(title, lines, fields, form, buf.readUtf(MAX_TEXT), buf.readBoolean());
+		return new AppView(title, lines, fields, form, buf.readUtf(MAX_TEXT), buf.readBoolean(), readPicture(buf));
 	}
 
 	private static void buttons(FriendlyByteBuf buf, List<Button> buttons) {

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "CDC",
+    "CEC",
+    "CDC"
+  ],
+  "key": {
+    "C": "nextech:reinforced_cable",
+    "D": "minecraft:diamond",
+    "E": "nextech_oil:electric_motor"
+  },
+  "result": {
+    "id": "nextech_oil:heavy_electric_motor",
+    "count": 1
+  }
+}

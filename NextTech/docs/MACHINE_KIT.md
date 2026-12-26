@@ -60,8 +60,9 @@ public final class OilHeater extends MachineKitBlockEntity {
 | `FEATURES` | `buildCapabilities`: call `super`, add your `DeviceFeatures` (DEVICE_API.md §8.3) |
 
 More to override: `work()` (once a tick), `speed()` (0 to 100: how fast parts turn, smoke rises and it sounds), `progress()` (a bar on the screen),
-`activity()` (a few words), `signal()` (comparator), `partsChanged()`, `fluids(cell, side)` (which tank is reached where).
+`activity()` (a few words; about 21 letters fit on the screen), `signal()` (comparator), `partsChanged()`, `fluids(cell, side)` (which tank is reached where).
 
+- **Fluid out:** pipes never pull. Call `push(tank, cell, side, most)` in `work()` to press fluid out of a tank into the pipe, tank or machine at a side; otherwise it takes a pump.
 - **Never change** a machine's id, the ids of its tanks and steps, or the order of its slots. Worlds are saved with them. Never make it larger.
 - Up to 5 x 5 x 5 blocks, 16 steps, 16 tanks (the screen shows 3), 54 slots.
 - `MachineSize.ONE`: a machine of one block has an item of its own instead of frames. Without a build plan it is finished as soon as it is placed, and takes a normal block state and model.
@@ -94,7 +95,9 @@ More to override: `work()` (once a tick), `speed()` (0 to 100: how fast parts tu
 
 - **Places** are sixteenths of a block for a machine that faces north, from the lower north-west corner of the control block: x to the east, y up, z to the south.
 - **Steps** are built in their order. Several `parts` in one step are upgrades of each other.
-- **`moving`** turns while the machine runs; `turns` is turns per second at full speed. **`from`** is where a part slides in from.
+- **`moving`** turns while the machine runs; `turns` is turns per second at full speed. With `"swing": 15` it does not go round but rocks 15 degrees to each side, with `"slide": [0, 6, 0]` it goes
+  6 sixteenths up and down; `turns` then counts strokes. `phase` (0 to 1) lets it rock a part of a stroke ahead. Parts with the same `turns` stay in step: crank, rods and beam of the pumpjack
+  (`nextech-oil`) are done like this. A machine without steps may have `moving` beside `frame`. **`from`** is where a part slides in from.
 - **`fasten`** is the game after the part is in: `bolts` (if you write nothing), `pipes`, `wires` or `none`.
 - **`notes`** (up to 8) are what the build guide says of the finished machine; `cell` is a block to point out. Where cables connect it says by itself.
 - **`text`** is what the machine is good for, in a line. The build menu shows it.

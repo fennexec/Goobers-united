@@ -1,0 +1,239 @@
+{
+  "text": "Lifts crude oil out of the field below its wellhead: up to 10 mB/t, or 20 mB/t with the better motor.",
+  "frame": [
+    {
+      "model": "nextech_oil:machine_part/pumpjack_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "wellhead",
+      "parts": [
+        {
+          "item": "nextech_oil:wellhead",
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/wellhead"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        14,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "pipes"
+    },
+    {
+      "id": "gearbox",
+      "parts": [
+        {
+          "item": "nextech_oil:pump_gearbox",
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/pump_gearbox"
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech_oil:machine_part/pump_crank",
+              "axis": "z",
+              "pivot": [
+                22,
+                17,
+                8
+              ],
+              "turns": 0.35
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        14,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts"
+    },
+    {
+      "id": "motor",
+      "parts": [
+        {
+          "item": "nextech_oil:electric_motor",
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/electric_motor"
+            }
+          ],
+          "stats": {
+            "crude_oil": 10,
+            "power": 128
+          }
+        },
+        {
+          "item": "nextech_oil:heavy_electric_motor",
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/heavy_electric_motor"
+            }
+          ],
+          "stats": {
+            "crude_oil": 20,
+            "power": 256
+          }
+        }
+      ],
+      "from": [
+        -10,
+        6,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "wires"
+    },
+    {
+      "id": "tower",
+      "parts": [
+        {
+          "item": "nextech_oil:support_tower",
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/support_tower"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        14,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts"
+    },
+    {
+      "id": "beam",
+      "parts": [
+        {
+          "item": "nextech_oil:walking_beam",
+          "moving": [
+            {
+              "model": "nextech_oil:machine_part/walking_beam",
+              "axis": "z",
+              "pivot": [
+                44,
+                48,
+                8
+              ],
+              "turns": 0.35,
+              "swing": -15.827
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        14,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts"
+    },
+    {
+      "id": "rods",
+      "parts": [
+        {
+          "item": "nextech_oil:connecting_rods",
+          "moving": [
+            {
+              "model": "nextech_oil:machine_part/connecting_rods",
+              "axis": "z",
+              "pivot": [
+                22,
+                48,
+                8
+              ],
+              "turns": 0.35,
+              "swing": 11.16,
+              "phase": 0.25,
+              "slide": [
+                0,
+                6,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts"
+    },
+    {
+      "id": "pump_rod",
+      "parts": [
+        {
+          "item": "nextech_oil:pump_rod",
+          "moving": [
+            {
+              "model": "nextech_oil:machine_part/pump_rod",
+              "axis": "z",
+              "pivot": [
+                72,
+                30,
+                8
+              ],
+              "turns": 0.35,
+              "slide": [
+                0,
+                -7.734,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        14,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts"
+    }
+  ],
+  "running": {
+    "sound": "minecraft:block.piston.contract",
+    "every": 57,
+    "volume": 0.22,
+    "pitch": 0.5
+  },
+  "notes": [
+    {
+      "text": "Build it so that the marked block with the wellhead is above an oil field. An Oil Surveyor finds one.",
+      "cell": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "text": "It presses the oil into a pipe or tank at a free side of the same block.",
+      "cell": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "text": "All pumpjacks on a field share what it gives. A field gets weaker, but never runs dry."
+    }
+  ]
+}

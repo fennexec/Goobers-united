@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech_oil:item/support_tower",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech_oil:machine_part/support_tower"
+    }
+  }
+}

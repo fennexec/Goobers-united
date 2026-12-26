@@ -119,6 +119,13 @@ final class MachineGuide extends Guide {
 			frames(building < 0 ? in : Float.MAX_VALUE, pose, out);
 		} else {
 			still(plan.frame(), Vec3.ZERO, pose, out);
+			for (BuildPlan.Moving moving : plan.moving()) {
+				pose.pushPose();
+				KitModels.turn(pose, moving, turned(runs));
+				KitModels.move(pose, moving.at());
+				KitModels.draw(moving.model(), pose, out, LIGHT);
+				pose.popPose();
+			}
 		}
 		for (int i = 0; i < plan.steps().size() && i <= building; i++) {
 			BuildPlan.Step step = plan.steps().get(i);
@@ -126,7 +133,7 @@ final class MachineGuide extends Guide {
 			if (i == building && in < HINT) {
 				float glow = 0.4f + 0.2f * Mth.sin(in * 0.45f);
 				part.models().forEach(m -> ghost(m.model(), m.at(), glow, pose, out));
-				part.moving().forEach(m -> ghost(m.model(), m.at(), glow, pose, out));
+				part.moving().forEach(m -> KitRenderer.ghost(m, glow, pose, out));
 				continue;
 			}
 			float way = i < building ? 0 : Math.clamp(1 - (in - HINT) / SLIDE, 0, 1);
@@ -135,7 +142,7 @@ final class MachineGuide extends Guide {
 			for (BuildPlan.Moving moving : part.moving()) {
 				pose.pushPose();
 				KitModels.move(pose, away);
-				KitModels.turn(pose, moving, turned(runs) * moving.turns() * 360 % 360);
+				KitModels.turn(pose, moving, turned(runs));
 				KitModels.move(pose, moving.at());
 				KitModels.draw(moving.model(), pose, out, LIGHT);
 				pose.popPose();

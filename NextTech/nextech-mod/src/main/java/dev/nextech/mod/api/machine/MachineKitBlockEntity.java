@@ -143,6 +143,8 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 	private String loose = "";
 	private List<Panel> panels = List.of();
 	private boolean keepNothing;
+	/** What {@link #push} found, by place. */
+	private final Map<BlockPos, net.fabricmc.fabric.api.lookup.v1.block.BlockApiCache<Storage<FluidVariant>, @Nullable Direction>> beside = new java.util.HashMap<>(4);
 
 	private boolean enabled = true;
 	private RedstoneMode redstone = RedstoneMode.IGNORE;
@@ -315,6 +317,30 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 	 */
 	protected @Nullable Storage<FluidVariant> fluids(BlockPos cell, @Nullable Direction side) {
 		return allTanks;
+	}
+
+	/**
+	 * Presses fluid out of a tank into what is beside the machine: a pipe, also a hidden one, a tank, another machine. Without this,
+	 * a pump has to take it out. Call it from {@link #work()}; it is cheap enough for every tick.
+	 *
+	 * @param tank from which tank
+	 * @param cell at which cell, see {@link MachineSize}
+	 * @param side at which side of it, for a machine that faces north
+	 * @param most how much at most, droplets
+	 * @return how much went out, droplets
+	 */
+	protected final long push(MachineTank tank, BlockPos cell, Direction side, long most) {
+		if (tank.amount() <= 0 || !(level instanceof net.minecraft.server.level.ServerLevel server)) {
+			return 0;
+		}
+		BlockPos away = MachineSize.place(BlockPos.ZERO, facing(), new BlockPos(side.getUnitVec3i()));
+		Direction out = Direction.getApproximateNearest(away.getX(), away.getY(), away.getZ());
+		BlockPos to = MachineSize.place(worldPosition, facing(), cell).relative(out);
+		if (!server.isLoaded(to)) {
+			return 0;
+		}
+		Storage<FluidVariant> there = beside.computeIfAbsent(to, p -> net.fabricmc.fabric.api.lookup.v1.block.BlockApiCache.create(FluidStorage.SIDED, server, p)).find(out.getOpposite());
+		return there == null || !there.supportsInsertion() ? 0 : dev.nextech.mod.fluid.FluidWorld.move(tank.inside(), there, tank.fluid(), most);
 	}
 
 	// ------------------------------------------------------------------ what you may ask

@@ -1,0 +1,17 @@
+{
+  "block.nextech_oil.pumpjack": "Pumpjack",
+  "block.nextech_oil.oil_surveyor": "Oil Surveyor",
+  "block.nextech_oil.oil_seep": "Oil Seep",
+  "fluid.nextech_oil.crude_oil": "Crude Oil",
+  "item.nextech_oil.crude_oil_bucket": "Bucket of Crude Oil",
+  "item.nextech_oil.wellhead": "Wellhead",
+  "item.nextech_oil.pump_gearbox": "Pump Gearbox",
+  "item.nextech_oil.electric_motor": "Electric Motor",
+  "item.nextech_oil.heavy_electric_motor": "Heavy Electric Motor",
+  "item.nextech_oil.support_tower": "Support Tower",
+  "item.nextech_oil.walking_beam": "Walking Beam",
+  "item.nextech_oil.connecting_rods": "Connecting Rods",
+  "item.nextech_oil.pump_rod": "Pump Rod",
+  "machine_stat.crude_oil": "Crude oil: up to %s mB/t",
+  "machine_stat.power": "Takes: %s FE/t"
+}

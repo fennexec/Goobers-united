@@ -1,0 +1,109 @@
+{
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0.69,
+        -2.67,
+        2.6
+      ],
+      "scale": [
+        0.914,
+        0.914,
+        0.914
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        1.07,
+        2.47,
+        -1.58
+      ],
+      "scale": [
+        0.477,
+        0.477,
+        0.477
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        -1.78,
+        -0.88,
+        2.63
+      ],
+      "scale": [
+        0.795,
+        0.795,
+        0.795
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        -0.36,
+        4.17,
+        -1.0
+      ],
+      "scale": [
+        0.477,
+        0.477,
+        0.477
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        135,
+        0
+      ],
+      "translation": [
+        -1.4,
+        0.6,
+        0.27
+      ],
+      "scale": [
+        0.358,
+        0.358,
+        0.358
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        315,
+        0
+      ],
+      "translation": [
+        1.4,
+        0.6,
+        -0.27
+      ],
+      "scale": [
+        0.358,
+        0.358,
+        0.358
+      ]
+    }
+  },
+  "textures": {
+    "particle": "nextech:block/kit_steel"
+  }
+}

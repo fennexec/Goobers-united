@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "ICI",
+    "CRC",
+    "III"
+  ],
+  "key": {
+    "C": "nextech:copper_cable",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "nextech_oil:electric_motor",
+    "count": 1
+  }
+}
