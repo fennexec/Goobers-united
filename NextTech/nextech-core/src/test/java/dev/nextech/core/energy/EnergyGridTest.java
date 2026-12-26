@@ -8,8 +8,13 @@ import dev.nextech.core.energy.TestEndpoints.Consumer;
 import dev.nextech.core.energy.TestEndpoints.Producer;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EnergyGridTest {
@@ -728,5 +733,61 @@ class EnergyGridTest {
 		assertEquals(30, s.requested());
 		assertEquals(30, grid.status(g).orElseThrow().produced());
 		assertTrue(grid.status(12345).isEmpty());
+	}
+
+	@Test
+	void networksSolvedAtOnceGiveTheSameAsOneAfterTheOther() {
+		List<List<Object>> results = new ArrayList<>();
+		for (int parallelFrom : new int[] {0, Integer.MAX_VALUE}) {
+			EnergyGrid g = new EnergyGrid();
+			g.parallelFrom = parallelFrom;
+			Random random = new Random(7);
+			List<Producer> producers = new ArrayList<>();
+			List<Consumer> consumers = new ArrayList<>();
+			for (int n = 0; n < 24; n++) { // lines of thin cable with loads along them, so that limits bind and flows are routed
+				long before = -1;
+				for (int i = 0; i < 40; i++) {
+					long cable = g.addConnector(new Cable(200 + random.nextInt(200), 0, Cable.unlimited().channel()));
+					if (before >= 0) {
+						g.connect(before, cable);
+					}
+					before = cable;
+					if (i % 5 == 0) {
+						Producer p = new Producer(random.nextInt(300));
+						producers.add(p);
+						g.connect(cable, g.addDevice(DeviceEndpoints.of(p)));
+					} else {
+						Consumer c = new Consumer(random.nextInt(120));
+						consumers.add(c);
+						g.connect(cable, g.addDevice(DeviceEndpoints.of(c)));
+					}
+				}
+			}
+			List<Object> seen = new ArrayList<>();
+			for (int t = 0; t < 40; t++) {
+				Consumer changed = consumers.get(random.nextInt(consumers.size()));
+				changed.request = random.nextInt(200);
+				changed.max = Math.max(changed.max, changed.request);
+				seen.add(g.tick().networks());
+				producers.forEach(p -> seen.add(p.lastAccepted));
+				consumers.forEach(c -> seen.add(c.lastReceived));
+			}
+			results.add(seen);
+		}
+		assertEquals(results.get(1), results.get(0));
+	}
+
+	@Test
+	void aHandleFollowsItsNodeUntilItLeaves() {
+		Producer gen = new Producer(100);
+		long id = device(gen);
+		bus(id, device(new Consumer(60)));
+		EnergyGrid.Handle handle = grid.handle(id);
+		grid.tick();
+		assertEquals(grid.status(id).orElseThrow(), handle.status());
+		assertEquals(60, handle.status().produced());
+		grid.removeNode(id);
+		assertNull(handle.status(), "gone");
+		assertNull(grid.handle(id));
 	}
 }

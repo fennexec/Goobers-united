@@ -109,6 +109,7 @@ loom {
 			source sourceSets.gametest
 			vmArg '-Dnextech.factoryload=true'
 			vmArg "-Xmx${System.getenv('NEXTECH_LOAD_HEAP') ?: '4G'}"
+			vmArg "-Dnextech.factoryload.nohall=${System.getenv('NEXTECH_LOAD_NOHALL') ?: 'false'}"
 			vmArg "-Dnextech.factoryload.copper=${System.getenv('NEXTECH_LOAD_COPPER') ?: 'false'}"
 			ideConfigGenerated false
 		}

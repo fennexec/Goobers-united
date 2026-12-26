@@ -39,5 +39,21 @@
   "fluid.nextech.liquid_slime": "Liquid Slime",
   "fluid.nextech.magma_cream": "Magma Cream",
   "item.nextech.liquid_slime_bucket": "Bucket of Liquid Slime",
-  "item.nextech.magma_cream_bucket": "Bucket of Magma Cream"
+  "item.nextech.magma_cream_bucket": "Bucket of Magma Cream",
+  "block.nextech.diesel_generator": "Diesel Generator",
+  "block.nextech.machine_frame": "Machine Frame",
+  "block.nextech.machine_space": "Machine",
+  "item.nextech.machine_panel": "Machine Panel",
+  "item.nextech.vented_panel": "Vented Panel",
+  "item.nextech.diesel_engine": "Diesel Engine",
+  "item.nextech.turbo_diesel_engine": "Turbo Diesel Engine",
+  "item.nextech.electrical_generator": "Electrical Generator",
+  "item.nextech.heavy_electrical_generator": "Heavy Electrical Generator",
+  "item.nextech.drive_shaft": "Drive Shaft",
+  "item.nextech.fuel_line": "Fuel Line",
+  "item.nextech.exhaust_pipe": "Exhaust Pipe",
+  "item.nextech.control_panel": "Control Panel",
+  "fluid.nextech.diesel": "Diesel",
+  "item.nextech.diesel_bucket": "Bucket of Diesel",
+  "machine_stat.output": "Output: up to %s FE/t"
 }

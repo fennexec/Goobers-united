@@ -65,6 +65,10 @@ public final class NexTechConfig {
 	public static final ConfigValue<Integer> BREAKER_AUTO_RESET_TICKS = BUILDER.add(ConfigValue.intRange("energy.breakerAutoResetTicks", 0, 0, 1_728_000,
 			"Game ticks after an OVERLOAD trip before a breaker closes by itself; 0 (default) disables automatic reset. Manual trips never reset automatically."));
 
+	/** Whether parts of machines are fastened by hand. */
+	public static final ConfigValue<Boolean> ASSEMBLY_GAMES = BUILDER.add(ConfigValue.bool("machines.fastenByHand", true,
+			"Players tighten bolts and connect pipes and wires after putting a part into a machine. If false, every part holds at once."));
+
 	/** The spec. */
 	public static final ConfigSpec SPEC = BUILDER.build();
 

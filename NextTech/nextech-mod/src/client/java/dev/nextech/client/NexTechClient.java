@@ -21,6 +21,7 @@ public final class NexTechClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		MovingParts.register();
 		FluidClient.register();
+		KitClient.register();
 		net.minecraft.client.gui.screens.MenuScreens.register(dev.nextech.mod.content.energy.EnergyContent.GENERATOR_MENU, GeneratorScreen::new);
 		net.minecraft.client.gui.screens.MenuScreens.register(dev.nextech.mod.content.machine.MachineContent.ELECTRIC_FURNACE_MENU, ProcessorScreen::new);
 		net.minecraft.client.gui.screens.MenuScreens.register(dev.nextech.mod.content.machine.MachineContent.CRUSHER_MENU, ProcessorScreen::new);

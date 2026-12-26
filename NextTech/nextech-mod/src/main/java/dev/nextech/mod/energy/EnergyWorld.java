@@ -34,6 +34,7 @@ import dev.nextech.mod.content.energy.CableBlockEntity;
 import dev.nextech.mod.content.energy.CableTier;
 import dev.nextech.mod.content.energy.GeneratorBlock;
 import dev.nextech.mod.content.energy.GeneratorBlockEntity;
+import dev.nextech.mod.content.energy.SolarPanelBlockEntity;
 import dev.nextech.mod.content.energy.GeneratorGroup;
 import dev.nextech.mod.content.energy.GeneratorPart;
 import dev.nextech.mod.content.energy.RedstoneControl;
@@ -131,6 +132,14 @@ public final class EnergyWorld {
 	private final Map<NodePos, Node> byPos = new HashMap<>();
 	private final Map<Long, Node> byGridId = new HashMap<>();
 	private final Set<Node> mirrors = new LinkedHashSet<>();
+	/** Hosts that are asked for their block state only now and then: those that are due. */
+	private final Set<Node> mirrorsDue = new LinkedHashSet<>();
+	/** The node whose block state is being asked for. */
+	@Nullable
+	private Node mirrored;
+	/** Solar panels by the tick of the second in which they look at the sky, and those that have not looked yet. */
+	private final List<Set<Node>> suns = java.util.stream.IntStream.range(0, SolarPanelBlockEntity.INTERVAL).<Set<Node>>mapToObj(i -> new LinkedHashSet<>()).toList();
+	private final Set<Node> newSuns = new LinkedHashSet<>();
 	private final Set<Node> breakers = new LinkedHashSet<>();
 	private final Set<Node> switches = new LinkedHashSet<>();
 	private final Set<DeviceId> dirty = new HashSet<>();
@@ -259,6 +268,9 @@ public final class EnergyWorld {
 		private int mask;
 		/** The grid node: its own, or its bank's while it is a bank member (§2). */
 		private long gridId;
+		/** Its grid node, once it was looked for; of another id after it changed. */
+		@Nullable
+		private EnergyGrid.Handle handle;
 		private final NodeKind kind;
 		/** A battery cell's grouping key; {@code null} for other devices and for cells that may not group. */
 		@Nullable
@@ -617,13 +629,9 @@ public final class EnergyWorld {
 	/** TOPOLOGY phase: applies all pending world changes to the grid. */
 	public void tickTopology() {
 		long start = System.nanoTime();
-		// 1. Hosts removed without any notification (block replaced with flag 256, chunk dropped
-		//    without an unload event): a removed block entity is flagged by vanilla at once.
-		for (Node n : byId.values()) {
-			if (n.host.isRemoved()) {
-				dirty.add(n.id);
-			}
-		}
+		// 1. Solar panels look at the sky. (Hosts removed in any way, also without a notification, marked
+		//    themselves: DeviceHostBlockEntity#setRemoved.)
+		tickSuns();
 		// 2. Switch states changed by any means (player, command, /setblock, structure): the host owns
 		//    the state, so compare it with the grid. Only switch nodes are visited.
 		for (Node s : switches) {
@@ -1002,8 +1010,12 @@ public final class EnergyWorld {
 		byPos.put(key, node);
 		byGridId.put(gridId, node);
 		absorb(node);
-		if (host instanceof EnergyMirrorHost) {
-			mirrors.add(node);
+		if (host instanceof EnergyMirrorHost mirror) {
+			(mirror.mirrorsEveryTick() ? mirrors : mirrorsDue).add(node);
+		}
+		if (host instanceof SolarPanelBlockEntity) {
+			suns.get(sunPhase(node)).add(node);
+			newSuns.add(node);
 		}
 		if (node.kind == NodeKind.BREAKER) {
 			breakers.add(node);
@@ -1047,9 +1059,39 @@ public final class EnergyWorld {
 			wireCount--;
 		}
 		mirrors.remove(node);
+		mirrorsDue.remove(node);
+		if (node.host instanceof SolarPanelBlockEntity) {
+			suns.get(sunPhase(node)).remove(node);
+			newSuns.remove(node);
+		}
 		breakers.remove(node);
 		switches.remove(node);
 		topologyChanges++;
+	}
+
+	/** Panels side by side do not look in the same tick. */
+	private static int sunPhase(Node node) {
+		return Math.floorMod(node.pos.asLong(), SolarPanelBlockEntity.INTERVAL);
+	}
+
+	private void tickSuns() {
+		newSuns.removeIf(this::lookAtSky);
+		for (Node n : suns.get(Math.floorMod(-gameTime(), SolarPanelBlockEntity.INTERVAL))) {
+			lookAtSky(n);
+		}
+	}
+
+	/** Like a block entity's tick only where blocks are ticked. */
+	private boolean lookAtSky(Node n) {
+		if (n.host.isRemoved() || !n.level.shouldTickBlocksAt(ChunkPos.asLong(n.pos))) {
+			return false;
+		}
+		SolarPanelBlockEntity panel = (SolarPanelBlockEntity) n.host;
+		panel.look(n.level);
+		if (!panel.shown()) {
+			mirrorsDue.add(n);
+		}
+		return true;
 	}
 
 	private void applyState(Node node) {
@@ -1576,32 +1618,56 @@ public final class EnergyWorld {
 	public void tickSync() {
 		long start = System.nanoTime();
 		displayTotals.clear();
-		for (Node n : mirrors) {
-			if (n.host.isRemoved()) {
-				continue;
-			}
-			Optional<NodeStatus> status = grid.status(n.gridId);
-			if (status.isEmpty()) {
-				continue;
-			}
-			BlockState current = n.host.getBlockState();
-			BlockState wanted;
-			try {
-				wanted = ((EnergyMirrorHost) n.host).mirror(current, status.get(), this);
-			} catch (RuntimeException e) {
-				NexTechLog.ENERGY.error("Block-state mirror of {} failed", n.id, e);
-				continue;
-			}
-			if (wanted != current && n.level.getChunkSource().getChunkNow(n.pos.getX() >> 4, n.pos.getZ() >> 4) != null
-					&& n.level.getBlockState(n.pos) == current) {
-				// setBlock asks the six neighbours for shape updates (observers rely on it), which would load an
-				// unloaded chunk next door: at such a border the display changes without them
-				n.level.setBlock(n.pos, wanted, besideUnloadedChunk(n) ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_CLIENTS);
-			}
+		mirrors.forEach(this::mirror);
+		if (!mirrorsDue.isEmpty()) {
+			List<Node> due = List.copyOf(mirrorsDue);
+			mirrorsDue.clear();
+			due.forEach(this::mirror);
 		}
+		mirrored = null;
 		displayTotals.clear();
 		observeBatteries();
 		syncTimer.record(System.nanoTime() - start);
+	}
+
+	/**
+	 * Asks a host that does not mirror every tick for its block state in the next SYNC phase.
+	 *
+	 * @param id the device
+	 */
+	public void mirrorSoon(DeviceId id) {
+		if (byId.get(id) instanceof Node n && n.host instanceof EnergyMirrorHost) {
+			mirrorsDue.add(n);
+		}
+	}
+
+	private void mirror(Node n) {
+		if (n.host.isRemoved()) {
+			return;
+		}
+		if (n.handle == null || n.handle.id() != n.gridId) {
+			n.handle = grid.handle(n.gridId);
+		}
+		NodeStatus status = n.handle == null ? null : n.handle.status();
+		if (status == null) {
+			n.handle = null;
+			return;
+		}
+		mirrored = n;
+		BlockState current = n.host.getBlockState();
+		BlockState wanted;
+		try {
+			wanted = ((EnergyMirrorHost) n.host).mirror(current, status, this);
+		} catch (RuntimeException e) {
+			NexTechLog.ENERGY.error("Block-state mirror of {} failed", n.id, e);
+			return;
+		}
+		if (wanted != current && n.level.getChunkSource().getChunkNow(n.pos.getX() >> 4, n.pos.getZ() >> 4) != null
+				&& n.level.getBlockState(n.pos) == current) {
+			// setBlock asks the six neighbours for shape updates (observers rely on it), which would load an
+			// unloaded chunk next door: at such a border the display changes without them
+			n.level.setBlock(n.pos, wanted, besideUnloadedChunk(n) ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_CLIENTS);
+		}
 	}
 
 	private static boolean besideUnloadedChunk(Node n) {
@@ -1639,7 +1705,7 @@ public final class EnergyWorld {
 	 * @return its display, or empty if it is not in the grid
 	 */
 	public Optional<BatteryDisplay> batteryDisplay(DeviceId id) {
-		Node n = byId.get(id);
+		Node n = mirrored != null && mirrored.id.equals(id) ? mirrored : byId.get(id);
 		if (n == null || !n.battery) {
 			return Optional.empty();
 		}
@@ -2032,8 +2098,15 @@ public final class EnergyWorld {
 		if (node == null) {
 			return Optional.empty();
 		}
-		return Optional.of(new BankView(List.copyOf(b.members()), partial(b) ? GroupStatus.PARTIAL : GroupStatus.COMPLETE,
-				node.storage().stored(), node.storage().capacity(), node.gridId(), node.storage().operations()));
+		BankView known = readBanks == null ? null : readBanks.get(b.serial());
+		if (known == null) {
+			known = new BankView(List.copyOf(b.members()), partial(b) ? GroupStatus.PARTIAL : GroupStatus.COMPLETE,
+					node.storage().stored(), node.storage().capacity(), node.gridId(), node.storage().operations());
+			if (readBanks != null) {
+				readBanks.put(b.serial(), known);
+			}
+		}
+		return Optional.of(known);
 	}
 
 	/**
@@ -2104,7 +2177,38 @@ public final class EnergyWorld {
 	 * block that has no node yet (not bound and ACTIVE). Uses {@code isLoaded} and this class's index
 	 * only: never loads a chunk.
 	 */
+	/** What was found out about banks while a {@link #reading} goes on; {@code null} otherwise. */
+	@Nullable
+	private Map<Integer, BankView> readBanks;
+
+	/**
+	 * Runs something that only reads and asks about many batteries, such as a laptop app's view. Every battery of a bank asks for the
+	 * whole bank, which is walked once here and not once for each.
+	 *
+	 * @param <T>  what it gives
+	 * @param view must not change anything in the world
+	 * @return its result
+	 */
+	public <T> T reading(java.util.function.Supplier<T> view) {
+		if (readBanks != null) {
+			return view.get();
+		}
+		readBanks = new HashMap<>();
+		try {
+			return view.get();
+		} finally {
+			readBanks = null;
+		}
+	}
+
 	private boolean partial(BatteryBanks.Bank bank) {
+		if (readBanks != null && readBanks.get(bank.serial()) instanceof BankView known) {
+			return known.status() == GroupStatus.PARTIAL;
+		}
+		return partialNow(bank);
+	}
+
+	private boolean partialNow(BatteryBanks.Bank bank) {
 		for (DeviceId id : bank.members()) {
 			Node m = byId.get(id);
 			if (m == null) {

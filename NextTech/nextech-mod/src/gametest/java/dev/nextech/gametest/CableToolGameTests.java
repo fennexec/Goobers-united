@@ -5,6 +5,7 @@ import dev.nextech.core.network.cable.CableChunkData;
 import dev.nextech.core.network.cable.CableLayer;
 import dev.nextech.core.network.cable.CablePos;
 import dev.nextech.core.network.cable.CableWorld;
+import dev.nextech.mod.cable.CableTypes;
 import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.cable.CableService;
 import dev.nextech.mod.cable.CableTestAccess;
@@ -384,11 +385,13 @@ public final class CableToolGameTests {
 	// ------------------------------------------------------------------ layer selection
 
 	/** A cable item in the off hand selects its layer over the tool's setting; it cannot be cycled away. */
-	@GameTest(maxTicks = 60)
+	@GameTest(maxTicks = 400)
 	public void offhandCableSelectsTheLayerFirst(GameTestHelper helper) {
 		AtomicReference<Tester> player = new AtomicReference<>();
 		helper.setBlock(STONE, Blocks.STONE);
-		helper.startSequence().thenExecute(() -> {
+		AddonCableGameTests.using++; // the test addon's cable stays installed until this is done
+		helper.startSequence().thenWaitUntil(() -> check(helper, CableTypes.layer(TestFeatureContent.THIN.id().toString()) != null, "its cable is back"))
+				.thenExecute(() -> {
 			Tester p = tester(helper, GameType.SURVIVAL);
 			player.set(p);
 			p.setItemInHand(InteractionHand.MAIN_HAND, tool("energy_reinforced"));
@@ -421,6 +424,7 @@ public final class CableToolGameTests {
 			p.setShiftKeyDown(false);
 			check(helper, success(useAir(helper, p, InteractionHand.MAIN_HAND)) && p.last().startsWith("Cable tool: network layer. "), "reports: " + p.last());
 		}).thenExecute(() -> {
+			AddonCableGameTests.using--;
 			leave(helper, player.get());
 			clear(helper, STONE);
 		}).thenSucceed();

@@ -9,7 +9,7 @@ public final class ApiVersion {
 	/** Major version: breaking changes. */
 	public static final int MAJOR = 1;
 	/** Minor version: backwards-compatible additions. */
-	public static final int MINOR = 1;
+	public static final int MINOR = 2;
 
 	private ApiVersion() {
 	}

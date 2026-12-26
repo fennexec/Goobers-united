@@ -22,4 +22,13 @@ public interface EnergyMirrorHost {
 	 * @return the desired block state (return {@code current} for no change)
 	 */
 	BlockState mirror(BlockState current, NodeStatus status, EnergyWorld world);
+
+	/**
+	 * Whether what it shows can change in any tick. If not, it is asked when it joins the grid and after {@link EnergyWorld#mirrorSoon}.
+	 *
+	 * @return {@code true} by default
+	 */
+	default boolean mirrorsEveryTick() {
+		return true;
+	}
 }

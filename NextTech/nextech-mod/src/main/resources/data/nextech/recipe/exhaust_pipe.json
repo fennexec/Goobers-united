@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "P",
+    "A",
+    "P"
+  ],
+  "key": {
+    "A": "minecraft:iron_bars",
+    "P": "nextech:metal_pipe"
+  },
+  "result": {
+    "id": "nextech:exhaust_pipe",
+    "count": 1
+  }
+}

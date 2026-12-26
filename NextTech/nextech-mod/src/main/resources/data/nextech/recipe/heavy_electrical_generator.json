@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "CDC",
+    "CEC",
+    "CDC"
+  ],
+  "key": {
+    "C": "nextech:reinforced_cable",
+    "D": "minecraft:diamond",
+    "E": "nextech:electrical_generator"
+  },
+  "result": {
+    "id": "nextech:heavy_electrical_generator",
+    "count": 1
+  }
+}

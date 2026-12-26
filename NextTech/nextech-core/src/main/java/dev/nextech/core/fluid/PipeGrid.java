@@ -55,6 +55,8 @@ public final class PipeGrid<F> {
 		private final double[] speed = new double[3];
 		private final int[] flow = new int[3];
 		private final long[] seen = new long[3];
+		/** The grid it is in, if any. */
+		private PipeGrid<F> grid;
 		private boolean awake;
 		private boolean told;
 		private long touched;
@@ -121,7 +123,7 @@ public final class PipeGrid<F> {
 	private final List<Cell<F>> changed = new ArrayList<>();
 	/** This tick's links, by the pipe on their lower side: owner, then axis. */
 	private final List<Cell<F>> linkOwners = new ArrayList<>();
-	private final List<Integer> linkAxes = new ArrayList<>();
+	private int[] linkAxes = new int[64];
 	private long now;
 
 	/**
@@ -162,6 +164,7 @@ public final class PipeGrid<F> {
 		if (cells.putIfAbsent(cell.pos, cell) != null) {
 			throw new IllegalStateException("There is a pipe at " + cell.pos + " already");
 		}
+		cell.grid = this;
 		cell.awake = false;
 		cell.told = false;
 		wake(cell);
@@ -181,6 +184,7 @@ public final class PipeGrid<F> {
 			}
 			awake.remove(cell);
 			changed.remove(cell);
+			cell.grid = null;
 		}
 		return cell;
 	}
@@ -221,7 +225,7 @@ public final class PipeGrid<F> {
 	 */
 	public void set(Cell<F> cell, F fluid, int amount) {
 		cell.put(fluid, amount);
-		if (cells.get(cell.pos) == cell) {
+		if (cell.grid == this) {
 			wake(cell);
 			tell(cell);
 		}
@@ -261,7 +265,6 @@ public final class PipeGrid<F> {
 			cell.awake = false;
 		}
 		linkOwners.clear();
-		linkAxes.clear();
 		for (Cell<F> cell : work) {
 			for (int d = 0; d < 6; d++) {
 				Cell<F> other = cell.links[d];
@@ -272,7 +275,10 @@ public final class PipeGrid<F> {
 						touch(cell);
 						touch(other);
 						linkOwners.add(low);
-						linkAxes.add(d >> 1);
+						if (linkOwners.size() > linkAxes.length) {
+							linkAxes = java.util.Arrays.copyOf(linkAxes, linkAxes.length * 2);
+						}
+						linkAxes[linkOwners.size() - 1] = d >> 1;
 					}
 				}
 			}
@@ -281,7 +287,7 @@ public final class PipeGrid<F> {
 		// what every link wants to move
 		for (int i = 0; i < links; i++) {
 			Cell<F> low = linkOwners.get(i);
-			int axis = linkAxes.get(i);
+			int axis = linkAxes[i];
 			int flow = wanted(low, low.links[axis * 2 + 1], axis);
 			low.flow[axis] = flow;
 			source(low, axis).out += Math.abs(flow);
@@ -289,7 +295,7 @@ public final class PipeGrid<F> {
 		// no pipe gives more than it has
 		for (int i = 0; i < links; i++) {
 			Cell<F> low = linkOwners.get(i);
-			int axis = linkAxes.get(i);
+			int axis = linkAxes[i];
 			Cell<F> from = source(low, axis);
 			if (from.out > from.amount) {
 				low.flow[axis] = (int) (low.flow[axis] * (long) from.amount / from.out);
@@ -304,7 +310,7 @@ public final class PipeGrid<F> {
 		// an empty pipe takes the fluid of which most arrives
 		for (int i = 0; i < links; i++) {
 			Cell<F> low = linkOwners.get(i);
-			int axis = linkAxes.get(i);
+			int axis = linkAxes[i];
 			if (low.flow[axis] != 0) {
 				Cell<F> to = target(low, axis);
 				if (to.amount == 0 && !to.arriving.equals(source(low, axis).fluid)) {
@@ -316,7 +322,7 @@ public final class PipeGrid<F> {
 		// no pipe takes more than fits
 		for (int i = 0; i < links; i++) {
 			Cell<F> low = linkOwners.get(i);
-			int axis = linkAxes.get(i);
+			int axis = linkAxes[i];
 			Cell<F> to = target(low, axis);
 			long room = CAPACITY - to.amount;
 			if (low.flow[axis] != 0 && to.in > room) {
@@ -325,8 +331,8 @@ public final class PipeGrid<F> {
 		}
 		for (int i = 0; i < links; i++) {
 			Cell<F> low = linkOwners.get(i);
-			Cell<F> high = low.links[linkAxes.get(i) * 2 + 1];
-			int flow = low.flow[linkAxes.get(i)];
+			Cell<F> high = low.links[linkAxes[i] * 2 + 1];
+			int flow = low.flow[linkAxes[i]];
 			if (flow != 0) {
 				Cell<F> to = flow > 0 ? high : low;
 				if (to.fluid == null) {
@@ -336,7 +342,7 @@ public final class PipeGrid<F> {
 		}
 		for (int i = 0; i < links; i++) {
 			Cell<F> low = linkOwners.get(i);
-			int axis = linkAxes.get(i);
+			int axis = linkAxes[i];
 			Cell<F> high = low.links[axis * 2 + 1];
 			int flow = low.flow[axis];
 			if (Math.abs(flow) < Math.abs((long) low.speed[axis])) {
@@ -356,7 +362,7 @@ public final class PipeGrid<F> {
 		for (int i = 0; i < links; i++) {
 			Cell<F> low = linkOwners.get(i);
 			settle(low);
-			settle(low.links[linkAxes.get(i) * 2 + 1]);
+			settle(low.links[linkAxes[i] * 2 + 1]);
 		}
 		work.clear();
 	}

@@ -46,7 +46,7 @@ public final class AddonCableGameTests {
 	private static final String KIND = TestFeatureContent.THIN.id().toString();
 
 	/** Tests that need the cable installed right now; the one that removes it waits for them. */
-	private static int using;
+	static int using;
 
 	private static final class Tester extends ServerPlayer {
 		private String last = "";

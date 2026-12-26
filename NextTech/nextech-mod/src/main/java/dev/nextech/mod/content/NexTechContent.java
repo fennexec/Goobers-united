@@ -91,6 +91,7 @@ public final class NexTechContent {
 		dev.nextech.mod.content.energy.EnergyContent.register();
 		dev.nextech.mod.content.machine.MachineContent.register();
 		dev.nextech.mod.content.fluid.FluidContent.register();
+		dev.nextech.mod.content.kit.KitContent.register();
 		dev.nextech.mod.cable.CableAttachment.register();
 		dev.nextech.mod.content.network.NetworkContent.register();
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, dev.nextech.mod.api.NexTechTab.KEY, net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup.builder()
@@ -100,6 +101,7 @@ public final class NexTechContent {
 					dev.nextech.mod.content.energy.EnergyContent.items().forEach(entries::accept);
 					dev.nextech.mod.content.machine.MachineContent.items().forEach(entries::accept);
 					dev.nextech.mod.content.fluid.FluidContent.items().forEach(entries::accept);
+					dev.nextech.mod.content.diesel.DieselContent.items().forEach(entries::accept);
 					dev.nextech.mod.content.network.NetworkContent.items().forEach(entries::accept);
 					entries.accept(NETWORK_CABLE);
 					entries.accept(NETWORK_ANALYZER);

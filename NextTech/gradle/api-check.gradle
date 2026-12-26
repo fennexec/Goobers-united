@@ -10,7 +10,10 @@ def isPublic = { String path ->
 
 // members that are only public or protected for NexTech's own packages (marked @ApiStatus.Internal in the source)
 def isInternal = { String line ->
-	line.contains('dev.nextech.core.') || line ==~ /.*DeviceHostBlockEntity \| .*\b(stowOnRemoval|stowItemMade|stowTicket|requestedDevice|requestAnswered|malformedPlacementClaim)\(.*/
+	line.contains('dev.nextech.core.') || line.contains(' | ') && line.contains('dev.nextech.mod.content.') || line.contains('MachineKitBlockEntity$Look')
+			|| line ==~ /.*MachineKitBlockEntity \| .*\b(useItem|useHand|keepNothing|serverTick|followRedstone|pipes|arriving|arrive)\(.*/
+			|| line ==~ /.*MachineKitBlockEntity \| .*\b(drawn|SLIDE_TICKS\b.*)$/
+			|| line ==~ /.*DeviceHostBlockEntity \| .*\b(stowOnRemoval|stowItemMade|stowTicket|requestedDevice|requestAnswered|malformedPlacementClaim)\(.*/
 }
 
 def readApi = {

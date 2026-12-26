@@ -1,0 +1,190 @@
+{
+  "title": "Magma Cream Tower",
+  "text": "Slime balls and lava go in, Magma Cream comes out. Each machine gives to the one below, without pipes.",
+  "steps": [
+    {
+      "title": "Place a Bottler and a Barrel behind it",
+      "text": "The Bottler gives out at its back.",
+      "blocks": [
+        {
+          "state": {
+            "Name": "nextech:bottler",
+            "Properties": {
+              "facing": "north"
+            }
+          },
+          "at": [
+            [
+              1,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "state": {
+            "Name": "minecraft:barrel",
+            "Properties": {
+              "facing": "south"
+            }
+          },
+          "at": [
+            [
+              1,
+              0,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Place a Mixer on the Bottler",
+      "blocks": [
+        {
+          "state": {
+            "Name": "nextech:mixer",
+            "Properties": {
+              "facing": "north"
+            }
+          },
+          "at": [
+            [
+              1,
+              1,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Place a Melter on the Mixer",
+      "blocks": [
+        {
+          "state": {
+            "Name": "nextech:melter",
+            "Properties": {
+              "facing": "north"
+            }
+          },
+          "at": [
+            [
+              1,
+              2,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Place a Hopper on the Melter",
+      "text": "The slime balls go in here.",
+      "blocks": [
+        {
+          "state": {
+            "Name": "minecraft:hopper",
+            "Properties": {
+              "facing": "down"
+            }
+          },
+          "at": [
+            [
+              1,
+              3,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Place three Generators on one side",
+      "text": "One beside each machine: a machine takes power from a Generator it touches, without a cable.",
+      "blocks": [
+        {
+          "state": {
+            "Name": "nextech:generator",
+            "Properties": {
+              "facing": "north"
+            }
+          },
+          "at": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              2,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Place a Tank beside the Mixer, on any block",
+      "text": "It feeds the Mixer by itself.",
+      "blocks": [
+        {
+          "state": {
+            "Name": "minecraft:stone_bricks"
+          },
+          "at": [
+            [
+              2,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "state": {
+            "Name": "nextech:tank"
+          },
+          "at": [
+            [
+              2,
+              1,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "text": "Fill the Tank with lava, from buckets or with a pump.",
+      "cell": [
+        2,
+        1,
+        0
+      ]
+    },
+    {
+      "text": "Put coal into the Generators and slime balls into the Hopper.",
+      "cell": [
+        1,
+        3,
+        0
+      ]
+    },
+    {
+      "text": "The Magma Cream lands in the Barrel.",
+      "cell": [
+        1,
+        0,
+        1
+      ]
+    }
+  ]
+}

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.0 (not released yet)
+
+For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.
+
+### New
+- **Machines you put together:** put up a box of Machine Frames, hold the first part and see where it goes, and build the machine step by step. Better parts are swapped in later.
+- **Build menu:** use a Machine Frame with empty hands, or hold W on one in your inventory, and choose what to build: machines, and building ideas such as a Magma Cream Tower without a single pipe.
+- **Build guide:** watch how it is built. You can stop, wind, turn and zoom it. "Show me where" shows in the world where the frames go. Hold W on a part to get to its machine at once.
+- **Putting it together by hand:** your hands push a part in, then you tighten its bolts, connect its pipes or plug in its wires in a short game. "Do it for me" skips it. Others see you at work, tool in hand.
+  A server can turn the games off (`machines.fastenByHand`).
+- **Machine Panel and Vented Panel:** cover a finished machine from outside, block by block.
+- **Diesel Generator:** the first of them, 3 by 2 blocks and 2 high: engine, electrical generator, drive shaft, fuel line, exhaust pipe and control panel. It makes up to
+  1,024 FE/t, with the Turbo Diesel Engine and the Heavy Electrical Generator 2,048. The shaft and the fan turn, and the exhaust smokes. Its parts are round where they should be, with bolts, pipes and real fan blades. Give it Reinforced Cable.
+- **Diesel:** a new fluid. A Melter makes 150 mB of it from a piece of coal.
+- **For addon mods (API 1.2):** the machine kit. A small class and a data file make a machine with power, tanks, slots, a screen, redstone, the laptop, models and animation
+  (docs/MACHINE_KIT.md). Parts can be smooth shapes from Blender or Blockbench (.obj), and building ideas are data files.
+
+### Changed
+- **Less server time for big factories**, with nothing taken out: power networks are worked out on several processor cores, and solar panels, batteries, machines, pipes and
+  open laptop apps cost less. It helps most where thin cable is near its limit: there a server with ten large factories went from 15 back to 20 ticks a second.
+
 ## 1.2.0 (2026-12-25)
 
 For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.

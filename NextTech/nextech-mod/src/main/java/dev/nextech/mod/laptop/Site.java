@@ -82,11 +82,12 @@ public final class Site {
 		List<DeviceInfo> out = new ArrayList<>();
 		for (int cx = (here.getX() - RADIUS) >> 4; cx <= (here.getX() + RADIUS) >> 4; cx++) {
 			for (int cz = (here.getZ() - RADIUS) >> 4; cz <= (here.getZ() + RADIUS) >> 4; cz++) {
-				for (DeviceInfo info : registry.recordsIn(new dev.nextech.core.device.ChunkKey(dimension, cx, cz))) {
-					if (info.status() != dev.nextech.api.device.DeviceStatus.STOWED && !partOfAnother(devices.get(), info) && distanceSq(info.location(), here) <= r2 && filter.test(info)) {
+				registry.forEachIn(new dev.nextech.core.device.ChunkKey(dimension, cx, cz), info -> {
+					if (info.status() != dev.nextech.api.device.DeviceStatus.STOWED && distanceSq(info.location(), here) <= r2 && filter.test(info)
+							&& !partOfAnother(devices.get(), info)) {
 						out.add(info);
 					}
-				}
+				});
 			}
 		}
 		out.sort(Comparator.<DeviceInfo>comparingLong(i -> distanceSq(i.location(), here)).thenComparing(DeviceInfo::id));

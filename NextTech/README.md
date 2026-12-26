@@ -40,8 +40,10 @@ Everything is craftable and in the NexTech creative tab.
 3. **Machines:** the **Electric Furnace** smelts twice as fast, the **Crusher** doubles raw ore. **Batteries** placed next to each other become one
    big battery.
 4. **Fluids:** a **Pump** placed on water or lava fills **Pipes** and **Tanks**. Use a full block on a pipe to hide it inside.
-5. **Network:** connect a **Router** and a **Wireless Access Point** with a network cable and give both power.
-6. **Laptop:** place it and use it, or use it in your hand. Near an access point it goes online by itself. Its apps show your power and
+5. **Diesel Generator:** put up a box of **Machine Frames** and use its parts on it one after the other. Use a frame with empty hands, or hold W on one
+   in your inventory, to choose what to build and see how.
+6. **Network:** connect a **Router** and a **Wireless Access Point** with a network cable and give both power.
+7. **Laptop:** place it and use it, or use it in your hand. Near an access point it goes online by itself. Its apps show your power and
    devices, switch them, run automations, and send messages and files to other laptops. A **Charging Pad** fills its battery.
 
 All blocks, apps and settings in detail: **[docs/PLAYING.md](docs/PLAYING.md)**.
@@ -126,6 +128,8 @@ Dependency direction: `nextech-mod → nextech-core → nextech-api`.
 - [docs/DEVICE_API.md](docs/DEVICE_API.md): device and capability API, identity rules, compatibility policy
 - [docs/DATA_SYSTEM.md](docs/DATA_SYSTEM.md): persistence, versioning, migration, recovery
 - [docs/FLUID_SYSTEM.md](docs/FLUID_SYSTEM.md): pipes, pumps, tanks, fluid machines and their recipes
+- [docs/MACHINE_KIT.md](docs/MACHINE_KIT.md): machines built from parts, for players and addon makers
+- [docs/OIL_DESIGN.md](docs/OIL_DESIGN.md): the design of the coming oil mod
 - [docs/POWER_SYSTEM.md](docs/POWER_SYSTEM.md): FE energy system (model, allocation policy, performance)
 - [docs/BATTERY_BANKS.md](docs/BATTERY_BANKS.md): battery banks, charged items, ownership and recovery
 - [docs/NETWORK_SYSTEM.md](docs/NETWORK_SYSTEM.md): simulated network design

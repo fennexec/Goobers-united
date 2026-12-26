@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/diesel_engine",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/diesel_engine"
+    }
+  }
+}

@@ -234,8 +234,7 @@ public final class CableGameTests {
 	/**
 	 * The storage cap: a chunk over it (written directly, as an older or damaged world could hold)
 	 * keeps every cell and says so; a new cell is refused before anything is written; removal still
-	 * works. In a batch of its own: it rewrites its chunk's cable data as format version 1, which would
-	 * erase another test's energy cells there.
+	 * works. Cells of other layers that another test left in the chunk are kept as they are.
 	 */
 	@GameTest(maxTicks = 60, environment = "nextech-gametest:isolated_cable_cap")
 	public void theStorageCapRefusesNewCellsAndKeepsExistingOnes(GameTestHelper helper) {
@@ -252,8 +251,9 @@ public final class CableGameTests {
 						cells.add(c);
 					}
 					int top = helper.getLevel().getHeight() - 1;
-					for (int y = top; cells.size() <= CableChunkData.CAP; y--) {
-						for (int i = 0; i < 256 && cells.size() <= CableChunkData.CAP; i++) {
+					int full = before.cells().length - data.cellCount() + CableChunkData.CAP; // the cap counts network cells only
+					for (int y = top; cells.size() <= full; y--) {
+						for (int i = 0; i < 256 && cells.size() <= full; i++) {
 							int key = CableChunkData.localKey(i & 15, i >> 4, y);
 							if (data.lookup(key) == CableChunkData.NO_CELL) {
 								cells.add(key);
@@ -261,8 +261,8 @@ public final class CableGameTests {
 						}
 					}
 					int[] stored = cells.stream().mapToInt(Integer::intValue).sorted().toArray();
-					CableTestAccess.writeRaw(chunk, new CableChunkData.Fields(1, before.gen(), before.logIdMsb(), before.logIdLsb(), before.logSeq(),
-							v1Crc(before, stored), stored, before.damaged(), List.of()));
+					CableTestAccess.writeRaw(chunk, new CableChunkData.Fields(before.version(), before.gen(), before.logIdMsb(), before.logIdLsb(), before.logSeq(),
+							storedCrc(before, stored), stored, before.damaged(), List.of()));
 					CableChunkData over = CableTestAccess.read(chunk);
 					check(helper, !over.hasDamage() && over.cellCount() == CableChunkData.CAP + 1, "read whole: " + over.cellCount());
 					check(helper, describe(helper, first).stream().anyMatch(l -> l.contains("network " + (CableChunkData.CAP + 1) + " (over the cap of 4096")),
@@ -278,10 +278,10 @@ public final class CableGameTests {
 				.thenSucceed();
 	}
 
-	/** The version 1 CRC (docs/NETWORK_SYSTEM.md §17.12), for hand-made test data. */
-	private static int v1Crc(CableChunkData.Fields f, int[] cells) {
+	/** The CRC of its version (docs/NETWORK_SYSTEM.md §17.12), for hand-made test data. */
+	private static int storedCrc(CableChunkData.Fields f, int[] cells) {
 		java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(4 + 32 + 4 + 4 * cells.length);
-		b.putInt(1).putLong(f.gen()).putLong(f.logIdMsb()).putLong(f.logIdLsb()).putLong(f.logSeq()).putInt(cells.length);
+		b.putInt(f.version()).putLong(f.gen()).putLong(f.logIdMsb()).putLong(f.logIdLsb()).putLong(f.logSeq()).putInt(cells.length);
 		for (int c : cells) {
 			b.putInt(c);
 		}

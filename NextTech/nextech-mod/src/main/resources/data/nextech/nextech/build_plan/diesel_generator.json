@@ -1,0 +1,242 @@
+{
+  "text": "Burns diesel into up to 1,024 FE/t, or 2,048 FE/t with the better parts.",
+  "frame": [
+    {
+      "model": "nextech:machine_part/diesel_generator_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "engine",
+      "parts": [
+        {
+          "item": "nextech:diesel_engine",
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_engine"
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech:machine_part/diesel_engine_fan",
+              "axis": "x",
+              "pivot": [
+                43.7,
+                14,
+                16
+              ],
+              "turns": 2.6
+            }
+          ],
+          "stats": {
+            "output": 1024
+          }
+        },
+        {
+          "item": "nextech:turbo_diesel_engine",
+          "models": [
+            {
+              "model": "nextech:machine_part/turbo_diesel_engine"
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech:machine_part/diesel_engine_fan",
+              "axis": "x",
+              "pivot": [
+                43.7,
+                14,
+                16
+              ],
+              "turns": 2.6
+            }
+          ],
+          "stats": {
+            "output": 2048
+          }
+        }
+      ],
+      "from": [
+        0,
+        14,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts"
+    },
+    {
+      "id": "generator",
+      "parts": [
+        {
+          "item": "nextech:electrical_generator",
+          "models": [
+            {
+              "model": "nextech:machine_part/electrical_generator"
+            }
+          ],
+          "stats": {
+            "output": 1024
+          }
+        },
+        {
+          "item": "nextech:heavy_electrical_generator",
+          "models": [
+            {
+              "model": "nextech:machine_part/heavy_electrical_generator"
+            }
+          ],
+          "stats": {
+            "output": 2048
+          }
+        }
+      ],
+      "from": [
+        0,
+        14,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts"
+    },
+    {
+      "id": "shaft",
+      "parts": [
+        {
+          "item": "nextech:drive_shaft",
+          "moving": [
+            {
+              "model": "nextech:machine_part/drive_shaft",
+              "axis": "x",
+              "pivot": [
+                21.5,
+                14,
+                16
+              ],
+              "turns": 1.7
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -14
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "bolts"
+    },
+    {
+      "id": "fuel_line",
+      "parts": [
+        {
+          "item": "nextech:fuel_line",
+          "models": [
+            {
+              "model": "nextech:machine_part/fuel_line"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        12
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "pipes"
+    },
+    {
+      "id": "exhaust",
+      "parts": [
+        {
+          "item": "nextech:exhaust_pipe",
+          "models": [
+            {
+              "model": "nextech:machine_part/exhaust_pipe"
+            }
+          ],
+          "effects": [
+            {
+              "particle": {
+                "type": "minecraft:smoke"
+              },
+              "at": [
+                28.7,
+                37.4,
+                8.3
+              ],
+              "speed": [
+                0,
+                0.05,
+                0
+              ],
+              "every": 2
+            },
+            {
+              "particle": {
+                "type": "minecraft:large_smoke"
+              },
+              "at": [
+                28.7,
+                37.4,
+                8.3
+              ],
+              "speed": [
+                0,
+                0.03,
+                0
+              ],
+              "every": 13
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "pipes"
+    },
+    {
+      "id": "panel",
+      "parts": [
+        {
+          "item": "nextech:control_panel",
+          "models": [
+            {
+              "model": "nextech:machine_part/control_panel"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires"
+    }
+  ],
+  "running": {
+    "sound": "minecraft:block.piston.contract",
+    "every": 4,
+    "volume": 0.12,
+    "pitch": 0.6
+  },
+  "notes": [
+    {
+      "text": "Fill in diesel with a bucket or a pipe, at any of its blocks. A Melter makes it from coal.",
+      "cell": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "text": "Better parts can go in at any time: use them on the machine, and the old ones come back."
+    }
+  ]
+}

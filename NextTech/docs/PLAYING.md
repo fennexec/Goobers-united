@@ -74,6 +74,22 @@ below. Power goes to any side. What they made leaves by itself into a pipe, tank
 pipe to the Mixer's other side; a pipe from the Mixer's back to the top or a side of the Bottler; a chest behind the Bottler. Keep the pipe lines a block apart, or
 they join. A machine that touches the next one's port needs no pipe.
 
+## The Diesel Generator
+
+1. Put up a box of **Machine Frames**, 3 across, 2 deep and 2 high: 12 of them.
+2. Stand where its front shall be and use the parts on it in this order: **Diesel Engine, Electrical Generator, Drive Shaft, Fuel Line, Exhaust Pipe, Control Panel.** The part in your hand shows where it goes.
+   Each part is then fastened by hand: hold the mouse button on a bolt and turn it clockwise, or lead pipes and wires to the port with the same marks. Or click "Do it for me" and wait four seconds.
+   If you stop, use the machine with an empty hand to go on. Sneak-use with an empty hand takes the last part out.
+   **To see it all beforehand:** use a placed frame with empty hands, or put the mouse on one in your inventory and hold W. Choose the generator and watch.
+   **Show me where** then shows where the frames go while you hold them. The menu has ideas for other things too.
+3. Fill in **Diesel** with buckets or a pipe, at any of its blocks. A **Melter** makes 150 mB from a piece of coal.
+4. Lead **Reinforced Cable** to the lower front corner on the right, where the terminals are. Only this block takes a cable.
+
+5. If you like, cover it with **Machine Panels** and **Vented Panels**. Sneak-use a panel with an empty hand to take it off.
+
+It makes up to 1,024 FE/t and burns only what is used. For 2,048 FE/t use a **Turbo Diesel Engine** and a **Heavy Electrical Generator** on it; the old parts come back. Break it
+anywhere and you get everything back but the diesel.
+
 ## Power and the laptop
 
 **No electricity, no network.** Routers (8 FE/t), switches (2 FE/t), access points (6 FE/t) and

@@ -7,7 +7,7 @@ import dev.nextech.mod.content.machine.MachineBlockEntity;
 import dev.nextech.mod.fluid.FluidData;
 import dev.nextech.mod.fluid.FluidHost;
 import dev.nextech.mod.fluid.FluidWorld;
-import dev.nextech.mod.fluid.LevelFluids;
+import dev.nextech.mod.fluid.Beside;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
@@ -51,6 +51,7 @@ public final class PumpBlockEntity extends MachineBlockEntity implements FluidHo
 	private final SourceFinder sources = new SourceFinder();
 	/** How much of the next source block has been sucked in, droplets. */
 	private long sucked;
+	private @Nullable Beside beside;
 	private long restUntil;
 	private long movedAt = Long.MIN_VALUE / 2;
 	private int firstSide;
@@ -103,14 +104,14 @@ public final class PumpBlockEntity extends MachineBlockEntity implements FluidHo
 		if (!(level instanceof ServerLevel server)) {
 			return;
 		}
-		LevelFluids fluids = NexTechRuntime.fluids().map(f -> f.of(server)).orElse(null);
-		if (fluids == null) {
+		Beside around = beside(server);
+		if (around == null) {
 			return;
 		}
 		long most = Math.max(1, SPEED * fe / RATE);
 		BlockPos before = getBlockPos().below();
-		Storage<FluidVariant> from = fluids.storage(before, Direction.UP);
-		boolean out = push(fluids, from, most);
+		Storage<FluidVariant> from = around.storage(Direction.DOWN);
+		boolean out = push(around, from, most);
 		boolean in = from != null && from.supportsExtraction() ? draw(from, most) : suck(server, before, most);
 		if (in || out) {
 			movedAt = level.getGameTime();
@@ -119,8 +120,16 @@ public final class PumpBlockEntity extends MachineBlockEntity implements FluidHo
 		}
 	}
 
+	/** What is around it, found when first asked. */
+	private @Nullable Beside beside(ServerLevel server) {
+		if (beside == null) {
+			beside = NexTechRuntime.fluids().map(f -> new Beside(f.of(server), getBlockPos())).orElse(null);
+		}
+		return beside;
+	}
+
 	/** Pushes out to all sides but the intake, evenly; a storage that is also at the intake is left out, or it would go in circles. */
-	private boolean push(LevelFluids fluids, @Nullable Storage<FluidVariant> from, long most) {
+	private boolean push(Beside around, @Nullable Storage<FluidVariant> from, long most) {
 		if (chamber.amount == 0) {
 			return false;
 		}
@@ -129,7 +138,7 @@ public final class PumpBlockEntity extends MachineBlockEntity implements FluidHo
 		firstSide = (firstSide + 1) % sides.length;
 		for (int i = 0; i < sides.length; i++) {
 			Direction side = sides[(firstSide + i) % sides.length];
-			Storage<FluidVariant> storage = side == Direction.DOWN ? null : fluids.storage(getBlockPos().relative(side), side.getOpposite());
+			Storage<FluidVariant> storage = side == Direction.DOWN ? null : around.storage(side);
 			if (storage != null && storage != from && storage.supportsInsertion()) {
 				to.put(side, storage);
 			}
@@ -203,14 +212,14 @@ public final class PumpBlockEntity extends MachineBlockEntity implements FluidHo
 		if (!(level instanceof ServerLevel server) || server.getGameTime() % NECK_TICKS != 0) {
 			return;
 		}
-		LevelFluids fluids = NexTechRuntime.fluids().map(f -> f.of(server)).orElse(null);
+		Beside around = beside(server);
 		BlockState state = getBlockState();
-		if (fluids == null || !(state.getBlock() instanceof PumpBlock)) {
+		if (around == null || !(state.getBlock() instanceof PumpBlock)) {
 			return;
 		}
 		BlockState shown = state;
 		for (var neck : PumpBlock.NECKS.entrySet()) {
-			shown = shown.setValue(neck.getValue(), fluids.storage(getBlockPos().relative(neck.getKey()), neck.getKey().getOpposite()) != null);
+			shown = shown.setValue(neck.getValue(), around.storage(neck.getKey()) != null);
 		}
 		if (shown != state) {
 			server.setBlock(getBlockPos(), shown, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);

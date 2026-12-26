@@ -27,6 +27,9 @@ final class NetworkSolver {
 	final boolean[] excluded;
 	/** Validated net consumer requests (before loss), kept for reporting. */
 	final long[] request;
+	/** What all producers offer and all consumers want this tick, for the report. */
+	long offered;
+	long requested;
 
 	/** Results of the last solve. */
 	final long[] srcFlow;

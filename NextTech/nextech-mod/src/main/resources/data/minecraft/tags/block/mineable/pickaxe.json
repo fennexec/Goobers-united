@@ -25,6 +25,9 @@
     "nextech:pump",
     "nextech:melter",
     "nextech:mixer",
-    "nextech:bottler"
+    "nextech:bottler",
+    "nextech:diesel_generator",
+    "nextech:machine_frame",
+    "nextech:machine_space"
   ]
 }

@@ -227,4 +227,22 @@ class OwnershipStoreTest {
 		g.put("provenance", garbage);
 		assertTrue(OwnershipStore.onDiskSnapshots(g).isEmpty());
 	}
+
+	@Test
+	void everySaveIsInOrderAndHasTheLatest() {
+		DeviceStateSavedData data = DeviceStateSavedData.parse(new CompoundTag());
+		OwnershipStore s = data.ownership();
+		for (int i : new int[] {5, 2, 9, 1}) {
+			s.putSnapshot(Snapshot.of(new DeviceId(new UUID(1, i)), OwnershipState.KNOWN_OWNER, ALICE, AT, 500L, Origin.CREATED, i));
+			s.removed(new DeviceId(new UUID(2, i)), i);
+		}
+		CompoundTag first = data.write();
+		assertEquals(first, data.write(), "nothing changed");
+		assertEquals(java.util.List.of(1L, 2L, 5L, 9L), first.getListOrEmpty("provenance").compoundStream().map(t -> t.getLongOr("at", 0)).toList());
+		assertEquals(java.util.List.of(1L, 2L, 5L, 9L), first.getListOrEmpty("removed").compoundStream().map(t -> t.getLongOr("at", 0)).toList());
+		s.putSnapshot(Snapshot.of(new DeviceId(new UUID(1, 2)), OwnershipState.OWNERSHIP_UNKNOWN, null, AT, null, Origin.UNKNOWN_SET, 77));
+		s.removed(new DeviceId(new UUID(1, 5)), 78);
+		assertEquals(java.util.List.of(1L, 77L, 9L), data.write().getListOrEmpty("provenance").compoundStream().map(t -> t.getLongOr("at", 0)).toList());
+		assertEquals(first, DeviceStateSavedData.parse(first).write(), "and back");
+	}
 }

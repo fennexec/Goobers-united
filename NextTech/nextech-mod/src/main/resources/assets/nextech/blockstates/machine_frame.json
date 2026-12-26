@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "fabric:type": "nextech:machine_frame",
+      "particle": "nextech:block/kit_steel"
+    }
+  }
+}

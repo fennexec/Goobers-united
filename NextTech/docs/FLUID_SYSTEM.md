@@ -38,6 +38,7 @@ storages are Fabric Transfer API storages (`FluidStorage.SIDED`), so machines, t
 - **Hidden pipes:** a full block without a block entity used on a pipe takes its place, and the pipe goes on inside. When that block is mined,
   blown up or pushed away, the pipe is visible again. Sneak-use with an empty hand or a pipe takes it out. Whoever holds a pipe or the Cable Tool sees
   hidden pipes through the blocks.
+- **What is beside** a pipe, pump or machine is remembered (`Beside`, on Fabric's `BlockApiCache`), not searched for each tick. Use it for anything that asks every tick.
 - **A pipe that is removed loses its fluid** (at most half a bucket).
 
 ## 4. Saving

@@ -485,9 +485,11 @@ public final class PresenceSensorGameTests {
 				.thenExecute(() -> {
 					check(helper, unloaded.stream().noneMatch(cp -> helper.getLevel().getChunkSource().hasChunk(cp.x, cp.z)),
 							"a 32-block radius loads none of the " + unloaded.size() + " unloaded chunks around it");
+					check(helper, !present(helper, s), "nobody there yet, but players are at " + helper.getLevel().players().stream().map(o -> o.getScoreboardName() + " " + o.position()).toList()
+							+ ", sensor " + helper.absolutePos(s));
 					place(helper, p, s, 3.0);
 				})
-				.thenWaitUntil(() -> check(helper, present(helper, s) && runs(any) == 1, "enter"))
+				.thenWaitUntil(() -> check(helper, present(helper, s) && runs(any) == 1, "enter: present " + present(helper, s) + ", runs " + runs(any) + ", player " + p.position()))
 				.thenExecute(() -> {
 					// the radius is stored with the device, nothing about players
 					DeviceStateSavedData data = helper.getLevel().getServer().overworld().getDataStorage().computeIfAbsent(DeviceStateSavedData.TYPE);

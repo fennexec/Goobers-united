@@ -5,6 +5,9 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import dev.nextech.core.network.cable.CablePos;
 import dev.nextech.mod.NexTechRuntime;
+import dev.nextech.mod.api.machine.MachineKitBlock;
+import dev.nextech.mod.api.machine.MachineKitBlockEntity;
+import dev.nextech.mod.content.diesel.DieselContent;
 import dev.nextech.mod.content.energy.EnergyContent;
 import dev.nextech.mod.content.energy.GeneratorBlockEntity;
 import dev.nextech.mod.content.fluid.FluidContent;
@@ -30,11 +33,14 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ProtocolInfo;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -75,7 +81,8 @@ import java.util.UUID;
  * Many big magma cream factories with players and open laptops, for scripts/factory-load-test.sh, only with
  * {@code -Dnextech.factoryload=true}. One factory takes 4 by 4 chunks: 40 lines (chest, hopper, melter, pump on lava, mixer, two
  * bottlers, two chests, 10 pipes), 560 solar panels, 64 generators, 64 batteries, 8 laptops, a router and an access point,
- * all on one floor of reinforced cable.
+ * all on one floor of reinforced cable; and a power hall: 32 diesel generators in two rows on one pipe, fed from 4 tanks, and 64 machines that
+ * want 400 to 600 FE/t each, another amount every second.
  *
  * <pre>
  * /nextechfactory grow n      builds factories until there are n
@@ -95,6 +102,8 @@ final class FactoryLoadCommands {
 	private static final int COLUMNS = 8;
 	private static final int ROWS = 5;
 	private static final int LAPTOPS = 8;
+	private static final int GENERATORS = 32;
+	private static final boolean HALL = !Boolean.getBoolean("nextech.factoryload.nohall");
 	/** How often an open screen asks, as LaptopScreen does. */
 	private static final int ASK_TICKS = 20;
 
@@ -125,6 +134,9 @@ final class FactoryLoadCommands {
 		ServerTickEvents.START_SERVER_TICK.register(server -> {
 			tickStart = System.nanoTime();
 			BOTS.forEach(Bot::tick);
+			if (HALL && server.getTickCount() % 200 == 0) {
+				FACTORIES.forEach(at -> refuel(server.overworld(), at));
+			}
 			if (edits && server.getTickCount() % 4 == 0 && !FACTORIES.isEmpty()) {
 				int n = server.getTickCount() / 4;
 				BlockPos at = FACTORIES.get(n / 2 % FACTORIES.size()).offset(SIZE, CABLES, 20);
@@ -204,11 +216,51 @@ final class FactoryLoadCommands {
 			TestPowerAt.single(level, at.offset(x, FLOOR, 46));
 			put(level, at.offset(x, FLOOR, 48), EnergyContent.BATTERY);
 		}
+		if (HALL) {
+			hall(level, at);
+		}
 		BlockPos router = at.offset(20, FLOOR, 54);
 		put(level, router, NetworkContent.ROUTER);
 		put(level, router.east(2), NetworkContent.ACCESS_POINT);
 		for (int i = 0; i < LAPTOPS; i++) {
 			put(level, laptop(at, i), NetworkContent.LAPTOP);
+		}
+	}
+
+	/** Diesel generators back to back along one pipe; the tanks are filled up from outside. */
+	private static void hall(ServerLevel level, BlockPos at) {
+		for (int x = 0; x < SIZE; x++) {
+			put(level, at.offset(x, FLOOR, 58), FluidContent.METAL_PIPE);
+			put(level, at.offset(x, FLOOR, 62), TestMachineKitContent.load.block());
+		}
+		for (int i = 0; i < GENERATORS; i++) {
+			BlockPos pos = generator(at, i);
+			level.setBlockAndUpdate(pos, DieselContent.GENERATOR.block().defaultBlockState().setValue(MachineKitBlock.FACING, i % 2 == 0 ? Direction.NORTH : Direction.SOUTH));
+			if (level.getBlockEntity(pos) instanceof MachineKitBlockEntity machine) {
+				for (String part : new String[] {"diesel_engine", "electrical_generator", "drive_shaft", "fuel_line", "exhaust_pipe", "control_panel"}) {
+					machine.fit(new ItemStack(BuiltInRegistries.ITEM.getValue(ResourceLocation.fromNamespaceAndPath("nextech", part))));
+				}
+			}
+		}
+		for (int i = 0; i < 4; i++) {
+			put(level, at.offset(i * 16 + 3, FLOOR, 57), FluidContent.TANK);
+		}
+		refuel(level, at);
+	}
+
+	private static BlockPos generator(BlockPos at, int i) {
+		return i % 2 == 0 ? at.offset(i * 2, FLOOR, 56) : at.offset(i / 2 * 4 + 2, FLOOR, 60);
+	}
+
+	private static void refuel(ServerLevel level, BlockPos at) {
+		for (int i = 0; i < 4; i++) {
+			var tank = FluidStorage.SIDED.find(level, at.offset(i * 16 + 3, FLOOR, 57), Direction.UP); // through the bank, as a pump would
+			if (tank != null) {
+				try (Transaction transaction = Transaction.openOuter()) {
+					tank.insert(FluidVariant.of(DieselContent.DIESEL), TankBanks.CAPACITY, transaction);
+					transaction.commit();
+				}
+			}
 		}
 	}
 
@@ -261,7 +313,7 @@ final class FactoryLoadCommands {
 
 	/** {lines working: melters, mixers, bottlers, pumps; magma creams in the chests; laptops on; laptops that reach another}. */
 	private static long[] count(ServerLevel level) {
-		long[] n = new long[7];
+		long[] n = new long[9];
 		for (BlockPos at : FACTORIES) {
 			for (int c = 0; c < COLUMNS; c++) {
 				for (int r = 0; r < ROWS; r++) {
@@ -274,6 +326,12 @@ final class FactoryLoadCommands {
 					for (int x : new int[] {2, 4}) {
 						n[4] += level.getBlockEntity(l.offset(x, 0, 7)) instanceof ChestBlockEntity chest ? chest.countItem(Items.MAGMA_CREAM) : 0;
 					}
+				}
+			}
+			for (int i = 0; HALL && i < GENERATORS; i++) {
+				if (level.getBlockEntity(generator(at, i)) instanceof MachineKitBlockEntity machine && machine.energy() > 0) {
+					n[7]++;
+					n[8] += machine.energy();
 				}
 			}
 			for (int i = 0; i < LAPTOPS; i++) {
@@ -422,11 +480,29 @@ final class FactoryLoadCommands {
 		int[] pipes = NexTechRuntime.fluids().orElseThrow().of(ctx.getSource().getServer().overworld()).counts();
 		KINDS.entrySet().stream().sorted((a, b) -> Long.compare(b.getValue()[1], a.getValue()[1])).limit(6).forEach(e -> say(ctx, String.format(Locale.ROOT,
 				"kind %s: %.0f/s, %.1f kB/s per player", e.getKey(), e.getValue()[0] / seconds / BOTS.size(), e.getValue()[1] / 1024.0 / seconds / BOTS.size())));
+		if (HALL && !FACTORIES.isEmpty()) {
+			StringBuilder rows = new StringBuilder("hall:");
+			for (int i = 0; i < GENERATORS; i++) {
+				if (ctx.getSource().getServer().overworld().getBlockEntity(generator(FACTORIES.getFirst(), i)) instanceof MachineKitBlockEntity machine) {
+					rows.append(' ').append(machine.energy()).append('@').append(machine.tanks().getFirst().percent()).append(machine.finished() ? "%" : "% unfinished");
+				}
+			}
+			long wanted = 0;
+			long got = 0;
+			for (int x = 0; x < SIZE; x++) {
+				if (ctx.getSource().getServer().overworld().getBlockEntity(FACTORIES.getFirst().offset(x, FLOOR, 62)) instanceof MachineKitBlockEntity load) {
+					var status = NexTechRuntime.energy().flatMap(e -> load.deviceId().flatMap(e::node).map(e::status)).orElse(null);
+					wanted += status == null ? 0 : status.requested();
+					got += status == null ? 0 : status.received();
+				}
+			}
+			say(ctx, rows + "; loads got " + got + " of " + wanted + " FE/t");
+		}
 		return say(ctx, String.format(Locale.ROOT, "report factories %d players %d | tick mean %.2f p50 %.2f p95 %.2f p99 %.2f max %.2f ms tps %.1f | cores %.2f gc %d ms live %d MB of %d | "
-						+ "packets/s/player %.0f kB/s/player %.1f | melters %d mixers %d bottlers %d pumps %d laptops %d online %d switched on %d times pipes %d busy %d cream/min %.0f", FACTORIES.size(), BOTS.size(),
+						+ "packets/s/player %.0f kB/s/player %.1f | melters %d mixers %d bottlers %d pumps %d laptops %d online %d switched on %d times pipes %d busy %d cream/min %.0f diesel %d of %d making %d FE/t", FACTORIES.size(), BOTS.size(),
 				Arrays.stream(t).average().orElse(0) / 1e6, at(t, 50), at(t, 95), at(t, 99), at(t, 100), counted / seconds, cores, gc, live, vm.maxMemory() >> 20,
 				BOTS.isEmpty() ? 0 : packets / seconds / BOTS.size(), BOTS.isEmpty() ? 0 : bytes / 1024.0 / seconds / BOTS.size(),
-				n[0], n[1], n[2], n[3], n[5], n[6], switchedOn, pipes[0], pipes[1], (n[4] - creamStart) * 60 / seconds));
+				n[0], n[1], n[2], n[3], n[5], n[6], switchedOn, pipes[0], pipes[1], (n[4] - creamStart) * 60 / seconds, n[7], HALL ? FACTORIES.size() * GENERATORS : 0, n[8]));
 	}
 
 	private static double at(long[] sorted, int percent) {

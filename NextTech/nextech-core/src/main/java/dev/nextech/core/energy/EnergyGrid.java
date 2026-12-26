@@ -90,6 +90,8 @@ public final class EnergyGrid {
 	private final List<BreakerEvent> pendingEvents = new ArrayList<>();
 	private long nextNodeId = 1;
 	private int nextNetworkId = 1;
+	/** From this many nodes on, networks are solved on several threads; below, waking them would cost more than it saves. */
+	int parallelFrom = 4000;
 	private long tick;
 	private int visitStamp;
 
@@ -178,6 +180,7 @@ public final class EnergyGrid {
 		if (node == null) {
 			return false;
 		}
+		node.gone = true;
 		for (GridLink l : List.copyOf(node.links)) {
 			l.other(node).links.remove(l);
 		}
@@ -520,7 +523,9 @@ public final class EnergyGrid {
 				rebuilt++;
 			}
 		}
-		// 2-5. Each network independently, in id order.
+		// 2-5. Each network independently, in id order: all are read, then solved, then the results are applied.
+		List<GridNetwork> busy = new ArrayList<>();
+		int size = 0;
 		for (GridNetwork net : networks.values()) {
 			CompiledNetwork cn = net.compiled;
 			if (cn.producers.length == 0 && cn.consumers.length == 0 && cn.storages.length == 0) {
@@ -530,12 +535,24 @@ public final class EnergyGrid {
 				}
 				continue;
 			}
-			reports.add(simulate(net, faults, events));
+			read(net, faults);
+			busy.add(net);
+			size += cn.nodes.length;
+		}
+		if (busy.size() > 1 && size >= parallelFrom) {
+			// a solver only sees the numbers of its own network, so several can work at once; the results are the same
+			busy.parallelStream().forEach(net -> net.solver.solve());
+		} else {
+			busy.forEach(net -> net.solver.solve());
+		}
+		for (GridNetwork net : busy) {
+			reports.add(apply(net, faults, events));
 		}
 		return new EnergyTickReport(tick, reports, faults, events, rebuilt);
 	}
 
-	private NetworkReport simulate(GridNetwork net, List<EnergyFault> faults, List<BreakerEvent> events) {
+	/** Asks a network's devices what they offer and want. */
+	private void read(GridNetwork net, List<EnergyFault> faults) {
 		CompiledNetwork cn = net.compiled;
 		NetworkSolver s = net.solver;
 		int p = cn.producers.length;
@@ -585,9 +602,18 @@ public final class EnergyGrid {
 			s.snkMax[c + j] = EnergyMath.grossFor(charge, cn.storageLoss[j]);
 		}
 
-		// 3. Allocate.
-		s.solve();
+		s.offered = offered;
+		s.requested = requested;
+	}
 
+	/** Gives a solved network's devices their results, and checks them. */
+	private NetworkReport apply(GridNetwork net, List<EnergyFault> faults, List<BreakerEvent> events) {
+		CompiledNetwork cn = net.compiled;
+		NetworkSolver s = net.solver;
+		int p = cn.producers.length;
+		int c = cn.consumers.length;
+		int k = cn.storages.length;
+		long[] request = s.request;
 		// 4. Apply results.
 		long produced = 0;
 		long consumed = 0;
@@ -642,8 +668,8 @@ public final class EnergyGrid {
 				storageOut -= netExchange;
 			}
 		}
-		NetworkReport report = new NetworkReport(net.id, cn.nodes.length, s.routed, s.constrained, s.degraded, s.reused, offered, produced,
-				requested, consumed, storageIn, storageOut, losses);
+		NetworkReport report = new NetworkReport(net.id, cn.nodes.length, s.routed, s.constrained, s.degraded, s.reused, s.offered, produced,
+				s.requested, consumed, storageIn, storageOut, losses);
 		// 5. Audit, then breakers.
 		if (!report.balanced()) {
 			throw new IllegalStateException("energy balance violated: " + report);
@@ -724,12 +750,43 @@ public final class EnergyGrid {
 	 */
 	public Optional<NodeStatus> status(long id) {
 		GridNode n = nodes.get(id);
-		if (n == null) {
-			return Optional.empty();
-		}
-		return Optional.of(new NodeStatus(n.id, n.kind, n.active(), n.network == null ? -1 : n.network.id,
+		return n == null ? Optional.empty() : Optional.of(status(n));
+	}
+
+	private static NodeStatus status(GridNode n) {
+		return new NodeStatus(n.id, n.kind, n.active(), n.network == null ? -1 : n.network.id,
 				n.lastProduced, n.lastReceived, n.lastRequested, n.lastStorageNet,
-				n.kind == NodeKind.BREAKER ? n.lastLoad : -1));
+				n.kind == NodeKind.BREAKER ? n.lastLoad : -1);
+	}
+
+	/** A node to look at every tick without searching for it. */
+	public static final class Handle {
+		private final GridNode node;
+
+		private Handle(GridNode node) {
+			this.node = node;
+		}
+
+		/** @return the node's id */
+		public long id() {
+			return node.id;
+		}
+
+		/** @return its last-tick view, or {@code null} once it has left the grid */
+		public NodeStatus status() {
+			return node.gone ? null : EnergyGrid.status(node);
+		}
+	}
+
+	/**
+	 * A handle to a node, for reading its status often.
+	 *
+	 * @param id the node
+	 * @return the handle, or {@code null} if there is no such node
+	 */
+	public Handle handle(long id) {
+		GridNode n = nodes.get(id);
+		return n == null ? null : new Handle(n);
 	}
 
 	/**

@@ -1,6 +1,8 @@
 package dev.nextech.gametest;
 
 import dev.nextech.client.LaptopScreen;
+import dev.nextech.mod.api.machine.Fastening;
+import dev.nextech.mod.content.kit.Assembly;
 import dev.nextech.mod.content.network.LaptopBlock;
 import dev.nextech.mod.content.network.NetworkBlock;
 import org.lwjgl.glfw.GLFW;
@@ -173,6 +175,7 @@ public final class NexTechMultiplayerClientTest implements FabricClientGameTest 
 		cable(ctx, 0, Y, 2);
 		pause(ctx, 80);
 		screenshot(ctx, "mp-a-overview");
+		assembly(ctx);
 
 		// Analyzer: A, then B, on the glass.
 		slot(ctx, 3);
@@ -1118,6 +1121,31 @@ public final class NexTechMultiplayerClientTest implements FabricClientGameTest 
 		return statusContains(ctx, pos, text);
 	}
 
+	/** A puts a part into a machine and has it fastened; B sees A at work, and that it ends. */
+	private void assembly(ClientGameTestContext ctx) {
+		cmd(ctx, "fill 8 " + Y + " -12 10 " + (Y + 1) + " -11 nextech:machine_frame");
+		give(ctx, "@s", 8, "nextech:diesel_engine");
+		tp(ctx, "PlayerB", 6.5, -15.5);
+		tp(ctx, "@s", 9.5, -14.5);
+		slot(ctx, 8);
+		lookAt(ctx, 9.5, Y + 0.6, -12);
+		use(ctx);
+		check(waitUntil(ctx, 60, mc -> mc.screen instanceof dev.nextech.client.FastenScreen), "A: the game opens after A puts the engine in");
+		int n = request(ctx, "observe-work");
+		awaitFile(ctx, "ack-" + n, 1200);
+		ctx.clickScreenButton("Do it for me");
+		check(waitUntil(ctx, 200, mc -> mc.screen == null && !mc.player.hasAttached(Assembly.WORK)), "A: the part is fastened and the game closes");
+		checkResult(ctx, n);
+		cmd(ctx, "fill 8 " + Y + " -12 10 " + (Y + 1) + " -11 air");
+		cmd(ctx, "kill @e[type=item]");
+		tp(ctx, "PlayerB", 2.5, -5.5);
+		tp(ctx, "@s", -1.5, -3.5);
+	}
+
+	private static Assembly.Work workOfA(Minecraft mc) {
+		return mc.level.players().stream().filter(p -> p.getGameProfile().name().equals("PlayerA")).findFirst().map(p -> p.getAttached(Assembly.WORK)).orElse(null);
+	}
+
 	private int request(ClientGameTestContext ctx, String action) {
 		int n = ++requests;
 		touch("req-" + n, action);
@@ -1162,6 +1190,13 @@ public final class NexTechMultiplayerClientTest implements FabricClientGameTest 
 					results.add(result(waitUntil(ctx, 200, mc -> lit(mc, T2)),
 							"B: T2 lights up in B's client after A's redstone pulse into T1"));
 					screenshot(ctx, "mp-b-signal-" + n);
+				}
+				case "observe-work" -> {
+					lookAt(ctx, 9.3, Y + 1.2, -14);
+					results.add(result(waitUntil(ctx, 100, mc -> workOfA(mc) instanceof Assembly.Work w && w.kind() == Fastening.BOLTS), "B: B sees A tighten bolts"));
+					screenshot(ctx, "mp-b-a-at-work");
+					touch("ack-" + n, "");
+					results.add(result(waitUntil(ctx, 300, mc -> workOfA(mc) == null), "B: B sees that A is done"));
 				}
 				case "remove-cell" -> {
 					slot(ctx, 0);
@@ -1268,8 +1303,8 @@ public final class NexTechMultiplayerClientTest implements FabricClientGameTest 
 							"B: B opens it on L2: A's text"));
 					ctx.runOnClient(mc -> net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new dev.nextech.mod.sync.LaptopActionPayload(
 							L2, dev.nextech.mod.sync.LaptopActionPayload.Action.FILE_OPEN, java.util.Optional.empty(), 0, id)));
-					pause(ctx, 20);
-					results.add(result(ctx.computeOnClient(mc -> mc.screen instanceof LaptopScreen s && s.data().files().open().isEmpty()),
+					// the copy stays in view until the answer, which the server may leave to the screen's next refresh
+					results.add(result(waitUntil(ctx, 200, mc -> mc.screen instanceof LaptopScreen s && s.data().files().open().isEmpty()),
 							"B: L1's file id opens nothing on L2 (no remote file access)"));
 					ctx.runOnClient(mc -> {
 						net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new dev.nextech.mod.sync.LaptopActionPayload(

@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import dev.nextech.mod.NexTechLog;
+import dev.nextech.mod.NexTechRuntime;
 import dev.nextech.mod.laptop.AppSession;
 import dev.nextech.mod.laptop.AppSessions;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -308,7 +309,9 @@ public final class LaptopActions {
 		}
 		AppView view;
 		try {
-			view = app.get().view(session.get());
+			LaptopApp shown = app.get();
+			AppSession open = session.get();
+			view = NexTechRuntime.energy().map(e -> e.reading(() -> shown.view(open))).orElseGet(() -> shown.view(open));
 		} catch (RuntimeException e) {
 			NexTechLog.MAIN.error("Laptop app {} failed to build its view", app.get().id(), e);
 			view = AppView.builder(app.get().title()).feedback("This app failed (the server logged the error)", false).build();

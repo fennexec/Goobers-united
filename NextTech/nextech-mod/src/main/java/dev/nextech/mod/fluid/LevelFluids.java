@@ -62,7 +62,7 @@ public final class LevelFluids {
 	private final LongLinkedOpenHashSet marked = new LongLinkedOpenHashSet();
 	private final LongLinkedOpenHashSet resend = new LongLinkedOpenHashSet();
 	private final Set<Pipe> feeding = new LinkedHashSet<>();
-	private final Set<Pipe> untold = new LinkedHashSet<>();
+	private final List<Pipe> untold = new ArrayList<>();
 	private final Set<FluidHost> hosts = new LinkedHashSet<>();
 	private final TankBanks tanks = new TankBanks(this);
 
@@ -203,7 +203,7 @@ public final class LevelFluids {
 		storages.remove(key);
 		grid.remove(key);
 		feeding.remove(pipe);
-		untold.remove(pipe);
+		pipe.untold = false;
 	}
 
 	// ------------------------------------------------------------------ a tick
@@ -369,6 +369,8 @@ public final class LevelFluids {
 		tanks.feed(now);
 		grid.tick();
 		Set<LevelChunk> unsaved = new LinkedHashSet<>();
+		long last = 0;
+		boolean any = false;
 		for (Cell<FluidVariant> cell : grid.takeChanged()) {
 			Pipe pipe = pipes.get(cell.pos());
 			if (pipe != null) {
@@ -376,10 +378,18 @@ public final class LevelFluids {
 					pipe.unknown = null;
 					pipe.unknownAmount = 0;
 				}
-				untold.add(pipe);
-				LevelChunk chunk = loaded(pipe.pos());
-				if (chunk != null) {
-					unsaved.add(chunk);
+				if (!pipe.untold) {
+					pipe.untold = true;
+					untold.add(pipe);
+				}
+				long at = ChunkPos.asLong(pipe.pos());
+				if (at != last || !any) { // neighbours mostly follow each other
+					any = true;
+					last = at;
+					LevelChunk chunk = loaded(pipe.pos());
+					if (chunk != null) {
+						unsaved.add(chunk);
+					}
 				}
 			}
 		}
@@ -399,12 +409,15 @@ public final class LevelFluids {
 		int ends = Integer.bitCount(pipe.ends);
 		long left = Math.min(pipe.amount(), PipeGrid.MAX_FLOW);
 		boolean any = false;
+		if (pipe.beside == null) {
+			pipe.beside = new Beside(this, pipe.pos());
+		}
 		PipeStorage own = storages.get(pipe.pos().asLong());
 		for (Direction side : SIDES) {
 			if ((pipe.ends & 1 << side.ordinal()) == 0) {
 				continue;
 			}
-			Storage<FluidVariant> device = storage(pipe.pos().relative(side), side.getOpposite());
+			Storage<FluidVariant> device = pipe.beside.storage(side);
 			long share = Math.ceilDiv(left, ends--);
 			long moved = 0;
 			if (device instanceof TankBanks.Bank bank) {
@@ -427,6 +440,10 @@ public final class LevelFluids {
 	private void tell() {
 		Map<ChunkPos, List<Pipe>> news = new LinkedHashMap<>();
 		for (Pipe pipe : untold) {
+			if (!pipe.untold) {
+				continue;
+			}
+			pipe.untold = false;
 			if (pipe.level() != pipe.toldLevel || !pipe.fluid().equals(pipe.toldFluid)) {
 				pipe.toldLevel = pipe.level();
 				pipe.toldFluid = pipe.fluid();

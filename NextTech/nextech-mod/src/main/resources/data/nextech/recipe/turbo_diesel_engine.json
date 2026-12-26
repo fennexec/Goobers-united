@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "GPG",
+    "DED",
+    "GPG"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "E": "nextech:diesel_engine",
+    "G": "minecraft:gold_ingot",
+    "P": "nextech:metal_pipe"
+  },
+  "result": {
+    "id": "nextech:turbo_diesel_engine",
+    "count": 1
+  }
+}

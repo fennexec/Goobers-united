@@ -2,6 +2,7 @@ package dev.nextech.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.nextech.client.CableRenderer;
+import dev.nextech.client.KitSite;
 import dev.nextech.client.PipeRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeStorage;
@@ -21,5 +22,6 @@ abstract class LevelRendererMixin {
 	private void nextech$cables(PoseStack pose, LevelRenderState state, SubmitNodeStorage out, CallbackInfo info) {
 		CableRenderer.submit(pose, state.cameraRenderState.pos, out);
 		PipeRenderer.submit(pose, state.cameraRenderState.pos, out);
+		KitSite.draw(pose, state.cameraRenderState.pos, out);
 	}
 }

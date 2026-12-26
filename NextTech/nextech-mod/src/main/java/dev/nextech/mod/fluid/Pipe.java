@@ -29,9 +29,13 @@ public final class Pipe {
 	int ends;
 	/** The next tick it tries them, after none took anything. */
 	long nextPush;
+	/** What is around it. */
+	@Nullable Beside beside;
 	/** What clients were told. */
 	FluidVariant toldFluid = FluidVariant.blank();
 	int toldLevel;
+	/** Its content changed since clients were last told; it is in the list of those once, or more often if it left and came back. */
+	boolean untold;
 
 	/** Client only: the level drawn, 0 to 1, which follows the real one. */
 	public float shown = -1;

@@ -75,6 +75,9 @@ A level display (the battery gauge) uses its category accent, not a status colou
   model). Pictures that run across cells repeat every 16 px without a seam and with low contrast. A cell of a group
   over the limit has a red ring in its window and lid.
 - One shared texture, `indicators.png`, holds the LED colours as 4×4 cells. LED elements map into a cell's centre.
+- **Smooth shapes** are for machine parts only (MACHINE_KIT.md §4): what is round in reality may be round, such as pulleys, tanks, pipes and fan blades. Everything else is a box with a small bevel (0.35 px) in a
+  lighter, worn tone. The texture stays pixel art of 16 px per block, so it still looks like Minecraft. Every material has five tones from shadow to light (`TONES` in `generate_diesel.py`):
+  soft patches of three of them, a few scratches, bright edges. Depth comes from real geometry (bolts, ribs, grooves) and from soft shadows in the corners' colours, never from blurred textures.
 - Models are generated, never hand-edited (ASSET_PIPELINE.md).
 
 ## 5. Proportions and direction

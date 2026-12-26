@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IOI",
+    "OBO",
+    "IPI"
+  ],
+  "key": {
+    "B": "minecraft:iron_block",
+    "I": "minecraft:iron_ingot",
+    "O": "minecraft:piston",
+    "P": "nextech:metal_pipe"
+  },
+  "result": {
+    "id": "nextech:diesel_engine",
+    "count": 1
+  }
+}

@@ -38,6 +38,7 @@ Players need Fabric API, NexTech and your jar in `mods`, on the server and on ev
 |---|---|
 | everything in `dev.nextech.api` | plain Java, no Minecraft classes |
 | `dev.nextech.mod.api` | `HiddenCableItem`, `ItemCharging`, `ItemCharger`, `NexTechTab`, `StoredFluid` |
+| `dev.nextech.mod.api.machine` | the machine kit ([MACHINE_KIT.md](MACHINE_KIT.md)) |
 | `dev.nextech.mod.device.DeviceHostBlock` and `DeviceHostBlockEntity` | the base of every device |
 
 **Nothing else.** You will see other `dev.nextech.mod` classes. They are internal and change without notice, `dev.nextech.core` too. If you
@@ -74,7 +75,9 @@ They are called every tick on the server: be quick, load no chunks. What you sto
 
 **On the laptop, in automations and server controls.** Declare features (§8.3) and answer for them with `DeviceFeatures`. No screens needed.
 
-**A machine** that can be switched on and off and follows redstone like NexTech's own: the `MACHINE` capability (`Machine`).
+**A machine** with power, tanks, slots and a screen, of one block or many, built from parts: `MachineKit.register` ([MACHINE_KIT.md](MACHINE_KIT.md)). Start here for most machines.
+
+**A device of your own** that can be switched on and off and follows redstone like NexTech's own: the `MACHINE` capability (`Machine`).
 
 **A laptop app:** implement `LaptopApp`, register it (§8.4).
 

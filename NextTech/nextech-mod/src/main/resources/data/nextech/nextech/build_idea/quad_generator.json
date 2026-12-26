@@ -1,0 +1,89 @@
+{
+  "title": "Quad Generator",
+  "text": "Four Generators become one: up to 800 FE/t from coal and other furnace fuel.",
+  "steps": [
+    {
+      "title": "Place two Generators side by side",
+      "text": "Both face the same way. Two alone are a Twin Generator already.",
+      "blocks": [
+        {
+          "state": {
+            "Name": "nextech:generator",
+            "Properties": {
+              "facing": "north",
+              "part": "bottom_left"
+            }
+          },
+          "at": [
+            [
+              1,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "state": {
+            "Name": "nextech:generator",
+            "Properties": {
+              "facing": "north",
+              "part": "bottom_right"
+            }
+          },
+          "at": [
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Place two more on top",
+      "blocks": [
+        {
+          "state": {
+            "Name": "nextech:generator",
+            "Properties": {
+              "facing": "north",
+              "part": "top_left"
+            }
+          },
+          "at": [
+            [
+              1,
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "state": {
+            "Name": "nextech:generator",
+            "Properties": {
+              "facing": "north",
+              "part": "top_right"
+            }
+          },
+          "at": [
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "text": "Fill in fuel, open the screen and press Pull while the needle is in the green, five times."
+    },
+    {
+      "text": "Use Reinforced Cable: Copper Cable carries only 256 FE/t."
+    }
+  ]
+}

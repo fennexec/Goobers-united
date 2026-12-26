@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PP",
+    "AA"
+  ],
+  "key": {
+    "A": "minecraft:iron_bars",
+    "P": "nextech:machine_panel"
+  },
+  "result": {
+    "id": "nextech:vented_panel",
+    "count": 2
+  }
+}

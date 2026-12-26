@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/vented_panel",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/vented_panel",
+      "only": "p0"
+    }
+  }
+}

@@ -26,6 +26,8 @@ final class GridNode {
 	GridNetwork network;
 	int index;
 	int visit;
+	/** Taken out of the grid; whoever still holds it must ask again. */
+	boolean gone;
 
 	long lastProduced;
 	long lastReceived;

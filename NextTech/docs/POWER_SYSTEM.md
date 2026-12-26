@@ -330,7 +330,7 @@ All NexTech work runs in `END_SERVER_TICK`, in the fixed `TickPhase` order (ARCH
 |---|---|---|---|
 | — | vanilla tick (before) | block placement/removal, chunk load/unload, player use, commands. NexTech only **marks devices dirty** or queues hosts. Breaker trip/reset requests are persisted at once | no |
 | 1 | LIFECYCLE | `DeviceManager.tick()`: pending hosts are bound (capabilities built, battery storage taken from the cache or the store), chunk validation, liveness sweep. Live-host changes mark devices dirty | no |
-| 2 | TOPOLOGY | `EnergyWorld.tickTopology()`: (1) nodes whose host was removed without notification (`isRemoved()`) become dirty; (2) switches whose host state differs from the grid become dirty; (3) due automatic breaker resets; (4) dirty devices in UUID order: removed, added or rebuilt, switch/breaker state applied, six connections re-checked; (5) storages of devices that are no longer live are written to the store and evicted | **yes, only here** |
+| 2 | TOPOLOGY | `EnergyWorld.tickTopology()`: (1) solar panels whose turn it is read the daylight (each once a second, spread over the ticks); hosts that were removed in any way marked themselves dirty (`DeviceHostBlockEntity.setRemoved`); (2) switches whose host state differs from the grid become dirty; (3) due automatic breaker resets; (4) dirty devices in UUID order: removed, added or rebuilt, switch/breaker state applied, six connections re-checked; (5) storages of devices that are no longer live are written to the store and evicted | **yes, only here** |
 | 3 | POWER | `EnergyWorld.tickPower()`: `EnergyGrid.tick()` (split checks, recompilation of changed networks, allocation, §6), then automatic breaker trips are persisted | engine-internal only (an automatic trip opens the breaker from the next tick) |
 | 4 | SYNC | `EnergyWorld.tickSync()`: block-state mirrors that changed are written (flag `UPDATE_CLIENTS`) | no |
 | — | `BEFORE_SAVE` | `EnergyWorld.flushAll()` writes live storage charge into the store, before vanilla writes the saved data and before the known-good copies are refreshed | no |
@@ -550,6 +550,17 @@ The block state `slope` (`SolarSlope`, default `flat`) is set at placement from 
 ## 15. Performance in the world
 See TESTING.md §7.2 for the measured figures (dedicated server, large grid of about 4 300 energy
 blocks) and the method.
+
+What keeps a server with many large factories fast, so that nobody undoes it by accident:
+
+- **Read, solve, apply.** `EnergyGrid.tick` first asks all devices, then solves the networks, then gives out the results. Solving uses only
+  numbers of its own network. From 4,000 nodes on, the networks are solved on several threads; the results are the same to the last FE
+  (`networksSolvedAtOnceGiveTheSameAsOneAfterTheOther`). Devices are only ever called on the server thread.
+- **Nobody is looked at just in case.** A removed host reports itself. A mirror whose block changes only now and then says so
+  (`EnergyMirrorHost.mirrorsEveryTick`), and calls `EnergyWorld.mirrorSoon` when it is due. The solar panels do it like this and have no block entity ticker.
+- **No searching in the tick.** The SYNC phase holds a `EnergyGrid.Handle` to each node.
+- **A laptop's view asks for each battery bank once** (`EnergyWorld.reading`), however many batteries it lists.
+- **Saving:** ownership data is kept in order, with what is written for it. Only what changed is encoded again.
 
 ## 16. Known limitations
 - **Unloaded chunks are open circuits.** A grid spanning unloaded chunks splits, and devices in

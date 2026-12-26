@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/machine_frame",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/machine_frame",
+      "without": "joint"
+    }
+  }
+}

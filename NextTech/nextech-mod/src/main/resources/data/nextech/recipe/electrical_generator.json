@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "ICI",
+    "CBC",
+    "ICI"
+  ],
+  "key": {
+    "B": "minecraft:iron_block",
+    "C": "nextech:copper_cable",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "nextech:electrical_generator",
+    "count": 1
+  }
+}

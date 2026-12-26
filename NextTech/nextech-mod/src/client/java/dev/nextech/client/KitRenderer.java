@@ -1,0 +1,149 @@
+package dev.nextech.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.nextech.mod.api.machine.BuildPlan;
+import dev.nextech.mod.api.machine.MachineKitBlockEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Draws what is not part of the world of a machine: turning parts, parts sliding in, and the outline of the next part. */
+final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, KitRenderer.State> {
+	/** How near a player must be to see where the part in hand goes. */
+	private static final double HINT = 10;
+
+	/** From where on small things are left out, blocks. */
+	private static final double FAR = 20;
+
+	/** What is remembered of a machine from one picture to the next. */
+	private static final class Memory {
+		private double time = Double.NaN;
+		private double turned;
+		private float speed;
+	}
+
+	private record Turning(BuildPlan.Moving part, Vec3 away, float degrees) {
+	}
+
+	private record Sliding(BuildPlan.Model part, Vec3 away) {
+	}
+
+	/** What to draw. */
+	static final class State extends BlockEntityRenderState {
+		private Direction facing = Direction.NORTH;
+		private final List<Turning> turning = new ArrayList<>();
+		private final List<Sliding> sliding = new ArrayList<>();
+		private BuildPlan.@Nullable Part hint;
+		private float glow;
+		private boolean far;
+	}
+
+	KitRenderer(BlockEntityRendererProvider.Context context) {
+	}
+
+	@Override
+	public State createRenderState() {
+		return new State();
+	}
+
+	/** Also when the control block itself is out of sight: the rest of the machine may not be. */
+	@Override
+	public boolean shouldRenderOffScreen() {
+		return true;
+	}
+
+	@Override
+	public int getViewDistance() {
+		return MovingParts.VIEW_DISTANCE;
+	}
+
+	@Override
+	public void extractRenderState(MachineKitBlockEntity machine, State state, float partial, Vec3 camera, ModelFeatureRenderer.@Nullable CrumblingOverlay breaking) {
+		BlockEntityRenderer.super.extractRenderState(machine, state, partial, camera, breaking);
+		state.turning.clear();
+		state.sliding.clear();
+		state.hint = null;
+		if (machine.getLevel() == null) {
+			return;
+		}
+		state.facing = machine.facing();
+		state.far = camera.distanceToSqr(Vec3.atCenterOf(machine.getBlockPos())) > FAR * FAR;
+		double time = machine.getLevel().getGameTime() + (double) partial;
+		Memory memory = machine.drawn instanceof Memory m ? m : new Memory();
+		machine.drawn = memory;
+		float ticks = Double.isNaN(memory.time) ? 0 : (float) Math.clamp(time - memory.time, 0, 5);
+		memory.time = time;
+		float speed = machine.shownSpeed() / 100f;
+		memory.speed += (speed - memory.speed) * Math.min(1, ticks * 0.06f); // it runs up and runs down
+		if (speed == 0 && memory.speed < 0.01f) {
+			memory.speed = 0;
+		}
+		memory.turned += memory.speed * ticks / 20;
+		for (BuildPlan.Step step : machine.plan().steps()) {
+			BuildPlan.Part part = machine.part(step.id()).orElse(null);
+			if (part == null) {
+				continue;
+			}
+			Long since = machine.arriving().get(step.id());
+			float way = since == null ? 0 : (float) Math.clamp(1 - (time - since) / MachineKitBlockEntity.SLIDE_TICKS, 0, 1);
+			Vec3 away = way == 0 ? Vec3.ZERO : step.from().scale(way * way * (3 - 2 * way));
+			for (BuildPlan.Moving moving : part.moving()) {
+				state.turning.add(new Turning(moving, away, (float) (memory.turned * moving.turns() * 360 % 360)));
+			}
+			if (since != null) {
+				part.models().forEach(m -> state.sliding.add(new Sliding(m, away)));
+			}
+		}
+		LocalPlayer player = Minecraft.getInstance().player;
+		if (player != null && !machine.finished() && machine.loose().isEmpty() && player.distanceToSqr(Vec3.atCenterOf(machine.getBlockPos())) < HINT * HINT) {
+			machine.nextStep().ifPresent(step -> state.hint = step.part(player.getMainHandItem()).or(() -> step.part(player.getOffhandItem())).orElse(null));
+			state.glow = 0.45f + 0.15f * (float) Math.sin(time * 0.2);
+		}
+	}
+
+	@Override
+	public void submit(State state, PoseStack pose, SubmitNodeCollector out, CameraRenderState camera) {
+		if (state.turning.isEmpty() && state.sliding.isEmpty() && state.hint == null) {
+			return;
+		}
+		pose.pushPose();
+		ScreenCanvas.face(pose, state.facing);
+		for (Turning part : state.turning) {
+			pose.pushPose();
+			KitModels.move(pose, part.away());
+			KitModels.turn(pose, part.part(), part.degrees());
+			KitModels.move(pose, part.part().at());
+			KitModels.draw(part.part().model(), state.far, pose, out, state.lightCoords);
+			pose.popPose();
+		}
+		for (Sliding part : state.sliding) {
+			pose.pushPose();
+			KitModels.move(pose, part.part().at().add(part.away()));
+			KitModels.draw(part.part().model(), pose, out, state.lightCoords);
+			pose.popPose();
+		}
+		if (state.hint != null) {
+			state.hint.models().forEach(m -> ghost(m.model(), m.at(), state.glow, pose, out));
+			state.hint.moving().forEach(m -> ghost(m.model(), m.at(), state.glow, pose, out));
+		}
+		pose.popPose();
+	}
+
+	static void ghost(net.minecraft.resources.ResourceLocation model, Vec3 at, float glow, PoseStack pose, SubmitNodeCollector out) {
+		pose.pushPose();
+		KitModels.move(pose, at);
+		KitModels.ghost(model, pose, out, 0.55f, 0.95f, 1, glow);
+		pose.popPose();
+	}
+}

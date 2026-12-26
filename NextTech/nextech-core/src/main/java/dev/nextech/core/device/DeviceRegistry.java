@@ -140,13 +140,22 @@ public final class DeviceRegistry {
 	 * @return a new list
 	 */
 	public List<DeviceRecord> recordsIn(ChunkKey chunk) {
-		Set<DeviceId> ids = byChunk.getOrDefault(chunk, Set.of());
-		List<DeviceRecord> result = new ArrayList<>(ids.size());
-		for (DeviceId id : ids) {
-			result.add(byId.get(id));
-		}
+		List<DeviceRecord> result = new ArrayList<>();
+		forEachIn(chunk, result::add);
 		result.sort(BY_ID);
 		return result;
+	}
+
+	/**
+	 * Gives all records in a chunk, in no particular order: for those who sort or count them anyway.
+	 *
+	 * @param chunk  the chunk
+	 * @param action gets each record; must not change the registry
+	 */
+	public void forEachIn(ChunkKey chunk, java.util.function.Consumer<DeviceRecord> action) {
+		for (DeviceId id : byChunk.getOrDefault(chunk, Set.of())) {
+			action.accept(byId.get(id));
+		}
 	}
 
 	/**

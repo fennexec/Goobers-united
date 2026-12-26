@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/control_panel",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/control_panel"
+    }
+  }
+}

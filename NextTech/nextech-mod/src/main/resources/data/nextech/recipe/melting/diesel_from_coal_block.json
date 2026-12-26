@@ -1,0 +1,9 @@
+{
+  "type": "nextech:melting",
+  "ingredient": "minecraft:coal_block",
+  "result": {
+    "id": "nextech:diesel",
+    "amount": 1350
+  },
+  "energy": 108000
+}

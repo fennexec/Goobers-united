@@ -12,7 +12,7 @@ import dev.nextech.mod.content.machine.ProcessorBlockEntity.State;
 import dev.nextech.mod.fluid.FluidData;
 import dev.nextech.mod.fluid.FluidHost;
 import dev.nextech.mod.fluid.FluidWorld;
-import dev.nextech.mod.fluid.LevelFluids;
+import dev.nextech.mod.fluid.Beside;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
 import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
@@ -69,9 +69,21 @@ public final class FluidMachineBlockEntity extends MachineBlockEntity implements
 	/** One tank. */
 	private final class Tank extends SingleFluidStorage {
 		private final int index;
+		private @Nullable FluidVariant searched;
+		private long searchedAmount;
 
 		private Tank(int index) {
 			this.index = index;
+		}
+
+		/** Whether it holds what it held at the last {@link #remember()}. */
+		private boolean same() {
+			return amount == searchedAmount && variant == searched;
+		}
+
+		private void remember() {
+			searched = variant;
+			searchedAmount = amount;
 		}
 
 		@Override
@@ -106,8 +118,15 @@ public final class FluidMachineBlockEntity extends MachineBlockEntity implements
 		return in;
 	};
 	private final Storage<FluidVariant> everything = new CombinedStorage<>(List.of(tanks[OUT], tanks[0], tanks[1]));
+	private @Nullable Beside beside;
+	private @Nullable Kind kind;
 	private long progress;
 	private @Nullable FluidRecipe job;
+	/** The last answer of {@link #find()}, and what was in the machine then. */
+	private @Nullable FluidRecipe found;
+	private @Nullable Collection<RecipeHolder<FluidRecipe>> foundIn;
+	private @Nullable ItemStack foundFor;
+	private int foundCount;
 	/** A recipe was finished since clients were last told. */
 	private boolean finished;
 	private View view = View.NOTHING;
@@ -124,7 +143,12 @@ public final class FluidMachineBlockEntity extends MachineBlockEntity implements
 
 	/** @return which machine it is */
 	public Kind kind() {
-		return getBlockState().getBlock() instanceof FluidMachineBlock block ? block.kind() : Kind.MELTER;
+		Kind known = kind;
+		if (known == null) {
+			known = getBlockState().getBlock() instanceof FluidMachineBlock block ? block.kind() : Kind.MELTER;
+			kind = known;
+		}
+		return known;
 	}
 
 	@Override
@@ -175,6 +199,13 @@ public final class FluidMachineBlockEntity extends MachineBlockEntity implements
 		return tanks[index];
 	}
 
+	@Override
+	@SuppressWarnings("deprecation") // vanilla's own hook for a new state
+	public void setBlockState(BlockState state) {
+		super.setBlockState(state);
+		kind = null;
+	}
+
 	// ------------------------------------------------------------------ recipes
 
 	private Collection<RecipeHolder<FluidRecipe>> recipes() {
@@ -210,12 +241,26 @@ public final class FluidMachineBlockEntity extends MachineBlockEntity implements
 
 	/** The recipe for what it holds. One that uses the item in the slot goes before one that needs none. */
 	private @Nullable FluidRecipe find() {
+		// asked several times a tick by every machine, and mostly nothing has changed since
+		Collection<RecipeHolder<FluidRecipe>> recipes = recipes();
+		ItemStack input = getItem(INPUT);
+		if (recipes != foundIn || input != foundFor || input.getCount() != foundCount || !tanks[0].same() || !tanks[1].same()) {
+			found = search(recipes, input);
+			foundIn = recipes;
+			foundFor = input;
+			foundCount = input.getCount();
+			tanks[0].remember();
+			tanks[1].remember();
+		}
+		return found;
+	}
+
+	private @Nullable FluidRecipe search(Collection<RecipeHolder<FluidRecipe>> recipes, ItemStack input) {
 		if (level == null || isEmptyInside()) {
 			return null;
 		}
 		FluidRecipe found = null;
-		ItemStack input = getItem(INPUT);
-		for (RecipeHolder<FluidRecipe> holder : recipes()) {
+		for (RecipeHolder<FluidRecipe> holder : recipes) {
 			FluidRecipe r = holder.value();
 			if (holdsAll(r) && (r.ingredient().isEmpty() || r.ingredient().get().test(input))) {
 				if (r.ingredient().isPresent()) {
@@ -295,21 +340,30 @@ public final class FluidMachineBlockEntity extends MachineBlockEntity implements
 		setChanged();
 	}
 
+	/** What is around it, found when first asked. */
+	private @Nullable Beside beside(ServerLevel server) {
+		if (beside == null) {
+			beside = NexTechRuntime.fluids().map(f -> new Beside(f.of(server), getBlockPos())).orElse(null);
+		}
+		return beside;
+	}
+
 	@Override
 	public void tickFluid() {
 		if (!(level instanceof ServerLevel server)) {
 			return;
 		}
-		LevelFluids fluids = NexTechRuntime.fluids().map(f -> f.of(server)).orElse(null);
+		Beside around = beside(server);
 		boolean items = !getItem(OUTPUT).isEmpty() && server.getGameTime() % ITEM_TICKS == 0;
-		for (Direction side : new Direction[] {front().getOpposite(), Direction.DOWN}) {
-			if (fluids != null && tanks[OUT].amount > 0) {
-				Storage<FluidVariant> next = fluids.storage(getBlockPos().relative(side), side.getOpposite());
+		for (int i = 0; i < 2; i++) {
+			Direction side = i == 0 ? front().getOpposite() : Direction.DOWN;
+			if (around != null && tanks[OUT].amount > 0) {
+				Storage<FluidVariant> next = around.storage(side);
 				if (next != null && next.supportsInsertion()) {
 					FluidWorld.move(tanks[OUT], next, tanks[OUT].variant, DRAIN);
 				}
 			}
-			if (fluids != null && items && fluids.loaded(getBlockPos().relative(side)) != null) {
+			if (around != null && items && around.fluids().loaded(getBlockPos().relative(side)) != null) {
 				Storage<ItemVariant> next = ItemStorage.SIDED.find(server, getBlockPos().relative(side), side.getOpposite());
 				if (next != null && next.supportsInsertion()) {
 					StorageUtil.move(InventoryStorage.of(this, side), next, v -> true, 1, null);

@@ -135,6 +135,12 @@ public final class BatteryBankGameTests {
 		check(helper, new HashSet<>(bank.get().members()).equals(ids), "bank members " + bank.get().members().size() + " != " + ids.size());
 		check(helper, bank.get().status() == expected, "bank status " + bank.get().status() + ", expected " + expected);
 		check(helper, bank.get().stored() == sum, "bank stored " + bank.get().stored() + " != Σ cells " + sum);
+		energy().reading(() -> { // the memory a laptop's view uses says the same
+			for (BlockPos r : rels) {
+				check(helper, energy().bank(id(helper, r)).equals(bank) && status(helper, r) == expected, "read in one go, " + r + " differs");
+			}
+			return null;
+		});
 	}
 
 	/** Diagnostics: battery nodes within one block of the given cells that are not among them. */

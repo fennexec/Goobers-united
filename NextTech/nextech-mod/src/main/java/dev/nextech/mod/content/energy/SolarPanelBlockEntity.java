@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * Host of the solar panel: up to {@link #PEAK} FE/t in full sun, scaled by daylight.
@@ -30,7 +31,26 @@ public final class SolarPanelBlockEntity extends EnergyDeviceBlockEntity impleme
 	public static final int INTERVAL = 20;
 
 	private int daylight = -1;
-	private long output;
+	private final Sun sun = new Sun();
+
+	/** The number the grid asks for lies here and not in the panel: thousands of panels are asked every tick. */
+	private static final class Sun implements EnergyProducer {
+		private long output;
+
+		@Override
+		public long maxProduction() {
+			return PEAK;
+		}
+
+		@Override
+		public long offer() {
+			return output;
+		}
+
+		@Override
+		public void onProduced(long accepted) {
+		}
+	}
 
 	public SolarPanelBlockEntity(BlockPos pos, BlockState state) {
 		super(EnergyContent.SOLAR_PANEL_BLOCK_ENTITY, pos, state);
@@ -43,28 +63,17 @@ public final class SolarPanelBlockEntity extends EnergyDeviceBlockEntity impleme
 
 	@Override
 	protected void buildCapabilities(CapabilityContainer.Builder builder) {
-		builder.add(NexTechCapabilities.ENERGY_PRODUCER, new EnergyProducer() {
-			@Override
-			public long maxProduction() {
-				return PEAK;
-			}
-
-			@Override
-			public long offer() {
-				return output;
-			}
-
-			@Override
-			public void onProduced(long accepted) {
-			}
-		});
+		builder.add(NexTechCapabilities.ENERGY_PRODUCER, sun);
 	}
 
-	/** Server tick: re-reads the daylight once a second (and at once the first time). */
-	void serverTick(ServerLevel level) {
-		if (daylight >= 0 && (level.getGameTime() + getBlockPos().asLong()) % INTERVAL != 0) {
-			return;
-		}
+	/**
+	 * Reads the daylight again: once a second, and at once the first time ({@link EnergyWorld#tickTopology}). A block entity ticker
+	 * would cost thousands of panels a call each in every tick.
+	 *
+	 * @param level its level
+	 */
+	@ApiStatus.Internal
+	public void look(ServerLevel level) {
 		// just loaded: a panel from an older world does not know its neighbours yet; on a roof the next ones up and down
 		// are no direct neighbours, so nothing tells it about them
 		if (daylight < 0 || getBlockState().getValue(SolarSlope.PROPERTY) != SolarSlope.FLAT) {
@@ -75,7 +84,7 @@ public final class SolarPanelBlockEntity extends EnergyDeviceBlockEntity impleme
 			}
 		}
 		daylight = daylight(level, getBlockPos());
-		output = PEAK * daylight / 15;
+		sun.output = PEAK * daylight / 15;
 	}
 
 	/**
@@ -99,6 +108,17 @@ public final class SolarPanelBlockEntity extends EnergyDeviceBlockEntity impleme
 		return Mth.clamp(Math.round(light * Mth.cos(angle)), 0, 15);
 	}
 
+	/** @return whether its block shows what it does now */
+	@ApiStatus.Internal
+	public boolean shown() {
+		return getBlockState().getValue(SolarPanelBlock.ACTIVE) == sun.output > 0;
+	}
+
+	@Override
+	public boolean mirrorsEveryTick() {
+		return false;
+	}
+
 	/** @return the daylight last read, 0–15 (-1 before the first reading) */
 	public int daylight() {
 		return daylight;
@@ -106,11 +126,11 @@ public final class SolarPanelBlockEntity extends EnergyDeviceBlockEntity impleme
 
 	/** @return what it offers the grid now, FE/t */
 	public long output() {
-		return output;
+		return sun.output;
 	}
 
 	@Override
 	public BlockState mirror(BlockState current, NodeStatus status, EnergyWorld world) {
-		return current.setValue(SolarPanelBlock.ACTIVE, output > 0);
+		return current.setValue(SolarPanelBlock.ACTIVE, sun.output > 0);
 	}
 }

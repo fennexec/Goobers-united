@@ -36,6 +36,7 @@ public final class NexTechBuiltinPlugin implements NexTechPlugin {
 		dev.nextech.mod.content.energy.EnergyDeviceTypes.all().forEach(registrar::deviceType);
 		dev.nextech.mod.content.machine.MachineContent.deviceTypes().forEach(registrar::deviceType);
 		dev.nextech.mod.content.fluid.FluidContent.deviceTypes().forEach(registrar::deviceType);
+		registrar.deviceType(dev.nextech.mod.content.diesel.DieselContent.GENERATOR_TYPE);
 		// M5 network content: routers, switches, access points and terminals.
 		dev.nextech.mod.content.network.NetworkContent.deviceTypes().forEach(registrar::deviceType);
 	}

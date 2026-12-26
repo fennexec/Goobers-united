@@ -408,6 +408,12 @@ requests, 16 control points.
   laptop lid, switch handle and breaker lever swing, with the player's arm in first person. Followed on 2026-12-23
   (built, accepted): generator with a screen, solar panel, cables. The electric lamp and the analyzer followed the same day; no player-facing placeholder art is left.
 
+## Machines and industry track
+- ☑ **Machine kit** and **diesel generator** (built 2026-12-25, for 1.3.0; docs/MACHINE_KIT.md): frames, parts, upgrades, one base for power, tanks, slots, screen and laptop.
+  2026-12-26: build menu with building ideas, smooth shapes (.obj) for parts, panels, fastening parts by hand with a small game and a player animation.
+- ☐ **Oil mod** (docs/OIL_DESIGN.md): fields, survey, pumpjack, refinery, deep drill below bedrock.
+- ☐ Not planned in detail: item transport, recipe viewers, energy of other mods.
+
 ## Hardware and infrastructure track (H, L)
 The approved direction for hidden infrastructure, mounting and the laptop's physical form. Each step is planned,
 built and reviewed on its own; a planned step is not committed until its plan is approved.

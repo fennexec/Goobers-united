@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/drive_shaft",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/drive_shaft"
+    }
+  }
+}

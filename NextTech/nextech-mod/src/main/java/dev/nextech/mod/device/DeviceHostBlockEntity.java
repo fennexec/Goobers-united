@@ -63,6 +63,9 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 	private CapabilityContainer capabilities = CapabilityContainer.EMPTY;
 	@Nullable
 	private HostBinding binding;
+	/** The id of the last binding, kept when it ends: under it the power grid knows this host. */
+	@Nullable
+	private DeviceId boundId;
 	@Nullable
 	private String clientStatus;
 
@@ -257,6 +260,7 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 		buildCapabilities(builder);
 		this.capabilities = builder.build();
 		this.binding = new HostBinding(this.capabilities, serial);
+		this.boundId = id;
 		if (idChanged) {
 			setChanged();
 		}
@@ -285,6 +289,15 @@ public abstract class DeviceHostBlockEntity extends BlockEntity {
 		super.setLevel(level);
 		if (!level.isClientSide()) {
 			NexTechRuntime.queueHost(this);
+		}
+	}
+
+	/** However it goes, broken, replaced or unloaded: the power grid hears of it, so it need not look at every device every tick. */
+	@Override
+	public void setRemoved() {
+		super.setRemoved();
+		if (boundId != null && level != null && !level.isClientSide()) {
+			NexTechRuntime.energy().ifPresent(e -> e.markDirty(boundId));
 		}
 	}
 

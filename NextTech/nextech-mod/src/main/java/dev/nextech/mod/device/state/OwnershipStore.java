@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 
 /**
@@ -334,10 +335,29 @@ public final class OwnershipStore {
 		long lastChange;
 	}
 
+	/** A snapshot with what is written for it, kept from save to save: nearly all stay the same. */
+	private static final class Held {
+		private final Snapshot snapshot;
+		private CompoundTag written;
+
+		private Held(Snapshot snapshot) {
+			this.snapshot = snapshot;
+		}
+
+		/** Only for the file; vanilla copies it before another thread gets it. */
+		private CompoundTag written() {
+			if (written == null) {
+				written = snapshot.encode();
+			}
+			return written;
+		}
+	}
+
 	private final Quarantine quarantine;
 	private final Runnable dirty;
-	private final Map<DeviceId, Snapshot> snapshots = new HashMap<>();
-	private final Map<DeviceId, Long> removed = new HashMap<>();
+	/** Both in the order they are written in: an autosave writes them all in one tick, and must not have to sort them. */
+	private final Map<DeviceId, Held> snapshots = new TreeMap<>();
+	private final Map<DeviceId, Long> removed = new TreeMap<>();
 	private final Map<DeviceId, DeviceConflicts> conflicts = new HashMap<>();
 	private final Set<DeviceId> malformedSnapshots = new HashSet<>();
 	private final Set<DeviceId> quarantinedConflicts = new LinkedHashSet<>();
@@ -359,7 +379,7 @@ public final class OwnershipStore {
 	 * @return the snapshot, empty if none (or malformed: see {@link #snapshotMalformed})
 	 */
 	public Optional<Snapshot> snapshot(DeviceId id) {
-		return Optional.ofNullable(snapshots.get(id));
+		return Optional.ofNullable(snapshots.get(id)).map(h -> h.snapshot);
 	}
 
 	/**
@@ -376,7 +396,7 @@ public final class OwnershipStore {
 	 * @param snapshot the snapshot
 	 */
 	public void putSnapshot(Snapshot snapshot) {
-		snapshots.put(snapshot.id(), snapshot);
+		snapshots.put(snapshot.id(), new Held(snapshot));
 		malformedSnapshots.remove(snapshot.id());
 		bump(snapshot.id());
 		dirty.run();
@@ -700,7 +720,7 @@ public final class OwnershipStore {
 	 * @return the key of its snapshot (content-addressed)
 	 */
 	public String snapshotKey(DeviceId id) {
-		Snapshot s = snapshots.get(id);
+		Snapshot s = snapshot(id).orElse(null);
 		return s == null ? "snapshot:" + id + ":none" : "snapshot:" + id + ":" + s.encode().hashCode();
 	}
 
@@ -759,13 +779,13 @@ public final class OwnershipStore {
 
 	void write(CompoundTag into) {
 		ListTag prov = new ListTag();
-		snapshots.values().stream().sorted(Comparator.comparing(Snapshot::id)).forEach(s -> prov.add(s.encode()));
+		snapshots.values().forEach(h -> prov.add(h.written()));
 		into.put("provenance", prov);
 		ListTag rem = new ListTag();
-		removed.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
+		removed.forEach((id, at) -> {
 			CompoundTag t = new CompoundTag();
-			t.putString("id", e.getKey().toString());
-			t.putLong("at", e.getValue());
+			t.putString("id", id.toString());
+			t.putLong("at", at);
 			rem.add(t);
 		});
 		into.put("removed", rem);
@@ -789,7 +809,7 @@ public final class OwnershipStore {
 			try {
 				CompoundTag c = t.asCompound().orElseThrow(() -> bad("provenance entry"));
 				Snapshot s = Snapshot.decode(c);
-				if (snapshots.putIfAbsent(s.id(), s) != null) {
+				if (snapshots.putIfAbsent(s.id(), new Held(s)) != null) {
 					quarantine.add("duplicate ownership snapshot for " + s.id(), c);
 				}
 			} catch (RuntimeException e) {

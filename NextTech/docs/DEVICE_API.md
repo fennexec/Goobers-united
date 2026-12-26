@@ -126,13 +126,14 @@ immediately.
 
 Every build compares the API with `api/nextech.txt` (ADDON_GUIDE.md §8).
 
-- `ApiVersion.MAJOR.MINOR` (currently 1.1: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
+- `ApiVersion.MAJOR.MINOR` (currently 1.2: 0.2 added the `dev.nextech.api.network` value types in M4.1; 0.3 added the
   `NetworkDevice` interface and the `NexTechCapabilities.NETWORK_DEVICE` key in M5.1; 0.4 added `MessageReceiver`,
   `NetworkSender`, `NetworkEndpoint`, the read-only `NetworkService`, the `MESSAGE_RECEIVER` and `NETWORK_SENDER` keys
   and `NexTechServices.network()` in M5.2; 0.5 added `Machine`, `RedstoneMode` and the `MACHINE` key in M13;
   0.6 adds, in M14, device features, §8.3, laptop apps, §8.4, item charging, §8.5, and energy cables, §8.6; `buildCapabilities` now takes the public `CapabilityContainer.Builder`, so a device written for 0.5 needs that one change;
   1.0, with NexTech 1.0.0, is 0.6 unchanged, now stable;
-  1.1, with NexTech 1.2.0, adds `StoredFluid`, §8.7). MINOR only adds, MAJOR may break: an addon for 1.0 runs with every later 1.x.
+  1.1, with NexTech 1.2.0, adds `StoredFluid`, §8.7;
+  1.2, with NexTech 1.3.0, adds the machine kit, `dev.nextech.mod.api.machine`, §8.8). MINOR only adds, MAJOR may break: an addon for 1.0 runs with every later 1.x.
 - Sealed event hierarchies may gain new subtypes in a MINOR release. Switch statements over
   them must have a default branch.
 - Persisted ids (`NamespacedId` of types and capabilities) are permanent. Renaming one needs a
@@ -324,6 +325,11 @@ The second value is the fluid's colour as a decimal number. `temperature`, `ligh
   `Storage<FluidVariant>` with `FluidStorage.SIDED`. Pipes and pumps then fill it, and pumps empty it. Nothing of NexTech is needed for that.
 - **A fluid that flows in the world** is an ordinary Minecraft `FlowingFluid`. Pumps, pipes and tanks take it too.
 - An addon that uses this needs NexTech 1.2.0 or later: say so in your `fabric.mod.json`.
+
+### 8.8 Machines (API 1.2)
+`MachineKit.register` makes a whole machine: block, item, block entity, screen, laptop entry, pipes, hoppers, redstone. You write what it does in a subclass of
+`MachineKitBlockEntity`, and how it is built and looks in a data file. See [MACHINE_KIT.md](MACHINE_KIT.md). It needs NexTech 1.3.0 or later.
+Methods marked `@ApiStatus.Internal` and the types in `dev.nextech.mod.content` that some signatures name are not for addons.
 
 ## 9. Energy devices (M2)
 

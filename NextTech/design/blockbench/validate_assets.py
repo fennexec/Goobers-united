@@ -30,6 +30,7 @@ Checks:
   other way), or turned half around about the front's centre within the front 2 px (the switch's port
   band); its textures are the floor's or their `_ceiling` copies, and every port number in a `_ceiling`
   texture is turned the other way from the same number in the floor texture.
+- shapes of machine parts, .obj (check_shape): textures exist, corners are there, size and number of faces;
 - battery (check_battery): the block state names exactly the sprites BatteryModel.java takes.
 """
 import hashlib
@@ -45,6 +46,8 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "nextech-mod/src/main/resources/assets/nextech"
 DESIGN = ROOT / "design/blockbench"
 NAME = re.compile(r"^[a-z0-9_]+$")
+
+SHAPE_FACES = 2000  # of one part: each costs memory for every machine that is seen
 
 errors = []
 
@@ -70,7 +73,7 @@ def models_in(node, out):
     """Collects "model" references from blockstates and item definitions (any nesting)."""
     if isinstance(node, dict):
         for k, v in node.items():
-            if k == "model" and isinstance(v, str):
+            if k in ("model", "base") and isinstance(v, str):
                 out.add(v)
             else:
                 models_in(v, out)
@@ -92,6 +95,36 @@ def check_elements(name, model):
             err(f"model {name}: light_emission {light} outside 0..15")
 
 
+def check_shape(name, path, used_textures):
+    """A shape of a machine (Shape.java reads it): its textures, that every face has places and directions, that it is not too large."""
+    count, faces = {"v": 0, "vt": 0, "vn": 0}, 0
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        word = line.split()
+        if not word or word[0].startswith("#"):
+            continue
+        if word[0] in count:
+            count[word[0]] += 1
+            if word[0] == "v" and not all(-1 <= float(c) <= 6 for c in word[1:4]):
+                err(f"shape {name}: line {number}: a place outside the largest machine")
+        elif word[0] == "usemtl":
+            tns, tpath = model_path(word[1].removesuffix("#glow"))
+            if tns == "nextech":
+                used_textures.add(tpath)
+                if not (ASSETS / "textures" / (tpath + ".png")).exists():
+                    err(f"shape {name}: missing texture {word[1]}")
+        elif word[0] == "f":
+            faces += 1
+            for corner in word[1:]:
+                a, b, c = (int(i) for i in corner.split("/"))
+                if a > count["v"] or b > count["vt"] or c > count["vn"]:
+                    err(f"shape {name}: line {number}: a corner that is not there")
+    groups = [g for g in path.read_text().split("\ng ")[1:]]
+    if len(groups) == 16 and all(g.startswith("p") for g in groups):  # a panel: one of its groups is seen at a time
+        faces = max(g.count("\nf ") for g in groups)
+    if not 0 < faces <= SHAPE_FACES:
+        err(f"shape {name}: {faces} faces, at most {SHAPE_FACES}")
+
+
 def main():
     used_models, used_textures = set(), set()
     roots = set()
@@ -101,6 +134,8 @@ def main():
                 err(f"{kind}/{p.name}: not snake_case")
             data = load_json(p)
             if data is not None and custom_textures(data) is not None:
+                if "nextech:machine_frame" in p.read_text():
+                    roots.add(("nextech:machine_part/machine_frame", f"{kind}/{p.name}"))  # drawn by KitModels
                 for tex in custom_textures(data).values():
                     tpath = model_path(tex)[1]
                     used_textures.add(tpath)
@@ -117,6 +152,14 @@ def main():
     source = ROOT / "nextech-mod/src/client/java/dev/nextech/client/MovingParts.java"
     roots |= {("nextech:block/" + n, source.name) for n in re.findall(r'= part\("(\w+)"\)', source.read_text())}
 
+    roots |= {("nextech:machine_part/" + n, "KitModels") for n in ("wrench", "screwdriver")}  # in the hands of who assembles
+
+    # models of the machine kit: named by the build plans (KitModels loads the whole folder)
+    for p in sorted((ROOT / "nextech-mod/src/main/resources/data/nextech/nextech/build_plan").glob("*.json")):
+        refs = set()
+        models_in(load_json(p), refs)
+        roots |= {(r, f"build_plan/{p.name}") for r in refs}
+
     # walk models and parents
     pending = list(roots)
     variables = {}
@@ -128,6 +171,10 @@ def main():
         if ref in used_models:
             continue
         p = ASSETS / "models" / (path + ".json")
+        if path.startswith("machine_part/") and p.with_suffix(".obj").exists():
+            used_models.add(ref)
+            check_shape(ref, p.with_suffix(".obj"), used_textures)
+            continue
         if not p.exists():
             err(f"{source}: missing model {ref}")
             continue
@@ -163,12 +210,12 @@ def main():
                     err(f"model {ref}: face {d} uses undefined texture variable {t}")
 
     # unused files
-    for p in sorted((ASSETS / "models").rglob("*.json")):
+    for p in sorted(q for q in (ASSETS / "models").rglob("*") if q.suffix in (".json", ".obj")):
         rel = p.relative_to(ASSETS / "models").with_suffix("").as_posix()
         if not NAME.match(p.stem):
             err(f"models/{rel}: not snake_case")
         if "nextech:" + rel not in used_models:
-            err(f"models/{rel}.json is not used by any blockstate, item or model")
+            err(f"models/{rel}{p.suffix} is not used by any blockstate, item or model")
     used_textures |= check_app_icons()
     used_textures.add("block/stored_fluid")  # drawn by code (StoredFluid.texture)
     for p in sorted((ASSETS / "textures").rglob("*.png")):
@@ -421,7 +468,9 @@ def check_mounted():
 def custom_textures(state):
     """The textures of a block state whose only variant is a model of our own ("fabric:type"), else None."""
     model = state.get("variants", {}).get("") if isinstance(state, dict) else None
-    return model["textures"] if isinstance(model, dict) and model.get("fabric:type", "").startswith("nextech:") else None
+    if not isinstance(model, dict) or not model.get("fabric:type", "").startswith("nextech:"):
+        return None
+    return model["textures"] if "textures" in model else {"particle": model["particle"]}
 
 
 def check_battery():
