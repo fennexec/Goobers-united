@@ -36,7 +36,9 @@ public enum Treatment {
 	PACK("pack", 90, false, () -> MaladyItems.GAUZE),
 	SEAL("seal", 50, false, () -> MaladyItems.CHEST_SEAL),
 	/** Lets out the air that presses on a lung. */
-	RELIEVE("relieve", 70, false, () -> MaladyItems.CHEST_NEEDLE);
+	RELIEVE("relieve", 70, false, () -> MaladyItems.CHEST_NEEDLE),
+	/** Of no wound, but of the whole body: see {@link Pulse}. */
+	PULSE("pulse", 90, false, null);
 
 	/** Whoever takes out a small thing worse than this overlooks another one. In a hurry it always is. */
 	private static final float CAREFUL = 0.6f;
@@ -107,7 +109,7 @@ public enum Treatment {
 			case SPLINT -> bone && limb && !care.closed();
 			case BANDAGE, RAG -> bare && !care.lodged() && (injury.open() || bone && !limb);
 			case UNDRESS -> care.dressed();
-			case LISTEN, PRESS, TOURNIQUET, LOOSEN, PACK, SEAL, RELIEVE -> false;
+			case LISTEN, PRESS, TOURNIQUET, LOOSEN, PACK, SEAL, RELIEVE, PULSE -> false;
 		};
 	}
 
@@ -160,6 +162,7 @@ public enum Treatment {
 			case PACK -> injury.withCare(care.withDressing(Dressing.GAUZE, well)).withBleeding(bleeding * (1 - 0.4f * well));
 			case SEAL -> injury.withCare(care.withDressing(Dressing.SEAL, well));
 			case RELIEVE -> injury.withCare(care.withStrain(care.strain() * 0.6f * (1 - well)));
+			case PULSE -> injury;
 			case UNDRESS -> injury.withCare(care.withDressing(Dressing.NONE, 1)).withBleeding(injury.open() ? bleeding + 3 * (1 - well) : bleeding);
 		};
 	}

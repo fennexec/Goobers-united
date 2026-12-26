@@ -283,3 +283,16 @@ def cough(seed, low):
     return samples
 for k, low in enumerate((1.0, 0.9, 1.1), 1):
     save(f"cough{k}", cough(80 + k, low), 0.55)
+
+def pulse():
+    """Lub and a softer dub, as they are felt: deep and dull, with some overtones that small speakers can play."""
+    samples = [0.0] * int(RATE * 0.42)
+    for at, high, length, loud in ((0.0, 72, 0.2, 1.0), (0.17, 88, 0.15, 0.55)):
+        phase = 0.0
+        for i in range(int(RATE * length)):
+            t = i / RATE / length
+            phase += math.tau * high * (0.8 + 0.7 * math.exp(-9 * t)) / RATE
+            shape = min(1, t * 16) * math.exp(-4.5 * t) * (1 - t)
+            samples[int(at * RATE) + i] += loud * shape * (math.sin(phase) + 0.5 * math.sin(2 * phase) + 0.22 * math.sin(3 * phase))
+    return samples
+save("pulse", pulse(), 0.8)

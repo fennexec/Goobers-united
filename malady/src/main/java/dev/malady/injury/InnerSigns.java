@@ -12,6 +12,9 @@ import net.minecraft.sounds.SoundSource;
 public final class InnerSigns {
 	private static final SoundEvent COUGH = Registry.register(BuiltInRegistries.SOUND_EVENT, Malady.id("cough"), SoundEvent.createVariableRangeEvent(Malady.id("cough")));
 
+	/** Felt rather than heard, and only by whose fingers are at a wrist. */
+	public static final SoundEvent PULSE = Registry.register(BuiltInRegistries.SOUND_EVENT, Malady.id("pulse"), SoundEvent.createVariableRangeEvent(Malady.id("pulse")));
+
 	private InnerSigns() {
 	}
 

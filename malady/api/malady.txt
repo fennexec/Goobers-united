@@ -501,6 +501,7 @@ dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatm
 dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment PACK
 dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment SEAL
 dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment RELIEVE
+dev.malady.treatment.Treatment | public static final dev.malady.treatment.Treatment PULSE
 dev.malady.treatment.Treatment | public static dev.malady.treatment.Treatment[] values()
 dev.malady.treatment.Treatment | public static dev.malady.treatment.Treatment valueOf(java.lang.String)
 dev.malady.treatment.Treatment | public java.lang.String id()

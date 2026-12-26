@@ -19,6 +19,7 @@ import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Condition;
 import dev.malady.treatment.Advice;
+import dev.malady.treatment.Pulse;
 import dev.malady.treatment.Treating;
 import dev.malady.treatment.Treatment;
 import net.minecraft.client.gui.GuiGraphics;
@@ -53,6 +54,7 @@ public final class BodyScreen extends Screen {
 	private static final int ROW = 47;
 	private static final int ROWS = 3;
 	private static final int GOLD = 0xFFF2D27A;
+	private static final String[] HEART = {".##...##.", "####.####", "#########", "#########", ".#######.", "..#####..", "...###...", "....#...."};
 
 	/** The figure faces us, so its right is on our left: x and y in pixels of the skin. */
 	private static final int[][] FIGURE = {{4, 0}, {4, 8}, {0, 8}, {12, 8}, {4, 20}, {8, 20}};
@@ -187,6 +189,46 @@ public final class BodyScreen extends Screen {
 		return new Box(left + LIST_X + 7 + i * 21, top + LIST_Y + row * ROW + 24, 18, 18);
 	}
 
+	/** Below the figure: to feel the pulse. */
+	private Box pulse() {
+		return new Box(left + 10, top + BODY - 27, 17, 17);
+	}
+
+	/** Its middle, for the pictures. */
+	public int[] findPulse() {
+		return new int[] {pulse().x + 8, pulse().y + 8};
+	}
+
+	/** A heart, that beats as fast as was felt. */
+	private void renderPulse(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		Box box = pulse();
+		Pulse felt = TreatingClient.felt(patient);
+		boolean over = box.has(mouseX, mouseY);
+		graphics.fill(box.x - 1, box.y - 1, box.x + box.width + 1, box.y + box.height + 1, over ? 0xFFD8D2C4 : 0xFF141210);
+		graphics.fill(box.x, box.y, box.x + box.width, box.y + box.height, over ? 0xFF7A7368 : 0xFF4E4942);
+		float phase = felt == null || felt.beats() == 0 ? 1 : (ticks + partialTick) * felt.beats() / 1200 % 1;
+		int colour = ARGB.lerp((float) Math.exp(-5 * phase), 0xFFB03028, 0xFFFF7060);
+		for (int row = 0; row < HEART.length; row++) {
+			for (int column = 0; column < HEART[row].length(); column++) {
+				if (HEART[row].charAt(column) == '#') {
+					graphics.fill(box.x + 4 + column, box.y + 5 + row, box.x + 5 + column, box.y + 6 + row, colour);
+				}
+			}
+		}
+		if (felt != null && felt.beats() > 0) {
+			graphics.drawString(font, "~" + felt.beats(), box.x + box.width + 4, box.y + 5, felt.reads() == Pulse.Reads.CALM ? 0xFFA8C890 : 0xFFF0B060);
+		}
+		if (over) {
+			List<Component> lines = new ArrayList<>();
+			lines.add(Component.translatable("malady.treat.pulse"));
+			lines.add(Component.translatable("malady.treat.pulse.hint").withColor(0xB0AAA0));
+			if (felt != null) {
+				lines.add(felt.text().copy().withColor(GOLD & 0xFFFFFF));
+			}
+			graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+		}
+	}
+
 	/** Where the button of a treatment is, for the pictures: its middle, or null if it is not there. */
 	public int[] find(BodyPart of, Treatment treatment) {
 		part = of;
@@ -229,6 +271,7 @@ public final class BodyScreen extends Screen {
 		graphics.drawString(font, stateName, left + WIDTH - 8 - font.width(stateName), top + 6, stateColour);
 
 		renderFigure(graphics, injuries, mouseX, mouseY, partialTick);
+		renderPulse(graphics, mouseX, mouseY, partialTick);
 		renderConditions(graphics, injuries, mouseX, mouseY);
 		renderClimate(graphics, body, mouseX, mouseY);
 
@@ -248,7 +291,9 @@ public final class BodyScreen extends Screen {
 		for (int row = 0; row < Math.min(ROWS, rows.size()); row++) {
 			renderRow(graphics, row, rows.get(row + scroll).injury, mouseX, mouseY);
 		}
-		if (!rows.isEmpty() && rows.size() < ROWS) {
+		if (rows.size() < ROWS && TreatingClient.justFelt(patient)) {
+			graphics.drawWordWrap(font, TreatingClient.felt(patient).text(), left + LIST_X, top + BODY - 26, WIDTH - LIST_X - 8, GOLD);
+		} else if (!rows.isEmpty() && rows.size() < ROWS) {
 			graphics.drawWordWrap(font, Component.translatable("malady.body.hint"), left + LIST_X, top + BODY - 26, WIDTH - LIST_X - 8, 0xFF7C766C);
 		}
 	}
@@ -516,6 +561,10 @@ public final class BodyScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+		if (pulse().has(event.x(), event.y())) {
+			TreatingClient.feelPulse(patient, event.hasShiftDown() || minecraft.hasShiftDown());
+			return true;
+		}
 		BodyPart clicked = partAt(event.x(), event.y());
 		if (clicked != null) {
 			part = clicked;

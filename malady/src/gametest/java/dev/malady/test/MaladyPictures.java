@@ -118,6 +118,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("pets")) {
 				pets(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("pulse")) {
+				pulse(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("doors")) {
 				doors(context, server);
 			}
@@ -1203,6 +1206,54 @@ public final class MaladyPictures implements FabricClientGameTest {
 			body.invulnerableTime = 0;
 			body.hurtServer(player.level(), body.damageSources().generic(), dev.malady.api.Health.struck(body, player, passage, from, way, damage));
 		});
+	}
+
+	/** One's own pulse: by hand, in a hurry, and what the body screen tells of it. */
+	private static void pulse(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		server.runCommand("time set noon");
+		server.runCommand("tp @p 40.5 " + Y + " 0.5 0 20");
+		context.waitTicks(20);
+		for (boolean quick : new boolean[] {false, true}) {
+			if (quick) {
+				server.runCommand("malady injure @p hurt_liver torso 60");
+				server.runCommand("malady body set @p pain_relief 100");
+				server.runCommand("malady body set @p blood 72");
+				context.waitTicks(10);
+			}
+			context.setScreen(() -> null);
+			context.getInput().pressKey(InputConstants.KEY_H);
+			context.waitTicks(3);
+			double[] at = context.computeOnClient(client -> {
+				int[] button = ((BodyScreen) client.screen).findPulse();
+				double scale = client.getWindow().getGuiScale();
+				return new double[] {button[0] * scale, button[1] * scale};
+			});
+			context.getInput().setCursorPos(at[0], at[1]);
+			context.waitTicks(3);
+			context.takeScreenshot("malady-pulse-button-" + quick);
+			if (quick) {
+				context.getInput().holdShift();
+			}
+			context.getInput().pressMouse(0);
+			if (quick) {
+				context.getInput().releaseShift();
+				context.waitTicks(22);
+				context.takeScreenshot("malady-pulse-hands");
+				side(context, true);
+				context.waitTicks(6);
+				context.takeScreenshot("malady-pulse-side");
+				side(context, false);
+			} else {
+				play(context, "pulse");
+			}
+			context.waitFor(client -> Treating.active(client.player) == null && client.screen instanceof BodyScreen);
+			context.waitTicks(3);
+			context.takeScreenshot("malady-pulse-told-" + quick);
+		}
+		context.setScreen(() -> null);
+		server.runCommand("malady body reset @p");
 	}
 
 	/** First aid for a wolf and a horse, by hand and in a hurry. */

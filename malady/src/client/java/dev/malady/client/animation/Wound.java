@@ -35,6 +35,11 @@ public record Wound(Vec3 place, Vec3 down, Vec3 out, boolean behind) {
 
 	/** Null while another one is being found. */
 	public static Wound find(AbstractClientPlayer patient, BodyPart part, Vec3 seenFrom, float partialTick) {
+		return find(patient, part, 0, seenFrom, partialTick);
+	}
+
+	/** @param lower so many pixels nearer to the end of the part, as a wrist is */
+	public static Wound find(AbstractClientPlayer patient, BodyPart part, float lower, Vec3 seenFrom, float partialTick) {
 		if (finding) {
 			return null;
 		}
@@ -50,7 +55,7 @@ public record Wound(Vec3 place, Vec3 down, Vec3 out, boolean behind) {
 			part(model, part).translateAndRotate(poses);
 			Matrix4f matrix = poses.last().pose();
 			Vec3 feet = new Vec3(state.x, state.y, state.z).add(renderer.getRenderOffset(state));
-			Vector3f middle = matrix.transformPosition(middle(part).mul(PIXEL));
+			Vector3f middle = matrix.transformPosition(middle(part).add(0, lower, 0).mul(PIXEL));
 			Vector3f down = matrix.transformDirection(new Vector3f(0, 1, 0)).normalize();
 			Vector3f front = matrix.transformDirection(new Vector3f(0, 0, -1));
 			Vec3 center = feet.add(new Vec3(middle));
@@ -68,9 +73,9 @@ public record Wound(Vec3 place, Vec3 down, Vec3 out, boolean behind) {
 	}
 
 	/** The same in pixels of a model that is posed, at the front of a part of its own. */
-	static Vector3f onOwn(HumanoidModel<?> model, BodyPart part) {
+	static Vector3f onOwn(HumanoidModel<?> model, BodyPart part, float lower) {
 		ModelPart on = part(model, part);
-		return middle(part).add(0, 0, -thick(part)).rotate(new Quaternionf().rotationZYX(on.zRot, on.yRot, on.xRot)).add(on.x, on.y, on.z);
+		return middle(part).add(0, lower, -thick(part)).rotate(new Quaternionf().rotationZYX(on.zRot, on.yRot, on.xRot)).add(on.x, on.y, on.z);
 	}
 
 	public static ModelPart part(HumanoidModel<?> model, BodyPart part) {

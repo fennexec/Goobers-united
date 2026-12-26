@@ -31,7 +31,13 @@ public final class Reaching {
 		for (int side = -1; side <= 1; side += 2) { // -1 is the right
 			boolean works = side < 0 == pose.rightWorks();
 			Vector3f hand = new Vector3f(wound);
-			if (!works) {
+			if (pose.pulse()) {
+				if (works) { // two fingers on top, which give way with each beat
+					hand.set(pose.hand() == null ? wound : pose.hand()).add(0, 0.7f * pose.beat(), 0);
+				} else { // carries the arm from below
+					hand.add(side * 1.5f, 2.6f, 0.5f);
+				}
+			} else if (!works) {
 				hand.add(side * 3.5f, 1.5f, 0); // holds still beside it
 			} else if (pose.hand() != null) {
 				hand.set(pose.hand());
@@ -44,8 +50,20 @@ public final class Reaching {
 
 	/** The working hand at a wound of one's own. The other arm and the rest are as the animation says. */
 	public static void tendOwn(HumanoidModel<?> model, TreatingClient.Pose pose) {
-		Vector3f hand = Wound.onOwn(model, pose.part());
+		if (pose.pulse()) { // the arm comes up before the chest, its wrist to the fingers of the other
+			ModelPart arm = pose.rightWorks() ? model.leftArm : model.rightArm;
+			aim(arm, new Vector3f(pose.rightWorks() ? 0.5f : -0.5f, 7.6f, -7.6f), pose.weight());
+		}
+		Vector3f hand = Wound.onOwn(model, pose.part(), pose.lower());
 		TreatingClient.Work work = pose.work();
+		if (pose.pulse()) {
+			look(model.head, new Vector3f(hand), 0.85f * pose.weight());
+			if (work != null) {
+				hand.add(-0.5f * work.right(), -1.5f * work.off(), -0.5f * work.lower());
+			}
+			aim(pose.rightWorks() ? model.rightArm : model.leftArm, hand.add(0, 0.6f * pose.beat() - 0.6f, 0), pose.weight());
+			return;
+		}
 		if (work == null) {
 			hand.add(busy(pose, pose.rightWorks() ? -1 : 1));
 		} else { // as one sees it oneself: right is -x

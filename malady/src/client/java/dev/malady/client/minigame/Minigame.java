@@ -56,6 +56,7 @@ public abstract class Minigame {
 			case PACK -> new PackGame(injury);
 			case SEAL -> new SealGame(injury);
 			case RELIEVE -> new NeedleGame(injury);
+			case PULSE -> throw new IllegalArgumentException("is of a patient, not of a wound"); // see PulseGame
 		};
 	}
 

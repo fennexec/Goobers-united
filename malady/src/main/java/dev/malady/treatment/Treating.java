@@ -52,7 +52,7 @@ public final class Treating {
 	 * @param startedAt in game time
 	 * @param ticks     that it takes, or 0 if it is done by hand and takes as long as it takes
 	 * @param patient   entity id
-	 * @param injury    its place in the list when it began
+	 * @param injury    its place in the list when it began, or -1 for the pulse
 	 */
 	public record Active(long startedAt, int ticks, int patient, int injury, BodyPart part, Treatment treatment) {
 		static final StreamCodec<ByteBuf, Active> STREAM_CODEC = StreamCodec.composite(
@@ -87,6 +87,7 @@ public final class Treating {
 		});
 		PayloadTypeRegistry.playC2S().register(TreatResultPayload.TYPE, TreatResultPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(TreatResultPayload.TYPE, (payload, context) -> result(context.player(), payload.well()));
+		PayloadTypeRegistry.playS2C().register(Pulse.TYPE, Pulse.CODEC);
 		PayloadTypeRegistry.playC2S().register(TreatWork.TYPE, TreatWork.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(TreatWork.TYPE, (work, context) -> work(context.player(), work));
 	}
@@ -126,15 +127,24 @@ public final class Treating {
 	/** Begins, if it is possible. */
 	public static void start(ServerPlayer player, ServerPlayer patient, int index, Treatment treatment, boolean quick) {
 		List<Injury> injuries = Trauma.injuries(patient).list();
+		if (treatment == Treatment.PULSE) {
+			if (active(player) == null && can(player, patient, treatment)) {
+				begin(player, patient, -1, null, Pulse.arm(patient), treatment, quick);
+			}
+			return;
+		}
 		if (active(player) != null || index < 0 || index >= injuries.size() || !treatment.applies(injuries.get(index)) || !can(player, patient, treatment)) {
 			return;
 		}
-		Injury injury = injuries.get(index);
+		begin(player, patient, index, injuries.get(index).type(), injuries.get(index).part(), treatment, quick);
+	}
+
+	private static void begin(ServerPlayer player, ServerPlayer patient, int index, InjuryType type, BodyPart part, Treatment treatment, boolean quick) {
 		// A hurt hand is slow
-		BodyPart hand = rightWorks(player, player == patient, injury.part()) ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM;
+		BodyPart hand = rightWorks(player, player == patient, part) ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM;
 		int ticks = !quick ? 0 : Math.round(treatment.ticks() * (1 + 0.6f * Trauma.injuries(player).impairment(hand)));
-		player.setAttached(SESSION, new Session(index, injury.type(), player.position(), player.distanceTo(patient), quick ? IN_A_HURRY : null));
-		player.setAttached(ACTIVE, new Active(player.level().getGameTime(), ticks, patient.getId(), index, injury.part(), treatment));
+		player.setAttached(SESSION, new Session(index, type, player.position(), player.distanceTo(patient), quick ? IN_A_HURRY : null));
+		player.setAttached(ACTIVE, new Active(player.level().getGameTime(), ticks, patient.getId(), index, part, treatment));
 		var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
 		if (speed != null) {
 			speed.addOrUpdateTransientModifier(new AttributeModifier(Malady.id("treating"), -0.8, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
@@ -183,7 +193,7 @@ public final class Treating {
 			return;
 		}
 		long time = player.level().getGameTime() - active.startedAt;
-		if (time % 20 == 5) {
+		if (time % 20 == 5 && (active.treatment != Treatment.PULSE || time == 5)) { // who feels it is quiet
 			player.level().playSound(null, patient.blockPosition(), sound(active.treatment), SoundSource.PLAYERS, 0.5f, 0.9f + 0.2f * player.getRandom().nextFloat());
 		}
 		if (session.well == null && time > LONGEST) {
@@ -220,6 +230,12 @@ public final class Treating {
 	}
 
 	private static void finish(ServerPlayer player, ServerPlayer patient, Session session, Active active) {
+		if (active.treatment == Treatment.PULSE) {
+			Pulse pulse = Pulse.feel(patient, active.part, session.well);
+			ServerPlayNetworking.send(player, pulse);
+			player.displayClientMessage(pulse.text(), true);
+			return;
+		}
 		int index = find(patient, session, active);
 		if (index < 0) {
 			return; // healed meanwhile

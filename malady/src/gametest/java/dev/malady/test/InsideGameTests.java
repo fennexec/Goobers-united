@@ -199,4 +199,62 @@ public final class InsideGameTests {
 		ApiGameTests.remove(player);
 		helper.succeed();
 	}
+
+	private static dev.malady.treatment.Pulse feel(ServerPlayer player, float well) {
+		return dev.malady.treatment.PulseAccess.feel(player, well);
+	}
+
+	@GameTest
+	public void thePulseTells(GameTestHelper helper) {
+		ServerPlayer player = ApiGameTests.player(helper, 2.5);
+		var calm = feel(player, 1);
+		check(helper, calm.reads() == dev.malady.treatment.Pulse.Reads.CALM && calm.beats() >= 60 && calm.beats() <= 80, "healthy: " + calm);
+		check(helper, feel(player, 0.1f).beats() == 0 && feel(player, 0.1f).reads() == dev.malady.treatment.Pulse.Reads.UNSURE, "shaking fingers tell nothing");
+		check(helper, feel(player, 0.5f).beats() % 20 == 0, "in a hurry only about");
+		Health.change(player, body -> body.with(BodyStat.BLOOD, 70));
+		var thin = feel(player, 1);
+		check(helper, thin.reads() == dev.malady.treatment.Pulse.Reads.THIN && thin.beats() > calm.beats() + 20, "little blood: " + thin);
+		Health.injure(player, Injury.fresh(InjuryType.HURT_LIVER, BodyPart.TORSO, 60));
+		check(helper, feel(player, 1).reads() == dev.malady.treatment.Pulse.Reads.INSIDE, "and it is lost inside: " + feel(player, 1));
+		check(helper, feel(player, 0.5f).reads() == dev.malady.treatment.Pulse.Reads.THIN, "which nobody tells in a hurry");
+		Health.injure(player, Injury.fresh(InjuryType.HURT_HEART, BodyPart.TORSO, 30));
+		check(helper, feel(player, 1).reads() == dev.malady.treatment.Pulse.Reads.STUMBLES, "the heart: " + feel(player, 1));
+		Health.changeInjuries(player, all -> dev.malady.injury.Injuries.NONE);
+		Health.change(player, body -> body.with(BodyStat.BLOOD, 100).with(BodyStat.TEMPERATURE, 32));
+		check(helper, feel(player, 1).reads() == dev.malady.treatment.Pulse.Reads.COLD && feel(player, 1).beats() < calm.beats(), "cold: " + feel(player, 1));
+		Health.change(player, body -> body.with(BodyStat.TEMPERATURE, 39.5f));
+		check(helper, feel(player, 1).reads() == dev.malady.treatment.Pulse.Reads.HOT, "fever: " + feel(player, 1));
+
+		check(helper, dev.malady.treatment.Pulse.arm(player) == BodyPart.LEFT_ARM, "the left wrist");
+		Injury tied = Treatment.TOURNIQUET.apply(Injury.fresh(InjuryType.TORN_ARTERY, BodyPart.LEFT_ARM, 40));
+		Health.injure(player, tied);
+		check(helper, dev.malady.treatment.Pulse.arm(player) == BodyPart.RIGHT_ARM, "or the right one, if that is tied off");
+		Health.injure(player, Treatment.TOURNIQUET.apply(Injury.fresh(InjuryType.TORN_ARTERY, BodyPart.RIGHT_ARM, 40)));
+		check(helper, feel(player, 1).reads() == dev.malady.treatment.Pulse.Reads.NONE && feel(player, 1).beats() == 0, "nothing below a tourniquet");
+		ApiGameTests.remove(player);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 200)
+	public void fingersAtAWrist(GameTestHelper helper) {
+		ServerPlayer player = ApiGameTests.player(helper, 2.5);
+		Treating.start(player, player, -1, Treatment.PULSE, false);
+		var active = Treating.active(player);
+		check(helper, active != null && active.treatment() == Treatment.PULSE && active.injury() == -1 && active.part() == BodyPart.LEFT_ARM, "without any wound: " + active);
+		Treating.start(player, player, -1, Treatment.LISTEN, false);
+		check(helper, Treating.active(player).equals(active), "one thing at a time");
+		Treating.result(player, 1);
+		helper.runAfterDelay(30, () -> {
+			check(helper, Treating.active(player) == null && Health.injuries(player).list().isEmpty(), "done, and nothing has changed");
+			Treating.start(player, player, -1, Treatment.BANDAGE, true);
+			check(helper, Treating.active(player) == null, "all else needs a wound");
+			Treating.start(player, player, -1, Treatment.PULSE, true);
+			check(helper, Treating.active(player).ticks() == Treatment.PULSE.ticks(), "in a hurry");
+			helper.runAfterDelay(Treatment.PULSE.ticks() + 5, () -> {
+				check(helper, Treating.active(player) == null, "over");
+				ApiGameTests.remove(player);
+				helper.succeed();
+			});
+		});
+	}
 }

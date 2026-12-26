@@ -14,6 +14,9 @@ public final class FirstPersonTend {
 	private static final Quaternionf ACROSS = FirstPersonArm.turn(-0.9f, 0.3f, -0.35f, 180);
 	private static final Quaternionf TOWARDS = FirstPersonArm.turn(-0.45f, 0.25f, -0.8f, 120);
 	private static final Quaternionf AHEAD = FirstPersonArm.turn(-0.25f, 0.1f, -1, 60);
+	/** An arm of one's own with its wrist up, and the fingers that come to it from the side. */
+	private static final Quaternionf WRIST = FirstPersonArm.turn(-0.42f, 0.5f, -0.75f, 60);
+	private static final Quaternionf FINGERS = FirstPersonArm.turn(-0.86f, 0.28f, -0.42f, 100);
 	private static final Quaternionf UP = FirstPersonArm.turn(-0.15f, 1, -0.25f, 0);
 
 	private FirstPersonTend() {
@@ -32,12 +35,17 @@ public final class FirstPersonTend {
 		boolean works = right == pose.rightWorks();
 		Vector3f wound = pose.place() == null ? null : seen(pose.place());
 		Vector3f hand = wound != null ? wound.mul(right ? 1 : -1, 1, 1).add(0.12f, 0, 0) : switch (pose.stance()) {
-			case RIGHT_ARM, LEFT_ARM -> works ? new Vector3f(0.1f, -0.2f, -0.72f) : new Vector3f(-0.28f, -0.26f, -0.75f);
+			case RIGHT_ARM, LEFT_ARM -> pose.pulse() ? works ? new Vector3f(-0.08f, -0.2f, -0.8f) : new Vector3f(0.1f, -0.1f, -0.98f) : works ? new Vector3f(0.1f, -0.2f, -0.72f) : new Vector3f(-0.28f, -0.26f, -0.75f);
 			case HEAD -> new Vector3f(0.42f, 0.02f, -0.62f);
 			case FRONT -> new Vector3f(0.14f, -0.18f, -0.95f);
 			default -> new Vector3f(0.13f, -0.3f, -0.8f);
 		};
-		if (works) {
+		if (pose.pulse()) { // still, but for what the fingers feel
+			if (wound != null) {
+				hand.add(works ? -0.02f : 0.04f, works ? 0.03f : -0.09f, 0);
+			}
+			hand.add(0, works ? 0.022f * pose.beat() : 0.006f * pose.beat(), 0);
+		} else if (works) {
 			float turn = pose.ticks() / 20 * Mth.TWO_PI;
 			if (pose.wraps()) {
 				hand.add(0.07f * Mth.cos(turn), 0.06f * Mth.sin(turn), 0.05f * Mth.sin(turn));
@@ -52,7 +60,7 @@ public final class FirstPersonTend {
 	/** Moves the arm that Minecraft is about to draw. */
 	public static void placeArm(PoseStack poses, TreatingClient.Pose pose, boolean right) {
 		Quaternionf turn = switch (pose.stance()) {
-			case RIGHT_ARM, LEFT_ARM -> right == pose.rightWorks() ? TOWARDS : ACROSS;
+			case RIGHT_ARM, LEFT_ARM -> pose.pulse() ? right == pose.rightWorks() ? FINGERS : WRIST : right == pose.rightWorks() ? TOWARDS : ACROSS;
 			case HEAD -> UP;
 			default -> AHEAD;
 		};

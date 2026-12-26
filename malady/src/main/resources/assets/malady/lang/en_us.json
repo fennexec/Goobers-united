@@ -527,5 +527,21 @@
 	"malady.pet.need.pack": "Bleeds inside: gauze",
 	"malady.pet.need.bandage": "Bleeds: bandage or rag",
 	"malady.pet.need.splint": "Broken bone: splint",
-	"malady.pet.hint": "Use: by hand. Sneak and use: quick, but rough"
+	"malady.pet.hint": "Use: by hand. Sneak and use: quick, but rough",
+	"malady.treat.pulse": "Feel the Pulse",
+	"malady.treat.pulse.hint": "Tells how much blood is left, and more",
+	"malady.game.pulse": "Hold and move along the wrist. The beat gets stronger near the artery",
+	"malady.game.pulse_count": "There it is. Keep still and count",
+	"malady.game.pulse_none": "Nothing. No blood comes here",
+	"malady.pulse.about": "About %s a minute: %s",
+	"malady.pulse.none": "No pulse here: the arm is tied off",
+	"malady.pulse.unsure": "There is a pulse, but you lost count",
+	"malady.pulse.stumbles": "it stumbles, the heart is hurt",
+	"malady.pulse.inside": "thin and fast, blood is lost inside",
+	"malady.pulse.thin": "thin, much blood is gone",
+	"malady.pulse.hot": "strong, and the skin is hot",
+	"malady.pulse.cold": "slow, and the skin is cold",
+	"malady.pulse.fast": "fast, from pain or effort",
+	"malady.pulse.calm": "calm and strong",
+	"subtitles.malady.pulse": "Heart beats"
 }

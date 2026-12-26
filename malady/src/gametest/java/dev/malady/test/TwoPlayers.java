@@ -219,9 +219,12 @@ final class TwoPlayers {
 				server.runCommand("gamemode survival @a");
 				server.runCommand("time set noon");
 				String parts = System.getenv("MALADY_PARTS"); // while working on them
-				List<String> wanted = parts == null ? List.of("together", "work", "moves", "doors") : List.of(parts.split(","));
+				List<String> wanted = parts == null ? List.of("together", "pulse", "work", "moves", "doors") : List.of(parts.split(","));
 				if (wanted.contains("together")) {
 					together(context, server, guest);
+				}
+				if (wanted.contains("pulse")) {
+					pulse(context, server, guest);
 				}
 				if (wanted.contains("work")) {
 					work(context, server, guest);
@@ -780,6 +783,55 @@ final class TwoPlayers {
 				throw new AssertionError(scene.name + ": not treated: " + list);
 			}
 		});
+	}
+
+	/** The healer feels the pulse of the patient, who stands and then lies, by hand and in a hurry. The numbers are the patient's, though only told once a second. */
+	private static void pulse(ClientGameTestContext context, TestServerContext server, Guest guest) {
+		for (boolean lies : new boolean[] {false, true}) {
+			server.runCommand("malady body reset Healer");
+			server.runCommand("malady body reset Patient");
+			hand(context, "right");
+			server.runCommand("tp Healer 0.5 " + Y + " 0.5 0 " + (lies ? 45 : 5));
+			server.runCommand("tp Patient 0.5 " + Y + " 1.9 180 0");
+			server.runCommand("malady body set Patient blood 72");
+			if (lies) {
+				server.runCommand("malady body set Patient vitality 3");
+				server.runCommand("damage Patient 4 minecraft:generic");
+				context.waitFor(client -> client.level.players().stream().anyMatch(Trauma::collapsed));
+			}
+			context.waitTicks(35);
+			for (boolean quick : new boolean[] {true, false}) {
+				String name = "pulse-" + (lies ? "lies" : "stands");
+				context.runOnClient(client -> {
+					var patient = client.level.players().stream().filter(each -> each != client.player).findFirst().orElseThrow();
+					float blood = dev.malady.body.Bodies.get(patient).get(dev.malady.body.BodyStat.BLOOD);
+					if (blood < 65 || blood > 76) {
+						throw new AssertionError("the healer does not know the blood of the patient: " + blood);
+					}
+					TreatingClient.feelPulse(patient, quick);
+				});
+				if (quick) {
+					context.waitTicks(35);
+					context.takeScreenshot("malady-" + name + "-hands");
+					guest.tell(context, "picture malady-" + name + "-offered");
+					guest.tell(context, "camera -1.6 " + (Y + 1.6) + " 1.0 -85 14");
+					guest.tell(context, "picture malady-" + name + "-near");
+					guest.tell(context, "camera");
+				} else {
+					MaladyPictures.play(context, name, picture -> guest.tell(context, "live"));
+				}
+				context.waitFor(client -> Treating.active(client.player) == null && client.screen instanceof BodyScreen);
+				context.runOnClient(client -> {
+					var patient = client.level.players().stream().filter(each -> each != client.player).findFirst().orElseThrow();
+					var felt = TreatingClient.felt(patient);
+					if (felt == null || felt.beats() < 50 || felt.reads() != dev.malady.treatment.Pulse.Reads.THIN) {
+						throw new AssertionError(name + ": " + felt);
+					}
+				});
+				context.setScreen(() -> null);
+			}
+		}
+		server.runCommand("malady body reset Patient");
 	}
 
 	/** After the steps the healer is where the hands reach the wound. */

@@ -1,11 +1,15 @@
 package dev.malady.client.screen;
 
+import dev.malady.client.TreatingClient;
 import dev.malady.client.animation.Wound;
 import dev.malady.client.minigame.Canvas;
 import dev.malady.client.minigame.Minigame;
+import dev.malady.client.minigame.PulseGame;
 import dev.malady.injury.BodyPart;
 import dev.malady.injury.Injury;
+import dev.malady.injury.InjuryType;
 import dev.malady.injury.Trauma;
+import dev.malady.treatment.Pulse;
 import dev.malady.treatment.TreatResultPayload;
 import dev.malady.treatment.TreatWork;
 import dev.malady.treatment.Treating;
@@ -48,12 +52,17 @@ public final class TreatmentScreen extends Screen implements WoundScreen {
 	private double mouseX;
 	private double mouseY;
 
+	/** To feel the pulse. */
+	public TreatmentScreen(Player patient) {
+		this(patient, Injury.fresh(InjuryType.DEEP_WOUND, Pulse.arm(patient), 1), Treatment.PULSE);
+	}
+
 	public TreatmentScreen(Player patient, Injury injury, Treatment treatment) {
 		super(Component.translatable("malady.treat." + treatment.id()));
 		this.patient = patient;
 		this.part = injury.part();
 		this.treatment = treatment;
-		this.game = Minigame.of(treatment, injury);
+		this.game = treatment == Treatment.PULSE ? new PulseGame(injury, patient) : Minigame.of(treatment, injury);
 		Player player = Minecraft.getInstance().player;
 		boolean self = patient == player;
 		rightWorks = Treating.rightWorks(player, self, part);
@@ -63,7 +72,7 @@ public final class TreatmentScreen extends Screen implements WoundScreen {
 			return;
 		}
 		var other = (AbstractClientPlayer) patient;
-		Wound wound = Wound.find(other, part, player.getEyePosition(), 1);
+		Wound wound = Wound.find(other, part, lower(), player.getEyePosition(), 1);
 		Vec3 way = patient.position().subtract(player.position());
 		Vec3 right = new Vec3(-way.z, 0, way.x); // of the one who looks along the way
 		boolean lies = Wound.lies(other);
@@ -117,6 +126,11 @@ public final class TreatmentScreen extends Screen implements WoundScreen {
 		return part;
 	}
 
+	/** See {@link TreatingClient#lower}. */
+	public float lower() {
+		return TreatingClient.lower(treatment);
+	}
+
 	/** Turned by the player, positive to the side of the hand that rests, so that the working one is not in the way. */
 	public float around() {
 		return (rightWorks ? -1 : 1) * (patient == minecraft.player ? 32 : 118) + around;
@@ -133,7 +147,7 @@ public final class TreatmentScreen extends Screen implements WoundScreen {
 
 	/** The games are made for the right hand and a limb whose upper end is on the left. */
 	private boolean mirrored() {
-		return treatment == Treatment.SPLINT ? upperRight : !rightWorks;
+		return treatment == Treatment.SPLINT || treatment == Treatment.PULSE ? upperRight : !rightWorks;
 	}
 
 	private int left() {
@@ -180,7 +194,7 @@ public final class TreatmentScreen extends Screen implements WoundScreen {
 		began |= active;
 		if (doneAt >= 0) {
 			if (ticks - doneAt >= RESULT_TICKS && !active) {
-				boolean more = !Trauma.injuries(patient).list().isEmpty();
+				boolean more = treatment == Treatment.PULSE || !Trauma.injuries(patient).list().isEmpty();
 				minecraft.setScreen(more ? new BodyScreen(patient, part) : null);
 			} else if (ticks - doneAt > RESULT_TICKS + PATIENCE) {
 				minecraft.setScreen(null);

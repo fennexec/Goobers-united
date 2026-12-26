@@ -57,7 +57,7 @@ abstract class CameraMixin {
 		Vec3 feet = player.getPosition(partialTick);
 		float facing = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
 		Vec3 from = feet.add(-1.5 * Mth.sin(facing * Mth.DEG_TO_RAD), 1.2, 1.5 * Mth.cos(facing * Mth.DEG_TO_RAD));
-		Wound wound = Wound.find(patient, screen.part(), self ? from : feet.add(0, 1.2, 0), partialTick);
+		Wound wound = Wound.find(patient, screen.part(), screen.lower(), self ? from : feet.add(0, 1.2, 0), partialTick);
 		if (wound == null) {
 			return false;
 		}

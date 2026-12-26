@@ -1,6 +1,6 @@
 # Organs — design draft
 
-Asked for and approved 2026-12-26. Steps 1 to 3 are built (2026-12-26), but for feeling the pulse. Fish, birds, squids and other small animals have no anatomy yet. Steps 4 and 5 are still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
+Asked for and approved 2026-12-26. Steps 1 to 3 are built (2026-12-26). Fish, birds, squids and other small animals have no anatomy yet. Steps 4 and 5 are still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
 
 ## Core idea
 
@@ -64,6 +64,8 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
 - An anatomy is looked at only when something hits. Unhurt mobs cost nothing.
 - Hurt mobs keep a few numbers and are looked at once a second. Blood on the ground exists only on the client and is limited.
 - Minigames run on the healer's own computer, as all others do.
+- A body is told to its own player at once, but to others only once a second and only if there is something to see (`Bodies.tick`).
+- That a cave is no closed room is remembered for a second, for all players in it (`Room.around`). Devices still look for themselves, so that they notice a closed door at once.
 - The server does not know the exact pose of an animated model, only place, turn of body and head, and stance. Organs follow those, so legs in mid-stride are approximate.
 
 ## How step 1 works
@@ -111,6 +113,9 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
 
 - Pressed or tied off, blood clots four times as fast. A tourniquet that stays longer than eight minutes lets the limb die slowly.
 - Small ones heal without help; those of 65 % kill without, and are survived with first aid in a hurry. `InsideGameTests` holds that down.
+- **Pulse:** the heart in the body screen, for oneself and others, with nothing in the hands. The fingers look for the artery at the wrist and count; what they feel is the patient's real heartbeat (`Vitals`).
+  It tells the rate and one thing more: blood lost inside, thin, hot, cold, fast, calm, or a hurt heart that stumbles. In a hurry the rate is rough and nobody can tell that the blood is lost inside.
+  There is none below a tourniquet; the other wrist is taken if that one is free.
 - The game rule `maladyOrgans` turns it off for players.
 
 ## Fitting in

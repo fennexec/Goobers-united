@@ -123,5 +123,11 @@
 			"malady:cough2",
 			"malady:cough3"
 		]
+	},
+	"pulse": {
+		"subtitle": "subtitles.malady.pulse",
+		"sounds": [
+			"malady:pulse"
+		]
 	}
 }
