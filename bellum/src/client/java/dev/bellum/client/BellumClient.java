@@ -27,7 +27,7 @@ public final class BellumClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(ImpactS2C.TYPE, (payload, context) -> Effects.impact(payload));
 		ClientPlayNetworking.registerGlobalReceiver(HandlingS2C.TYPE, (payload, context) -> {
 			if (context.player().level().getEntity(payload.player()) instanceof Player player) {
-				HandlingClient.begin(player, payload.handling());
+				HandlingClient.begin(player, payload.handling(), payload.pace());
 			}
 		});
 	}

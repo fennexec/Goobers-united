@@ -236,10 +236,13 @@ public final class GunView {
 		pose.at("trigger").rotation().x += -16 * pull;
 		pose.at("safety").rotation().x += state.safe() ? 0 : -18;
 
+		float drops = GunClient.drops(partialTick);
+		pose.at("left_hand").position().add(-60 * drops, -260 * drops, 40 * drops);
+
 		poses.pushPose();
 		place(poses, player, right, pull, partialTick);
 		for (HumanoidArm arm : HumanoidArm.values()) {
-			if (player.isInvisible() || Hands.busy(player, arm, partialTick)) {
+			if (player.isInvisible() || Hands.busy(player, arm, partialTick) || drops == 1 && arm != player.getMainArm()) {
 				continue;
 			}
 			arm(poses, collector, model, pose, player, arm, arm == player.getMainArm(), light);
@@ -298,7 +301,7 @@ public final class GunView {
 		poses.translate(at.x, at.y, at.z);
 		poses.mulPose(Axis.YP.rotationDegrees(side * (4.5f * rest * (1 - 0.6f * prone) + low * (24 + 4 * step)) + sways * 0.9f * Mth.sin(stride - 0.5f) - TURN_X.at * heavy * 0.8f));
 		poses.mulPose(Axis.XP.rotationDegrees(2 * rest - low * (32 - 3 * bounce) + sways * 0.7f * Mth.cos(2 * stride - 0.7f) - TURN_Y.at * heavy * 0.8f + 6 * FALL.at * heavy - ALONG.at * 0.8f * heavy));
-		poses.mulPose(Axis.ZP.rotationDegrees(side * (-2 * rest + low * 10 + 7 * prone * rest + 5 * bow) - sways * 1.5f * Mth.sin(stride - 0.3f) - 2.6f * ASIDE.at * Mth.lerp(aim, 1, 0.45f) + 0.5f * TURN_X.at * heavy));
+		poses.mulPose(Axis.ZP.rotationDegrees(side * (-2 * rest + low * 10 + 7 * prone * rest + 5 * bow + 9 * GunClient.drops(partialTick) * rest) - sways * 1.5f * Mth.sin(stride - 0.3f) - 2.6f * ASIDE.at * Mth.lerp(aim, 1, 0.45f) + 0.5f * TURN_X.at * heavy));
 		// Turns around the wrist when it kicks
 		poses.translate(0, -0.12f, 0.06f + 0.05f * BACK.at);
 		poses.mulPose(Axis.XP.rotationDegrees(5.5f * UP.at - 0.5f * pull));

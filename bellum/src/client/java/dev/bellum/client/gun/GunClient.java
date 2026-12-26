@@ -6,6 +6,7 @@ import dev.bellum.client.effect.Effects;
 import dev.bellum.gun.Aiming;
 import dev.bellum.gun.BellumSounds;
 import dev.bellum.gun.Cartridge;
+import dev.bellum.gun.Grip;
 import dev.bellum.gun.GunItem;
 import dev.bellum.gun.GunState;
 import dev.bellum.gun.Handling;
@@ -14,9 +15,7 @@ import dev.bellum.net.AimC2S;
 import dev.bellum.net.FireC2S;
 import dev.bellum.net.HandlingC2S;
 import dev.malady.api.Health;
-import dev.malady.body.BodyStat;
 import dev.malady.client.api.Hands;
-import dev.malady.injury.BodyPart;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -69,6 +68,9 @@ public final class GunClient {
 	private static float lowBefore;
 	private static float prone;
 	private static float proneBefore;
+	/** How far the other hand hangs down, as it is hurt too badly. */
+	private static float drops;
+	private static float dropsBefore;
 	private static float shakes;
 	private static float shakesBefore;
 
@@ -133,12 +135,13 @@ public final class GunClient {
 		aimBefore = aim;
 		lowBefore = low;
 		shakesBefore = shakes;
+		dropsBefore = drops;
 		cooldown = Math.max(0, cooldown - 1);
 		ready = Math.max(0, ready - 1);
 		ItemStack now = player.getMainHandItem();
 		boolean holds = holds(player);
 		if (holds && (player.getInventory().getSelectedSlot() != slot || now.getItem() != gun.getItem())) {
-			HandlingClient.begin(player, Handling.DRAW); // only seen, nothing waits for it
+			HandlingClient.begin(player, Handling.DRAW, Grip.pace(player)); // only seen, nothing waits for it
 			aim = 0;
 		}
 		slot = player.getInventory().getSelectedSlot();
@@ -165,6 +168,7 @@ public final class GunClient {
 		prone = Mth.approach(prone, player.isVisuallyCrawling() ? 1 : 0, 0.15f);
 		low = Mth.approach(low, !holds || ready > 0 ? 0 : gait.run() * (0.6f + 0.4f * gait.sprint()), 0.17f);
 		shakes += (holds ? shaking(player) - shakes : -shakes) * 0.25f;
+		drops = Mth.approach(drops, holds && Grip.oneHanded(player) && (doing == null || doing.handling() == Handling.DRAW || doing.handling() == Handling.SAFETY) ? 1 : 0, 0.14f);
 		keys(player, holds && able, doing);
 		if (doing != null && doing.handling() == Handling.CHECK && (int) doing.ticks() == CHECKED) {
 			GunState state = GunItem.state(now);
@@ -235,7 +239,7 @@ public final class GunClient {
 		ClientPlayNetworking.send(new FireC2S(way));
 		GunItem.state(stack, state.fired()); // the server says the same a moment later
 		HandlingClient.shot(player);
-		GunView.kick(player.getRandom(), aim, (1 + 0.8f * weakness(player)) * (1 - 0.25f * prone) * (Hands.busy(player, other(player), 1) ? 1.5f : 1));
+		GunView.kick(player.getRandom(), aim, (1 + 0.8f * Grip.weakness(player)) * (1 - 0.25f * prone) * (alone(player) ? 1.5f : 1));
 		Effects.ownShot(player, cartridge, way);
 		hear(player, BellumSounds.SHOT, 1.6f);
 	}
@@ -246,27 +250,23 @@ public final class GunClient {
 
 	// ------------------------------------------------------------------ how it is held
 
-	/** 0 is sound; wounded arms, 1 and more. */
-	private static float weakness(LocalPlayer player) {
-		boolean right = player.getMainArm() == HumanoidArm.RIGHT;
-		var injuries = Health.injuries(player);
-		return 1.2f * injuries.impairment(right ? BodyPart.RIGHT_ARM : BodyPart.LEFT_ARM) + 0.6f * injuries.impairment(right ? BodyPart.LEFT_ARM : BodyPart.RIGHT_ARM);
+	/** Whether there is no second hand at the gun. */
+	private static boolean alone(LocalPlayer player) {
+		return Grip.oneHanded(player) || Hands.busy(player, other(player), 1);
 	}
 
 	/** Degrees the barrel strays, at most. */
 	private static float shaking(LocalPlayer player) {
-		float stamina = Health.body(player).get(BodyStat.STAMINA);
-		float body = 1 + 1.5f * weakness(player) + Health.pain(player) / 60 + 1.6f * Mth.clamp((45 - stamina) / 45, 0, 1);
 		double moved = Math.hypot(player.getX() - player.xo, player.getZ() - player.zo);
 		float walks = Mth.clamp((float) moved / 0.2f, 0, 1.5f);
 		float calm = Mth.lerp(prone, player.isCrouching() ? 0.65f : 1, 0.4f); // the ground carries the arms
 		float hip = (0.75f + 0.5f * walks) * calm + (player.onGround() ? 0 : 1.2f);
 		float aimed = (0.13f + 0.12f * walks) * calm + (player.onGround() ? 0 : 0.9f);
-		if (Hands.busy(player, other(player), 1)) { // with one hand
+		if (alone(player)) {
 			hip *= 1.7f;
 			aimed *= 2.6f;
 		}
-		return Mth.lerp(aim, hip, aimed) * body;
+		return Mth.lerp(aim, hip, aimed) * Grip.unsteady(player);
 	}
 
 	/** How far a player is in a walk, in radians: at 0 a foot meets the ground, at half pi the weight is over the other one. */
@@ -280,7 +280,7 @@ public final class GunClient {
 	}
 
 	/** Where the barrel points against the eyes, in degrees: to the right and down. The sights and the bullet both go there. */
-	static float[] drift(LocalPlayer player, float partialTick) {
+	public static float[] drift(LocalPlayer player, float partialTick) {
 		float time = (player.tickCount + partialTick) / 20;
 		float far = Mth.lerp(partialTick, shakesBefore, shakes);
 		// Muscles wander slowly and never twice the same way; only the weak ones tremble
@@ -289,6 +289,10 @@ public final class GunClient {
 		float trembles = Mth.clamp(far - 0.9f, 0, 2) * 0.09f;
 		x += trembles * Mth.sin(time * 21.3f);
 		y += trembles * Mth.sin(time * 24.7f + 1);
+		// Without blood everything swims, slowly and far
+		float faint = Grip.faint(player) * Mth.lerp(aim(partialTick), 0.8f, 0.45f);
+		x += faint * Mth.sin(time * 0.41f) / Math.max(far, 0.1f);
+		y += faint * 0.7f * Mth.sin(time * 0.53f + 1) / Math.max(far, 0.1f);
 		// Each step is felt: from side to side once in two, up and down with every one
 		float steps = walks(player, partialTick) * Mth.lerp(aim(partialTick), 0.7f, 0.3f);
 		float stride = stride(player, partialTick);
@@ -308,6 +312,11 @@ public final class GunClient {
 	/** How far a player is down on the ground, 0 to 1. */
 	static float prone(float partialTick) {
 		return (float) Mth.smoothstep(Mth.lerp(partialTick, proneBefore, prone));
+	}
+
+	/** How far the other hand hangs down beside the body, 0 to 1. Even a badly hurt one has to help with a magazine. */
+	static float drops(float partialTick) {
+		return (float) Mth.smoothstep(Mth.lerp(partialTick, dropsBefore, drops));
 	}
 
 	/** Nobody walks fast with the eyes on the sights. */

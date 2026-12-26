@@ -11,7 +11,7 @@ import java.util.WeakHashMap;
 /** What the players in sight are doing with their guns. */
 public final class HandlingClient {
 	/**
-	 * @param ticks  since it began
+	 * @param ticks  since it began, of the time it takes sound hands
 	 * @param loaded whether a magazine was in the gun then
 	 */
 	public record Now(Handling handling, float ticks, boolean loaded) {
@@ -20,7 +20,7 @@ public final class HandlingClient {
 		}
 	}
 
-	private record Began(Handling handling, int tick, boolean loaded, ItemStack gun) {
+	private record Began(Handling handling, int tick, float pace, boolean loaded, ItemStack gun) {
 	}
 
 	private static final Map<Player, Began> BEGAN = new WeakHashMap<>();
@@ -35,9 +35,9 @@ public final class HandlingClient {
 		SHOTS.clear();
 	}
 
-	public static void begin(Player player, Handling handling) {
+	public static void begin(Player player, Handling handling, float pace) {
 		ItemStack gun = player.getMainHandItem();
-		BEGAN.put(player, new Began(handling, player.tickCount, GunItem.state(gun).magazine().isPresent(), gun));
+		BEGAN.put(player, new Began(handling, player.tickCount, Math.max(1, pace), GunItem.state(gun).magazine().isPresent(), gun));
 	}
 
 	static void stop(Player player) {
@@ -50,7 +50,7 @@ public final class HandlingClient {
 		if (began == null) {
 			return null;
 		}
-		float ticks = player.tickCount - began.tick + partialTick;
+		float ticks = (player.tickCount - began.tick + partialTick) / began.pace;
 		if (ticks < 0 || ticks >= began.handling.ticks() || player.getMainHandItem().getItem() != began.gun.getItem()) {
 			return null;
 		}

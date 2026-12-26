@@ -32,11 +32,14 @@ public final class Guns {
 	private static final class Doing {
 		private final Handling handling;
 		private final int slot;
-		private int ticks;
+		private final float pace;
+		/** Of the handling's own time, which is longer for hurt hands. */
+		private float ticks;
 
-		private Doing(Handling handling, int slot) {
+		private Doing(Handling handling, int slot, float pace) {
 			this.handling = handling;
 			this.slot = slot;
+			this.pace = pace;
 		}
 	}
 
@@ -152,8 +155,9 @@ public final class Guns {
 			GunItem.state(stack, state.withSafe(!state.safe()));
 			sound(player, BellumSounds.SAFETY, 0.4f);
 		}
-		DOING.put(player.getUUID(), new Doing(handling, player.getInventory().getSelectedSlot()));
-		HandlingS2C seen = new HandlingS2C(player.getId(), handling);
+		float pace = Grip.pace(player);
+		DOING.put(player.getUUID(), new Doing(handling, player.getInventory().getSelectedSlot(), pace));
+		HandlingS2C seen = new HandlingS2C(player.getId(), handling, pace);
 		for (ServerPlayer other : PlayerLookup.tracking(player)) {
 			ServerPlayNetworking.send(other, seen);
 		}
@@ -171,7 +175,12 @@ public final class Guns {
 		if (!able(player) || player.getInventory().getSelectedSlot() != doing.slot || !(stack.getItem() instanceof GunItem)) {
 			return false;
 		}
-		int tick = ++doing.ticks;
+		int before = (int) doing.ticks;
+		doing.ticks += 1 / doing.pace;
+		int tick = (int) doing.ticks;
+		if (tick == before) {
+			return true;
+		}
 		Handling handling = doing.handling;
 		GunState state = GunItem.state(stack);
 		if (tick == handling.magazineOut() && state.magazine().isPresent()) {

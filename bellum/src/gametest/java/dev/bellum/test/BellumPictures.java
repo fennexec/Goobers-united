@@ -26,7 +26,7 @@ public final class BellumPictures implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		String only = System.getenv("BELLUM_SCENE");
-		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "impacts", "fresh", "icons", "items") : List.of(only.split(","));
+		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "hurt", "impacts", "fresh", "icons", "items") : List.of(only.split(","));
 		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
 			TestServerContext server = world.getServer();
 			server.runCommand("gamemode survival @p");
@@ -49,6 +49,7 @@ public final class BellumPictures implements FabricClientGameTest {
 					case "walls" -> walls(context, server);
 					case "prone" -> prone(context, server);
 					case "walk" -> walk(context, server);
+					case "hurt" -> hurt(context, server);
 					case "icons" -> icons(context, server);
 					case "fresh" -> fresh(context, server);
 					case "water" -> water(context, server);
@@ -266,6 +267,67 @@ public final class BellumPictures implements FabricClientGameTest {
 		input.releaseKey(options -> options.keyUse);
 		input.releaseKey(options -> options.keyUp);
 		context.waitTicks(10);
+	}
+
+	/** The furthest the barrel strays within six seconds, in degrees. */
+	private static float strays(ClientGameTestContext context) {
+		float most = 0;
+		for (int i = 0; i < 120; i++) {
+			context.waitTick();
+			float[] now = context.computeOnClient(client -> dev.bellum.client.gun.GunClient.drift(client.player, 1));
+			most = Math.max(most, (float) Math.hypot(now[0], now[1]));
+		}
+		return most;
+	}
+
+	/** A broken left arm hangs down, helps slowly with the magazine, and hangs down again. */
+	private static void hurt(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("tp @p 0.5 " + Y + " 0.5 0 0");
+		give(server, true);
+		context.waitTicks(20);
+		input.holdKey(options -> options.keyUse);
+		context.waitTicks(15);
+		float sound = strays(context);
+		input.releaseKey(options -> options.keyUse);
+		server.runOnServer(running -> dev.malady.api.Health.injure(running.getPlayerList().getPlayers().getFirst(),
+				dev.malady.injury.Injury.fresh(dev.malady.injury.InjuryType.BROKEN_BONE, dev.malady.injury.BodyPart.LEFT_ARM, 70)));
+		moments(context, "hurt-drops", 3, 6, 25);
+		input.holdKey(options -> options.keyUse);
+		context.waitTicks(15);
+		context.takeScreenshot("hurt-aim");
+		float arm = strays(context);
+		input.pressMouse(0);
+		context.waitTicks(1);
+		context.takeScreenshot("hurt-aim-shot");
+		context.waitTicks(12);
+		server.runCommand("malady body set @p blood 58");
+		context.waitTicks(25);
+		float pale = strays(context);
+		System.out.println("STRAYS sound " + sound + ", with one arm " + arm + ", and pale " + pale);
+		if (!(arm > 2.5f * sound && pale > 1.1f * arm && pale < 5)) {
+			throw new AssertionError("sound " + sound + ", with one arm " + arm + ", and pale " + pale);
+		}
+		input.releaseKey(options -> options.keyUse);
+		server.runCommand("malady body set @p blood 100");
+		context.waitTicks(30);
+		input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_R);
+		moments(context, "hurt-reload", 10, 18, 36, 40, 44, 52);
+		context.waitTicks(40);
+		expect(rounds(context), 112, "reloaded in the end");
+		context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		camera = new double[] {-1.9, Y + 1.7, 2.6, -140, 8};
+		context.waitTicks(30);
+		context.takeScreenshot("hurt-others");
+		input.holdKey(options -> options.keyUse);
+		context.waitTicks(15);
+		context.takeScreenshot("hurt-others-aim");
+		input.releaseKey(options -> options.keyUse);
+		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+		camera = null;
+		server.runCommand("malady body reset @p");
+		context.waitTicks(25);
+		context.takeScreenshot("hurt-healed");
 	}
 
 	/** One shot at each material from near, and what flies about just after. */

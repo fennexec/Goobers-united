@@ -3,6 +3,7 @@ package dev.bellum.client.gun;
 import dev.bellum.client.model.Models;
 import dev.bellum.client.model.Movement;
 import dev.bellum.gun.GunItem;
+import dev.bellum.gun.Grip;
 import dev.malady.client.api.Hands;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.model.HumanoidModel;
@@ -28,7 +29,7 @@ import java.util.WeakHashMap;
 public record GunPose(boolean right, float up, float low, float kick, Vector3f left, Vector3f tilts, boolean holds, boolean helps) {
 	public static final RenderStateDataKey<GunPose> KEY = RenderStateDataKey.create(() -> "bellum gun");
 
-	/** Up and down take some ticks: the value, and when it was last looked at. */
+	/** Up and down take some ticks, and so does a hurt arm that drops: the values, and when they were last looked at. */
 	private static final Map<Player, float[]> RAISED = new WeakHashMap<>();
 
 	public static GunPose of(Player player, float partialTick) {
@@ -38,8 +39,9 @@ public record GunPose(boolean right, float up, float low, float kick, Vector3f l
 		float now = player.tickCount + partialTick;
 		float shot = HandlingClient.sinceShot(player, partialTick);
 		HandlingClient.Now doing = HandlingClient.now(player, partialTick);
-		float[] raised = RAISED.computeIfAbsent(player, key -> new float[] {0, now});
+		float[] raised = RAISED.computeIfAbsent(player, key -> new float[] {0, now, Grip.oneHanded(player) ? 1 : 0});
 		raised[0] = Mth.approach(raised[0], GunClient.aims(player) || shot < 30 || player.isVisuallyCrawling() ? 1 : 0, 0.18f * Mth.clamp(now - raised[1], 0, 5));
+		raised[2] = Mth.approach(raised[2], doing == null && Grip.oneHanded(player) ? 1 : 0, 0.14f * Mth.clamp(now - raised[1], 0, 5));
 		raised[1] = now;
 		Vector3f left = new Vector3f();
 		Vector3f tilts = new Vector3f();
@@ -52,6 +54,7 @@ public record GunPose(boolean right, float up, float low, float kick, Vector3f l
 				tilts.set(pose.at("root").rotation());
 			}
 		}
+		left.y -= 290 * (float) Mth.smoothstep(raised[2]);
 		HumanoidArm main = player.getMainArm();
 		Hands.Gait gait = Hands.gait(player, partialTick);
 		return new GunPose(main == HumanoidArm.RIGHT, (float) Mth.smoothstep(raised[0]), gait.run() * (1 - raised[0]), shot < 5 ? 1 - shot / 5 : 0, left, tilts,

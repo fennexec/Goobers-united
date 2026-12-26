@@ -2,6 +2,7 @@ package dev.bellum.test;
 
 import dev.bellum.gun.BellumItems;
 import dev.bellum.gun.Cartridge;
+import dev.bellum.gun.Grip;
 import dev.bellum.gun.GunItem;
 import dev.bellum.gun.GunState;
 import dev.bellum.gun.Guns;
@@ -346,6 +347,63 @@ public final class BellumGameTests {
 		helper.runAfterDelay(1, () -> {
 			Magazine magazine = player.getMainHandItem().get(BellumItems.MAGAZINE_CONTENTS);
 			check(helper, magazine.rounds().size() == 3 && player.getInventory().getItem(9).isEmpty() && !player.isUsingItem(), "three rounds, then it ends: " + magazine);
+			remove(player);
+			helper.succeed();
+		});
+	}
+
+	private static dev.malady.injury.Injury broken(dev.malady.injury.BodyPart part) {
+		return dev.malady.injury.Injury.fresh(dev.malady.injury.InjuryType.BROKEN_BONE, part, 70);
+	}
+
+	/** Who is hurt, tired or pale aims badly, and what helps the body helps the aim. */
+	@GameTest
+	public void aHurtBodyAimsWorse(GameTestHelper helper) {
+		ServerPlayer player = player(helper, 5.5, 0.5, BellumItems.loaded(Cartridge.FMJ_9MM));
+		check(helper, Grip.unsteady(player) == 1 && Grip.pace(player) == 1 && !Grip.oneHanded(player), "sound: " + Grip.unsteady(player));
+		Health.change(player, body -> body.with(BodyStat.STAMINA, 5));
+		float tired = Grip.unsteady(player);
+		Health.change(player, body -> body.with(BodyStat.STAMINA, 100).with(BodyStat.BLOOD, 60));
+		float pale = Grip.unsteady(player);
+		check(helper, tired > 2 && pale > 1.7f && Grip.pace(player) == 1, "tired " + tired + ", pale " + pale);
+		Health.change(player, body -> body.with(BodyStat.BLOOD, 100));
+
+		Health.injure(player, broken(dev.malady.injury.BodyPart.RIGHT_LEG));
+		float leg = Grip.unsteady(player);
+		check(helper, leg > 1.3f && !Grip.oneHanded(player) && Grip.pace(player) < 1.3f, "a leg only hurts: " + leg);
+		Health.change(player, body -> body.with(BodyStat.PAIN_RELIEF, 100));
+		check(helper, Grip.unsteady(player) == 1, "and not with painkillers");
+		Health.healFully(player);
+
+		Health.injure(player, broken(dev.malady.injury.BodyPart.RIGHT_ARM));
+		float trigger = Grip.unsteady(player);
+		check(helper, !Grip.oneHanded(player) && Grip.pace(player) > 1.4f, "the right arm holds the gun: " + trigger);
+		Health.healFully(player);
+		Health.injure(player, broken(dev.malady.injury.BodyPart.LEFT_ARM));
+		check(helper, Grip.oneHanded(player) && Grip.unsteady(player) > 1.5f && Grip.unsteady(player) < trigger, "the left one hangs down: " + Grip.unsteady(player) + ", the right one " + trigger);
+		float slow = Grip.pace(player);
+		Health.changeInjuries(player, all -> all.with(0, dev.malady.treatment.Treatment.SPLINT.apply(all.list().getFirst())));
+		check(helper, !Grip.oneHanded(player) && Grip.pace(player) < slow, "a splint gives the hand back");
+		Health.healFully(player);
+		remove(player);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 140)
+	public void hurtHandsReloadSlowly(GameTestHelper helper) {
+		ItemStack empty = new ItemStack(BellumItems.CORVUS);
+		GunItem.state(empty, new GunState(Optional.empty(), Optional.of(Magazine.empty(12)), true, false));
+		ServerPlayer player = player(helper, 5.5, 5.5, empty);
+		player.getInventory().setItem(11, BellumItems.magazine(Magazine.full(12, Cartridge.FMJ_9MM)));
+		Health.injure(player, broken(dev.malady.injury.BodyPart.LEFT_ARM));
+		int sound = Handling.RELOAD_EMPTY.ticks();
+		int takes = (int) Math.ceil(sound * Grip.pace(player));
+		check(helper, takes > 1.6f * sound && takes <= 2.5f * sound, "takes " + takes);
+		Guns.begin(player, Handling.RELOAD);
+		helper.runAfterDelay(sound + 3, () -> check(helper, Guns.busy(player) && !gun(player).canFire(), "not ready when sound hands are"));
+		helper.runAfterDelay(takes + 4, () -> {
+			check(helper, !Guns.busy(player) && gun(player).canFire() && gun(player).magazine().orElseThrow().rounds().size() == 11, "but in the end: " + gun(player));
+			Health.healFully(player);
 			remove(player);
 			helper.succeed();
 		});

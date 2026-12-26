@@ -30,8 +30,9 @@ slide, hammer, trigger and magazine.
 - **Magazines are items.** Rounds are pressed in one by one, by using the magazine with cartridges in the inventory.
 - **The chamber counts:** after the last shot the slide stays open; reloading with a round in the chamber gives 12 + 1.
 - **No ammunition counter.** Sound and slide tell that it is empty.
-- **The body aims** (Malady): sway grows with exhaustion, pain and a wounded arm; a badly hurt arm means shooting with one hand and slow
-  reloads. Jogging and sprinting lower the gun. Leaning on nothing, crouching and holding still help.
+- **The body aims** (Malady, `Grip`): sway grows with exhaustion, pain, a wounded arm, a hurt lung and lost blood, up to five times. Without blood everything swims slowly as well. The arm with the gun counts twice.
+  If the other arm has lost more than half of its use, as when it is broken, it hangs down and one shoots with one hand; a splint gives it back. Hurt hands take up to two and a half times as long for everything,
+  and even a badly hurt one still has to bring the magazine. Painkillers help as far as it is the pain. Jogging and sprinting lower the gun. Leaning on nothing, crouching and holding still help.
 - Every action has a first-person animation with visible arms and a third-person one that others see.
 
 ## Ballistics
@@ -110,7 +111,7 @@ Recipes are game recipes, not instructions: they name materials of the game and 
 ## Milestones
 
 1. **Shooting** (built 2026-12-25, except leaning on walls): the Corvus with model, animations and sounds; magazines and chamber; ballistics, materials, impacts. Items from the creative tab.
-2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with steps 1 and 2 of Malady's organs: bullets tell Malady what they went through, and it decides how animals die); still to do: aiming with a hurt body, two-player test.
+2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with steps 1 and 2 of Malady's organs: bullets tell Malady what they went through, and it decides how animals die); aiming with a hurt body (built 2026-12-26); still to do: two-player test.
 3. **Dirt, wear, jams,** cleaning and taking apart.
 4. **Handmade:** steel, bench, parts, assembly, hand press.
 5. **Machines** on NexTech power.
