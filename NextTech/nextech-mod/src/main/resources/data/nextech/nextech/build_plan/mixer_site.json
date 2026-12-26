@@ -1,0 +1,357 @@
+{
+  "text": "Stirs two fluids into another one, with power.",
+  "frame": [
+    {
+      "model": "nextech:machine_part/mixer_site_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "bearing",
+      "parts": [
+        {
+          "name": "Bearing",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/mixer_site_bearing"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            8.0,
+            2.5,
+            8.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "paddle",
+      "parts": [
+        {
+          "name": "Paddle",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/mixer_site_paddle"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            12.6,
+            4.3,
+            7.5
+          ],
+          "side": "north",
+          "from": [
+            3.4,
+            4.3,
+            7.5
+          ],
+          "model": "nextech:machine_part/mixer_site_seam_1"
+        }
+      ]
+    },
+    {
+      "id": "walls",
+      "parts": [
+        {
+          "name": "Case Walls",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/mixer_site_walls"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        10
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            0.0,
+            4.0,
+            8.0
+          ],
+          "side": "west"
+        },
+        {
+          "at": [
+            0.0,
+            12.0,
+            8.0
+          ],
+          "side": "west"
+        },
+        {
+          "at": [
+            16.0,
+            4.0,
+            8.0
+          ],
+          "side": "east"
+        },
+        {
+          "at": [
+            16.0,
+            12.0,
+            8.0
+          ],
+          "side": "east"
+        }
+      ]
+    },
+    {
+      "id": "front",
+      "parts": [
+        {
+          "name": "Window",
+          "needs": [
+            {
+              "item": "minecraft:glass_pane",
+              "count": 2
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/mixer_site_front"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            3.0,
+            3.0,
+            0.8
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.0,
+            3.0,
+            0.8
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            3.0,
+            13.0,
+            0.8
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.0,
+            13.0,
+            0.8
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "lid",
+      "parts": [
+        {
+          "name": "Lid",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/mixer_site_lid"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            2.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "parts": [
+        {
+          "name": "Controls",
+          "needs": [
+            {
+              "item": "nextech:circuit_board",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            },
+            {
+              "item": "minecraft:redstone",
+              "count": 2
+            },
+            {
+              "item": "nextech:wire_coil",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/mixer_site_controls"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            1.0,
+            -1.2
+          ],
+          "side": "north",
+          "from": [
+            7.4,
+            1.0,
+            -0.6
+          ],
+          "model": "nextech:machine_part/mixer_site_line_1"
+        },
+        {
+          "at": [
+            14.0,
+            1.0,
+            -1.2
+          ],
+          "side": "north",
+          "from": [
+            11.0,
+            1.0,
+            -0.6
+          ],
+          "model": "nextech:machine_part/mixer_site_line_2"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "text": "The two fluids go in at different sides, the new one comes out at the bottom or the back."
+    }
+  ]
+}

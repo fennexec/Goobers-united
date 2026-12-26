@@ -74,7 +74,7 @@ import java.util.stream.IntStream;
  * and energy neither made nor taken. Everything here runs on the server thread unless it says otherwise.
  */
 public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implements WorldlyContainer, Machine, ExtendedScreenHandlerFactory<MachineKitMenu.Opening> {
-	private static final Codec<List<Fitted>> PARTS = Fitted.CODEC.listOf();
+	private static final Codec<List<Piece>> PIECES = Piece.CODEC.listOf();
 	/** Fewest ticks between two messages to the players about how fast it runs. */
 	private static final int TELL_TICKS = 10;
 	/** It counts as running this long after it last worked, so that a trickle of energy does not make it stutter. */
@@ -106,11 +106,17 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		}
 	}
 
-	private record Fitted(String step, ItemStack item) {
-		static final Codec<Fitted> CODEC = RecordCodecBuilder.create(i -> i.group(
-				Codec.STRING.fieldOf("step").forGetter(Fitted::step),
-				ItemStack.CODEC.fieldOf("item").forGetter(Fitted::item)
-		).apply(i, Fitted::new));
+	/** A piece that is in: as which part of its step, and of what it was made; nothing if it cost nothing. */
+	private record Piece(String step, String part, List<ItemStack> used) {
+		static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Codec.STRING.fieldOf("step").forGetter(Piece::step),
+				Codec.STRING.fieldOf("part").forGetter(Piece::part),
+				ItemStack.CODEC.listOf().optionalFieldOf("used", List.of()).forGetter(Piece::used)
+		).apply(i, Piece::new));
+
+		private boolean same(@Nullable Piece other) {
+			return other != null && part.equals(other.part);
+		}
 	}
 
 	/**
@@ -132,15 +138,19 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 	private int[] slotNumbers = NONE;
 	private @Nullable Storage<FluidVariant> allTanks;
 
-	private final Map<String, ItemStack> parts = new LinkedHashMap<>();
+	private final Map<String, Piece> pieces = new LinkedHashMap<>();
+	/** The client was told only that everything is in; the pieces follow from the plan. */
+	private boolean whole;
 	private @Nullable BuildPlan plan;
 	private Map<String, BuildPlan.Part> fitted = Map.of();
 	/** Stats asked for since the parts changed: machines ask several times a tick. */
 	private final Map<String, Integer> weakest = new java.util.HashMap<>(4);
 	private final Map<String, Integer> total = new java.util.HashMap<>(4);
 	private boolean finished;
-	/** The step whose part is in but does not hold yet, or "". */
+	/** The step whose piece is in but does not hold yet, or "". */
 	private String loose = "";
+	/** At which of its spots the work is done, a bit for each. */
+	private int worked;
 	private List<Panel> panels = List.of();
 	private boolean keepNothing;
 	/** What {@link #push} found, by place. */
@@ -360,7 +370,7 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		return List.copyOf(tanks);
 	}
 
-	/** @return whether all parts are in and hold */
+	/** @return whether all pieces are in and hold */
 	public final boolean finished() {
 		plan();
 		return finished;
@@ -421,9 +431,19 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		return plan;
 	}
 
-	/** @return the step whose part a player has put in but not fastened yet, if any (both sides) */
+	/** @return the step whose piece a player has put in but not fastened yet, if any (both sides) */
 	public final Optional<BuildPlan.Step> loose() {
 		return loose.isEmpty() ? Optional.empty() : plan().steps().stream().filter(s -> s.id().equals(loose) && fitted.containsKey(loose)).findFirst();
+	}
+
+	/**
+	 * Whether the work at a spot of the loose piece is done (both sides).
+	 *
+	 * @param spot its number
+	 * @return whether it is
+	 */
+	public final boolean worked(int spot) {
+		return (worked & 1 << spot) != 0;
 	}
 
 	/** @return the panels that cover it (both sides) */
@@ -431,7 +451,7 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		return panels;
 	}
 
-	/** @return the first step without a part, if any */
+	/** @return the first step whose piece is not in, if any */
 	public final Optional<BuildPlan.Step> nextStep() {
 		return plan().steps().stream().filter(s -> !fitted.containsKey(s.id())).findFirst();
 	}
@@ -440,7 +460,13 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 	private void resolve() {
 		Map<String, BuildPlan.Part> now = new LinkedHashMap<>();
 		for (BuildPlan.Step step : plan.steps()) {
-			step.part(parts.getOrDefault(step.id(), ItemStack.EMPTY)).ifPresent(p -> now.put(step.id(), p));
+			if (whole) {
+				pieces.putIfAbsent(step.id(), new Piece(step.id(), step.parts().getFirst().id(), List.of()));
+			}
+			Piece piece = pieces.get(step.id());
+			if (piece != null) {
+				now.put(step.id(), step.part(piece.part()).orElse(step.parts().getFirst()));
+			}
 		}
 		fitted = Map.copyOf(now);
 		weakest.clear();
@@ -453,32 +479,67 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 	// ------------------------------------------------------------------ building
 
 	/**
-	 * Fits a part, or swaps it for the one that is in its place. It holds at once; only what players put in by hand has to be fastened.
+	 * Adds the next piece in its simplest version, for nothing. It holds at once; only what players build by hand has to be fastened.
 	 *
-	 * @param stack the item; one is taken from it if it fits
-	 * @return the part that was there before, empty for a new one; or {@code null} if it does not fit now
+	 * @return whether there was one
 	 */
-	public final @Nullable ItemStack fit(ItemStack stack) {
-		return put(stack, false);
+	public final boolean addNext() {
+		BuildPlan.Step next = loose().isPresent() ? null : nextStep().orElse(null);
+		return next != null && change(next.id(), next.parts().getFirst().id()) != null;
 	}
 
-	private @Nullable ItemStack put(ItemStack stack, boolean byHand) {
-		BuildPlan.Step step = loose().isPresent() ? null : place(stack);
-		if (step == null || level == null || level.isClientSide()) {
-			return null;
+	/** Adds all pieces that are missing, in their simplest version, for nothing; one that is loose holds. */
+	public final void complete() {
+		if (level == null || level.isClientSide()) {
+			return;
 		}
-		loose = byHand && step.fasten() != Fastening.NONE ? step.id() : "";
-		ItemStack before = parts.getOrDefault(step.id(), ItemStack.EMPTY);
-		parts.put(step.id(), stack.split(1));
+		if (loose().isPresent()) {
+			hold(null);
+		}
+		while (addNext()) {
+			plan(); // until nothing is missing
+		}
+	}
+
+	/**
+	 * Adds the next piece, or makes one that is in into another version, for nothing. It holds at once.
+	 *
+	 * @param step the step's id: the next one, or one whose piece is in
+	 * @param part which version
+	 * @return the materials of the piece that was there before; {@code null} if this cannot be done now
+	 */
+	public final @Nullable List<ItemStack> change(String step, String part) {
+		BuildPlan.Step which = plan().steps().stream().filter(s -> s.id().equals(step)).findFirst().orElse(null);
+		BuildPlan.Part made = which == null ? null : which.part(part).orElse(null);
+		boolean can = made != null && loose().isEmpty() && level != null && !level.isClientSide()
+				&& (fitted.containsKey(step) ? fitted.get(step) != made : nextStep().orElse(null) == which);
+		return can ? put(which, made, List.of(), false, null) : null;
+	}
+
+	private List<ItemStack> put(BuildPlan.Step step, BuildPlan.Part part, List<ItemStack> used, boolean byHand, @Nullable Player by) {
+		loose = byHand && step.work() > 0 ? step.id() : "";
+		worked = 0;
+		Piece before = pieces.put(step.id(), new Piece(step.id(), part.id(), used));
 		boolean was = finished;
 		resolve();
 		changedParts();
-		Vec3 middle = middle();
-		level.playSound(null, middle.x, middle.y, middle.z, step.sound(), SoundSource.BLOCKS, 0.8f, 0.9f + 0.2f * level.random.nextFloat());
+		if (level != null) {
+			Vec3 middle = middle();
+			level.playSound(null, middle.x, middle.y, middle.z, step.sound(), SoundSource.BLOCKS, 0.7f, 0.9f + 0.2f * level.random.nextFloat());
+		}
 		if (finished && !was) {
 			cheer();
+			completed(by);
 		}
-		return before;
+		return before == null ? List.of() : before.used();
+	}
+
+	/**
+	 * The last piece was put in and holds. Not called when a finished machine is loaded, or for a better version of a piece that holds at once.
+	 *
+	 * @param by the player who did it, {@code null} if none did
+	 */
+	protected void completed(@Nullable Player by) {
 	}
 
 	private void cheer() {
@@ -488,63 +549,67 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		}
 	}
 
-	/** A player stops before the loose part holds. */
+	/**
+	 * A player has done the work at a spot of the loose piece.
+	 *
+	 * @param player who
+	 * @param spot   its number
+	 */
 	@ApiStatus.Internal
-	public final void leftLoose(Player player) {
-		if (loose().isPresent()) {
-			tell(player, unfinished());
+	public final void work(Player player, int spot) {
+		BuildPlan.Step step = loose().orElse(null);
+		if (step == null || level == null || level.isClientSide() || spot < 0 || spot >= step.work() || worked(spot)) {
+			return;
+		}
+		worked |= 1 << spot;
+		if (Integer.bitCount(worked) >= step.work()) {
+			hold(player);
+			if (finished) {
+				tell(player, Component.empty().append(getBlockState().getBlock().getName()).append(" is finished"));
+			}
+		} else {
+			changedParts();
 		}
 	}
 
-	/** A player has fastened the loose part. */
-	@ApiStatus.Internal
-	public final void fastened(Player player) {
-		BuildPlan.Step step = loose().orElse(null);
-		if (step == null || level == null || level.isClientSide()) {
-			return;
-		}
+	/** The loose piece holds now. */
+	private void hold(@Nullable Player by) {
 		loose = "";
+		worked = 0;
 		resolve();
 		changedParts();
 		Vec3 middle = middle();
-		level.playSound(null, middle.x, middle.y, middle.z, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.6f, 1.3f);
+		if (level != null) {
+			level.playSound(null, middle.x, middle.y, middle.z, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.6f, 1.3f);
+		}
 		if (finished) {
 			cheer();
+			completed(by);
 		}
-		tell(player, finished ? Component.empty().append(getBlockState().getBlock().getName()).append(" is finished") : unfinished());
 	}
 
-	/** The step an item can go to now: the next open one, or one whose part it replaces. */
-	private BuildPlan.@Nullable Step place(ItemStack stack) {
-		BuildPlan.Step next = nextStep().orElse(null);
-		if (next != null && next.part(stack).isPresent()) {
-			return next;
-		}
-		for (BuildPlan.Step step : plan().steps()) {
-			BuildPlan.Part part = step.part(stack).orElse(null);
-			if (part != null && fitted.containsKey(step.id()) && fitted.get(step.id()) != part) {
-				return step;
-			}
-		}
-		return null;
+	/** The step of which an item makes a better version now, or {@code null}. */
+	private BuildPlan.@Nullable Step better(ItemStack stack) {
+		return plan().steps().stream().filter(s -> fitted.containsKey(s.id()) && s.better(stack).filter(p -> fitted.get(s.id()) != p).isPresent()).findFirst().orElse(null);
 	}
 
 	/**
-	 * Takes the last part out again.
+	 * Takes the last piece out again.
 	 *
-	 * @return the part, empty if none is in
+	 * @return the materials it was made of; none if it cost nothing or nothing is in
 	 */
-	public final ItemStack takeLast() {
+	public final List<ItemStack> takeLast() {
 		plan();
-		String last = loose().isPresent() ? loose : plan().steps().reversed().stream().map(BuildPlan.Step::id).filter(parts::containsKey).findFirst().orElse(null);
+		String last = loose().isPresent() ? loose : plan().steps().reversed().stream().map(BuildPlan.Step::id).filter(pieces::containsKey).findFirst().orElse(null);
 		if (last == null || level == null || level.isClientSide()) {
-			return ItemStack.EMPTY;
+			return List.of();
 		}
-		ItemStack out = parts.remove(last);
+		Piece out = pieces.remove(last);
 		loose = "";
+		worked = 0;
 		resolve();
 		changedParts();
-		return out;
+		return out.used();
 	}
 
 	private void changedParts() {
@@ -559,13 +624,17 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		if (level == null || stack.isEmpty()) {
 			return InteractionResult.TRY_WITH_EMPTY_HAND;
 		}
-		BuildPlan.Step known = plan().steps().stream().filter(s -> s.part(stack).isPresent()).findFirst().orElse(null);
-		if (known != null) {
+		BuildPlan.Step better = loose().isPresent() ? null : better(stack);
+		if (better != null) {
 			if (level.isClientSide()) {
 				return InteractionResult.SUCCESS;
 			}
-			usePart(stack, player, hit.getLocation());
+			build(better, better.better(stack).orElseThrow(), player, hit.getLocation());
 			return InteractionResult.SUCCESS_SERVER;
+		}
+		if (stack.getItem() instanceof BlockItem && !player.isShiftKeyDown() && plan().steps().stream().filter(s -> !pieces.containsKey(s.id())).flatMap(s -> s.parts().stream()).flatMap(p -> p.needs().stream())
+				.anyMatch(n -> n.item().test(stack))) {
+			return useHand(player, hit); // pipes, wires and redstone are materials here, also those of a later piece
 		}
 		if (stack.getItem() instanceof MachinePanelItem && kit.framed()) {
 			if (level.isClientSide()) {
@@ -589,43 +658,35 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		return stack.getItem() instanceof BlockItem ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND; // blocks go beside it without sneaking
 	}
 
-	private void usePart(ItemStack stack, Player player, Vec3 at) {
+	/** A player makes a piece of what they carry. */
+	private void build(BuildPlan.Step step, BuildPlan.Part part, Player player, Vec3 at) {
 		if (!player.getAbilities().mayBuild) {
 			return;
 		}
-		BuildPlan.Step still = loose().orElse(null);
-		if (still != null) { // first things first
-			Assembly.begin(player, this, at, still.fasten());
+		List<ItemStack> used = player.isCreative() ? List.of() : dev.nextech.mod.content.kit.Materials.take(player.getInventory(), part.needs());
+		if (used == null) {
+			tell(player, Component.empty().append(part.name()).append(" needs: ").append(dev.nextech.mod.content.kit.Materials.missing(player.getInventory(), part.needs())));
 			return;
 		}
-		Component name = stack.getHoverName();
-		ItemStack before = put(player.isCreative() ? stack.copyWithCount(1) : stack, Assembly.byHand(player));
-		if (before != null) {
-			Assembly.begin(player, this, at, loose().map(BuildPlan.Step::fasten).orElse(Fastening.NONE));
-		}
-		if (before == null) {
-			BuildPlan.Step next = nextStep().orElse(null);
-			boolean there = plan().steps().stream().anyMatch(s -> fitted.containsKey(s.id()) && s.part(stack).orElse(null) == fitted.get(s.id()));
-			tell(player, there || next == null ? Component.empty().append(name).append(" is already in") : unfinished());
-			return;
-		}
-		if (loose().isEmpty() || !Assembly.byHand(player)) { // else the board says enough
-			tell(player, !before.isEmpty() ? Component.empty().append(before.getHoverName()).append(" swapped for ").append(name)
-					: finished ? Component.empty().append(getBlockState().getBlock().getName()).append(" is finished") : unfinished());
-		}
-		if (!before.isEmpty() && !player.isCreative()) {
-			player.getInventory().placeItemBackInInventory(before);
+		List<ItemStack> before = put(step, part, used, Assembly.byHand(player), player);
+		Assembly.push(player, this, at);
+		give(player, before);
+		if (loose().isEmpty()) {
+			tell(player, finished ? Component.empty().append(getBlockState().getBlock().getName()).append(" is finished") : unfinished());
 		}
 	}
 
-	/** What to say of a machine that lacks parts. */
+	private static void give(Player player, List<ItemStack> items) {
+		items.forEach(i -> player.getInventory().placeItemBackInInventory(i.copy()));
+	}
+
+	/** What to say of a machine that lacks pieces. */
 	private Component unfinished() {
 		if (loose().isPresent()) {
-			return Component.empty().append(parts.get(loose).getHoverName()).append(" is loose: use the machine with an empty hand to fasten it");
+			return Component.empty().append(fitted.get(loose).name()).append(" is loose. ").append(loose().get().fasten().text());
 		}
 		BuildPlan.Step next = nextStep().orElse(null);
-		return next == null ? Component.empty() : Component.literal("Next: ").append(next.parts().getFirst().item().getName(new ItemStack(next.parts().getFirst().item())))
-				.append(" (" + (fitted.size() + 1) + " of " + plan().steps().size() + ")");
+		return next == null ? Component.empty() : Component.literal("Next: ").append(next.parts().getFirst().name()).append(" (" + (fitted.size() + 1) + " of " + plan().steps().size() + ")");
 	}
 
 	/** A player uses the machine with an empty hand. */
@@ -635,16 +696,17 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 			return InteractionResult.SUCCESS;
 		}
 		if (!player.isShiftKeyDown()) {
-			if (loose().isPresent() && player.getAbilities().mayBuild) {
-				if (Assembly.byHand(player)) {
-					Assembly.begin(player, this, hit.getLocation(), loose().get().fasten());
-				} else {
-					fastened(player);
-				}
-			} else if (finished()) {
+			BuildPlan.Step next = nextStep().orElse(null);
+			if (finished()) {
 				player.openMenu(this);
-			} else {
-				tell(player, unfinished());
+			} else if (loose().isPresent()) {
+				if (!Assembly.byHand(player) && player.getAbilities().mayBuild) {
+					hold(player);
+				} else {
+					tell(player, unfinished());
+				}
+			} else if (next != null) {
+				build(next, next.better(player.getMainHandItem()).orElse(next.parts().getFirst()), player, hit.getLocation());
 			}
 		} else if (panelAt(hit) != null && player.getAbilities().mayBuild) {
 			ItemStack off = setPanel(cellAt(hit), sideAt(hit), ItemStack.EMPTY);
@@ -657,14 +719,11 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 			level.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.3f, 0.7f);
 			tell(player, getBlockState().getBlock().getName().append(": redstone " + dev.nextech.mod.content.energy.RedstoneControl.values()[redstone.ordinal()].label()));
 		} else if (player.getAbilities().mayBuild) {
-			ItemStack out = takeLast();
-			if (!out.isEmpty()) {
-				if (!player.isCreative()) {
-					player.getInventory().placeItemBackInInventory(out);
-				}
+			if (!pieces.isEmpty()) {
+				give(player, takeLast());
 				level.playSound(null, worldPosition, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 0.7f, 0.8f);
 			}
-			if (kit.framed() && parts.isEmpty()) {
+			if (kit.framed() && pieces.isEmpty()) {
 				dev.nextech.mod.content.kit.FrameSite.takeDown(level, this);
 			} else {
 				tell(player, unfinished());
@@ -764,7 +823,7 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		}
 		Vec3 at = hit.getLocation();
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.5f, 0.9f);
-		Assembly.begin(player, this, at, Fastening.NONE);
+		Assembly.push(player, this, at);
 	}
 
 	private static void tell(Player player, Component text) {
@@ -782,15 +841,16 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		super.preRemoveSideEffects(pos, state);
 		if (level != null && !level.isClientSide() && !keepNothing) {
 			Containers.dropContents(level, pos, this);
-			parts.values().forEach(p -> Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), p));
+			pieces.values().forEach(p -> p.used().forEach(i -> Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), i.copy())));
 			panels.forEach(p -> Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), p.item().copy()));
 		}
 		items.clear();
-		parts.clear();
+		pieces.clear();
 		panels = List.of();
 	}
 
-	private Vec3 middle() {
+	/** @return the middle of the whole machine, in the world */
+	public final Vec3 middle() {
 		MachineSize size = kit.size();
 		BlockPos far = MachineSize.place(worldPosition, facing(), new BlockPos(size.width() - 1, size.height() - 1, size.depth() - 1));
 		return Vec3.atCenterOf(worldPosition).add(Vec3.atCenterOf(far)).scale(0.5);
@@ -899,7 +959,7 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 	public final MachineKitMenu.View view() {
 		return new MachineKitMenu.View(status(), running(), enabled, redstone.ordinal(), powered, energy, Math.max(maxOutput(), maxInput()), Math.min(progress(), 1),
 				tanks.stream().map(t -> new MachineKitMenu.Tank(t.fluid(), t.amount(), t.capacity())).toList(),
-				plan().steps().stream().map(s -> parts.getOrDefault(s.id(), ItemStack.EMPTY).copy()).filter(i -> !i.isEmpty()).toList());
+				plan().steps().stream().filter(s -> s.parts().size() > 1 && fitted.containsKey(s.id())).map(s -> fitted.get(s.id()).icon()).filter(i -> !i.isEmpty()).toList());
 	}
 
 	// ------------------------------------------------------------------ switch and redstone
@@ -969,7 +1029,7 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 
 	@Override
 	public final String status() {
-		return loose().isPresent() ? "A part is loose" : !finished() ? "Not finished: " + fitted.size() + " of " + plan().steps().size() + " parts" : !enabled ? "Switched off" : activity();
+		return loose().isPresent() ? "A piece is loose" : !finished() ? "Not finished: " + fitted.size() + " of " + plan().steps().size() + " pieces" : !enabled ? "Switched off" : activity();
 	}
 
 	// ------------------------------------------------------------------ pipes
@@ -990,15 +1050,12 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		}
 	}
 
-	private List<Fitted> fittedList() {
-		return parts.entrySet().stream().map(e -> new Fitted(e.getKey(), e.getValue())).toList();
-	}
-
 	@Override
 	protected void saveAdditional(ValueOutput output) {
 		super.saveAdditional(output);
-		output.store("parts", PARTS, fittedList());
+		output.store("pieces", PIECES, List.copyOf(pieces.values()));
 		output.putString("loose", loose);
+		output.putInt("worked", worked);
 		output.store("panels", PANELS, panels);
 		output.putBoolean("enabled", enabled);
 		output.putInt("redstone", redstone.ordinal());
@@ -1012,9 +1069,13 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 	@Override
 	protected void loadAdditional(ValueInput input) {
 		super.loadAdditional(input);
-		Map<String, ItemStack> before = Map.copyOf(parts);
-		parts.clear();
-		input.read("parts", PARTS).ifPresent(list -> list.forEach(f -> parts.put(f.step(), f.item())));
+		Map<String, Piece> before = Map.copyOf(pieces);
+		pieces.clear();
+		input.read("pieces", PIECES).ifPresent(list -> list.forEach(p -> pieces.put(p.step(), p)));
+		whole = input.getBooleanOr("whole", false);
+		int workedBefore = worked;
+		String looseBefore = loose;
+		worked = input.getIntOr("worked", 0);
 		loose = input.getStringOr("loose", "");
 		List<Panel> covered = panels;
 		panels = List.copyOf(input.read("panels", PANELS).orElse(List.of()));
@@ -1022,7 +1083,7 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 			shownSpeed = input.getIntOr("speed", 0);
 			enabled = input.getBooleanOr("enabled", true);
 			seen(before);
-			if (!same(covered, panels)) {
+			if (!same(covered, panels) || worked != workedBefore || !loose.equals(looseBefore)) {
 				relook();
 			}
 			return;
@@ -1042,8 +1103,12 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 	public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
 		CompoundTag tag = super.getUpdateTag(registries);
 		TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-		out.store("parts", PARTS, fittedList());
+		// of a finished machine only what is not of the simplest kind: it is sent whenever the machine speeds up or slows down
+		out.putBoolean("whole", finished);
+		out.store("pieces", PIECES, pieces.values().stream().filter(p -> !finished || plan().steps().stream().noneMatch(s -> s.id().equals(p.step()) && s.parts().getFirst().id().equals(p.part())))
+				.map(p -> new Piece(p.step(), p.part(), List.of())).toList());
 		out.putString("loose", loose);
+		out.putInt("worked", worked);
 		out.store("panels", PANELS, panels);
 		out.putInt("speed", told);
 		out.putBoolean("enabled", enabled);
@@ -1056,27 +1121,38 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 		return a.size() == b.size() && IntStream.range(0, a.size()).allMatch(i -> a.get(i).at(b.get(i).cell(), b.get(i).side()) && ItemStack.isSameItem(a.get(i).item(), b.get(i).item()));
 	}
 
-	/** The server told which parts are in: new ones slide into place. */
-	private void seen(Map<String, ItemStack> before) {
-		boolean same = known && before.size() == parts.size() && parts.entrySet().stream().allMatch(e -> before.containsKey(e.getKey()) && ItemStack.isSameItem(before.get(e.getKey()), e.getValue()));
+	/** The server told which pieces are in: new ones slide into place. */
+	private void seen(Map<String, Piece> before) {
+		plan();
+		if (plan != null && whole) {
+			for (BuildPlan.Step step : plan.steps()) {
+				pieces.putIfAbsent(step.id(), new Piece(step.id(), step.parts().getFirst().id(), List.of()));
+			}
+		}
+		boolean same = known && before.size() == pieces.size() && pieces.values().stream().allMatch(p -> p.same(before.get(p.step())));
 		if (same) {
+			boolean was = finished;
 			if (plan != null) {
 				finished = fitted.size() == plan.steps().size() && !fitted.containsKey(loose); // fastened, perhaps
 			}
+			if (finished != was) {
+				partsChanged();
+			}
 			return;
 		}
-		arriving.keySet().retainAll(parts.keySet());
+		arriving.keySet().retainAll(pieces.keySet());
 		if (known && level != null) {
-			parts.forEach((step, item) -> {
-				if (!before.containsKey(step) || !ItemStack.isSameItem(before.get(step), item)) {
-					arriving.put(step, level.getGameTime());
-					settled.remove(step);
+			pieces.values().forEach(piece -> {
+				if (!piece.same(before.get(piece.step()))) {
+					arriving.put(piece.step(), level.getGameTime());
+					settled.remove(piece.step());
 				}
 			});
 		}
 		known = true;
-		plan();
-		resolve();
+		if (plan != null) {
+			resolve();
+		}
 	}
 
 	/** The parts on their way, by step, and since when (client). */
@@ -1108,6 +1184,13 @@ public abstract class MachineKitBlockEntity extends DeviceHostBlockEntity implem
 			BuildPlan.Part part = fitted.get(step.id());
 			if (part != null && (!arriving.containsKey(step.id()) || settled.contains(step.id()))) {
 				models.addAll(part.models());
+				if (part.moving().isEmpty()) { // bolts and hoses in place
+					for (int i = 0; i < step.spots().size(); i++) {
+						if (!step.id().equals(loose) || worked(i)) {
+							step.done(i).ifPresent(models::add);
+						}
+					}
+				}
 			}
 		}
 		look = new Look(kit.size(), facing(), List.copyOf(models), panels);

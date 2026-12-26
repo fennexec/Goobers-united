@@ -33,10 +33,10 @@ import java.util.function.BiFunction;
  *
  * <p>{@code OilHeater} extends {@link MachineKitBlockEntity} and says what the machine does. The data file
  * {@code data/<mod>/nextech/build_plan/oil_heater.json} ({@link BuildPlan}) says how it is built and what it looks like; no
- * client code is needed. You add: the block state, the name {@code block.<mod>.oil_heater}, and recipes of its parts.
+ * client code is needed. You add: the block state, the name {@code block.<mod>.oil_heater}, and recipes of its materials, if they are new.
  *
- * <p>A machine of more than one block has no item: a player puts up a box of machine frames of its size and uses the first
- * part of its plan on it. A machine of one block has an item of its own.
+ * <p>A machine of more than one block has no item: a player puts up a box of machine frames of its size and chooses
+ * it in the menu they open. A machine of one block has an item of its own.
  *
  * @param <T> its block entity
  */
@@ -49,9 +49,11 @@ public final class MachineKit<T extends MachineKitBlockEntity> {
 	private final MachineKitBlock block;
 	private final @Nullable Item item;
 	private final BlockEntityType<T> blockEntityType;
+	private final boolean site;
 
-	private MachineKit(ResourceLocation id, DeviceType deviceType, MachineSize size, BiFunction<BlockPos, BlockState, T> machine, BlockBehaviour.Properties properties) {
+	private MachineKit(ResourceLocation id, DeviceType deviceType, MachineSize size, BiFunction<BlockPos, BlockState, T> machine, BlockBehaviour.Properties properties, boolean site) {
 		this.id = id;
+		this.site = site;
 		this.deviceType = deviceType;
 		this.size = size;
 		ResourceKey<net.minecraft.world.level.block.Block> key = ResourceKey.create(Registries.BLOCK, id);
@@ -90,8 +92,27 @@ public final class MachineKit<T extends MachineKitBlockEntity> {
 	 */
 	public static <T extends MachineKitBlockEntity> MachineKit<T> register(ResourceLocation id, DeviceType deviceType, MachineSize size,
 			BiFunction<BlockPos, BlockState, T> machine, BlockBehaviour.Properties properties) {
+		return register(id, deviceType, size, machine, properties, false);
+	}
+
+	/**
+	 * Lets players build an ordinary block of yours in one machine frame, piece by piece, by a build plan like a large machine's. When the
+	 * last piece holds, your block takes its place, facing the same way if it has a horizontal facing. The block itself needs no change.
+	 *
+	 * @param id      the id of the building site and its build plan, such as {@code mymod:drill_site}; give {@code block.mymod.drill_site} the
+	 *                name of your block, and it a block state like any machine of the kit
+	 * @param becomes your block
+	 * @return the site
+	 */
+	public static MachineKit<?> registerSite(ResourceLocation id, net.minecraft.world.level.block.Block becomes) {
+		return register(id, dev.nextech.mod.content.kit.BuildingSite.TYPE, MachineSize.ONE, (pos, state) -> new dev.nextech.mod.content.kit.BuildingSite(becomes, pos, state),
+				BlockBehaviour.Properties.of().mapColor(MapColor.METAL).sound(SoundType.METAL).strength(1.5f, 6), true);
+	}
+
+	private static <T extends MachineKitBlockEntity> MachineKit<T> register(ResourceLocation id, DeviceType deviceType, MachineSize size,
+			BiFunction<BlockPos, BlockState, T> machine, BlockBehaviour.Properties properties, boolean site) {
 		MachineKit<T> kit = new MachineKit<>(id, deviceType, size, machine, properties.noOcclusion().pushReaction(PushReaction.BLOCK)
-				.isRedstoneConductor((s, l, p) -> false).isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false).isValidSpawn((s, l, p, e) -> false));
+				.isRedstoneConductor((s, l, p) -> false).isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false).isValidSpawn((s, l, p, e) -> false), site);
 		FluidStorage.SIDED.registerForBlockEntity((m, side) -> m.pipes(BlockPos.ZERO, side), kit.blockEntityType);
 		ALL.add(kit);
 		return kit;
@@ -122,9 +143,9 @@ public final class MachineKit<T extends MachineKitBlockEntity> {
 		return block;
 	}
 
-	/** @return whether it is built in a box of NexTech's machine frames: every machine of more than one block is */
+	/** @return whether it is built in a box of NexTech's machine frames: every machine of more than one block is, and every building site */
 	public boolean framed() {
-		return !size.equals(MachineSize.ONE);
+		return site || !size.equals(MachineSize.ONE);
 	}
 
 	/** @return the item it begins with: the machine frame, or its own for a machine of one block */

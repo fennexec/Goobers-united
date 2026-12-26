@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "WWW",
+    "WOW",
+    "WWW"
+  ],
+  "key": {
+    "O": "#c:rods/iron",
+    "W": "nextech:copper_wire"
+  },
+  "result": {
+    "id": "nextech:wire_coil",
+    "count": 1
+  }
+}

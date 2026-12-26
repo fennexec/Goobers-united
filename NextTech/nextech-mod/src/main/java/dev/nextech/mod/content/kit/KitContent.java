@@ -35,8 +35,8 @@ public final class KitContent {
 	public static Consumer<MachineKitBlockEntity> clientLook = machine -> {
 	};
 
-	/** Opens the menu of what can be built. Set by the client entrypoint. */
-	public static Runnable clientMenu = () -> {
+	/** Opens the menu of what can be built at a frame. Set by the client entrypoint. */
+	public static Consumer<net.minecraft.core.BlockPos> clientMenu = frame -> {
 	};
 
 	private static final ResourceKey<Block> SPACE_KEY = ResourceKey.create(Registries.BLOCK, id("machine_space"));
@@ -77,6 +77,7 @@ public final class KitContent {
 	public static void register() {
 		DynamicRegistries.registerSynced(BuildPlan.KEY, BuildPlan.CODEC);
 		DynamicRegistries.registerSynced(BuildIdea.KEY, BuildIdea.CODEC);
+		BuildingSite.register();
 		Assembly.register();
 		PayloadTypeRegistry.playS2C().register(MachineKitMenu.Payload.TYPE, MachineKitMenu.Payload.CODEC);
 		FluidStorage.SIDED.registerForBlocks((level, pos, state, entity, side) -> {

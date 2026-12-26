@@ -23,6 +23,7 @@ public final class GuideScreen extends Screen {
 	private static final int YAW = 28;
 	private static final int PITCH = 24;
 
+	private static net.minecraft.resources.@Nullable ResourceLocation last;
 	private final @Nullable Screen parent;
 	private final List<Guide> guides;
 	private int shown;
@@ -38,6 +39,8 @@ public final class GuideScreen extends Screen {
 	private long seenAt = -1;
 	private Button play;
 	private Button where;
+	private Button here;
+	private final net.minecraft.core.@Nullable BlockPos frame;
 
 	/**
 	 * Some guides, one at a time.
@@ -45,12 +48,14 @@ public final class GuideScreen extends Screen {
 	 * @param guides the guides, at least one
 	 * @param shown  the number of the first one to show
 	 * @param parent where Escape leads back to
+	 * @param frame  the machine frame it was opened at, if any: the machine can be begun there
 	 */
-	GuideScreen(List<Guide> guides, int shown, @Nullable Screen parent) {
+	GuideScreen(List<Guide> guides, int shown, @Nullable Screen parent, net.minecraft.core.@Nullable BlockPos frame) {
 		super(Component.literal("Build guide"));
 		this.parent = parent;
 		this.guides = List.copyOf(guides);
 		this.shown = shown;
+		this.frame = frame;
 	}
 
 	private Guide guide() {
@@ -86,7 +91,10 @@ public final class GuideScreen extends Screen {
 		addRenderableWidget(Button.builder(Component.literal("⏭"), b -> chapter(chapter() + 1)).bounds(middle + 18, y, 28, 18).tooltip(Tooltip.create(Component.literal("Next step"))).build());
 		where = addRenderableWidget(Button.builder(Component.literal("Show me where"), b -> where()).bounds(width - 98, y, 90, 18)
 				.tooltip(Tooltip.create(Component.literal("Closes this and shows in the world where the frames go, while you hold Machine Frames"))).build());
+		here = addRenderableWidget(Button.builder(Component.literal("Build it here"), b -> here()).bounds(8, y, 90, 18)
+				.tooltip(Tooltip.create(Component.literal("The box of frames becomes this machine. Then add its pieces one by one."))).build());
 		where.visible = framed();
+		here.visible = framed() && frame != null;
 		if (guides.size() > 1) {
 			addRenderableWidget(Button.builder(Component.literal("<"), b -> other(-1)).bounds(middle - 110, 4, 18, 18).tooltip(Tooltip.create(Component.literal("Previous"))).build());
 			addRenderableWidget(Button.builder(Component.literal(">"), b -> other(1)).bounds(middle + 92, 4, 18, 18).tooltip(Tooltip.create(Component.literal("Next"))).build());
@@ -96,6 +104,25 @@ public final class GuideScreen extends Screen {
 	private boolean framed() {
 		MachineKit<?> kit = guide().kit();
 		return kit != null && kit.framed();
+	}
+
+	/** @return what was chosen last to be built, {@code null} for nothing yet */
+	static net.minecraft.resources.@Nullable ResourceLocation last() {
+		return last;
+	}
+
+	/** Has the frames become the machine; if some are missing, shows where they go. */
+	private void here() {
+		MachineKit<?> kit = guide().kit();
+		if (frame == null || kit == null) {
+			return;
+		}
+		last = kit.id();
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new dev.nextech.mod.content.kit.Assembly.Choice(frame, kit.id()));
+		if (minecraft.level != null && minecraft.player != null && !dev.nextech.mod.content.kit.FrameSite.find(minecraft.level, frame, kit, minecraft.player).missing().isEmpty()) {
+			KitSite.want(kit);
+		}
+		minecraft.setScreen(null);
 	}
 
 	private void where() {
@@ -114,6 +141,7 @@ public final class GuideScreen extends Screen {
 	private void other(int way) {
 		shown = Math.floorMod(shown + way, guides.size());
 		where.visible = framed();
+		here.visible = framed() && frame != null;
 		time = 0;
 		playing = true;
 	}
@@ -183,18 +211,23 @@ public final class GuideScreen extends Screen {
 	/** Everything the machine takes, on the right; what is used now is marked. */
 	private void needed(GuiGraphics g, Guide guide, Guide.Chapter chapter, int mouseX, int mouseY) {
 		List<ItemStack> items = guide.needed();
-		int step = Math.min(20, (height - TOP - BOTTOM) / Math.max(1, items.size()));
-		int x = width - 26;
-		int y = TOP + (height - TOP - BOTTOM - step * items.size()) / 2;
-		for (ItemStack item : items) {
-			g.fill(x - 1, y - 1, x + 17, y + 17, ItemStack.isSameItem(item, chapter.item()) ? DevicePanel.AMBER : 0x60000000);
+		int rows = Math.max(1, (height - TOP - BOTTOM) / 20);
+		int columns = Math.ceilDiv(items.size(), rows);
+		if (columns > 1) {
+			rows = Math.ceilDiv(items.size(), columns);
+		}
+		int top = TOP + (height - TOP - BOTTOM - 20 * Math.min(rows, items.size())) / 2;
+		for (int i = 0; i < items.size(); i++) {
+			ItemStack item = items.get(i);
+			int x = width - 6 - 20 * (columns - i / rows);
+			int y = top + i % rows * 20;
+			g.fill(x - 1, y - 1, x + 17, y + 17, guide.uses(chapter, item) ? DevicePanel.AMBER : 0x60000000);
 			g.fill(x, y, x + 16, y + 16, DevicePanel.SLOT);
 			g.renderItem(item, x, y);
 			g.renderItemDecorations(font, item, x, y);
 			if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
 				g.setTooltipForNextFrame(font, item, mouseX, mouseY);
 			}
-			y += step;
 		}
 	}
 

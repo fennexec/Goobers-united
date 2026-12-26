@@ -1019,6 +1019,14 @@ dev.nextech.mod.api.machine.BuildPlan$Moving | public float turns()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public float swing()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public float phase()
 dev.nextech.mod.api.machine.BuildPlan$Moving | public net.minecraft.world.phys.Vec3 slide()
+public final class dev.nextech.mod.api.machine.BuildPlan$Need extends java.lang.Record
+dev.nextech.mod.api.machine.BuildPlan$Need | public dev.nextech.mod.api.machine.BuildPlan$Need(net.minecraft.world.item.crafting.Ingredient, int)
+dev.nextech.mod.api.machine.BuildPlan$Need | public net.minecraft.world.item.ItemStack shown()
+dev.nextech.mod.api.machine.BuildPlan$Need | public final java.lang.String toString()
+dev.nextech.mod.api.machine.BuildPlan$Need | public final int hashCode()
+dev.nextech.mod.api.machine.BuildPlan$Need | public final boolean equals(java.lang.Object)
+dev.nextech.mod.api.machine.BuildPlan$Need | public net.minecraft.world.item.crafting.Ingredient item()
+dev.nextech.mod.api.machine.BuildPlan$Need | public int count()
 public final class dev.nextech.mod.api.machine.BuildPlan$Note extends java.lang.Record
 dev.nextech.mod.api.machine.BuildPlan$Note | public dev.nextech.mod.api.machine.BuildPlan$Note(net.minecraft.network.chat.Component, java.util.Optional<net.minecraft.core.BlockPos>)
 dev.nextech.mod.api.machine.BuildPlan$Note | public final java.lang.String toString()
@@ -1027,11 +1035,14 @@ dev.nextech.mod.api.machine.BuildPlan$Note | public final boolean equals(java.la
 dev.nextech.mod.api.machine.BuildPlan$Note | public net.minecraft.network.chat.Component text()
 dev.nextech.mod.api.machine.BuildPlan$Note | public java.util.Optional<net.minecraft.core.BlockPos> cell()
 public final class dev.nextech.mod.api.machine.BuildPlan$Part extends java.lang.Record
-dev.nextech.mod.api.machine.BuildPlan$Part | public dev.nextech.mod.api.machine.BuildPlan$Part(net.minecraft.world.item.Item, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Model>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Moving>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Effect>, java.util.Map<java.lang.String, java.lang.Integer>)
+dev.nextech.mod.api.machine.BuildPlan$Part | public dev.nextech.mod.api.machine.BuildPlan$Part(java.lang.String, net.minecraft.network.chat.Component, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Need>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Model>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Moving>, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Effect>, java.util.Map<java.lang.String, java.lang.Integer>)
+dev.nextech.mod.api.machine.BuildPlan$Part | public net.minecraft.world.item.ItemStack icon()
 dev.nextech.mod.api.machine.BuildPlan$Part | public final java.lang.String toString()
 dev.nextech.mod.api.machine.BuildPlan$Part | public final int hashCode()
 dev.nextech.mod.api.machine.BuildPlan$Part | public final boolean equals(java.lang.Object)
-dev.nextech.mod.api.machine.BuildPlan$Part | public net.minecraft.world.item.Item item()
+dev.nextech.mod.api.machine.BuildPlan$Part | public java.lang.String id()
+dev.nextech.mod.api.machine.BuildPlan$Part | public net.minecraft.network.chat.Component name()
+dev.nextech.mod.api.machine.BuildPlan$Part | public java.util.List<dev.nextech.mod.api.machine.BuildPlan$Need> needs()
 dev.nextech.mod.api.machine.BuildPlan$Part | public java.util.List<dev.nextech.mod.api.machine.BuildPlan$Model> models()
 dev.nextech.mod.api.machine.BuildPlan$Part | public java.util.List<dev.nextech.mod.api.machine.BuildPlan$Moving> moving()
 dev.nextech.mod.api.machine.BuildPlan$Part | public java.util.List<dev.nextech.mod.api.machine.BuildPlan$Effect> effects()
@@ -1045,9 +1056,21 @@ dev.nextech.mod.api.machine.BuildPlan$Sound | public net.minecraft.sounds.SoundE
 dev.nextech.mod.api.machine.BuildPlan$Sound | public int every()
 dev.nextech.mod.api.machine.BuildPlan$Sound | public float volume()
 dev.nextech.mod.api.machine.BuildPlan$Sound | public float pitch()
+public final class dev.nextech.mod.api.machine.BuildPlan$Spot extends java.lang.Record
+dev.nextech.mod.api.machine.BuildPlan$Spot | public dev.nextech.mod.api.machine.BuildPlan$Spot(net.minecraft.world.phys.Vec3, net.minecraft.core.Direction, java.util.Optional<net.minecraft.world.phys.Vec3>, java.util.Optional<net.minecraft.resources.ResourceLocation>)
+dev.nextech.mod.api.machine.BuildPlan$Spot | public final java.lang.String toString()
+dev.nextech.mod.api.machine.BuildPlan$Spot | public final int hashCode()
+dev.nextech.mod.api.machine.BuildPlan$Spot | public final boolean equals(java.lang.Object)
+dev.nextech.mod.api.machine.BuildPlan$Spot | public net.minecraft.world.phys.Vec3 at()
+dev.nextech.mod.api.machine.BuildPlan$Spot | public net.minecraft.core.Direction side()
+dev.nextech.mod.api.machine.BuildPlan$Spot | public java.util.Optional<net.minecraft.world.phys.Vec3> from()
+dev.nextech.mod.api.machine.BuildPlan$Spot | public java.util.Optional<net.minecraft.resources.ResourceLocation> model()
 public final class dev.nextech.mod.api.machine.BuildPlan$Step extends java.lang.Record
-dev.nextech.mod.api.machine.BuildPlan$Step | public dev.nextech.mod.api.machine.BuildPlan$Step(java.lang.String, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Part>, net.minecraft.world.phys.Vec3, net.minecraft.sounds.SoundEvent, dev.nextech.mod.api.machine.Fastening)
-dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Part> part(net.minecraft.world.item.ItemStack)
+dev.nextech.mod.api.machine.BuildPlan$Step | public dev.nextech.mod.api.machine.BuildPlan$Step(java.lang.String, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Part>, net.minecraft.world.phys.Vec3, net.minecraft.sounds.SoundEvent, dev.nextech.mod.api.machine.Fastening, java.util.List<dev.nextech.mod.api.machine.BuildPlan$Spot>)
+dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Part> part(java.lang.String)
+dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Part> better(net.minecraft.world.item.ItemStack)
+dev.nextech.mod.api.machine.BuildPlan$Step | public int work()
+dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Model> done(int)
 dev.nextech.mod.api.machine.BuildPlan$Step | public final java.lang.String toString()
 dev.nextech.mod.api.machine.BuildPlan$Step | public final int hashCode()
 dev.nextech.mod.api.machine.BuildPlan$Step | public final boolean equals(java.lang.Object)
@@ -1056,8 +1079,10 @@ dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.List<dev.nextech.m
 dev.nextech.mod.api.machine.BuildPlan$Step | public net.minecraft.world.phys.Vec3 from()
 dev.nextech.mod.api.machine.BuildPlan$Step | public net.minecraft.sounds.SoundEvent sound()
 dev.nextech.mod.api.machine.BuildPlan$Step | public dev.nextech.mod.api.machine.Fastening fasten()
+dev.nextech.mod.api.machine.BuildPlan$Step | public java.util.List<dev.nextech.mod.api.machine.BuildPlan$Spot> spots()
 public final class dev.nextech.mod.api.machine.BuildPlan extends java.lang.Record
-dev.nextech.mod.api.machine.BuildPlan | public static final int MAX_STEPS = 16
+dev.nextech.mod.api.machine.BuildPlan | public static final int MAX_STEPS = 64
+dev.nextech.mod.api.machine.BuildPlan | public static final int MAX_SPOTS = 16
 dev.nextech.mod.api.machine.BuildPlan | public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<dev.nextech.mod.api.machine.BuildPlan>> KEY
 dev.nextech.mod.api.machine.BuildPlan | public static final dev.nextech.mod.api.machine.BuildPlan NONE
 dev.nextech.mod.api.machine.BuildPlan | public static final com.mojang.serialization.Codec<dev.nextech.mod.api.machine.BuildPlan> CODEC
@@ -1076,14 +1101,19 @@ dev.nextech.mod.api.machine.Fastening | public static final dev.nextech.mod.api.
 dev.nextech.mod.api.machine.Fastening | public static final dev.nextech.mod.api.machine.Fastening BOLTS
 dev.nextech.mod.api.machine.Fastening | public static final dev.nextech.mod.api.machine.Fastening PIPES
 dev.nextech.mod.api.machine.Fastening | public static final dev.nextech.mod.api.machine.Fastening WIRES
+dev.nextech.mod.api.machine.Fastening | public static final dev.nextech.mod.api.machine.Fastening WELD
+dev.nextech.mod.api.machine.Fastening | public static final dev.nextech.mod.api.machine.Fastening HAMMER
 dev.nextech.mod.api.machine.Fastening | public static final com.mojang.serialization.Codec<dev.nextech.mod.api.machine.Fastening> CODEC
 dev.nextech.mod.api.machine.Fastening | public static dev.nextech.mod.api.machine.Fastening[] values()
 dev.nextech.mod.api.machine.Fastening | public static dev.nextech.mod.api.machine.Fastening valueOf(java.lang.String)
 dev.nextech.mod.api.machine.Fastening | public java.lang.String getSerializedName()
+dev.nextech.mod.api.machine.Fastening | public int spots()
+dev.nextech.mod.api.machine.Fastening | public int least()
 dev.nextech.mod.api.machine.Fastening | public java.lang.String text()
 public final class dev.nextech.mod.api.machine.MachineKit<T extends dev.nextech.mod.api.machine.MachineKitBlockEntity>
 dev.nextech.mod.api.machine.MachineKit | public static <T extends dev.nextech.mod.api.machine.MachineKitBlockEntity> dev.nextech.mod.api.machine.MachineKit<T> register(net.minecraft.resources.ResourceLocation, dev.nextech.api.device.DeviceType, dev.nextech.mod.api.machine.MachineSize, java.util.function.BiFunction<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState, T>)
 dev.nextech.mod.api.machine.MachineKit | public static <T extends dev.nextech.mod.api.machine.MachineKitBlockEntity> dev.nextech.mod.api.machine.MachineKit<T> register(net.minecraft.resources.ResourceLocation, dev.nextech.api.device.DeviceType, dev.nextech.mod.api.machine.MachineSize, java.util.function.BiFunction<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState, T>, net.minecraft.world.level.block.state.BlockBehaviour$Properties)
+dev.nextech.mod.api.machine.MachineKit | public static dev.nextech.mod.api.machine.MachineKit<?> registerSite(net.minecraft.resources.ResourceLocation, net.minecraft.world.level.block.Block)
 dev.nextech.mod.api.machine.MachineKit | public static java.util.List<dev.nextech.mod.api.machine.MachineKit<?>> all()
 dev.nextech.mod.api.machine.MachineKit | public net.minecraft.resources.ResourceLocation id()
 dev.nextech.mod.api.machine.MachineKit | public dev.nextech.api.device.DeviceType deviceType()
@@ -1154,17 +1184,21 @@ dev.nextech.mod.api.machine.MachineKitBlockEntity | public final int weakest(jav
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final int total(java.lang.String)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final dev.nextech.mod.api.machine.BuildPlan plan()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Step> loose()
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public final boolean worked(int)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final java.util.List<dev.nextech.mod.api.machine.MachineKitBlockEntity$Panel> panels()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final java.util.Optional<dev.nextech.mod.api.machine.BuildPlan$Step> nextStep()
-dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.world.item.ItemStack fit(net.minecraft.world.item.ItemStack)
-dev.nextech.mod.api.machine.MachineKitBlockEntity | public final void leftLoose(net.minecraft.world.entity.player.Player)
-dev.nextech.mod.api.machine.MachineKitBlockEntity | public final void fastened(net.minecraft.world.entity.player.Player)
-dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.world.item.ItemStack takeLast()
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public final boolean addNext()
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public final void complete()
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public final java.util.List<net.minecraft.world.item.ItemStack> change(java.lang.String, java.lang.String)
+dev.nextech.mod.api.machine.MachineKitBlockEntity | protected void completed(net.minecraft.world.entity.player.Player)
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public final void work(net.minecraft.world.entity.player.Player, int)
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public final java.util.List<net.minecraft.world.item.ItemStack> takeLast()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.core.BlockPos cellAt(net.minecraft.world.phys.BlockHitResult)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.core.Direction sideAt(net.minecraft.world.phys.BlockHitResult)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final dev.nextech.mod.api.machine.MachineKitBlockEntity$Panel panelAt(net.minecraft.world.phys.BlockHitResult)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.world.item.ItemStack setPanel(net.minecraft.core.BlockPos, net.minecraft.core.Direction, net.minecraft.world.item.ItemStack)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public void preRemoveSideEffects(net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState)
+dev.nextech.mod.api.machine.MachineKitBlockEntity | public final net.minecraft.world.phys.Vec3 middle()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | protected void buildCapabilities(dev.nextech.api.capability.CapabilityContainer$Builder)
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final dev.nextech.api.device.DeviceType deviceType()
 dev.nextech.mod.api.machine.MachineKitBlockEntity | public final long energy()
@@ -1226,6 +1260,7 @@ dev.nextech.mod.api.machine.MachineTank | public int percent()
 dev.nextech.mod.api.machine.MachineTank | public boolean accepts(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant)
 dev.nextech.mod.api.machine.MachineTank | public long take(long)
 dev.nextech.mod.api.machine.MachineTank | public long add(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant, long)
+dev.nextech.mod.api.machine.MachineTank | public net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> outside()
 public abstract class dev.nextech.mod.device.DeviceHostBlock extends net.minecraft.world.level.block.BaseEntityBlock
 dev.nextech.mod.device.DeviceHostBlock | protected dev.nextech.mod.device.DeviceHostBlock(net.minecraft.world.level.block.state.BlockBehaviour$Properties)
 dev.nextech.mod.device.DeviceHostBlock | public void setPlacedBy(net.minecraft.world.level.Level, net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState, net.minecraft.world.entity.LivingEntity, net.minecraft.world.item.ItemStack)

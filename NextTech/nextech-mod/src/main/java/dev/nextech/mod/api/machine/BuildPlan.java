@@ -15,8 +15,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashSet;
@@ -41,7 +41,9 @@ import java.util.Set;
  */
 public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> running, List<Note> notes, Component text, List<Moving> moving) {
 	/** Most steps of a machine. */
-	public static final int MAX_STEPS = 16;
+	public static final int MAX_STEPS = 64;
+	/** Most spots of a step. */
+	public static final int MAX_SPOTS = 16;
 	/** The registry of all plans; a machine's plan has the machine's id. */
 	public static final ResourceKey<Registry<BuildPlan>> KEY = ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath("nextech", "build_plan"));
 	/** The plan of a machine that has none: finished as soon as it is placed. */
@@ -131,50 +133,128 @@ public record BuildPlan(List<Model> frame, List<Step> steps, Optional<Sound> run
 	}
 
 	/**
-	 * An item that fits into a step. Several for one step are upgrades of each other: a player swaps them.
+	 * Some of a material.
 	 *
-	 * @param item    the item
+	 * @param item  which items count, such as {@code nextech:iron_plate} or {@code #c:plates/iron}
+	 * @param count how many
+	 */
+	public record Need(Ingredient item, int count) {
+		static final Codec<Need> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Ingredient.CODEC.fieldOf("item").forGetter(Need::item),
+				Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(Need::count)
+		).apply(i, Need::new));
+
+		/** @return the first item that counts, as many as are needed, to show it; empty if there is none */
+		@SuppressWarnings("deprecation")
+		public ItemStack shown() {
+			return item.items().findFirst().map(h -> new ItemStack(h, count)).orElse(ItemStack.EMPTY);
+		}
+	}
+
+	/**
+	 * What a step can be made as. Several for one step are upgrades of each other: a player swaps them.
+	 *
+	 * @param id      its permanent name within the step; worlds are saved with it
+	 * @param name    what players read
+	 * @param needs   the materials; for a better version the first one is what a player uses on the finished machine to put it in
 	 * @param models  what is seen of it
 	 * @param moving  what turns
 	 * @param effects what comes out while it runs
 	 * @param stats   what it is good for, by name; the machine's code asks for them
 	 */
-	public record Part(Item item, List<Model> models, List<Moving> moving, List<Effect> effects, Map<String, Integer> stats) {
+	public record Part(String id, Component name, List<Need> needs, List<Model> models, List<Moving> moving, List<Effect> effects, Map<String, Integer> stats) {
 		static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
-				BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(Part::item),
+				Codec.string(1, 64).optionalFieldOf("id", "basic").forGetter(Part::id),
+				ComponentSerialization.CODEC.fieldOf("name").forGetter(Part::name),
+				Need.CODEC.listOf(0, 8).optionalFieldOf("needs", List.of()).forGetter(Part::needs),
 				Model.CODEC.listOf().optionalFieldOf("models", List.of()).forGetter(Part::models),
 				Moving.CODEC.listOf().optionalFieldOf("moving", List.of()).forGetter(Part::moving),
 				Effect.CODEC.listOf().optionalFieldOf("effects", List.of()).forGetter(Part::effects),
 				Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("stats", Map.of()).forGetter(Part::stats)
 		).apply(i, Part::new));
+
+		/** @return its first material, to show it; empty if it needs none */
+		public ItemStack icon() {
+			return needs.isEmpty() ? ItemStack.EMPTY : needs.getFirst().shown().copyWithCount(1);
+		}
 	}
 
 	/**
-	 * One step: a place for one of the parts.
+	 * A place on a piece where a player works: a bolt, a socket, a seam.
 	 *
-	 * @param id    its permanent name within the plan; worlds are saved with it
-	 * @param parts what fits, the simplest first
-	 * @param from  from where the part slides in, sixteenths of a block away from its place
-	 * @param sound what is heard when it is fitted
-	 * @param fasten what the player does so that it holds
+	 * @param at    the place; for a seam its end
+	 * @param side  the side it is reached from, for a machine that faces north
+	 * @param from  where a hose or wire comes from, or where a seam begins
+	 * @param model what is seen there once it is done: the hose in its place, the weld; bolts are seen without one
 	 */
-	public record Step(String id, List<Part> parts, Vec3 from, SoundEvent sound, Fastening fasten) {
-		static final Codec<Step> CODEC = RecordCodecBuilder.create(i -> i.group(
+	public record Spot(Vec3 at, Direction side, Optional<Vec3> from, Optional<ResourceLocation> model) {
+		static final Codec<Spot> CODEC = RecordCodecBuilder.create(i -> i.group(
+				Vec3.CODEC.fieldOf("at").forGetter(Spot::at),
+				Direction.CODEC.optionalFieldOf("side", Direction.NORTH).forGetter(Spot::side),
+				Vec3.CODEC.optionalFieldOf("from").forGetter(Spot::from),
+				ResourceLocation.CODEC.optionalFieldOf("model").forGetter(Spot::model)
+		).apply(i, Spot::new));
+	}
+
+	/**
+	 * One step: a piece that is made of materials on the machine itself, and then fastened.
+	 *
+	 * @param id     its permanent name within the plan; worlds are saved with it
+	 * @param parts  what it can be made as, the simplest first
+	 * @param from   from where the piece slides in, sixteenths of a block away from its place
+	 * @param sound  what is heard when it is put in
+	 * @param fasten what the player does so that it holds
+	 * @param spots  where; without any the game finds places on the piece itself
+	 */
+	public record Step(String id, List<Part> parts, Vec3 from, SoundEvent sound, Fastening fasten, List<Spot> spots) {
+		static final Codec<Step> CODEC = RecordCodecBuilder.<Step>create(i -> i.group(
 				Codec.string(1, 64).fieldOf("id").forGetter(Step::id),
 				Part.CODEC.listOf(1, 16).fieldOf("parts").forGetter(Step::parts),
 				Vec3.CODEC.optionalFieldOf("from", new Vec3(0, 12, 0)).forGetter(Step::from),
 				BuiltInRegistries.SOUND_EVENT.byNameCodec().optionalFieldOf("sound", SoundEvents.SMITHING_TABLE_USE).forGetter(Step::sound),
-				Fastening.CODEC.optionalFieldOf("fasten", Fastening.BOLTS).forGetter(Step::fasten)
-		).apply(i, Step::new));
+				Fastening.CODEC.optionalFieldOf("fasten", Fastening.BOLTS).forGetter(Step::fasten),
+				Spot.CODEC.listOf(0, MAX_SPOTS).optionalFieldOf("spots", List.of()).forGetter(Step::spots)
+		).apply(i, Step::new)).validate(step -> step.parts.stream().map(Part::id).distinct().count() == step.parts.size() ? DataResult.success(step)
+				: DataResult.error(() -> "two parts of step \"" + step.id + "\" have the same id"));
 
 		/**
-		 * The part an item is here.
+		 * A part by its name.
+		 *
+		 * @param part its id
+		 * @return the part, if there is one
+		 */
+		public Optional<Part> part(String part) {
+			return parts.stream().filter(p -> p.id().equals(part)).findFirst();
+		}
+
+		/**
+		 * The better version an item makes.
 		 *
 		 * @param stack the item
-		 * @return the part, if it fits
+		 * @return the part whose first material it is; never the simplest one
 		 */
-		public Optional<Part> part(ItemStack stack) {
-			return stack.isEmpty() ? Optional.empty() : parts.stream().filter(p -> stack.is(p.item())).findFirst();
+		public Optional<Part> better(ItemStack stack) {
+			return stack.isEmpty() ? Optional.empty() : parts.stream().skip(1).filter(p -> !p.needs().isEmpty() && p.needs().getFirst().item().test(stack)).findFirst();
+		}
+
+		/** @return how many places there are to work at */
+		public int work() {
+			return fasten == Fastening.NONE ? 0 : spots.isEmpty() ? fasten.spots() : spots.size();
+		}
+
+		/**
+		 * What is seen at a spot once it is done.
+		 *
+		 * @param spot its number
+		 * @return the model, if any
+		 */
+		public Optional<Model> done(int spot) {
+			if (spot >= spots.size()) {
+				return Optional.empty();
+			}
+			Spot s = spots.get(spot);
+			return s.model().map(m -> new Model(m, Vec3.ZERO))
+					.or(() -> fasten == Fastening.BOLTS ? Optional.of(new Model(ResourceLocation.fromNamespaceAndPath("nextech", "machine_part/bolt_" + s.side().getSerializedName()), s.at())) : Optional.empty());
 		}
 	}
 

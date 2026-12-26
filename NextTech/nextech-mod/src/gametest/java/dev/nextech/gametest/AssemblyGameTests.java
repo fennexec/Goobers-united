@@ -32,7 +32,7 @@ import java.util.List;
 
 /** Panels on machines, and parts that players fasten by hand. */
 public final class AssemblyGameTests {
-	private static final List<String> PARTS = List.of("diesel_engine", "electrical_generator", "drive_shaft", "fuel_line", "exhaust_pipe", "control_panel");
+	private static final int ALL = 19;
 	private static final BlockPos AT = new BlockPos(3, 1, 3);
 
 	private static void check(GameTestHelper helper, boolean ok, String what) {
@@ -46,7 +46,9 @@ public final class AssemblyGameTests {
 	private static MachineKitBlockEntity machine(GameTestHelper helper, Direction facing, int parts) {
 		helper.setBlock(AT, DieselContent.GENERATOR.block().defaultBlockState().setValue(MachineKitBlock.FACING, facing));
 		MachineKitBlockEntity machine = helper.getBlockEntity(AT, MachineKitBlockEntity.class);
-		PARTS.subList(0, parts).forEach(p -> check(helper, machine.fit(item(p)) != null, p + " fits"));
+		for (int i = 0; i < parts; i++) {
+			check(helper, machine.addNext(), "piece " + i);
+		}
 		return machine;
 	}
 
@@ -66,7 +68,7 @@ public final class AssemblyGameTests {
 	@GameTest(maxTicks = 20)
 	public void aPanelGoesWhereThePlayerAims(GameTestHelper helper) {
 		for (Direction facing : Direction.Plane.HORIZONTAL) {
-			MachineKitBlockEntity machine = machine(helper, facing, 6);
+			MachineKitBlockEntity machine = machine(helper, facing, ALL);
 			Player player = helper.makeMockPlayer(GameType.SURVIVAL);
 			int outside = 0;
 			MachineSize size = machine.kit().size();
@@ -99,14 +101,14 @@ public final class AssemblyGameTests {
 	/** Swapped, taken off, kept in the save and what clients get, and all back when the machine breaks. */
 	@GameTest(maxTicks = 20)
 	public void panelsAreSwappedKeptAndGivenBack(GameTestHelper helper) {
-		MachineKitBlockEntity machine = machine(helper, Direction.NORTH, 5);
+		MachineKitBlockEntity machine = machine(helper, Direction.NORTH, ALL - 1);
 		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
 		Item plain = KitContent.PANEL;
 		Item vented = KitContent.VENTED_PANEL;
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(plain, 5));
 		use(helper, player, AT, Direction.NORTH);
 		check(helper, machine.panels().isEmpty() && player.getMainHandItem().getCount() == 5, "not before the machine is finished");
-		machine.fit(item("control_panel"));
+		machine.addNext();
 		use(helper, player, AT, Direction.NORTH);
 		use(helper, player, AT, Direction.NORTH);
 		use(helper, player, AT, Direction.DOWN);
@@ -138,89 +140,112 @@ public final class AssemblyGameTests {
 		});
 	}
 
-	@SuppressWarnings("removal")
-	private static ServerPlayer builder(GameTestHelper helper, String holds) {
-		ServerPlayer player = helper.makeMockServerPlayerInLevel();
-		player.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(AT.north(2))));
-		player.setItemInHand(InteractionHand.MAIN_HAND, item(holds));
+	/** A player on the server in survival mode; the game's own mock player always says it is in creative mode, and so pays for nothing. */
+	static ServerPlayer survivor(GameTestHelper helper) {
+		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "test-builder"), false);
+		var server = helper.getLevel().getServer();
+		ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
+		var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+		new io.netty.channel.embedded.EmbeddedChannel(connection);
+		server.getPlayerList().placeNewPlayer(connection, player, cookie);
+		player.setGameMode(GameType.SURVIVAL);
 		return player;
 	}
 
-	private static void say(GameTestHelper helper, ServerPlayer player, Assembly.Word word) {
-		Assembly.hear(player, new Assembly.Payload(helper.absolutePos(AT), word));
+	private static ServerPlayer builder(GameTestHelper helper) {
+		ServerPlayer player = survivor(helper);
+		player.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(AT.north(2))));
+		List.of(new ItemStack(item("circuit_board").getItem(), 1), new ItemStack(item("iron_plate").getItem(), 2), new ItemStack(net.minecraft.world.item.Items.GLASS_PANE), new ItemStack(item("copper_wire").getItem(), 3))
+				.forEach(player.getInventory()::add);
+		return player;
+	}
+
+	private static void say(GameTestHelper helper, ServerPlayer player, Assembly.Word word, int spot) {
+		Assembly.hear(player, new Assembly.Payload(helper.absolutePos(AT), word, spot, Vec3.atCenterOf(helper.absolutePos(AT))));
 	}
 
 	private static void leave(GameTestHelper helper, ServerPlayer player) {
 		helper.getLevel().getServer().getPlayerList().remove(player);
 	}
 
-	/** A part put in by a player is loose until they have worked at it; nothing the client says makes it faster. */
+	/** A piece put in by a player is loose until all its spots are done; nothing the client says makes it faster. */
 	@GameTest(maxTicks = 100)
-	public void aPartHoldsOnceItIsFastened(GameTestHelper helper) {
-		MachineKitBlockEntity machine = machine(helper, Direction.NORTH, 5);
-		ServerPlayer player = builder(helper, "control_panel");
+	public void aPieceHoldsOnceAllItsSpotsAreDone(GameTestHelper helper) {
+		MachineKitBlockEntity machine = machine(helper, Direction.NORTH, ALL - 1);
+		ServerPlayer player = builder(helper);
 		use(helper, player, AT, Direction.NORTH);
-		Assembly.Work work = player.getAttached(Assembly.WORK);
-		check(helper, work != null && work.kind() == Fastening.WIRES && machine.part("panel").isPresent() && machine.loose().isPresent() && !machine.finished(), "in, but loose: " + work);
-		check(helper, machine.fit(item("turbo_diesel_engine")) == null, "nothing else fits meanwhile");
-		say(helper, player, Assembly.Word.DONE);
-		check(helper, machine.loose().isPresent() && player.hasAttached(Assembly.WORK), "nobody is that fast");
-		CompoundTag saved = machine.saveWithoutMetadata(helper.getLevel().registryAccess());
-		check(helper, saved.getStringOr("loose", "").equals("panel"), "saved as loose");
-		helper.runAfterDelay(30, () -> {
-			say(helper, player, Assembly.Word.STOP);
-			check(helper, !player.hasAttached(Assembly.WORK) && machine.loose().isPresent(), "stopped: still loose");
-			say(helper, player, Assembly.Word.DONE);
-			check(helper, machine.loose().isPresent(), "done without working is nothing");
-			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-			use(helper, player, AT, Direction.NORTH);
-			check(helper, player.hasAttached(Assembly.WORK), "an empty hand goes on with it");
-			helper.runAfterDelay(30, () -> {
-				Assembly.hear(player, new Assembly.Payload(helper.absolutePos(AT.above()), Assembly.Word.DONE));
-				check(helper, machine.loose().isPresent(), "another machine is not this one");
-				say(helper, player, Assembly.Word.DONE);
-				check(helper, machine.finished() && machine.loose().isEmpty() && !player.hasAttached(Assembly.WORK), "now it holds");
-				leave(helper, player);
+		check(helper, machine.part("panel").isPresent() && machine.loose().orElseThrow().fasten() == Fastening.WIRES && !machine.finished(), "in, but loose");
+		check(helper, player.getAttached(Assembly.WORK).kind() == Fastening.NONE && player.getInventory().isEmpty(), "pushed in, and paid for");
+		check(helper, machine.change("cover", "turbo") == null, "nothing else fits meanwhile");
+		say(helper, player, Assembly.Word.DONE, 0);
+		say(helper, player, Assembly.Word.BEGIN, 0);
+		say(helper, player, Assembly.Word.DONE, 0);
+		check(helper, !machine.worked(0) && player.getAttached(Assembly.WORK).spot() == 0, "nobody is that fast");
+		helper.runAfterDelay(6, () -> {
+			say(helper, player, Assembly.Word.DONE, 1);
+			check(helper, !machine.worked(1) && !machine.worked(0), "another spot than the one worked at");
+			say(helper, player, Assembly.Word.DONE, 0);
+			check(helper, machine.worked(0) && machine.loose().isPresent() && !player.hasAttached(Assembly.WORK), "one of three");
+			CompoundTag saved = machine.saveWithoutMetadata(helper.getLevel().registryAccess());
+			check(helper, saved.getStringOr("loose", "").equals("panel") && saved.getIntOr("worked", 0) == 1, "saved as it is");
+			for (int bad : new int[] {-1, 0, 3, 99}) {
+				say(helper, player, Assembly.Word.BEGIN, bad);
+				check(helper, !player.hasAttached(Assembly.WORK), "no work at spot " + bad);
+			}
+			Assembly.hear(player, new Assembly.Payload(helper.absolutePos(AT), Assembly.Word.BEGIN, 1, new Vec3(Double.NaN, 1e30, 0)));
+			check(helper, player.getAttached(Assembly.WORK).place().equals(machine.middle()), "hands are never anywhere else");
+			say(helper, player, Assembly.Word.STOP, 1);
+			check(helper, !player.hasAttached(Assembly.WORK) && !machine.worked(1), "stopped: not done");
+			say(helper, player, Assembly.Word.BEGIN, 1);
+			helper.runAfterDelay(6, () -> {
+				say(helper, player, Assembly.Word.DONE, 1);
+				say(helper, player, Assembly.Word.BEGIN, 2);
+				helper.runAfterDelay(6, () -> {
+					say(helper, player, Assembly.Word.DONE, 2);
+					check(helper, machine.finished() && machine.loose().isEmpty() && !player.hasAttached(Assembly.WORK), "now it holds");
+					leave(helper, player);
+					helper.succeed();
+				});
+			});
+		});
+	}
+
+	/** Two players at two spots of one piece; who walks away stops, who may not build cannot begin. */
+	@GameTest(maxTicks = 100)
+	public void twoWorkOnOnePiece(GameTestHelper helper) {
+		MachineKitBlockEntity machine = machine(helper, Direction.NORTH, ALL - 1);
+		ServerPlayer one = builder(helper);
+		ServerPlayer two = builder(helper);
+		use(helper, one, AT, Direction.NORTH);
+		say(helper, one, Assembly.Word.BEGIN, 0);
+		say(helper, two, Assembly.Word.BEGIN, 2);
+		helper.runAfterDelay(6, () -> {
+			say(helper, one, Assembly.Word.DONE, 0);
+			say(helper, two, Assembly.Word.DONE, 2);
+			check(helper, machine.worked(0) && machine.worked(2) && machine.loose().isPresent(), "each did theirs");
+			say(helper, one, Assembly.Word.BEGIN, 1);
+			one.snapTo(one.position().add(0, 30, 0));
+			two.setGameMode(GameType.ADVENTURE);
+			say(helper, two, Assembly.Word.BEGIN, 1);
+			check(helper, !two.hasAttached(Assembly.WORK), "not in adventure mode");
+			helper.runAfterDelay(3, () -> {
+				check(helper, !one.hasAttached(Assembly.WORK) && !machine.worked(1), "too far away: stopped");
+				leave(helper, one);
+				leave(helper, two);
 				helper.succeed();
 			});
 		});
 	}
 
-	/** Left to itself it takes four seconds; who walks away stops. */
-	@GameTest(maxTicks = 160)
-	public void itCanBeDoneWithoutTheGameButNotFromAfar(GameTestHelper helper) {
-		MachineKitBlockEntity machine = machine(helper, Direction.NORTH, 4);
-		ServerPlayer player = builder(helper, "exhaust_pipe");
-		use(helper, player, AT, Direction.NORTH);
-		check(helper, player.getAttached(Assembly.WORK).kind() == Fastening.PIPES, "pipes are connected");
-		player.snapTo(player.position().add(0, 30, 0));
-		helper.runAfterDelay(3, () -> {
-			check(helper, !player.hasAttached(Assembly.WORK) && machine.loose().isPresent(), "too far away: stopped");
-			player.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(AT.north(2))));
-			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-			use(helper, player, AT, Direction.NORTH);
-			say(helper, player, Assembly.Word.ITSELF);
-			helper.runAfterDelay(Assembly.BY_ITSELF - 10, () -> {
-				say(helper, player, Assembly.Word.DONE);
-				check(helper, machine.loose().isPresent(), "it takes its time");
-			});
-			helper.runAfterDelay(Assembly.BY_ITSELF + 5, () -> {
-				check(helper, machine.loose().isEmpty() && machine.part("exhaust").isPresent() && !player.hasAttached(Assembly.WORK), "done by itself");
-				leave(helper, player);
-				helper.succeed();
-			});
-		});
-	}
-
-	/** A loose part can be taken out again. */
+	/** A loose piece can be taken out again, with all it was made of. */
 	@GameTest(maxTicks = 20)
-	public void aLoosePartComesOutFirst(GameTestHelper helper) {
-		MachineKitBlockEntity machine = machine(helper, Direction.NORTH, 6);
-		ServerPlayer player = builder(helper, "turbo_diesel_engine");
+	public void aLoosePieceComesOutFirst(GameTestHelper helper) {
+		MachineKitBlockEntity machine = machine(helper, Direction.NORTH, ALL - 1);
+		ServerPlayer player = builder(helper);
 		use(helper, player, AT, Direction.NORTH);
-		check(helper, machine.loose().orElseThrow().id().equals("engine") && !machine.finished(), "the better engine is loose");
-		check(helper, machine.takeLast().is(item("turbo_diesel_engine").getItem()) && machine.loose().isEmpty(), "it comes out, not the last step's part");
-		check(helper, machine.fit(item("diesel_engine")) != null && machine.finished(), "and what machines put in holds at once");
+		check(helper, machine.loose().isPresent(), "loose");
+		check(helper, machine.takeLast().stream().mapToInt(ItemStack::getCount).sum() == 7 && machine.loose().isEmpty() && machine.part("panel").isEmpty(), "it comes out with its materials");
+		check(helper, machine.addNext() && machine.finished(), "and what machines put in holds at once");
 		leave(helper, player);
 		helper.succeed();
 	}

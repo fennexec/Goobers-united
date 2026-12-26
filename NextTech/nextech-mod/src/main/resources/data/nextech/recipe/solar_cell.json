@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "GGG",
+    "LRL"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "L": "minecraft:lapis_lazuli",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "nextech:solar_cell",
+    "count": 8
+  }
+}

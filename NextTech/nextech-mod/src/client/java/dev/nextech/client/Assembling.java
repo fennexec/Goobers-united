@@ -26,13 +26,14 @@ import java.util.WeakHashMap;
 
 /**
  * Players who build a machine ({@link Assembly}), as they and others see it: they turn to the place, kneel if it is low, push the part in with both
- * hands, and then one hand works with a tool while the other holds the part. Opens the game for one's own player.
+ * hands, and then one hand works with a tool while the other holds the part.
  */
 public final class Assembling {
 	/** Ticks from one posture to another. */
 	private static final float BLEND = 5;
 	private static final ResourceLocation WRENCH = ResourceLocation.fromNamespaceAndPath("nextech", "machine_part/wrench");
-	private static final ResourceLocation SCREWDRIVER = ResourceLocation.fromNamespaceAndPath("nextech", "machine_part/screwdriver");
+	private static final ResourceLocation HAMMER = ResourceLocation.fromNamespaceAndPath("nextech", "machine_part/hammer");
+	private static final ResourceLocation TORCH = ResourceLocation.fromNamespaceAndPath("nextech", "machine_part/torch");
 
 	/** What was last seen of somebody's work, so that they do not jump from one posture to another. */
 	private static final class Track {
@@ -53,43 +54,15 @@ public final class Assembling {
 	 */
 	public record Pose(Fastening kind, float weight, float ticks, boolean right, Vector3f target, float kneel) {
 		boolean pushes() {
-			return kind == Fastening.NONE || ticks < Assembly.PUSH;
+			return kind == Fastening.NONE;
 		}
 	}
 
 	/** With what is drawn of a player: how they work, or {@code null}. */
 	public static final RenderStateDataKey<Pose> POSE = RenderStateDataKey.create(() -> "nextech:assembling");
 	private static final Map<Avatar, Track> TRACKS = new WeakHashMap<>();
-	/** The work whose game the player has closed. */
-	private static long closed = Long.MIN_VALUE;
 
 	private Assembling() {
-	}
-
-	// ------------------------------------------------------------------ the game
-
-	static void tick(Minecraft client) {
-		Assembly.Work work = client.player == null || client.level == null ? null : client.player.getAttached(Assembly.WORK);
-		if (work == null || work.kind() == Fastening.NONE) {
-			if (client.screen instanceof FastenScreen) {
-				client.setScreen(null);
-			}
-			closed = Long.MIN_VALUE;
-			return;
-		}
-		if (client.screen == null && work.since() != closed && client.level.getGameTime() - work.since() >= Assembly.PUSH
-				&& client.level.getBlockEntity(work.machine()) instanceof MachineKitBlockEntity machine) {
-			machine.loose().ifPresent(step -> client.setScreen(new FastenScreen(work, step, machine)));
-		}
-	}
-
-	static void say(Assembly.Work work, Assembly.Word word) {
-		if (word == Assembly.Word.STOP) {
-			closed = work.since();
-		}
-		if (Minecraft.getInstance().getConnection() != null) {
-			ClientPlayNetworking.send(new Assembly.Payload(work.machine(), word));
-		}
 	}
 
 	// ------------------------------------------------------------------ postures
@@ -182,8 +155,12 @@ public final class Assembling {
 			holds.y -= 2 * push;
 		} else {
 			float turn = pose.ticks * 0.45f;
-			boolean wires = pose.kind == Fastening.WIRES;
-			works.add(3 * side + (wires ? 0 : 4.5f * Mth.cos(turn)), wires ? 2.5f * Mth.sin(turn) : 4.5f * Mth.sin(turn), wires ? 2 * Mth.cos(turn * 0.5f) : 0);
+			switch (pose.kind) {
+				case BOLTS -> works.add(3 * side + 4.5f * Mth.cos(turn), 4.5f * Mth.sin(turn), 0);
+				case HAMMER -> works.add(2 * side, -11 * blow(pose.ticks), 3 * blow(pose.ticks)); // up is less
+				case WELD -> works.add((1 + 2 * Mth.sin(turn * 0.3f)) * side, 0.4f * Mth.sin(turn * 4), 1.5f);
+				default -> works.add(2 * side, 2.5f * Mth.sin(turn), 2 * Mth.cos(turn * 0.5f)); // feeling for the socket
+			}
 			holds.add(-4.5f * side, 2, 0);
 		}
 		aim(pose.right ? model.rightArm : model.leftArm, works, w);
@@ -191,6 +168,16 @@ public final class Assembling {
 		float look = (float) Math.atan2(pose.target.y - model.head.y, -pose.target.z);
 		model.head.xRot = Mth.lerp(w, model.head.xRot, Mth.clamp(look, -0.7f, 0.9f));
 		model.head.yRot *= 1 - w;
+	}
+
+	/** How far a hammer is lifted, 0 to 1: slowly up, fast down. */
+	private static float blow(float ticks) {
+		float t = ticks % 14 / 14;
+		return t < 0.7f ? smooth(t / 0.7f) : square(1 - (t - 0.7f) / 0.3f);
+	}
+
+	private static float square(float x) {
+		return x * x;
 	}
 
 	/** Points an arm from its shoulder at a place. */
@@ -203,9 +190,10 @@ public final class Assembling {
 
 	private static @Nullable ResourceLocation tool(Fastening kind) {
 		return switch (kind) {
-			case BOLTS, PIPES -> WRENCH;
-			case WIRES -> SCREWDRIVER;
-			case NONE -> null;
+			case BOLTS -> WRENCH;
+			case HAMMER -> HAMMER;
+			case WELD -> TORCH;
+			case NONE, PIPES, WIRES -> null;
 		};
 	}
 
@@ -218,7 +206,7 @@ public final class Assembling {
 		stack.pushPose();
 		(pose.right ? model.rightArm : model.leftArm).translateAndRotate(stack);
 		stack.translate((pose.right ? -1 : 1) / 16f, 10 / 16f, 0);
-		stack.mulPose(Axis.XP.rotationDegrees(pose.kind == Fastening.WIRES ? 90 : 45)); // ahead of the hand
+		stack.mulPose(Axis.XP.rotationDegrees(pose.kind == Fastening.WELD ? 90 : 45)); // ahead of the hand
 		stack.scale(0.6f, 0.6f, 0.6f);
 		stack.translate(-0.5f, -0.5f, -0.7f);
 		KitModels.draw(tool, stack, out, light);
@@ -240,14 +228,18 @@ public final class Assembling {
 		Vector3f works;
 		Vector3f holds;
 		Fastening kind = track.work.kind();
-		boolean pushes = kind == Fastening.NONE || ticks < Assembly.PUSH;
+		boolean pushes = kind == Fastening.NONE;
 		if (pushes) {
 			float push = smooth(Mth.clamp(ticks / Assembly.PUSH, 0, 1));
 			works = new Vector3f(0.3f * side, -0.34f + 0.08f * push, -0.75f - 0.4f * push);
 			holds = new Vector3f(-works.x, works.y, works.z);
 		} else {
 			float turn = ticks * 0.45f;
-			works = new Vector3f((0.5f + 0.07f * Mth.cos(turn)) * side, -0.3f - 0.07f * Mth.sin(turn), -1);
+			works = switch (kind) {
+				case HAMMER -> new Vector3f(0.5f * side, -0.42f + 0.3f * blow(ticks), -1 + 0.1f * blow(ticks));
+				case BOLTS -> new Vector3f((0.5f + 0.07f * Mth.cos(turn)) * side, -0.3f - 0.07f * Mth.sin(turn), -1);
+				default -> new Vector3f(0.42f * side, -0.36f + 0.02f * Mth.sin(turn), -1.05f);
+			};
 			holds = new Vector3f(-0.52f * side, -0.38f, -0.95f);
 		}
 		works.y += below;

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/rubber_hose",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/rubber_hose"
+    }
+  }
+}

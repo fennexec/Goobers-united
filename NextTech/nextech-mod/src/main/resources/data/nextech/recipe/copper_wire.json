@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "C"
+  ],
+  "key": {
+    "C": "#c:plates/copper"
+  },
+  "result": {
+    "id": "nextech:copper_wire",
+    "count": 4
+  }
+}

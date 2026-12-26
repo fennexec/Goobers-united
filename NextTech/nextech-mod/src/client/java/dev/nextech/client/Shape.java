@@ -79,9 +79,11 @@ record Shape(List<Face> faces) {
 	 * @param x       the middle, blocks
 	 * @param y       the middle
 	 * @param z       the middle
-	 * @param longest its longest side
+	 * @param width   along x
+	 * @param height  along y
+	 * @param depth   along z
 	 */
-	record Box(float x, float y, float z, float longest) {
+	record Box(float x, float y, float z, float width, float height, float depth) {
 	}
 
 	/** What a part takes up, {@code null} if it has no models. */
@@ -90,7 +92,7 @@ record Shape(List<Face> faces) {
 		float[] high = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
 		part.models().forEach(m -> widen(KitModels.shape(m.model()), m.at(), low, high));
 		part.moving().forEach(m -> widen(KitModels.shape(m.model()), m.at(), low, high));
-		return low[0] > high[0] ? null : new Box((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2, Math.max(high[0] - low[0], Math.max(high[1] - low[1], high[2] - low[2])));
+		return low[0] > high[0] ? null : new Box((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2, high[0] - low[0], high[1] - low[1], high[2] - low[2]);
 	}
 
 	private static void widen(@Nullable Shape shape, Vec3 at, float[] low, float[] high) {

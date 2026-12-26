@@ -1,0 +1,311 @@
+{
+  "text": "Turns items into fluids, with power.",
+  "frame": [
+    {
+      "model": "nextech:machine_part/melter_site_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "coils",
+      "parts": [
+        {
+          "name": "Heating Coils",
+          "needs": [
+            {
+              "item": "nextech:wire_coil",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/melter_site_coils"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            5.0,
+            2.9,
+            4.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            11.0,
+            2.9,
+            11.8
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "pot",
+      "parts": [
+        {
+          "name": "Melting Pot",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "minecraft:iron_bars",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/melter_site_pot"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            11.6,
+            9.7,
+            4.35
+          ],
+          "side": "up",
+          "from": [
+            4.4,
+            9.7,
+            4.35
+          ],
+          "model": "nextech:machine_part/melter_site_seam_1"
+        },
+        {
+          "at": [
+            11.6,
+            9.7,
+            11.65
+          ],
+          "side": "up",
+          "from": [
+            4.4,
+            9.7,
+            11.65
+          ],
+          "model": "nextech:machine_part/melter_site_seam_2"
+        }
+      ]
+    },
+    {
+      "id": "walls",
+      "parts": [
+        {
+          "name": "Case Walls",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/melter_site_walls"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        10
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            0.0,
+            4.0,
+            8.0
+          ],
+          "side": "west"
+        },
+        {
+          "at": [
+            0.0,
+            12.0,
+            8.0
+          ],
+          "side": "west"
+        },
+        {
+          "at": [
+            16.0,
+            4.0,
+            8.0
+          ],
+          "side": "east"
+        },
+        {
+          "at": [
+            16.0,
+            12.0,
+            8.0
+          ],
+          "side": "east"
+        }
+      ]
+    },
+    {
+      "id": "lid",
+      "parts": [
+        {
+          "name": "Lid",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/melter_site_lid"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            2.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "parts": [
+        {
+          "name": "Controls",
+          "needs": [
+            {
+              "item": "nextech:circuit_board",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            },
+            {
+              "item": "minecraft:redstone",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/melter_site_controls"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            1.0,
+            -1.2
+          ],
+          "side": "north",
+          "from": [
+            7.4,
+            1.0,
+            -0.6
+          ],
+          "model": "nextech:machine_part/melter_site_line_1"
+        },
+        {
+          "at": [
+            14.0,
+            1.0,
+            -1.2
+          ],
+          "side": "north",
+          "from": [
+            11.0,
+            1.0,
+            -0.6
+          ],
+          "model": "nextech:machine_part/melter_site_line_2"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "text": "Put items in from above or by hand, lead a cable to it, and let a pipe take the fluid out."
+    }
+  ]
+}

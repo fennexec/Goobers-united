@@ -7,71 +7,211 @@
   ],
   "steps": [
     {
-      "id": "engine",
+      "id": "block",
       "parts": [
         {
-          "item": "nextech:diesel_engine",
+          "name": "Engine Block",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 6
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
           "models": [
             {
-              "model": "nextech:machine_part/diesel_engine"
+              "model": "nextech:machine_part/diesel_generator_block"
             }
-          ],
-          "moving": [
-            {
-              "model": "nextech:machine_part/diesel_engine_fan",
-              "axis": "x",
-              "pivot": [
-                43.7,
-                14,
-                16
-              ],
-              "turns": 2.6
-            }
-          ],
-          "stats": {
-            "output": 1024
-          }
-        },
-        {
-          "item": "nextech:turbo_diesel_engine",
-          "models": [
-            {
-              "model": "nextech:machine_part/turbo_diesel_engine"
-            }
-          ],
-          "moving": [
-            {
-              "model": "nextech:machine_part/diesel_engine_fan",
-              "axis": "x",
-              "pivot": [
-                43.7,
-                14,
-                16
-              ],
-              "turns": 2.6
-            }
-          ],
-          "stats": {
-            "output": 2048
-          }
+          ]
         }
       ],
       "from": [
         0,
-        14,
+        12,
         0
       ],
       "sound": "minecraft:block.anvil.land",
-      "fasten": "bolts"
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            28.9,
+            5.2,
+            8.6
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            39.9,
+            5.2,
+            8.6
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            28.9,
+            5.2,
+            23.4
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            39.9,
+            5.2,
+            23.4
+          ],
+          "side": "up"
+        }
+      ]
     },
     {
-      "id": "generator",
+      "id": "pistons",
       "parts": [
         {
-          "item": "nextech:electrical_generator",
+          "name": "Pistons",
+          "needs": [
+            {
+              "item": "nextech:engine_piston",
+              "count": 4
+            }
+          ],
           "models": [
             {
-              "model": "nextech:machine_part/electrical_generator"
+              "model": "nextech:machine_part/diesel_generator_pistons"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        8,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            28.0,
+            20.0,
+            16.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            31.4,
+            20.0,
+            16.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            34.8,
+            20.0,
+            16.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            38.2,
+            20.0,
+            16.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "head",
+      "parts": [
+        {
+          "name": "Cylinder Head",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 3
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_head"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            27.0,
+            21.0,
+            11.7
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            40.5,
+            21.0,
+            11.7
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            27.0,
+            21.0,
+            20.2
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            40.5,
+            21.0,
+            20.2
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "cover",
+      "parts": [
+        {
+          "name": "Valve Cover",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_cover"
             }
           ],
           "stats": {
@@ -79,10 +219,21 @@
           }
         },
         {
-          "item": "nextech:heavy_electrical_generator",
+          "name": "Turbocharger",
+          "needs": [
+            {
+              "item": "nextech:turbocharger",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "id": "turbo",
           "models": [
             {
-              "model": "nextech:machine_part/heavy_electrical_generator"
+              "model": "nextech:machine_part/diesel_generator_turbo"
             }
           ],
           "stats": {
@@ -92,20 +243,649 @@
       ],
       "from": [
         0,
-        14,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            28.8,
+            24.3,
+            15.8
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            38.6,
+            24.3,
+            17.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "injectors",
+      "parts": [
+        {
+          "name": "Injectors",
+          "needs": [
+            {
+              "item": "#c:plates/copper",
+              "count": 1
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_injectors"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        8,
+        8
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            28.0,
+            23.0,
+            20.4
+          ],
+          "side": "up",
+          "from": [
+            28.0,
+            16.6,
+            22.8
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_1"
+        },
+        {
+          "at": [
+            31.4,
+            23.0,
+            20.4
+          ],
+          "side": "up",
+          "from": [
+            31.4,
+            16.6,
+            22.8
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_2"
+        },
+        {
+          "at": [
+            34.8,
+            23.0,
+            20.4
+          ],
+          "side": "up",
+          "from": [
+            34.8,
+            16.6,
+            22.8
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_3"
+        },
+        {
+          "at": [
+            38.2,
+            23.0,
+            20.4
+          ],
+          "side": "up",
+          "from": [
+            38.2,
+            16.6,
+            22.8
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_4"
+        }
+      ]
+    },
+    {
+      "id": "starter",
+      "parts": [
+        {
+          "name": "Starter",
+          "needs": [
+            {
+              "item": "nextech:wire_coil",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_starter"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            35.0,
+            12.0,
+            8.6
+          ],
+          "side": "north",
+          "from": [
+            30.0,
+            14.4,
+            8.6
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_5"
+        },
+        {
+          "at": [
+            37.0,
+            12.0,
+            8.6
+          ],
+          "side": "north",
+          "from": [
+            30.6,
+            12.6,
+            8.6
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_6"
+        }
+      ]
+    },
+    {
+      "id": "fan",
+      "parts": [
+        {
+          "name": "Fan",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech:machine_part/diesel_generator_fan",
+              "axis": "x",
+              "pivot": [
+                43.7,
+                14,
+                16
+              ],
+              "turns": 2.6
+            }
+          ]
+        }
+      ],
+      "from": [
+        8,
+        0,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            44.9,
+            16.4,
+            16.0
+          ],
+          "side": "east"
+        },
+        {
+          "at": [
+            44.9,
+            11.6,
+            16.0
+          ],
+          "side": "east"
+        }
+      ]
+    },
+    {
+      "id": "radiator",
+      "parts": [
+        {
+          "name": "Radiator",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 4
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 3
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_radiator"
+            }
+          ]
+        }
+      ],
+      "from": [
+        10,
+        0,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            47.25,
+            25.0,
+            25.0
+          ],
+          "side": "east",
+          "from": [
+            47.25,
+            25.0,
+            7.0
+          ],
+          "model": "nextech:machine_part/diesel_generator_seam_1"
+        },
+        {
+          "at": [
+            47.25,
+            5.4,
+            25.0
+          ],
+          "side": "east",
+          "from": [
+            47.25,
+            5.4,
+            7.0
+          ],
+          "model": "nextech:machine_part/diesel_generator_seam_2"
+        }
+      ]
+    },
+    {
+      "id": "coolant",
+      "parts": [
+        {
+          "name": "Coolant Hoses",
+          "needs": [
+            {
+              "item": "nextech:rubber_hose",
+              "count": 2
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            44.4,
+            26.2,
+            11.8
+          ],
+          "side": "north",
+          "from": [
+            41.4,
+            20.0,
+            11.8
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_7"
+        },
+        {
+          "at": [
+            44.4,
+            4.6,
+            11.0
+          ],
+          "side": "north",
+          "from": [
+            41.8,
+            9.0,
+            11.0
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_8"
+        }
+      ]
+    },
+    {
+      "id": "housing",
+      "parts": [
+        {
+          "name": "Generator Housing",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 5
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_housing"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
         0
       ],
       "sound": "minecraft:block.anvil.land",
-      "fasten": "bolts"
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            8.4,
+            5.4,
+            8.6
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.6,
+            5.4,
+            8.6
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            8.4,
+            5.4,
+            23.4
+          ],
+          "side": "south"
+        },
+        {
+          "at": [
+            13.6,
+            5.4,
+            23.4
+          ],
+          "side": "south"
+        }
+      ]
+    },
+    {
+      "id": "coils",
+      "parts": [
+        {
+          "name": "Copper Coils",
+          "needs": [
+            {
+              "item": "nextech:wire_coil",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_coils"
+            }
+          ],
+          "stats": {
+            "output": 1024
+          }
+        },
+        {
+          "name": "Heavy Coils",
+          "needs": [
+            {
+              "item": "nextech:heavy_coil",
+              "count": 1
+            },
+            {
+              "item": "nextech:wire_coil",
+              "count": 2
+            }
+          ],
+          "id": "heavy",
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_heavy_coils"
+            }
+          ],
+          "stats": {
+            "output": 2048
+          }
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            9.0,
+            22.0,
+            16.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            13.0,
+            22.0,
+            16.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            11.0,
+            14.0,
+            8.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "end_cover",
+      "parts": [
+        {
+          "name": "End Cover",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 4
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_end_cover"
+            }
+          ]
+        }
+      ],
+      "from": [
+        8,
+        0,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            15.9,
+            23.0,
+            14.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            15.9,
+            23.0,
+            18.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            15.9,
+            12.0,
+            7.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            15.9,
+            16.0,
+            7.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "terminals",
+      "parts": [
+        {
+          "name": "Terminal Box",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 3
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_terminals"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            6.2,
+            10.4,
+            5.0
+          ],
+          "side": "up",
+          "from": [
+            6.2,
+            13.4,
+            8.6
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_9"
+        },
+        {
+          "at": [
+            8.5,
+            10.4,
+            5.0
+          ],
+          "side": "up",
+          "from": [
+            8.5,
+            13.4,
+            8.6
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_10"
+        },
+        {
+          "at": [
+            10.8,
+            10.4,
+            5.0
+          ],
+          "side": "up",
+          "from": [
+            10.8,
+            13.4,
+            8.6
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_11"
+        }
+      ]
     },
     {
       "id": "shaft",
       "parts": [
         {
-          "item": "nextech:drive_shaft",
+          "name": "Drive Shaft",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 3
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            }
+          ],
           "moving": [
             {
-              "model": "nextech:machine_part/drive_shaft",
+              "model": "nextech:machine_part/diesel_generator_shaft",
               "axis": "x",
               "pivot": [
                 21.5,
@@ -122,17 +902,45 @@
         0,
         -14
       ],
-      "sound": "minecraft:block.smithing_table.use",
-      "fasten": "bolts"
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            20.0,
+            14.0,
+            12.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            22.2,
+            14.0,
+            12.4
+          ],
+          "side": "north"
+        }
+      ]
     },
     {
-      "id": "fuel_line",
+      "id": "fuel_tank",
       "parts": [
         {
-          "item": "nextech:fuel_line",
+          "name": "Fuel Tank",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 4
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
           "models": [
             {
-              "model": "nextech:machine_part/fuel_line"
+              "model": "nextech:machine_part/diesel_generator_fuel_tank"
             }
           ]
         }
@@ -142,17 +950,177 @@
         0,
         12
       ],
-      "sound": "minecraft:block.copper.place",
-      "fasten": "pipes"
+      "sound": "minecraft:block.metal.place",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            34.4,
+            10.9,
+            29.05
+          ],
+          "side": "south",
+          "from": [
+            24.6,
+            10.9,
+            29.05
+          ],
+          "model": "nextech:machine_part/diesel_generator_seam_3"
+        },
+        {
+          "at": [
+            34.4,
+            5.1,
+            29.05
+          ],
+          "side": "south",
+          "from": [
+            24.6,
+            5.1,
+            29.05
+          ],
+          "model": "nextech:machine_part/diesel_generator_seam_4"
+        }
+      ]
     },
     {
-      "id": "exhaust",
+      "id": "fuel_line",
       "parts": [
         {
-          "item": "nextech:exhaust_pipe",
+          "name": "Fuel Filter",
+          "needs": [
+            {
+              "item": "nextech:rubber_hose",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 1
+            },
+            {
+              "item": "nextech:metal_pipe",
+              "count": 1
+            }
+          ],
           "models": [
             {
-              "model": "nextech:machine_part/exhaust_pipe"
+              "model": "nextech:machine_part/diesel_generator_fuel_line"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        10
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            27.8,
+            14.0,
+            25.4
+          ],
+          "side": "south",
+          "from": [
+            29.2,
+            10.8,
+            25.4
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_12"
+        },
+        {
+          "at": [
+            26.6,
+            17.6,
+            23.0
+          ],
+          "side": "south",
+          "from": [
+            26.6,
+            15.8,
+            25.4
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_13"
+        }
+      ]
+    },
+    {
+      "id": "manifold",
+      "parts": [
+        {
+          "name": "Exhaust Manifold",
+          "needs": [
+            {
+              "item": "nextech:metal_pipe",
+              "count": 2
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 3
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_manifold"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            29.7,
+            19.8,
+            10.1
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            33.1,
+            19.8,
+            10.1
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            36.5,
+            19.8,
+            10.1
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "muffler",
+      "parts": [
+        {
+          "name": "Muffler",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:metal_pipe",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/diesel_generator_muffler"
             }
           ],
           "effects": [
@@ -197,16 +1165,64 @@
         0
       ],
       "sound": "minecraft:block.metal.place",
-      "fasten": "pipes"
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            35.2,
+            30.2,
+            5.4
+          ],
+          "side": "north",
+          "from": [
+            30.8,
+            30.2,
+            5.4
+          ],
+          "model": "nextech:machine_part/diesel_generator_seam_5"
+        },
+        {
+          "at": [
+            35.2,
+            25.0,
+            5.4
+          ],
+          "side": "north",
+          "from": [
+            30.8,
+            25.0,
+            5.4
+          ],
+          "model": "nextech:machine_part/diesel_generator_seam_6"
+        }
+      ]
     },
     {
       "id": "panel",
       "parts": [
         {
-          "item": "nextech:control_panel",
+          "name": "Control Panel",
+          "needs": [
+            {
+              "item": "nextech:circuit_board",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "minecraft:glass_pane",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 3
+            }
+          ],
           "models": [
             {
-              "model": "nextech:machine_part/control_panel"
+              "model": "nextech:machine_part/diesel_generator_panel"
             }
           ]
         }
@@ -217,7 +1233,51 @@
         -12
       ],
       "sound": "minecraft:block.smithing_table.use",
-      "fasten": "wires"
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            7.0,
+            23.6,
+            6.6
+          ],
+          "side": "north",
+          "from": [
+            7.0,
+            19.0,
+            8.4
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_14"
+        },
+        {
+          "at": [
+            9.3,
+            23.6,
+            6.6
+          ],
+          "side": "north",
+          "from": [
+            9.3,
+            19.0,
+            8.4
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_15"
+        },
+        {
+          "at": [
+            11.6,
+            23.6,
+            6.6
+          ],
+          "side": "north",
+          "from": [
+            11.6,
+            19.0,
+            8.4
+          ],
+          "model": "nextech:machine_part/diesel_generator_line_16"
+        }
+      ]
     }
   ],
   "running": {
@@ -236,7 +1296,7 @@
       ]
     },
     {
-      "text": "Better parts can go in at any time: use them on the machine, and the old ones come back."
+      "text": "A Turbocharger and Heavy Coils can go in at any time: use them on the machine. What the old pieces were made of comes back."
     }
   ]
 }

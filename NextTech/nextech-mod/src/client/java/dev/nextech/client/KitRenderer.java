@@ -20,7 +20,7 @@ import java.util.List;
 
 /** Draws what is not part of the world of a machine: turning parts, parts sliding in, and the outline of the next part. */
 final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, KitRenderer.State> {
-	/** How near a player must be to see where the part in hand goes. */
+	/** How near a player must be to see where the next piece goes. */
 	private static final double HINT = 10;
 
 	/** From where on small things are left out, blocks. */
@@ -45,7 +45,10 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 		private final List<Turning> turning = new ArrayList<>();
 		private final List<Sliding> sliding = new ArrayList<>();
 		private BuildPlan.@Nullable Part hint;
+		private boolean ready;
 		private float glow;
+		private double time;
+		private final List<SpotRenderer.View> spots = new ArrayList<>();
 		private boolean far;
 	}
 
@@ -74,6 +77,7 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 		state.turning.clear();
 		state.sliding.clear();
 		state.hint = null;
+		state.spots.clear();
 		if (machine.getLevel() == null) {
 			return;
 		}
@@ -107,15 +111,26 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 			}
 		}
 		LocalPlayer player = Minecraft.getInstance().player;
-		if (player != null && !machine.finished() && machine.loose().isEmpty() && player.distanceToSqr(Vec3.atCenterOf(machine.getBlockPos())) < HINT * HINT) {
-			machine.nextStep().ifPresent(step -> state.hint = step.part(player.getMainHandItem()).or(() -> step.part(player.getOffhandItem())).orElse(null));
-			state.glow = 0.45f + 0.15f * (float) Math.sin(time * 0.2);
+		if (player == null || machine.finished() || player.distanceToSqr(machine.middle()) > HINT * HINT) {
+			return;
 		}
+		state.time = time;
+		BuildPlan.Step loose = machine.loose().orElse(null);
+		if (loose != null) {
+			if (HandWork.arrived(machine, loose.id())) {
+				state.spots.addAll(SpotRenderer.extract(machine, loose, partial));
+			}
+			return;
+		}
+		boolean aimed = BuildHud.machine() == machine && BuildHud.part() != null;
+		state.hint = aimed ? BuildHud.part() : machine.nextStep().map(s -> s.parts().getFirst()).orElse(null);
+		state.ready = aimed && BuildHud.ready();
+		state.glow = (aimed ? 0.45f : 0.25f) + 0.15f * (float) Math.sin(time * 0.2);
 	}
 
 	@Override
 	public void submit(State state, PoseStack pose, SubmitNodeCollector out, CameraRenderState camera) {
-		if (state.turning.isEmpty() && state.sliding.isEmpty() && state.hint == null) {
+		if (state.turning.isEmpty() && state.sliding.isEmpty() && state.hint == null && state.spots.isEmpty()) {
 			return;
 		}
 		pose.pushPose();
@@ -135,9 +150,18 @@ final class KitRenderer implements BlockEntityRenderer<MachineKitBlockEntity, Ki
 			pose.popPose();
 		}
 		if (state.hint != null) {
-			state.hint.models().forEach(m -> ghost(m.model(), m.at(), state.glow, pose, out));
-			state.hint.moving().forEach(m -> ghost(m, state.glow, pose, out));
+			state.hint.models().forEach(m -> hint(m.model(), m.at(), state, pose, out));
+			state.hint.moving().forEach(m -> hint(m.model(), m.at(), state, pose, out)); // it stands still
 		}
+		state.spots.forEach(s -> SpotRenderer.draw(s, state.time, pose, out, state.lightCoords));
+		pose.popPose();
+	}
+
+	/** The outline of the next piece: blue if the player carries all it takes, else pale orange. */
+	private static void hint(net.minecraft.resources.ResourceLocation model, Vec3 at, State state, PoseStack pose, SubmitNodeCollector out) {
+		pose.pushPose();
+		KitModels.move(pose, at);
+		KitModels.ghost(model, pose, out, state.ready ? 0.55f : 1, state.ready ? 0.95f : 0.75f, state.ready ? 1 : 0.5f, state.glow);
 		pose.popPose();
 	}
 

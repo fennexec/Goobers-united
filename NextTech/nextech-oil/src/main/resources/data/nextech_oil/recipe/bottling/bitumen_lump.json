@@ -1,0 +1,12 @@
+{
+  "type": "nextech:bottling",
+  "fluid": {
+    "id": "nextech_oil:bitumen",
+    "amount": 250
+  },
+  "result": {
+    "id": "nextech_oil:bitumen_lump",
+    "count": 1
+  },
+  "energy": 2560
+}

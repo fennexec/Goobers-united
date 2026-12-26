@@ -20,7 +20,7 @@ import net.minecraft.world.level.material.Fluid;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Diesel and the generator that burns it: the first machine of the kit (docs/MACHINE_KIT.md §5). */
+/** Diesel, the generator that burns it, and the materials machines are built from (docs/MACHINE_KIT.md §5). */
 public final class DieselContent {
 	private static final List<Item> ITEMS = new ArrayList<>();
 
@@ -39,9 +39,9 @@ public final class DieselContent {
 
 	static {
 		ITEMS.add(KitContent.FRAME_ITEM);
-		for (String part : List.of("diesel_engine", "turbo_diesel_engine", "electrical_generator", "heavy_electrical_generator", "drive_shaft", "fuel_line", "exhaust_pipe", "control_panel")) {
+		for (String part : List.of("iron_plate", "copper_plate", "iron_rod", "bolts", "copper_wire", "wire_coil", "engine_piston", "rubber_hose", "circuit_board", "solar_cell", "turbocharger", "heavy_coil")) {
 			ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(part));
-			ITEMS.add(Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key).stacksTo(16))));
+			ITEMS.add(Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key))));
 		}
 		ITEMS.add(KitContent.PANEL);
 		ITEMS.add(KitContent.VENTED_PANEL);

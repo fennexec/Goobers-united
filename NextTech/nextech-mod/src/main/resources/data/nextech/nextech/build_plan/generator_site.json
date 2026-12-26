@@ -1,0 +1,299 @@
+{
+  "text": "Burns coal and other fuel into power.",
+  "frame": [
+    {
+      "model": "nextech:machine_part/generator_site_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "engine",
+      "parts": [
+        {
+          "name": "Firebox and Boiler",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "minecraft:cobblestone",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/generator_site_engine"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            13.6,
+            13.4,
+            0.9
+          ],
+          "side": "north",
+          "from": [
+            2.4,
+            13.4,
+            0.9
+          ],
+          "model": "nextech:machine_part/generator_site_seam_1"
+        },
+        {
+          "at": [
+            13.6,
+            2.4,
+            0.9
+          ],
+          "side": "north",
+          "from": [
+            2.4,
+            2.4,
+            0.9
+          ],
+          "model": "nextech:machine_part/generator_site_seam_2"
+        }
+      ]
+    },
+    {
+      "id": "door",
+      "parts": [
+        {
+          "name": "Fire Door",
+          "needs": [
+            {
+              "item": "minecraft:iron_bars",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/generator_site_door"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            5.5,
+            12.5,
+            0.3
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.5,
+            12.5,
+            0.3
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            5.5,
+            3.5,
+            0.3
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.5,
+            3.5,
+            0.3
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "coil",
+      "parts": [
+        {
+          "name": "Dynamo",
+          "needs": [
+            {
+              "item": "nextech:wire_coil",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/generator_site_coil"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            3.3,
+            6.4,
+            0.2
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            3.3,
+            9.6,
+            0.2
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "socket",
+      "parts": [
+        {
+          "name": "Socket",
+          "needs": [
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/generator_site_socket"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        10
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            6.0,
+            4.0,
+            16.4
+          ],
+          "side": "south",
+          "from": [
+            4.0,
+            8.0,
+            15.0
+          ],
+          "model": "nextech:machine_part/generator_site_line_1"
+        },
+        {
+          "at": [
+            10.0,
+            4.0,
+            16.4
+          ],
+          "side": "south",
+          "from": [
+            12.0,
+            8.0,
+            15.0
+          ],
+          "model": "nextech:machine_part/generator_site_line_2"
+        }
+      ]
+    },
+    {
+      "id": "lid",
+      "parts": [
+        {
+          "name": "Lid",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/generator_site_lid"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            2.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "text": "Up to four of them side by side become one large generator."
+    }
+  ]
+}

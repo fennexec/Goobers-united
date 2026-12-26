@@ -11,10 +11,12 @@ import random
 from concurrent.futures import ProcessPoolExecutor
 
 from kit_mesh import EDGES, Mesh, SIDES
+from kit_plan import ANVIL, COPPER, Plan, TABLE
 from nextech_style import (ASSETS, ROOT, AMBER, CYAN, CYAN_HI, FAULT, G0, G1, G2, G3, HAZARD, K1, K2, K3, K4, OK, SCREEN, SCREEN_LIT,
                            canvas, px, rect, write_textures)
 
 DATA = ROOT / "nextech-mod/src/main/resources/data/nextech"
+RESOURCES = ROOT / "nextech-mod/src/main/resources"
 # each material from its shadow to its light
 TONES = {
     "steel": [(74, 79, 88, 255), (92, 98, 108, 255), (106, 112, 122, 255), (120, 126, 136, 255), (142, 149, 160, 255)],
@@ -174,8 +176,29 @@ def hazard():
     return img
 
 
+def circuit():
+    img = canvas((36, 92, 58, 255))
+    for x, y, w, h in ((1, 2, 5, 1), (5, 2, 1, 4), (9, 3, 6, 1), (2, 6, 1, 6), (2, 11, 5, 1), (11, 5, 1, 7), (8, 13, 6, 1), (13, 8, 2, 1), (6, 14, 1, 2)):
+        rect(img, x, y, x + w, y + h, (208, 170, 84, 255))
+    for x, y in ((1, 2), (14, 3), (2, 6), (6, 11), (11, 11), (13, 13)):
+        px(img, [(x, y)], (236, 210, 130, 255))
+    return img
+
+
+def cell():
+    img = canvas((26, 44, 92, 255))
+    for i in range(16):
+        for j in range(16):
+            if (i + j) % 7 == 0:
+                px(img, [(i, j)], (38, 62, 122, 255))
+    for i in (0, 5, 10, 15):
+        rect(img, i, 0, i + 1, 16, (142, 156, 178, 255))
+        rect(img, 0, i, 16, i + 1, (142, 156, 178, 255))
+    return img
+
+
 IMAGES = {"kit_" + name: (lambda name=name: metal(name)) for name in TONES} | {
-    "kit_edges": edges, "kit_windings": windings, "kit_grille": grille, "kit_plate": plate, "kit_vent": vent, "kit_side": block_side, "kit_panel": panel, "kit_hazard": hazard}
+    "kit_edges": edges, "kit_windings": windings, "kit_grille": grille, "kit_plate": plate, "kit_vent": vent, "kit_side": block_side, "kit_panel": panel, "kit_hazard": hazard, "kit_circuit": circuit, "kit_cell": cell}
 TEXTURES = {name[4:]: f"nextech:block/{name}" for name in IMAGES} | {name + "_edge": "nextech:block/kit_edges" for name in EDGES} | {
     "windings_edge": "nextech:block/kit_edges", "lit": "nextech:block/kit_panel#glow"}
 
@@ -212,96 +235,89 @@ def frame():
     return m
 
 
-def alternator(heavy):
-    m = Mesh()
-    fins = "dark" if heavy else "steel"
-    shell = "steel" if heavy else "dark"
-    # the drum: copper windings behind fins, between two flanges, a domed end
-    m.lathe(0, AXLE, [(2.6, 0, "vent"), (2.6, 5.4, shell + "_edge"), (3, 5.9, shell), (4.4, 7.4, shell), (5.2, 7.6, "dark"), (5.2, 8.7, fins + "_edge"), (5.5, 9, fins), (6.7, 9, fins + "_edge"),
-                      (7, 8.7, fins), (7, 8, "windings"), (15, 8, fins), (15, 8.7, fins + "_edge"), (15.3, 9, fins), (16.5, 9, fins + "_edge"), (16.8, 8.7, "vent"), (16.8, 4.6, "dark"), (17.8, 4, "dark_edge"),
-                      (18, 3.6, "dark"), (18, 0, None)])
+CYLINDERS = (28, 31.4, 34.8, 38.2)
+CASE = (5.2, 9)
+
+
+def drum(m, fins, *places):
+    """Cooling fins around the drum, at some places along it."""
     for quarter in range(4):
         fin = Mesh()
-        for i in ((-2.4, -0.8, 0.8, 2.4) if heavy else (-2, 0, 2)):  # cooling fins on each side, the windings show between them
+        for i in places:
             fin.box([6.9, AXLE[0] + 7.6, AXLE[1] + i - 0.5], [15.1, AXLE[0] + 9, AXLE[1] + i + 0.5], fins, 0.2, skip=("east", "west", "down"))
         m.join(fin.turned(0, 90 * quarter, (0, *AXLE)))
-        for y, z in ((8, 0), (5.6, 5.6)):
-            spot = Mesh().bolt(0, -1, 5.2, (AXLE[0] + y, AXLE[1] + z), 0.5)
-            m.join(spot.turned(0, 90 * quarter, (0, *AXLE)))
-    for z1, z2 in ((8.6, 11.4), (20.6, 23.4)):  # feet
-        m.box([6.4, 4.8, z1], [15.6, 6, z2], "dark")
-        for x in (7, 13):
-            m.box([x, 5.8, z1 + 0.5], [x + 2, 9.2 if heavy else 8.6, z2 - 0.3], "dark", skip=("down",))
-    # the terminal box, where the cable comes in
-    m.box([4, 4.4, 3.4], [13, 10.6, 9.4], "dark", 0.45)
-    m.box([4.8, 5.1, 3], [12.2, 9.9, 3.5], "steel", 0.25, skip=("south",))
-    for x in (6.2, 8.5, 10.8):
-        m.lathe(2, (x, 7), [(1.7, 0, "copper"), (1.7, 0.5, "copper_edge"), (1.9, 0.7, "copper"), (2.5, 0.7, "dark"), (2.5, 1, "dark"), (3, 1.1, None)])
-    for x in (5.3, 11.7):
-        m.bolt(2, -1, 3, (x, 9.4), 0.4, 0.3, "dark")
-    m.panel("lit", "north", 2.95, 8.1, 8.9, 8.9, 9.5, uv=(10, 10, 14, 14))
-    m.pipe([(8.5, 9.6, 7.4), (8.5, 13, 7.4), (8.5, 13, 9.6)], 0.9, "rubber")
-    # an eye to lift it by
-    top = AXLE[0] + 8.8
-    m.pipe([(9.5, top - 0.5, 16), (9.5, top + 2.4, 16), (12.5, top + 2.4, 16), (12.5, top - 0.5, 16)], 0.5, "pale")
-    if heavy:
-        for x in (8.6, 12.4):
-            m.lathe(0, AXLE, [(x, 8.4, "hazard"), (x, 9.3, "hazard"), (x + 1, 9.3, "hazard"), (x + 1, 8.4, None)])
-    return m
 
 
-def shaft():
-    m = Mesh()
-    m.group = "far"
-    m.lathe(0, AXLE, [(17.6, 1.7, "pale"), (19.2, 1.7, "steel"), (19.2, 3.6, "steel"), (23, 3.6, "steel"), (23, 1.7, "pale"), (25.8, 1.7, None)])
-    m.group = "near"
-    m.lathe(0, AXLE, [(17.6, 1.7, "pale"), (19.2, 1.7, "steel"), (19.2, 3.3, "steel_edge"), (19.5, 3.6, "steel"), (20.7, 3.6, "steel"), (20.7, 3, "rubber"), (21.5, 3, "steel"), (21.5, 3.6, "steel"), (22.7, 3.6, "steel_edge"),
-                      (23, 3.3, "steel"), (23, 1.7, "pale"), (25.8, 1.7, None)])
-    for i, (y, z) in enumerate(((2.6, 0), (0, 2.6), (-2.6, 0), (0, -2.6))):
-        for sign, x in ((-1, 19.2), (1, 23)):
-            m.bolt(0, sign, x, (AXLE[0] + y, AXLE[1] + z), 0.6, 0.5, "red" if i == 0 else "dark")
-    return m
-
-
-def engine(turbo):
+def engine_block():
     m = Mesh()
     m.box([26.8, 5, 11], [41.2, 7.6, 21], "dark", skip=("up",))  # the sump
     m.box([25.5, 7.6, 9.6], [42, 18, 22.4], "engine", 0.6, faces={"north": ("side", (0, 0, 16, 13)), "south": ("side", (0, 0, 16, 13))})
+    for x in (27.9, 38.9):  # its feet on the rails
+        for z in (7.8, 21):
+            m.box([x, 4, z], [x + 2, 5.2, z + 3.2], "dark", 0.15, skip=("down",))
+    # a pulley on the crankshaft
+    m.lathe(0, AXLE, [(41.8, 2.6, "dark"), (42.1, 2.9, "dark"), (42.4, 2.4, "rubber"), (43, 2.4, "dark"), (43.2, 2.9, "dark"), (43.4, 2.6, "dark"), (43.4, 0, None)])
+    for x in CYLINDERS:  # open cylinders
+        m.panel("rubber", "up", 18.03, x - 1.3, 14.7, x + 1.3, 17.3)
+    return m
+
+
+def pistons():
+    m = Mesh()
+    for x in CYLINDERS:
+        m.lathe(1, (x, 16), [(18, 0, "pale"), (18, 1.2, "pale"), (18.7, 1.2, "dark"), (18.7, 1.1, "dark"), (19, 1.1, "pale"), (19, 1.2, "pale"), (20, 1.2, "pale"), (20, 0, None)])
+    return m
+
+
+def cylinder_head():
+    m = Mesh()
     m.box([25.2, 17.8, 10.2], [42.2, 18.5, 21.8], "dark", 0.2)
     m.box([26, 18.5, 10.8], [41.5, 21, 21.2], "steel", 0.4)
+    return m
+
+
+def injectors():
+    m = Mesh()
+    m.box([27, 15.6, 22.2], [40.4, 16.8, 23.2], "steel", 0.25)
+    for x in CYLINDERS:
+        m.lathe(1, (x, 20.4), [(20.8, 0.8, "pale"), (22, 0.8, "pale_edge"), (22.3, 0.5, "brass"), (23.2, 0.5, "brass"), (23.2, 0, None)])
+    return m
+
+
+def valve_cover(turbo):
+    m = Mesh()
     cover = "red" if turbo else "engine"
     m.box([27, 21, 12], [40.6, 23, 19.4], cover, skip=("down",)).box([27.6, 23, 13.5], [40, 24.3, 18], cover, skip=("down",))
-    for x in (28.4, 38):
-        m.bolt(1, 1, 24.3, (x, 16), 0.7, 0.5)
     m.lathe(1, (33.6, 16), [(24.2, 1.5, "dark"), (24.7, 1.5, "dark_edge"), (25, 1.2, "dark"), (25, 0, None)])  # where the oil goes in
-    for x in (28, 31.4, 34.8, 38.2):  # injectors and their pipes, at the back
-        m.lathe(1, (x, 20.4), [(20.8, 0.8, "pale"), (22, 0.8, "pale_edge"), (22.3, 0.5, "brass"), (23.2, 0.5, "brass"), (23.2, 0, None)])
-        m.pipe([(x, 23, 20.4), (x, 23.8, 20.4), (x, 23.8, 22.8), (x, 16.6, 22.8)], 0.4, "copper")
-    m.box([27, 15.6, 22.2], [40.4, 16.8, 23.2], "steel", 0.25)
-    m.lathe(1, (29.6, 8), [(8.6, 0, "red" if not turbo else "pale"), (8.6, 1.3, "red_edge" if not turbo else "pale_edge"), (8.9, 1.6, "red" if not turbo else "pale"), (13, 1.6, "dark"), (13, 1.8, "dark"), (13.8, 1.8, "dark"), (13.8, 0, None)])
-    m.box([28.4, 11.8, 8.6], [30.8, 15, 9.8], "dark", 0.3)
-    m.rod(0, 33.4, 39.4, (9.6, 8.2), 1.5, "steel", 0.4)  # the starter
-    m.rod(0, 34.4, 37.6, (11.4, 8.4), 0.8, "copper")
-    # the belt side: a pulley on the crankshaft, a smaller one above
-    m.lathe(0, AXLE, [(41.8, 2.6, "dark"), (42.1, 2.9, "dark"), (42.4, 2.4, "rubber"), (43, 2.4, "dark"), (43.2, 2.9, "dark"), (43.4, 2.6, "dark"), (43.4, 0, None)])
-    # the radiator: a core in a frame, the tanks above and below
-    m.box([44.9, 5, 7.4], [46.5, 24.6, 24.6], "grille", 0)
-    for z in (6.4, 23.8):
-        m.box([44.4, 3.8, z], [47, 25.4, z + 1.8], "dark", 0.35)
-    m.box([44.2, 25, 6.2], [47.2, 27.4, 25.8], cover, 0.4)
-    m.box([44.2, 3.4, 6.2], [47.2, 5.4, 25.8], cover, 0.4)
-    for z in (10.4, 14.8, 19.2):
-        m.box([46.5, 5.2, z], [46.9, 25, z + 0.7], "steel", 0.12, skip=("up", "down", "west"))
-    m.lathe(1, (45.7, 16), [(27.3, 1.3, "pale"), (27.8, 1.3, "pale_edge"), (28.1, 1, "pale"), (28.1, 0, None)])
-    m.lathe(0, AXLE, [(44.95, 9.2, "dark"), (44.2, 9.2, "dark_edge"), (44, 8.9, "dark"), (44.95, 8.5, None)])  # the ring around the fan
-    m.pipe([(41, 20, 11.8), (42, 20, 11.8), (42, 26.2, 11.8), (44.4, 26.2, 11.8)], 0.9, "rubber")
-    m.pipe([(41.6, 9, 21), (42.9, 9, 21), (42.9, 4.6, 21), (44.4, 4.6, 21)], 0.8, "rubber")
     if turbo:
         c = (20.4, 6.6)
         m.lathe(0, c, [(30.4, 0, "dark"), (30.4, 1.3, "copper"), (30.8, 2.4, "copper"), (32.4, 2.9, "copper"), (33.4, 2.2, "copper"), (33.6, 1.4, "dark"), (34.6, 1.4, "pale"), (34.8, 2.6, "pale"), (35.8, 3.3, "pale"),
                         (37.2, 2.8, "pale"), (37.6, 1.9, "pale_edge"), (38.6, 1.9, "pale_edge"), (38.8, 1.6, "vent"), (38.2, 0, None)])
         m.pipe([(36, 23, 6.4), (36, 26, 6.4), (36, 26, 15), (36, 24, 15)], 1.1, "pale")
         m.lathe(2, (36, 26), [(9, 1.2, "dark"), (9, 1.45, "dark"), (9.8, 1.45, "dark"), (9.8, 1.2, None)])
+    return m
+
+
+def starter():
+    m = Mesh()
+    m.lathe(1, (29.6, 8), [(8.6, 0, "red"), (8.6, 1.3, "red_edge"), (8.9, 1.6, "red"), (13, 1.6, "dark"), (13, 1.8, "dark"), (13.8, 1.8, "dark"), (13.8, 0, None)])
+    m.box([28.4, 11.8, 8.6], [30.8, 15, 9.8], "dark", 0.3)
+    m.rod(0, 33.4, 39.4, (9.6, 8.2), 1.5, "steel", 0.4)
+    m.rod(0, 34.4, 37.6, (11.4, 8.4), 0.8, "copper")
+    return m
+
+
+def radiator():
+    m = Mesh()
+    m.box([44.9, 5, 7.4], [46.5, 24.6, 24.6], "grille", 0)
+    for z in (6.4, 23.8):
+        m.box([44.4, 3.8, z], [47, 25.4, z + 1.8], "dark", 0.35)
+    m.box([44.2, 25, 6.2], [47.2, 27.4, 25.8], "engine", 0.4)
+    m.box([44.2, 3.4, 6.2], [47.2, 5.4, 25.8], "engine", 0.4)
+    for z in (10.4, 14.8, 19.2):
+        m.box([46.5, 5.2, z], [46.9, 25, z + 0.7], "steel", 0.12, skip=("up", "down", "west"))
+    m.lathe(1, (45.7, 16), [(27.3, 1.3, "pale"), (27.8, 1.3, "pale_edge"), (28.1, 1, "pale"), (28.1, 0, None)])
+    m.lathe(0, AXLE, [(44.95, 9.2, "dark"), (44.2, 9.2, "dark_edge"), (44, 8.9, "dark"), (44.95, 8.5, None)])  # the ring around the fan
     return m
 
 
@@ -318,27 +334,88 @@ def fan():
     return m
 
 
-def fuel_line():
+def housing():
+    """The end of the drum in which the axle turns, and its feet."""
+    m = Mesh()
+    m.lathe(0, AXLE, [(2.6, 0, "vent"), (2.6, 5.4, "dark_edge"), (3, 5.9, "dark"), (4.4, 7.4, "dark"), (5.2, 7.6, "dark"), (5.2, 8.7, "steel_edge"), (5.5, 9, "steel"), (6.7, 9, "steel_edge"), (7, 8.7, "steel"), (7, 0, None)])
+    for z1, z2 in ((8.6, 11.4), (20.6, 23.4)):
+        m.box([6.4, 4.8, z1], [15.6, 6, z2], "dark")
+        for x in (7, 13):
+            m.box([x, 5.8, z1 + 0.5], [x + 2, 8.6, z2 - 0.3], "dark", skip=("down",))
+    return m
+
+
+def windings_drum(heavy):
+    m = Mesh()
+    m.lathe(0, AXLE, [(7, 0, "windings"), (7, 8, "windings"), (15, 8, "windings"), (15, 0, None)])
+    if heavy:
+        for x in (8.6, 12.4):
+            m.lathe(0, AXLE, [(x, 8, "hazard"), (x, 9.3, "hazard"), (x + 1, 9.3, "hazard"), (x + 1, 8, None)])
+    return m
+
+
+def end_cover():
+    m = Mesh()
+    m.lathe(0, AXLE, [(15, 0, "steel"), (15, 8.7, "steel_edge"), (15.3, 9, "steel"), (16.5, 9, "steel_edge"), (16.8, 8.7, "vent"), (16.8, 4.6, "dark"), (17.8, 4, "dark_edge"), (18, 3.6, "dark"), (18, 0, None)])
+    drum(m, "steel", -2, 0, 2)
+    top = AXLE[0] + 8.8  # an eye to lift it by
+    m.pipe([(9.5, top - 0.5, 16), (9.5, top + 2.4, 16), (12.5, top + 2.4, 16), (12.5, top - 0.5, 16)], 0.5, "pale")
+    return m
+
+
+def terminal_box():
+    """Where the cable comes in."""
+    m = Mesh()
+    m.box([4, 4.4, 3.4], [13, 10.6, 9.4], "dark", 0.45)
+    m.box([4.8, 5.1, 3], [12.2, 9.9, 3.5], "steel", 0.25, skip=("south",))
+    for x in (6.2, 8.5, 10.8):
+        m.lathe(2, (x, 7), [(1.7, 0, "copper"), (1.7, 0.5, "copper_edge"), (1.9, 0.7, "copper"), (2.5, 0.7, "dark"), (2.5, 1, "dark"), (3, 1.1, None)])
+    m.panel("lit", "north", 2.95, 8.1, 8.9, 8.9, 9.5, uv=(10, 10, 14, 14))
+    return m
+
+
+def shaft():
+    m = Mesh()
+    m.group = "far"
+    m.lathe(0, AXLE, [(17.6, 1.7, "pale"), (19.2, 1.7, "steel"), (19.2, 3.6, "steel"), (23, 3.6, "steel"), (23, 1.7, "pale"), (25.8, 1.7, None)])
+    m.group = "near"
+    m.lathe(0, AXLE, [(17.6, 1.7, "pale"), (19.2, 1.7, "steel"), (19.2, 3.3, "steel_edge"), (19.5, 3.6, "steel"), (20.7, 3.6, "steel"), (20.7, 3, "rubber"), (21.5, 3, "steel"), (21.5, 3.6, "steel"), (22.7, 3.6, "steel_edge"),
+                      (23, 3.3, "steel"), (23, 1.7, "pale"), (25.8, 1.7, None)])
+    for i, (y, z) in enumerate(((2.6, 0), (0, 2.6), (-2.6, 0), (0, -2.6))):
+        for sign, x in ((-1, 19.2), (1, 23)):
+            m.bolt(0, sign, x, (AXLE[0] + y, AXLE[1] + z), 0.6, 0.5, "red" if i == 0 else "dark")
+    return m
+
+
+def fuel_tank():
     m = Mesh()
     m.box([20, 5, 23], [39, 11, 29], "red", 0.4)
     m.box([19.4, 6, 24], [20, 10, 28], "red", 0.2, skip=("east",)).box([39, 6, 24], [39.6, 10, 28], "red", 0.2, skip=("west",))
     for x in (23, 34.6):
         m.box([x, 4.7, 22.7], [x + 1.4, 11.3, 29.3], "dark", 0.15)
         m.box([x - 0.2, 1.6, 24], [x + 1.6, 4.7, 28], "dark", skip=("down", "up"))
-        m.bolt(1, 1, 11.3, (x + 0.7, 26), 0.6, 0.6)
     m.lathe(1, (31.5, 26), [(10.8, 1, "steel"), (12, 1, "steel"), (12, 1.5, "brass"), (13, 1.5, "brass_edge"), (13.3, 1.2, "brass"), (13.3, 0, None)])
-    m.lathe(1, (26.6, 25.4), [(12.4, 0, "pale"), (12.4, 1.1, "pale_edge"), (12.7, 1.4, "pale"), (15.2, 1.4, "dark"), (15.2, 1.7, "dark"), (16, 1.7, "dark"), (16, 0, None)])
-    m.pipe([(29.2, 10.8, 25.4), (29.2, 14, 25.4), (27.6, 14, 25.4)], 0.5, "copper")
-    m.pipe([(26.6, 15.6, 25.4), (26.6, 17.6, 25.4), (26.6, 17.6, 22.3)], 0.5, "copper")
     return m
 
 
-def exhaust():
+def fuel_filter():
     m = Mesh()
-    for x in (28, 31.4, 34.8, 38.2):  # one pipe from each cylinder into the collector
-        m.box([x - 1.1, 18.9, 10.2], [x + 1.1, 20.7, 10.9], "steel", 0.2)
+    m.box([25.8, 11, 24.6], [27.4, 12.5, 26.2], "dark", 0.1)
+    m.lathe(1, (26.6, 25.4), [(12.4, 0, "pale"), (12.4, 1.1, "pale_edge"), (12.7, 1.4, "pale"), (15.2, 1.4, "dark"), (15.2, 1.7, "dark"), (16, 1.7, "dark"), (16, 0, None)])
+    return m
+
+
+def manifold():
+    m = Mesh()
+    m.box([26.6, 18.9, 10.1], [40.9, 20.7, 10.9], "steel", 0.2)
+    for x in CYLINDERS:  # one pipe from each cylinder into the collector
         m.pipe([(x, 19.8, 10.6), (x, 19.8, 8.2), (x, 17.6, 8.2)], 0.8, "dark")
     m.rod(0, 26.8, 40.4, (16.8, 8.2), 1.15, "dark", 0.4)
+    return m
+
+
+def muffler():
+    m = Mesh()
     m.pipe([(39.6, 16.8, 8.2), (41.9, 16.8, 8.2), (41.9, 22, 8.2), (41.9, 27.6, 8.2), (39.6, 27.6, 8.2)], 1, "copper")
     m.lathe(0, (27.6, 8.3), [(25.8, 0, "dark"), (25.8, 1.1, "steel"), (27, 2.6, "steel_edge"), (27.3, 2.8, "steel"), (38.6, 2.8, "steel_edge"), (38.9, 2.6, "steel"), (40, 1.1, "dark"), (40, 0, None)])
     for x in (29.4, 35.4):
@@ -360,6 +437,101 @@ def control_panel():
     m.lathe(2, (4.4, 25.4), [(3.5, 0, "red"), (3.5, 0.6, "red_edge"), (3.7, 0.85, "red"), (4.1, 0.85, "red"), (4.1, 0.5, "pale"), (4.75, 0.5, None)])
     m.panel("lit", "north", 4.68, 3.9, 28.4, 4.9, 29.1, uv=(2, 10, 6, 14))
     return m
+
+
+def generator_plan():
+    """The diesel generator, piece by piece."""
+    p = Plan("nextech", "diesel_generator")
+    axis = [14, 16]
+    p.piece("block", "Engine Block", {"plate": 6, "bolts": 4}, engine_block(),
+            p.bolts("up", (28.9, 5.2, 8.6), (39.9, 5.2, 8.6), (28.9, 5.2, 23.4), (39.9, 5.2, 23.4)), sound=ANVIL)
+    p.piece("pistons", "Pistons", {"piston": 4}, pistons(), p.hammer("up", *[(x, 20, 16) for x in CYLINDERS]), way=(0, 8, 0))
+    p.piece("head", "Cylinder Head", {"plate": 3, "bolts": 4}, cylinder_head(), p.bolts("up", *[(x, 21, z) for z in (11.7, 20.2) for x in (27, 40.5)]))
+    p.step("cover", [p.part("Valve Cover", {"plate": 2, "bolts": 2}, [p.model("cover", valve_cover(False))], stats={"output": 1024}),
+                     p.part("Turbocharger", {"turbo": 1, "bolts": 2}, [p.model("turbo", valve_cover(True))], stats={"output": 2048}, id="turbo")],
+           p.bolts("up", (28.8, 24.3, 15.8), (38.6, 24.3, 17)), sound=TABLE)
+    p.piece("injectors", "Injectors", {"copper": 1, "rod": 1}, injectors(),
+            p.hoses("up", 0.4, "copper", *[[(x, 16.6, 22.8), (x, 24, 22.8), (x, 24, 20.4), (x, 23, 20.4)] for x in CYLINDERS]), way=(0, 8, 8), sound=COPPER)
+    p.piece("starter", "Starter", {"coil": 1, "plate": 1, "wire": 2}, starter(),
+            p.wires("north", [(30, 14.4, 8.6), (30, 15.4, 8.6), (35, 15.4, 8.6), (35, 12, 8.6)], [(30.6, 12.6, 8.6), (30.6, 13.2, 8.6), (37, 13.2, 8.6), (37, 12, 8.6)]), way=(0, 0, -12), sound=TABLE)
+    p.step("fan", p.part("Fan", {"plate": 2, "rod": 1}, moving=[dict(p.model("fan", fan(), True), axis="x", pivot=[43.7] + axis, turns=2.6)]), p.bolts("east", (44.9, 16.4, 16), (44.9, 11.6, 16)), way=(8, 0, 0))
+    p.piece("radiator", "Radiator", {"plate": 4, "copper": 3}, radiator(), p.weld("east", ((47.25, 25, 7), (47.25, 25, 25)), ((47.25, 5.4, 7), (47.25, 5.4, 25))), way=(10, 0, 0))
+    p.step("coolant", p.part("Coolant Hoses", {"hose": 2}), p.hoses("north", 0.9, "rubber", [(41.4, 20, 11.8), (42.6, 20, 11.8), (42.6, 26.2, 11.8), (44.4, 26.2, 11.8)],
+                                                                    [(41.8, 9, 11), (43.6, 9, 11), (43.6, 4.6, 11), (44.4, 4.6, 11)]), sound=TABLE)
+    p.piece("housing", "Generator Housing", {"plate": 5, "bolts": 4}, housing(), p.bolts("north", (8.4, 5.4, 8.6), (13.6, 5.4, 8.6))[:1] + (
+        p.bolts("north", (8.4, 5.4, 8.6), (13.6, 5.4, 8.6))[1] + p.bolts("south", (8.4, 5.4, 23.4), (13.6, 5.4, 23.4))[1],), sound=ANVIL)
+    p.step("coils", [p.part("Copper Coils", {"coil": 4}, [p.model("coils", windings_drum(False))], stats={"output": 1024}),
+                     p.part("Heavy Coils", {"heavy_coil": 1, "coil": 2}, [p.model("heavy_coils", windings_drum(True))], stats={"output": 2048}, id="heavy")],
+           ("hammer", p.hammer("up", (9, 22, 16), (13, 22, 16))[1] + p.hammer("north", (11, 14, 8))[1]), sound=COPPER)
+    p.piece("end_cover", "End Cover", {"plate": 4, "bolts": 4}, end_cover(), ("bolts", p.bolts("up", (15.9, 23, 14), (15.9, 23, 18))[1] + p.bolts("north", (15.9, 12, 7), (15.9, 16, 7))[1]), way=(8, 0, 0))
+    p.piece("terminals", "Terminal Box", {"plate": 2, "copper": 1, "wire": 3}, terminal_box(), p.wires("up", *[[(x, 13.4, 8.6), (x, 13.4, 5), (x, 10.4, 5)] for x in (6.2, 8.5, 10.8)]), way=(0, 0, -12), sound=TABLE)
+    p.step("shaft", p.part("Drive Shaft", {"rod": 3, "plate": 2}, moving=[dict(p.model("shaft", shaft(), True), axis="x", pivot=[21.5] + axis, turns=1.7)]),
+           p.bolts("north", (20, 14, 12.4), (22.2, 14, 12.4)), way=(0, 0, -14))
+    p.piece("fuel_tank", "Fuel Tank", {"plate": 4, "bolts": 2}, fuel_tank(), p.weld("south", ((24.6, 10.9, 29.05), (34.4, 10.9, 29.05)), ((24.6, 5.1, 29.05), (34.4, 5.1, 29.05))), way=(0, 0, 12))
+    p.piece("fuel_line", "Fuel Filter", {"hose": 1, "copper": 1, "pipe": 1}, fuel_filter(),
+            p.hoses("south", 0.5, "copper", [(29.2, 10.8, 25.4), (29.2, 14, 25.4), (27.8, 14, 25.4)], [(26.6, 15.8, 25.4), (26.6, 17.6, 25.4), (26.6, 17.6, 23)]), way=(0, 0, 10), sound=COPPER)
+    p.piece("manifold", "Exhaust Manifold", {"pipe": 2, "bolts": 3}, manifold(), p.bolts("north", *[(x, 19.8, 10.1) for x in (29.7, 33.1, 36.5)]), way=(0, 0, -12))
+    p.piece("muffler", "Muffler", {"plate": 2, "pipe": 2}, muffler(), p.weld("north", ((30.8, 30.2, 5.4), (35.2, 30.2, 5.4)), ((30.8, 25, 5.4), (35.2, 25, 5.4))),
+            effects=[{"particle": {"type": "minecraft:smoke"}, "at": [28.7, 37.4, 8.3], "speed": [0, 0.05, 0], "every": 2},
+                     {"particle": {"type": "minecraft:large_smoke"}, "at": [28.7, 37.4, 8.3], "speed": [0, 0.03, 0], "every": 13}])
+    p.piece("panel", "Control Panel", {"board": 1, "plate": 2, "glass": 1, "wire": 3}, control_panel(),
+            p.wires("north", *[[(x, 19, 8.4), (x, 19, 6.6), (x, 23.6, 6.6)] for x in (7, 9.3, 11.6)], texture="rubber"), way=(0, 0, -12), sound=TABLE)
+    return p
+
+
+# ---- materials, in the hand: around 8, 8, 8 ----
+
+def materials():
+    out = {}
+    for name, texture in (("iron_plate", "pale"), ("copper_plate", "copper")):
+        m = Mesh().box([2, 7.4, 2], [14, 8.6, 14], texture, 0.25)
+        for x in (3.4, 12.6):
+            for z in (3.4, 12.6):
+                m.box([x - 0.6, 8.6, z - 0.6], [x + 0.6, 8.75, z + 0.6], "dark", 0, skip=("down",))
+        out[name] = m
+    out["iron_rod"] = Mesh().rod(0, 1, 15, (8, 8), 1, "pale", 0.2).rod(0, 1, 2.4, (8, 8), 1.2, "steel", 0.1).rod(0, 13.6, 15, (8, 8), 1.2, "steel", 0.1)
+    m = Mesh()
+    for x, y, z in ((5, 5, 6), (10.5, 5, 7.5), (7, 5, 11)):
+        m.lathe(1, (x, z), [(y, 0, "steel"), (y, 1, "steel"), (y + 4, 1, "pale"), (y + 4, 2, "pale"), (y + 5.6, 2, "pale_edge"), (y + 5.6, 0, None)])
+    out["bolts"] = m
+    m = Mesh()
+    for i in range(3):
+        a = 3 + 1.1 * i
+        m.pipe([(a, 6 + 1.5 * i, a), (16 - a, 6 + 1.5 * i, a), (16 - a, 6 + 1.5 * i, 16 - a), (a, 6 + 1.5 * i, 16 - a), (a, 6 + 1.5 * i, a)], 0.55, "copper")
+    out["copper_wire"] = m
+    out["wire_coil"] = Mesh().lathe(0, (8, 8), [(2, 0, "dark"), (2, 5, "dark"), (3.4, 5, "dark"), (3.4, 4.2, "windings"), (12.6, 4.2, "windings"), (12.6, 5, "dark"), (14, 5, "dark"), (14, 0, None)]).rod(0, 0.5, 15.5, (8, 8), 1.2, "pale", 0.1)
+    out["engine_piston"] = Mesh().lathe(1, (8, 8), [(8, 0, "pale"), (8, 4, "pale"), (10, 4, "dark"), (10, 3.7, "dark"), (10.7, 3.7, "pale"), (10.7, 4, "pale"), (13.4, 4, "pale_edge"), (13.4, 0, None)]).box(
+        [6.9, 1, 7.3], [9.1, 8, 8.7], "steel", 0.15).rod(2, 6.4, 9.6, (8, 1.8), 1.8, "steel", 0.2)
+    out["rubber_hose"] = Mesh().pipe([(3, 4, 5), (3, 12, 5), (8, 12, 5), (8, 4, 5), (13, 4, 5), (13, 12, 5)], 1.3, "rubber").box([1.4, 2.6, 3.4], [4.6, 4.4, 6.6], "pale", 0.15).box([11.4, 11.6, 3.4], [14.6, 13.4, 6.6], "pale", 0.15)
+    m = Mesh().box([1.5, 7.4, 2.5], [14.5, 8.2, 13.5], "side", 0, faces={"up": "circuit"}, edge="dark_edge")
+    m.box([5.5, 8.2, 5.5], [10, 9.4, 9.5], "dark", 0.15, skip=("down",))
+    for x, z, t in ((3, 4, "copper"), (12, 4, "red"), (12, 10.5, "brass"), (3.4, 10.6, "pale")):
+        m.box([x - 0.8, 8.2, z - 0.8], [x + 0.8, 9.6, z + 0.8], t, 0.1, skip=("down",))
+    out["circuit_board"] = m
+    out["solar_cell"] = Mesh().box([1.5, 7.4, 1.5], [14.5, 8.2, 14.5], "pale", 0.1, faces={"up": "cell"}, edge="pale_edge")
+    m = Mesh().lathe(0, (8, 8), [(2, 0, "copper"), (2, 4, "copper"), (6, 5.2, "copper"), (7, 5.2, "dark"), (7, 2, "dark"), (9, 2, "dark"), (9, 5.2, "pale"), (13, 4.4, "pale"), (14, 2.6, "vent"), (14, 0, None)])
+    out["turbocharger"] = m.box([3.4, 10, 6.6], [6, 14.4, 9.4], "copper", 0.2).box([9.6, 10, 6.8], [12, 14.4, 9.2], "pale", 0.2)
+    m = Mesh().lathe(0, (8, 8), [(2, 0, "dark"), (2, 6, "dark"), (3.6, 6, "dark"), (3.6, 5, "windings"), (12.4, 5, "windings"), (12.4, 6, "dark"), (14, 6, "dark"), (14, 0, None)]).rod(0, 0.5, 15.5, (8, 8), 1.4, "pale", 0.1)
+    for x in (5, 9.6):
+        m.lathe(0, (8, 8), [(x, 5, "hazard"), (x, 5.8, "hazard"), (x + 1.4, 5.8, "hazard"), (x + 1.4, 5, None)])
+    out["heavy_coil"] = m
+    return out
+
+
+def small_things():
+    """What the work on a piece is drawn with: bolts, rings, hoses, seams (SpotRenderer)."""
+    out = {}
+    for side, (axis, sign) in SIDES.items():
+        bolt, ring = Mesh(), Mesh()
+        bolt.box([-0.95, -0.95, -0.9], [0.95, 0.95, 0.1], "pale", 0, skip=("south",)).box([-0.45, -0.45, 0.1], [0.45, 0.45, 2.2], "steel", 0, skip=("north", "south"))
+        for a, b in (([-3, 2.4, -0.2], [3, 3, 0.2]), ([-3, -3, -0.2], [3, -2.4, 0.2]), ([-3, -2.4, -0.2], [-2.4, 2.4, 0.2]), ([2.4, -2.4, -0.2], [3, 2.4, 0.2])):
+            ring.box(a, b, "pale", 0)
+        turn = {"north": None, "south": (1, 180), "east": (1, 90), "west": (1, 270), "up": (0, 90), "down": (0, 270)}[side]
+        for name, mesh in (("bolt", bolt), ("ring", ring)):
+            out[f"{name}_{side}"] = mesh if turn is None else mesh.turned(*turn, (0, 0, 0))
+    for name, r, texture in (("hose", 0.9, "rubber"), ("wire", 0.4, "copper"), ("seam", 0.3, "pale")):
+        out[name] = Mesh().box([-r, -r, 0], [r, r, 16], texture, 0)
+    return out
 
 
 def panel(vented):
@@ -407,11 +579,20 @@ def wrench():
     return m
 
 
-def screwdriver():
+def hammer():
     m = Mesh()
-    m.lathe(2, (8, 8), [(8.4, 0, "red"), (8.4, 0.9, "red"), (9, 1.25, "red"), (13.4, 1.25, "red"), (14.4, 1, "dark"), (14.6, 0, None)])
-    m.rod(2, 1.6, 8.6, (8, 8), 0.4, "pale", 0.1)
-    m.box([7.3, 7.8, 0.4], [8.7, 8.2, 1.9], "pale", 0.1)
+    m.box([7.4, 7.4, 2], [8.6, 8.6, 14], "engine", 0.2)
+    m.box([7.2, 7.2, 10], [8.8, 8.8, 14.2], "rubber", 0.2)
+    m.box([6.6, 4.6, -0.4], [9.4, 11.4, 2.6], "steel", 0.3).box([6.4, 3.4, -0.6], [9.6, 5, 2.8], "pale", 0.3)
+    return m
+
+
+def torch():
+    m = Mesh()
+    m.box([7, 6.6, 7], [9, 9, 14], "red", 0.3)
+    m.pipe([(8, 7.8, 7), (8, 7.8, 2.4)], 0.6, "brass")
+    m.lathe(2, (8, 7.8), [(0.4, 0, "lit"), (0.4, 0.5, "copper"), (2.6, 1, "copper"), (2.6, 0, None)])
+    m.pipe([(8, 7, 13), (8, 4, 13), (8, 4, 16)], 0.5, "rubber")
     return m
 
 
@@ -498,14 +679,17 @@ def shadowed(mesh, around):
 def main():
     write_textures({name: draw() for name, draw in IMAGES.items()})
     base = frame()
-    shapes = {"diesel_generator_frame": base, "diesel_engine": engine(False), "turbo_diesel_engine": engine(True), "diesel_engine_fan": fan(),
-              "electrical_generator": alternator(False), "heavy_electrical_generator": alternator(True), "drive_shaft": shaft(), "fuel_line": fuel_line(),
-              "exhaust_pipe": exhaust(), "control_panel": control_panel()}
+    plan = generator_plan()
+    goods = materials()
+    tools = {"wrench": wrench(), "hammer": hammer(), "torch": torch()}
+    shapes = {"diesel_generator_frame": base, **plan.shapes, **goods, **tools, **small_things()}
     faces = {}
     # what turns is not in the shadow of what stands still
-    alone = ("diesel_generator_frame", "diesel_engine_fan", "drive_shaft")
+    lit = {"diesel_generator_frame", *plan.alone, *goods, *tools}
+    dull = {n for n in shapes if "_seam_" in n or n.split("_")[0] in ("bolt", "ring", "hose", "wire", "seam") and n not in goods}
     with ProcessPoolExecutor(max(1, min(6, (os.cpu_count() or 2) // 2))) as pool:
-        shapes = dict(zip(shapes, pool.map(shadowed, shapes.values(), [[] if name in alone else [base] for name in shapes])))
+        todo = [n for n in shapes if n not in dull]
+        shapes |= dict(zip(todo, pool.map(shadowed, [shapes[n] for n in todo], [[] if n in lit else [base] for n in todo])))
     for name, mesh in shapes.items():
         mesh.write(ASSETS / f"models/machine_part/{name}.obj", TEXTURES, "Written by design/blockbench/generate_diesel.py")
         faces[name] = len(mesh.faces)
@@ -518,66 +702,51 @@ def main():
     def item(name, look, **more):
         write(ASSETS / f"models/item/{name}.json", {**look, "textures": {"particle": "nextech:block/kit_steel"}})
         write(ASSETS / f"items/{name}.json", {"model": {"type": "minecraft:special", "base": f"nextech:item/{name}", "model": {"type": "nextech:machine_part", **model(name), **more}}})
-    for name, mesh in shapes.items():
-        if name not in ("diesel_engine_fan", "diesel_generator_frame"):
-            item(name, {"display": display(mesh)})
+    for name in goods:
+        item(name, {"display": display(shapes[name])})
     item("machine_frame", {"parent": "minecraft:block/block"}, without="joint")
     for name, vented in (("machine_panel", False), ("vented_panel", True)):
         both = panel(vented)
         both.write(ASSETS / f"models/machine_part/{name}.obj", TEXTURES, "Written by design/blockbench/generate_diesel.py")
         faces[name] = len(both.faces)
         item(name, {"display": PANEL_DISPLAY}, only="p0")
-    for name, mesh in (("wrench", wrench()), ("screwdriver", screwdriver())):
-        mesh.shadows().write(ASSETS / f"models/machine_part/{name}.obj", TEXTURES, "Written by design/blockbench/generate_diesel.py")
     for block in ("diesel_generator", "machine_space", "machine_frame"):
         kind = "nextech:machine_frame" if block == "machine_frame" else "nextech:machine_kit"
         write(ASSETS / f"blockstates/{block}.json", {"variants": {"": {"fabric:type": kind, "particle": "nextech:block/kit_steel"}}})
     write(ASSETS / "items/diesel_bucket.json", {"model": {"type": "minecraft:model", "model": "nextech:item/fluid_bucket", "tints": [
         {"type": "minecraft:constant", "value": 0xFFFFFF}, {"type": "minecraft:constant", "value": 0xD9A92B}]}})  # as in DieselContent
 
-    axis = [14, 16]
-    fan_part = dict(model("diesel_engine_fan"), axis="x", pivot=[43.7] + axis, turns=2.6)
-
-    def part(item, stats=None, **more):
-        return {"item": f"nextech:{item}", **more, **({"stats": stats} if stats else {})}
-
-    def step(name, parts, way, sound, fasten="bolts"):
-        return {"id": name, "parts": parts, "from": way, "sound": "minecraft:" + sound, "fasten": fasten}
     write(DATA / "nextech/build_plan/diesel_generator.json", {
         "text": "Burns diesel into up to 1,024 FE/t, or 2,048 FE/t with the better parts.",
         "frame": [model("diesel_generator_frame")],
-        "steps": [
-            step("engine", [part("diesel_engine", {"output": 1024}, models=[model("diesel_engine")], moving=[fan_part]),
-                            part("turbo_diesel_engine", {"output": 2048}, models=[model("turbo_diesel_engine")], moving=[fan_part])], [0, 14, 0], "block.anvil.land"),
-            step("generator", [part("electrical_generator", {"output": 1024}, models=[model("electrical_generator")]),
-                               part("heavy_electrical_generator", {"output": 2048}, models=[model("heavy_electrical_generator")])], [0, 14, 0], "block.anvil.land"),
-            step("shaft", [part("drive_shaft", moving=[dict(model("drive_shaft"), axis="x", pivot=[21.5] + axis, turns=1.7)])], [0, 0, -14], "block.smithing_table.use"),
-            step("fuel_line", [part("fuel_line", models=[model("fuel_line")])], [0, 0, 12], "block.copper.place", "pipes"),
-            step("exhaust", [part("exhaust_pipe", models=[model("exhaust_pipe")],
-                                  effects=[{"particle": {"type": "minecraft:smoke"}, "at": [28.7, 37.4, 8.3], "speed": [0, 0.05, 0], "every": 2},
-                                           {"particle": {"type": "minecraft:large_smoke"}, "at": [28.7, 37.4, 8.3], "speed": [0, 0.03, 0], "every": 13}])], [0, 12, 0], "block.metal.place", "pipes"),
-            step("panel", [part("control_panel", models=[model("control_panel")])], [0, 0, -12], "block.smithing_table.use", "wires"),
-        ],
+        "steps": plan.steps,
         "running": {"sound": "minecraft:block.piston.contract", "every": 4, "volume": 0.12, "pitch": 0.6},
         "notes": [{"text": "Fill in diesel with a bucket or a pipe, at any of its blocks. A Melter makes it from coal.", "cell": [1, 0, 1]},
-                  {"text": "Better parts can go in at any time: use them on the machine, and the old ones come back."}]})
+                  {"text": "A Turbocharger and Heavy Coils can go in at any time: use them on the machine. What the old pieces were made of comes back."}]})
 
     def recipe(result, pattern, count=1, **key):
-        names = {"I": "minecraft:iron_ingot", "B": "minecraft:iron_block", "P": "nextech:metal_pipe", "R": "minecraft:redstone", "D": "minecraft:diamond"} | key
+        names = {"I": "minecraft:iron_ingot", "N": "minecraft:iron_nugget", "B": "minecraft:iron_block", "P": "nextech:metal_pipe", "R": "minecraft:redstone", "D": "minecraft:diamond"} | key
         used = {c for row in pattern for c in row if c != " "}
         write(DATA / f"recipe/{result}.json", {"type": "minecraft:crafting_shaped", "category": "redstone", "pattern": pattern,
                                                 "key": {c: names[c] for c in sorted(used)}, "result": {"id": f"nextech:{result}", "count": count}})
-    recipe("machine_frame", ["NIN", "I I", "NIN"], 2, N="minecraft:iron_nugget")
+    recipe("machine_frame", ["NIN", "I I", "NIN"], 4, N="minecraft:iron_nugget")
     recipe("machine_panel", ["II", "NN"], 4, N="minecraft:iron_nugget")
     recipe("vented_panel", ["PP", "AA"], 2, P="nextech:machine_panel", A="minecraft:iron_bars")
-    recipe("diesel_engine", ["IOI", "OBO", "IPI"], O="minecraft:piston")
-    recipe("turbo_diesel_engine", ["GPG", "DED", "GPG"], G="minecraft:gold_ingot", E="nextech:diesel_engine")
-    recipe("electrical_generator", ["ICI", "CBC", "ICI"], C="nextech:copper_cable")
-    recipe("heavy_electrical_generator", ["CDC", "CEC", "CDC"], C="nextech:reinforced_cable", E="nextech:electrical_generator")
-    recipe("drive_shaft", [" I ", "NIN", " I "], N="minecraft:iron_nugget")
-    recipe("fuel_line", ["TPP"], T="nextech:tank")
-    recipe("exhaust_pipe", ["P", "A", "P"], A="minecraft:iron_bars")
-    recipe("control_panel", ["GGG", "RCR", "III"], G="minecraft:glass_pane", C="minecraft:comparator")
+    recipe("iron_plate", ["I", "I"], 2)
+    recipe("copper_plate", ["C", "C"], 2, C="minecraft:copper_ingot")
+    recipe("iron_rod", ["I", "I", "I"], 6)
+    recipe("bolts", ["O", "N"], 8, O="nextech:iron_rod", N="minecraft:iron_nugget")
+    recipe("copper_wire", ["C"], 4, C="#c:plates/copper")
+    recipe("wire_coil", ["WWW", "WOW", "WWW"], O="#c:rods/iron", W="nextech:copper_wire")
+    recipe("engine_piston", ["PPP", " O "], 2, P="#c:plates/iron", O="#c:rods/iron")
+    recipe("rubber_hose", ["KKK", "LNL", "KKK"], 4, K="minecraft:dried_kelp", L="#c:slime_balls", N="minecraft:iron_nugget")
+    recipe("circuit_board", ["WRW", "GPG"], 2, W="nextech:copper_wire", R="minecraft:redstone", G="minecraft:gold_nugget", P="#c:plates/copper")
+    recipe("solar_cell", ["GGG", "LRL"], 8, G="minecraft:glass_pane", L="minecraft:lapis_lazuli", R="minecraft:redstone")
+    recipe("turbocharger", ["GPG", "DOD", "GPG"], G="minecraft:gold_ingot", D="minecraft:diamond", O="nextech:engine_piston")
+    recipe("heavy_coil", ["CDC", "WWW", "CDC"], C="nextech:reinforced_cable", D="minecraft:diamond", W="nextech:wire_coil")
+    for tag, item_ in (("plates/iron", "iron_plate"), ("plates/copper", "copper_plate"), ("rods/iron", "iron_rod"), ("wires/copper", "copper_wire")):
+        write(RESOURCES / f"data/c/tags/item/{tag}.json", {"values": [f"nextech:{item_}"]})
+    print("the generator takes:", plan.totals())
     for name, coal, amount in (("diesel_from_coal", "minecraft:coal", 150), ("diesel_from_coal_block", "minecraft:coal_block", 1350)):
         write(DATA / f"recipe/melting/{name}.json", {"type": "nextech:melting", "ingredient": coal, "result": {"id": "nextech:diesel", "amount": amount}, "energy": amount * 80})
     write(DATA / "tags/fluid/diesel_fuel.json", {"values": ["nextech:diesel", {"id": "#c:diesel", "required": False}]})

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech_oil:item/heavy_burner",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech_oil:machine_part/heavy_burner"
+    }
+  }
+}

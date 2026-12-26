@@ -21,7 +21,7 @@ final class KitScreen extends DevicePanel<MachineKitMenu> {
 	private static final int TANK_Y = 21;
 	private static final int TANK_W = 20;
 	private static final int TANK_H = 40;
-	private static final int TANKS = 3;
+	private static final int TANKS = 4;
 	private static final int PART_COLUMNS = 3;
 	private static final int BAR = 50;
 

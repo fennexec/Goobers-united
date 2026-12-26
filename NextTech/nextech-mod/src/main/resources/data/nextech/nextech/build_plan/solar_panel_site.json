@@ -1,0 +1,287 @@
+{
+  "text": "Makes power from sunlight.",
+  "frame": [
+    {
+      "model": "nextech:machine_part/solar_panel_site_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "stand",
+      "parts": [
+        {
+          "name": "Stand",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/solar_panel_site_stand"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            3.0,
+            3.0,
+            3.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            13.0,
+            3.0,
+            3.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            3.0,
+            3.0,
+            13.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            13.0,
+            3.0,
+            13.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "junction",
+      "parts": [
+        {
+          "name": "Junction Box",
+          "needs": [
+            {
+              "item": "#c:plates/copper",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/solar_panel_site_junction"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            3.0,
+            3.5,
+            8.0
+          ],
+          "side": "up",
+          "from": [
+            6.0,
+            3.1,
+            8.0
+          ],
+          "model": "nextech:machine_part/solar_panel_site_line_1"
+        },
+        {
+          "at": [
+            13.0,
+            3.5,
+            8.0
+          ],
+          "side": "up",
+          "from": [
+            10.0,
+            3.1,
+            8.0
+          ],
+          "model": "nextech:machine_part/solar_panel_site_line_2"
+        }
+      ]
+    },
+    {
+      "id": "cells",
+      "parts": [
+        {
+          "name": "Solar Cells",
+          "needs": [
+            {
+              "item": "nextech:solar_cell",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/solar_panel_site_cells"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            9.0,
+            4.0,
+            3.0
+          ],
+          "side": "up",
+          "from": [
+            7.0,
+            3.7,
+            3.0
+          ],
+          "model": "nextech:machine_part/solar_panel_site_line_3"
+        },
+        {
+          "at": [
+            9.0,
+            4.0,
+            13.0
+          ],
+          "side": "up",
+          "from": [
+            7.0,
+            3.7,
+            13.0
+          ],
+          "model": "nextech:machine_part/solar_panel_site_line_4"
+        },
+        {
+          "at": [
+            3.0,
+            4.0,
+            9.0
+          ],
+          "side": "up",
+          "from": [
+            3.0,
+            3.7,
+            7.0
+          ],
+          "model": "nextech:machine_part/solar_panel_site_line_5"
+        },
+        {
+          "at": [
+            13.0,
+            4.0,
+            9.0
+          ],
+          "side": "up",
+          "from": [
+            13.0,
+            3.7,
+            7.0
+          ],
+          "model": "nextech:machine_part/solar_panel_site_line_6"
+        }
+      ]
+    },
+    {
+      "id": "glass",
+      "parts": [
+        {
+          "name": "Glass and Frame",
+          "needs": [
+            {
+              "item": "minecraft:glass_pane",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/solar_panel_site_glass"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.glass.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            1.0,
+            5.0,
+            1.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            15.0,
+            5.0,
+            1.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            1.0,
+            5.0,
+            15.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            15.0,
+            5.0,
+            15.0
+          ],
+          "side": "up"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "text": "It needs the open sky above it. Panels beside each other look like one."
+    }
+  ]
+}

@@ -28,6 +28,14 @@
     "nextech:bottler",
     "nextech:diesel_generator",
     "nextech:machine_frame",
-    "nextech:machine_space"
+    "nextech:machine_space",
+    "nextech:melter_site",
+    "nextech:mixer_site",
+    "nextech:bottler_site",
+    "nextech:crusher_site",
+    "nextech:electric_furnace_site",
+    "nextech:solar_panel_site",
+    "nextech:battery_site",
+    "nextech:generator_site"
   ]
 }

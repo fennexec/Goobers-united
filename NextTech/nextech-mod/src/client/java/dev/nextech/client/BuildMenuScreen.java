@@ -29,6 +29,7 @@ public final class BuildMenuScreen extends Screen {
 
 	private final @Nullable Screen parent;
 	private final List<Guide> guides;
+	private final net.minecraft.core.@Nullable BlockPos frame;
 	private final List<Card> cards = new ArrayList<>();
 	private final List<Heading> headings = new ArrayList<>();
 	private int left;
@@ -41,11 +42,13 @@ public final class BuildMenuScreen extends Screen {
 	 *
 	 * @param guides what to choose from
 	 * @param parent where Escape leads back to
+	 * @param frame  the machine frame it was opened at, if any: machines can be begun there
 	 */
-	BuildMenuScreen(List<Guide> guides, @Nullable Screen parent) {
+	BuildMenuScreen(List<Guide> guides, @Nullable Screen parent, net.minecraft.core.@Nullable BlockPos frame) {
 		super(Component.literal("What do you want to build?"));
 		this.guides = List.copyOf(guides);
 		this.parent = parent;
+		this.frame = frame;
 	}
 
 	/** @return how many builds there are to choose from */
@@ -148,7 +151,7 @@ public final class BuildMenuScreen extends Screen {
 
 		@Override
 		public void onPress(InputWithModifiers input) {
-			minecraft.setScreen(new GuideScreen(guides, guides.indexOf(guide), BuildMenuScreen.this));
+			minecraft.setScreen(new GuideScreen(guides, guides.indexOf(guide), BuildMenuScreen.this, frame));
 		}
 
 		@Override

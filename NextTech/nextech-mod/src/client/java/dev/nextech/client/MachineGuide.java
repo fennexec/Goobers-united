@@ -3,7 +3,6 @@ package dev.nextech.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.nextech.api.capability.NexTechCapabilities;
 import dev.nextech.mod.api.machine.BuildPlan;
-import dev.nextech.mod.api.machine.Fastening;
 import dev.nextech.mod.api.machine.MachineKit;
 import dev.nextech.mod.api.machine.MachinePanelItem;
 import dev.nextech.mod.api.machine.MachineSize;
@@ -24,8 +23,9 @@ import java.util.Set;
 /** How a machine is built, from its build plan: the frames, each part, and what to know of the finished machine. */
 final class MachineGuide extends Guide {
 	/** Ticks the outline of a part is seen before it comes, and that it takes to its place. */
-	private static final int HINT = 22;
-	private static final int SLIDE = 16;
+	private static final int HINT = 14;
+	private static final int SLIDE = 14;
+	private static final int LOOK = 22;
 
 	private final MachineKit<?> kit;
 	private final BuildPlan plan;
@@ -40,18 +40,23 @@ final class MachineGuide extends Guide {
 		cells = size.cells().stream().sorted(Comparator.comparingInt((BlockPos c) -> c.getY()).thenComparingInt(c -> -c.getZ()).thenComparingInt(c -> -c.getX())).toList();
 		each = Math.clamp(BLOCKS / cells.size(), 1, 8);
 		if (kit.framed()) {
-			add(cells.size() * each + DROP + REST, new ItemStack(kit.item(), size.blocks()), Component.literal("Put up a box of " + size.blocks() + " Machine Frames"),
-					Component.literal(size.width() + " wide, " + size.depth() + " deep, " + size.height() + " high. Stand where its front shall be."), -1, null, false);
+			add(cells.size() * each + DROP + REST, new ItemStack(kit.item(), size.blocks()), Component.literal(size.blocks() == 1 ? "Place a Machine Frame" : "Put up a box of " + size.blocks() + " Machine Frames"),
+					Component.literal(size.blocks() == 1 ? "Use it with an empty hand and choose what to build. Stand where its front shall be." : size.width() + " wide, " + size.depth() + " deep, " + size.height() + " high. Stand where its front shall be."), -1, null, false);
 		} else {
 			add(DROP + REST, new ItemStack(kit.item()), Component.literal("Place the ").append(kit.block().getName()), Component.empty(), -1, null, false);
 		}
 		for (int i = 0; i < plan.steps().size(); i++) {
-			List<BuildPlan.Part> parts = plan.steps().get(i).parts();
-			MutableComponent more = Component.literal(plan.steps().get(i).fasten().text());
-			for (int p = 1; p < parts.size(); p++) {
-				more.append(p == 1 ? (plan.steps().get(i).fasten() == Fastening.NONE ? "" : " ") + "Better, now or later: " : ", ").append(name(parts.get(p)));
+			BuildPlan.Step step = plan.steps().get(i);
+			BuildPlan.Part part = step.parts().getFirst();
+			MutableComponent more = Component.empty();
+			for (int n = 0; n < part.needs().size(); n++) {
+				more.append(n == 0 ? "Takes " : ", ").append(part.needs().get(n).count() + " ").append(part.needs().get(n).shown().getHoverName());
 			}
-			add(HINT + SLIDE + REST, new ItemStack(parts.getFirst().item()), Component.literal("Use the ").append(name(parts.getFirst())).append(i == 0 && kit.framed() ? " on the frames" : " on it"), more, i, null, plan.steps().get(i).from().z > 0); // what slides in from the back
+			more.append(part.needs().isEmpty() ? "" : ". ");
+			for (int p = 1; p < step.parts().size(); p++) {
+				more.append(p == 1 ? "Better, now or later: " : ", ").append(step.parts().get(p).name());
+			}
+			add(HINT + SLIDE + (step.parts().size() > 1 ? REST : LOOK), part.icon(), Component.literal(i + 1 + ". ").append(part.name()), more, i, null, step.from().z > 0); // what slides in from the back
 		}
 		int done = plan.steps().size();
 		Component finished = Component.empty().append(kit.block().getName()).append(" is finished");
@@ -63,17 +68,13 @@ final class MachineGuide extends Guide {
 		for (BuildPlan.Note note : plan.notes()) {
 			add(NOTE, ItemStack.EMPTY, finished, note.text(), done, note.cell().orElse(null), false);
 		}
-		if (kit.framed()) {
+		if (kit.framed() && size.blocks() > 1) {
 			add(NOTE + 30, new ItemStack(KitContent.PANEL), Component.literal("Cover it with panels, if you like"),
 					Component.literal("Machine Panels are plain, Vented Panels have slots. Sneak-use a panel with an empty hand to take it off."), done + 1, null, false);
 		}
 		if (chapters().getLast().step() < done) {
 			add(NOTE, ItemStack.EMPTY, finished, Component.empty(), done, null, false);
 		}
-	}
-
-	private static Component name(BuildPlan.Part part) {
-		return new ItemStack(part.item()).getHoverName();
 	}
 
 	@Override
@@ -94,7 +95,7 @@ final class MachineGuide extends Guide {
 	@Override
 	Component detail() {
 		MachineSize size = kit.size();
-		return Component.literal((kit.framed() ? size.width() + "×" + size.depth() + "×" + size.height() + ", " : "") + plan.steps().size() + (plan.steps().size() == 1 ? " part" : " parts"));
+		return Component.literal((size.blocks() > 1 ? size.width() + "×" + size.depth() + "×" + size.height() + ", " : "") + plan.steps().size() + (plan.steps().size() == 1 ? " piece" : " pieces"));
 	}
 
 	@Override
@@ -104,12 +105,33 @@ final class MachineGuide extends Guide {
 
 	@Override
 	boolean uses(ItemStack stack) {
-		return stack.is(kit.item()) || kit.framed() && stack.getItem() instanceof MachinePanelItem || plan.steps().stream().anyMatch(s -> s.part(stack).isPresent());
+		return stack.is(kit.item()) || kit.size().blocks() > 1 && stack.getItem() instanceof MachinePanelItem || plan.steps().stream().flatMap(s -> s.parts().stream()).flatMap(p -> p.needs().stream()).anyMatch(n -> n.item().test(stack));
 	}
 
 	@Override
 	List<ItemStack> needed() {
-		return chapters().stream().filter(c -> c.step() < finished()).map(Chapter::item).filter(i -> !i.isEmpty()).toList(); // panels are extra
+		List<ItemStack> out = new java.util.ArrayList<>();
+		if (kit.framed()) {
+			out.add(new ItemStack(kit.item(), kit.size().blocks()));
+		}
+		for (BuildPlan.Step step : plan.steps()) {
+			for (BuildPlan.Need need : step.parts().getFirst().needs()) {
+				ItemStack item = need.shown();
+				ItemStack there = out.stream().filter(i -> ItemStack.isSameItemSameComponents(i, item)).findFirst().orElse(null);
+				if (there == null) {
+					out.add(item);
+				} else {
+					there.grow(need.count());
+				}
+			}
+		}
+		return out;
+	}
+
+	@Override
+	boolean uses(Chapter chapter, ItemStack item) {
+		return chapter.step() < 0 ? ItemStack.isSameItem(item, chapter.item())
+				: chapter.step() < finished() && plan.steps().get(chapter.step()).parts().getFirst().needs().stream().anyMatch(n -> n.item().test(item));
 	}
 
 	@Override
@@ -139,6 +161,11 @@ final class MachineGuide extends Guide {
 			float way = i < building ? 0 : Math.clamp(1 - (in - HINT) / SLIDE, 0, 1);
 			Vec3 away = step.from().scale(way * way * (3 - 2 * way));
 			still(part.models(), away, pose, out);
+			if (part.moving().isEmpty() && (i < building || in >= HINT + SLIDE)) {
+				for (int n = 0; n < step.spots().size(); n++) {
+					step.done(n).ifPresent(m -> still(List.of(m), Vec3.ZERO, pose, out));
+				}
+			}
 			for (BuildPlan.Moving moving : part.moving()) {
 				pose.pushPose();
 				KitModels.move(pose, away);

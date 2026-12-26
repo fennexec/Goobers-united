@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "nextech_oil:item/bitumen_lump"
+  }
+}

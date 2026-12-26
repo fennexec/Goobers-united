@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PPP",
+    " O "
+  ],
+  "key": {
+    "O": "#c:rods/iron",
+    "P": "#c:plates/iron"
+  },
+  "result": {
+    "id": "nextech:engine_piston",
+    "count": 2
+  }
+}

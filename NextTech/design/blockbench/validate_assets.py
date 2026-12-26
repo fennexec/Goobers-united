@@ -152,7 +152,7 @@ def main():
     source = ROOT / "nextech-mod/src/client/java/dev/nextech/client/MovingParts.java"
     roots |= {("nextech:block/" + n, source.name) for n in re.findall(r'= part\("(\w+)"\)', source.read_text())}
 
-    roots |= {("nextech:machine_part/" + n, "KitModels") for n in ("wrench", "screwdriver")}  # in the hands of who assembles
+    roots |= {("nextech:machine_part/" + n, "KitModels") for n in ("wrench", "hammer", "torch", "hose", "wire", "seam", *(f"{w}_{s}" for w in ("bolt", "ring") for s in ("up", "down", "north", "south", "west", "east")))}  # tools and spots of who assembles
 
     # models of the machine kit: named by the build plans (KitModels loads the whole folder)
     for p in sorted((ROOT / "nextech-mod/src/main/resources/data/nextech/nextech/build_plan").glob("*.json")):

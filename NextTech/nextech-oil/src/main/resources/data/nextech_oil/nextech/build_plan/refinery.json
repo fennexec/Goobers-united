@@ -1,0 +1,1225 @@
+{
+  "text": "Makes diesel, petrol and bitumen from crude oil: up to 20 mB/t, or 40 mB/t with the better burner.",
+  "frame": [
+    {
+      "model": "nextech_oil:machine_part/refinery_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "hearth",
+      "parts": [
+        {
+          "name": "Hearth",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 4
+            },
+            {
+              "item": "minecraft:bricks",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_hearth"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            5.0,
+            5.5,
+            9.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            17.0,
+            5.5,
+            9.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "firebox",
+      "parts": [
+        {
+          "name": "Firebox",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 6
+            },
+            {
+              "item": "minecraft:bricks",
+              "count": 6
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_firebox"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            17.4,
+            23.6,
+            9.6
+          ],
+          "side": "north",
+          "from": [
+            4.6,
+            23.6,
+            9.6
+          ],
+          "model": "nextech_oil:machine_part/refinery_seam_1"
+        },
+        {
+          "at": [
+            17.4,
+            17.6,
+            9.6
+          ],
+          "side": "north",
+          "from": [
+            4.6,
+            17.6,
+            9.6
+          ],
+          "model": "nextech_oil:machine_part/refinery_seam_2"
+        }
+      ]
+    },
+    {
+      "id": "burner",
+      "parts": [
+        {
+          "name": "Burner",
+          "needs": [
+            {
+              "item": "#c:plates/copper",
+              "count": 2
+            },
+            {
+              "item": "minecraft:iron_bars",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_burner"
+            }
+          ],
+          "stats": {
+            "crude_oil": 20,
+            "power": 256
+          }
+        },
+        {
+          "name": "Heavy Burner",
+          "needs": [
+            {
+              "item": "nextech_oil:heavy_burner",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 2
+            }
+          ],
+          "id": "heavy",
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_heavy_burner"
+            }
+          ],
+          "stats": {
+            "crude_oil": 40,
+            "power": 512
+          }
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            6.4,
+            10.4,
+            9.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            15.6,
+            10.4,
+            9.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            6.4,
+            15.6,
+            9.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            15.6,
+            15.6,
+            9.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "chimney",
+      "parts": [
+        {
+          "name": "Chimney",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 4
+            },
+            {
+              "item": "nextech:metal_pipe",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_chimney"
+            }
+          ],
+          "effects": [
+            {
+              "particle": {
+                "type": "minecraft:large_smoke"
+              },
+              "at": [
+                11,
+                57,
+                19
+              ],
+              "speed": [
+                0,
+                0.04,
+                0
+              ],
+              "every": 6
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            17.0,
+            25.2,
+            10.4
+          ],
+          "side": "north",
+          "from": [
+            5.0,
+            25.2,
+            10.4
+          ],
+          "model": "nextech_oil:machine_part/refinery_seam_3"
+        }
+      ]
+    },
+    {
+      "id": "column_foot",
+      "parts": [
+        {
+          "name": "Column, Lower Part",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 6
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_column_foot"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            31.0,
+            4.0,
+            7.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            37.0,
+            4.0,
+            7.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            31.0,
+            4.0,
+            25.0
+          ],
+          "side": "south"
+        },
+        {
+          "at": [
+            37.0,
+            4.0,
+            25.0
+          ],
+          "side": "south"
+        }
+      ]
+    },
+    {
+      "id": "column_middle",
+      "parts": [
+        {
+          "name": "Column, Middle Part",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 6
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_column_middle"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            37.0,
+            30.2,
+            7.6
+          ],
+          "side": "north",
+          "from": [
+            31.0,
+            30.2,
+            7.6
+          ],
+          "model": "nextech_oil:machine_part/refinery_seam_4"
+        }
+      ]
+    },
+    {
+      "id": "column_head",
+      "parts": [
+        {
+          "name": "Column, Upper Part",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 5
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_column_head"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            37.0,
+            54.2,
+            7.6
+          ],
+          "side": "north",
+          "from": [
+            31.0,
+            54.2,
+            7.6
+          ],
+          "model": "nextech_oil:machine_part/refinery_seam_5"
+        }
+      ]
+    },
+    {
+      "id": "platform",
+      "parts": [
+        {
+          "name": "Platform and Ladder",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 4
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 6
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_platform"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -14
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            31.4,
+            14.0,
+            6.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            36.6,
+            14.0,
+            6.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            31.4,
+            34.0,
+            6.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            36.6,
+            34.0,
+            6.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "condenser_stand",
+      "parts": [
+        {
+          "name": "Condenser Stand",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 6
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_condenser_stand"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            48.4,
+            5.0,
+            1.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            61.6,
+            5.0,
+            1.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            48.4,
+            21.6,
+            1.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            61.6,
+            21.6,
+            1.4
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "condenser_drum",
+      "parts": [
+        {
+          "name": "Condenser Drum",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_condenser_drum"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -14
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            58.8,
+            18.0,
+            3.5
+          ],
+          "side": "north",
+          "from": [
+            51.3,
+            18.0,
+            3.5
+          ],
+          "model": "nextech_oil:machine_part/refinery_seam_6"
+        },
+        {
+          "at": [
+            58.8,
+            13.0,
+            3.5
+          ],
+          "side": "north",
+          "from": [
+            51.3,
+            13.0,
+            3.5
+          ],
+          "model": "nextech_oil:machine_part/refinery_seam_7"
+        }
+      ]
+    },
+    {
+      "id": "condenser",
+      "parts": [
+        {
+          "name": "Condenser",
+          "needs": [
+            {
+              "item": "#c:plates/copper",
+              "count": 6
+            },
+            {
+              "item": "minecraft:iron_bars",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_condenser"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            49.0,
+            35.0,
+            1.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            61.0,
+            35.0,
+            1.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            49.0,
+            45.0,
+            1.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            61.0,
+            45.0,
+            1.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "condenser_fan",
+      "parts": [
+        {
+          "name": "Condenser Fan",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:wire_coil",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech_oil:machine_part/refinery_condenser_fan",
+              "axis": "y",
+              "pivot": [
+                55,
+                47.8,
+                9
+              ],
+              "turns": 1.8
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            51.0,
+            41.0,
+            0.8
+          ],
+          "side": "north",
+          "from": [
+            51.0,
+            33.0,
+            1.2
+          ]
+        },
+        {
+          "at": [
+            59.0,
+            41.0,
+            0.8
+          ],
+          "side": "north",
+          "from": [
+            59.0,
+            33.0,
+            1.2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flare_mast",
+      "parts": [
+        {
+          "name": "Flare Mast",
+          "needs": [
+            {
+              "item": "nextech:metal_pipe",
+              "count": 3
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_flare_mast"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            40.0,
+            3.0,
+            29.6
+          ],
+          "side": "south"
+        },
+        {
+          "at": [
+            44.0,
+            3.0,
+            29.6
+          ],
+          "side": "south"
+        }
+      ]
+    },
+    {
+      "id": "flare_tip",
+      "parts": [
+        {
+          "name": "Flare Tip",
+          "needs": [
+            {
+              "item": "nextech:metal_pipe",
+              "count": 2
+            },
+            {
+              "item": "minecraft:flint_and_steel",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_flare_tip"
+            }
+          ],
+          "effects": [
+            {
+              "particle": {
+                "type": "minecraft:flame"
+              },
+              "at": [
+                42,
+                76,
+                28
+              ],
+              "speed": [
+                0,
+                0.05,
+                0
+              ],
+              "every": 2
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            43.6,
+            46.0,
+            29.9
+          ],
+          "side": "south",
+          "from": [
+            40.4,
+            46.0,
+            29.9
+          ],
+          "model": "nextech_oil:machine_part/refinery_seam_8"
+        }
+      ]
+    },
+    {
+      "id": "crude_line",
+      "parts": [
+        {
+          "name": "Crude Oil Pipe",
+          "needs": [
+            {
+              "item": "nextech:metal_pipe",
+              "count": 4
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_crude_line"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            57.0,
+            8.0,
+            3.4
+          ],
+          "side": "north",
+          "from": [
+            52.0,
+            8.0,
+            3.4
+          ]
+        },
+        {
+          "at": [
+            23.2,
+            8.0,
+            3.4
+          ],
+          "side": "north",
+          "from": [
+            28.0,
+            8.0,
+            3.4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vapour_line",
+      "parts": [
+        {
+          "name": "Vapour Pipe",
+          "needs": [
+            {
+              "item": "nextech:metal_pipe",
+              "count": 6
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_vapour_line"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            55.0,
+            21.0,
+            7.8
+          ],
+          "side": "north",
+          "from": [
+            55.0,
+            28.0,
+            7.8
+          ]
+        },
+        {
+          "at": [
+            41.0,
+            16.0,
+            9.8
+          ],
+          "side": "north",
+          "from": [
+            45.0,
+            16.0,
+            9.8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "diesel_line",
+      "parts": [
+        {
+          "name": "Diesel Pipe",
+          "needs": [
+            {
+              "item": "nextech:metal_pipe",
+              "count": 3
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_diesel_line"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        12
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            24.0,
+            9.0,
+            30.0
+          ],
+          "side": "south",
+          "from": [
+            24.0,
+            16.0,
+            29.0
+          ]
+        },
+        {
+          "at": [
+            24.0,
+            30.0,
+            29.0
+          ],
+          "side": "south",
+          "from": [
+            27.0,
+            34.0,
+            29.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "petrol_line",
+      "parts": [
+        {
+          "name": "Petrol Pipe",
+          "needs": [
+            {
+              "item": "nextech:metal_pipe",
+              "count": 4
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_petrol_line"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        12
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            56.0,
+            9.0,
+            30.0
+          ],
+          "side": "south",
+          "from": [
+            56.0,
+            16.0,
+            25.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bitumen_line",
+      "parts": [
+        {
+          "name": "Bitumen Pipe",
+          "needs": [
+            {
+              "item": "nextech:metal_pipe",
+              "count": 3
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_bitumen_line"
+            }
+          ]
+        }
+      ],
+      "from": [
+        -12,
+        0,
+        0
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            0.4,
+            9.0,
+            24.0
+          ],
+          "side": "west",
+          "from": [
+            0.4,
+            13.6,
+            29.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "parts": [
+        {
+          "name": "Controls",
+          "needs": [
+            {
+              "item": "nextech:circuit_board",
+              "count": 2
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 3
+            },
+            {
+              "item": "minecraft:glass_pane",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/refinery_controls"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            4.0,
+            20.0,
+            1.4
+          ],
+          "side": "north",
+          "from": [
+            4.0,
+            12.0,
+            2.6
+          ],
+          "model": "nextech_oil:machine_part/refinery_line_1"
+        },
+        {
+          "at": [
+            12.0,
+            20.0,
+            1.4
+          ],
+          "side": "north",
+          "from": [
+            12.0,
+            12.0,
+            2.6
+          ],
+          "model": "nextech_oil:machine_part/refinery_line_2"
+        }
+      ]
+    }
+  ],
+  "running": {
+    "sound": "minecraft:block.fire.ambient",
+    "every": 40,
+    "volume": 0.4,
+    "pitch": 0.7
+  },
+  "notes": [
+    {
+      "text": "Crude oil goes in at any block that has no connection of its own, such as this one.",
+      "cell": [
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "text": "Half becomes diesel. It comes out at the back, at the yellow mark.",
+      "cell": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "text": "Petrol comes out at the back too, at the red mark.",
+      "cell": [
+        3,
+        0,
+        1
+      ]
+    },
+    {
+      "text": "Bitumen comes out at the right end, at the black mark. A Bottler makes lumps of it, for asphalt.",
+      "cell": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "text": "Petrol and bitumen that nobody takes burn in the flare. Only a full diesel tank stops the refinery."
+    }
+  ]
+}

@@ -95,6 +95,11 @@ abstract class Guide {
 		return null;
 	}
 
+	/** Whether an item of {@link #needed} is used in a chapter. */
+	boolean uses(Chapter chapter, ItemStack item) {
+		return ItemStack.isSameItem(item, chapter.item());
+	}
+
 	/** @return everything the simplest version takes */
 	abstract List<ItemStack> needed();
 

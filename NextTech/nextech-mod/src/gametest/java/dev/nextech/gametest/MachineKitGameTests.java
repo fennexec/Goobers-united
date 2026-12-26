@@ -11,6 +11,8 @@ import dev.nextech.mod.content.diesel.DieselContent;
 import dev.nextech.mod.content.diesel.DieselGeneratorBlockEntity;
 import dev.nextech.mod.content.energy.EnergyContent;
 import dev.nextech.mod.content.fluid.FluidContent;
+import dev.nextech.mod.content.kit.Assembly;
+import dev.nextech.mod.content.kit.FrameSite;
 import dev.nextech.mod.content.kit.KitContent;
 import dev.nextech.mod.content.kit.MachineSpaceBlock;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -48,7 +50,6 @@ import java.util.List;
 
 /** The machine kit and the diesel generator (docs/MACHINE_KIT.md). */
 public final class MachineKitGameTests {
-	private static final List<String> PARTS = List.of("diesel_engine", "electrical_generator", "drive_shaft", "fuel_line", "exhaust_pipe", "control_panel");
 	private static final BlockPos AT = new BlockPos(2, 1, 2);
 
 	private static void check(GameTestHelper helper, boolean ok, String what) {
@@ -67,7 +68,7 @@ public final class MachineKitGameTests {
 
 	private static DieselGeneratorBlockEntity built(GameTestHelper helper, BlockPos at) {
 		DieselGeneratorBlockEntity machine = frame(helper, at, Direction.NORTH);
-		PARTS.forEach(p -> check(helper, machine.fit(part(p)) != null, p + " fits"));
+		machine.complete();
 		check(helper, machine.finished(), "it is finished");
 		return machine;
 	}
@@ -108,28 +109,23 @@ public final class MachineKitGameTests {
 		helper.succeed();
 	}
 
-	/** Parts go in one after the other, only in their order; a better one is swapped; the last one comes out again. */
+	/** Pieces go in one after the other, only in their order; a better one is swapped; the last one comes out again. */
 	@GameTest(maxTicks = 20)
-	public void partsGoInInOrderAndAreSwapped(GameTestHelper helper) {
+	public void piecesGoInInOrderAndAreSwapped(GameTestHelper helper) {
 		DieselGeneratorBlockEntity machine = frame(helper, AT, Direction.NORTH);
-		check(helper, machine.plan().steps().size() == PARTS.size(), "the plan is loaded");
-		ItemStack shaft = part("drive_shaft");
-		check(helper, machine.fit(shaft) == null && shaft.getCount() == 1, "the shaft comes later and is not used up");
-		check(helper, machine.fit(new ItemStack(Items.STICK)) == null, "a stick is no part");
-		for (String p : PARTS) {
-			check(helper, !machine.finished() && machine.nextStep().isPresent(), "not finished before " + p);
-			ItemStack stack = part(p);
-			ItemStack before = machine.fit(stack);
-			check(helper, before != null && before.isEmpty() && stack.isEmpty(), p + " is fitted and used up");
+		int all = machine.plan().steps().size();
+		check(helper, all == 19, "the plan is loaded: " + all);
+		check(helper, machine.change("shaft", "basic") == null, "the shaft comes later");
+		check(helper, machine.change("block", "golden") == null, "there is no such block");
+		for (int i = 0; i < all; i++) {
+			check(helper, !machine.finished() && machine.nextStep().orElseThrow() == machine.plan().steps().get(i) && machine.addNext(), "piece " + i);
 		}
-		check(helper, machine.finished() && machine.weakest("output") == 1024, "finished");
-		check(helper, machine.fit(part("diesel_engine")) == null, "the same engine again does nothing");
-		ItemStack old = machine.fit(part("turbo_diesel_engine"));
-		check(helper, old != null && old.is(part("diesel_engine").getItem()), "the old engine comes out");
-		check(helper, machine.finished() && machine.weakest("output") == 1024, "the electrical generator is the weaker one now");
-		machine.fit(part("heavy_electrical_generator"));
-		check(helper, machine.weakest("output") == 2048 && machine.total("output") == 4096, "both better: twice the output");
-		check(helper, machine.takeLast().is(part("control_panel").getItem()) && !machine.finished(), "the panel comes out");
+		check(helper, machine.finished() && !machine.addNext() && machine.weakest("output") == 1024, "finished");
+		check(helper, machine.change("cover", "basic") == null, "the same again does nothing");
+		check(helper, machine.change("cover", "turbo") != null && machine.finished() && machine.weakest("output") == 1024, "the coils are the weaker ones now");
+		check(helper, machine.change("coils", "heavy") != null && machine.weakest("output") == 2048 && machine.total("output") == 4096, "both better: twice the output");
+		machine.takeLast();
+		check(helper, machine.part("panel").isEmpty() && !machine.finished(), "the panel comes out");
 		helper.succeed();
 	}
 
@@ -146,35 +142,150 @@ public final class MachineKitGameTests {
 		return player;
 	}
 
-	/** What a player does: a box of frames, parts by hand on any cell, swapping, taking them out until it is frames again. */
+	private static net.minecraft.server.level.ServerPlayer builder(GameTestHelper helper, BlockPos at, float yaw) {
+		var player = AssemblyGameTests.survivor(helper);
+		player.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(at)), yaw, 0);
+		return player;
+	}
+
+	private static void leave(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player) {
+		helper.getLevel().getServer().getPlayerList().remove(player);
+	}
+
+	private static void choose(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, BlockPos at, String kit) {
+		FrameSite.choose(player, new Assembly.Choice(helper.absolutePos(at), ResourceLocation.fromNamespaceAndPath("nextech", kit)));
+	}
+
+	private static void work(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, BlockPos at, MachineKitBlockEntity machine) {
+		int spots = machine.loose().orElseThrow().work();
+		for (int i = 0; i < spots; i++) {
+			machine.work(player, i);
+		}
+	}
+
+	/** What a player does: a box of frames, the choice, materials out of the inventory, and taking all out until it is frames again. */
 	@GameTest(maxTicks = 20)
 	public void aPlayerBuildsIt(GameTestHelper helper) {
-		Player player = player(helper, AT.north(2), 0); // looks south: the front faces north
+		var player = builder(helper, AT.north(2), 0); // looks south: the front faces north
 		BlockPos far = AT.offset(2, 1, 1);
 		frames(helper, AT, far);
 		helper.setBlock(far, Blocks.AIR);
-		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(part("diesel_engine").getItem(), 3));
-		use(helper, player, AT);
-		check(helper, helper.getBlockState(AT).is(KitContent.FRAME) && player.getMainHandItem().getCount() == 3, "one frame is missing: nothing happens");
+		choose(helper, player, AT, "diesel_generator");
+		check(helper, helper.getBlockState(AT).is(KitContent.FRAME), "one frame is missing: nothing happens");
 		helper.setBlock(far, KitContent.FRAME);
-		player.setItemInHand(InteractionHand.MAIN_HAND, part("drive_shaft"));
-		use(helper, player, AT);
-		check(helper, helper.getBlockState(AT).is(KitContent.FRAME) && player.getMainHandItem().getCount() == 1, "the shaft does not begin it");
-		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(part("diesel_engine").getItem(), 3));
-		check(helper, use(helper, player, far).consumesAction() && player.getMainHandItem().getCount() == 2, "the engine goes in");
+		choose(helper, player, AT, "no_such_machine");
+		check(helper, helper.getBlockState(AT).is(KitContent.FRAME), "what is not known is not built");
+		choose(helper, player, far, "diesel_generator");
 		DieselGeneratorBlockEntity machine = helper.getBlockEntity(AT, DieselGeneratorBlockEntity.class);
-		check(helper, machine.facing() == Direction.NORTH && machine.part("engine").isPresent() && helper.getBlockState(far).is(KitContent.SPACE), "it faces the player and fills the box");
-		player.setItemInHand(InteractionHand.MAIN_HAND, part("turbo_diesel_engine"));
+		check(helper, machine.facing() == Direction.NORTH && machine.part("block").isEmpty() && helper.getBlockState(far).is(KitContent.SPACE), "it faces the player and fills the box");
+		Item plate = part("iron_plate").getItem();
+		Item bolts = part("bolts").getItem();
+		player.getInventory().add(new ItemStack(plate, 10));
+		player.getInventory().add(new ItemStack(bolts, 3));
 		use(helper, player, far);
-		check(helper, machine.part("engine").orElseThrow().stats().get("output") == 2048 && player.getInventory().countItem(part("diesel_engine").getItem()) == 1, "swapped, the old one is back");
-		player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		check(helper, machine.part("block").isEmpty() && player.getInventory().countItem(plate) == 10, "a bolt is missing: nothing is taken");
+		player.getInventory().add(new ItemStack(bolts, 2));
+		check(helper, machine.useItem(part("metal_pipe"), player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(helper.absolutePos(far)), Direction.NORTH, helper.absolutePos(far), false)).consumesAction(),
+				"a pipe is a material of a later piece: it is not placed beside the machine, the block goes in");
+		check(helper, machine.loose().orElseThrow().id().equals("block") && player.getInventory().countItem(plate) == 4 && player.getInventory().countItem(bolts) == 1, "the block goes in and takes its materials");
+		use(helper, player, far);
+		check(helper, machine.part("pistons").isEmpty(), "it is to be fastened first");
+		work(helper, player, AT, machine);
+		check(helper, machine.loose().isEmpty() && machine.part("block").isPresent(), "now it holds");
+		player.getInventory().setSelectedSlot(8); // an empty hand
 		player.setShiftKeyDown(true);
 		use(helper, player, AT);
-		check(helper, player.getInventory().countItem(part("turbo_diesel_engine").getItem()) == 1, "sneak-use takes it out");
+		check(helper, player.getInventory().countItem(plate) == 10 && player.getInventory().countItem(bolts) == 5, "sneak-use takes it out, all materials are back");
+		use(helper, player, AT);
 		for (BlockPos pos : BlockPos.betweenClosed(AT, far)) {
-			check(helper, helper.getBlockState(pos).equals(KitContent.FRAME.at(helper.getLevel(), helper.absolutePos(pos))), "without parts it is frames again, joined, at " + pos);
+			check(helper, helper.getBlockState(pos).equals(KitContent.FRAME.at(helper.getLevel(), helper.absolutePos(pos))), "without pieces it is frames again, joined, at " + pos);
 		}
 		check(helper, helper.getEntities(net.minecraft.world.entity.EntityType.ITEM).isEmpty(), "and nothing dropped");
+		leave(helper, player);
+		helper.succeed();
+	}
+
+	/** Better pieces go into the finished machine with their own material; what the old ones were made of comes back, and all of it once when it breaks. */
+	@GameTest(maxTicks = 20)
+	public void aBetterPieceGoesInByHand(GameTestHelper helper) {
+		DieselGeneratorBlockEntity machine = built(helper, AT);
+		var player = builder(helper, AT.north(2), 0);
+		Item turbo = part("turbocharger").getItem();
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(turbo, 2));
+		use(helper, player, AT);
+		check(helper, machine.finished() && player.getMainHandItem().getCount() == 2, "it needs bolts too");
+		player.getInventory().add(new ItemStack(part("bolts").getItem(), 4));
+		use(helper, player, AT);
+		check(helper, machine.part("cover").orElseThrow().stats().get("output") == 2048 && !machine.finished() && player.getMainHandItem().getCount() == 1, "in, but loose: the machine stands still");
+		work(helper, player, AT, machine);
+		check(helper, machine.finished(), "fastened: it is finished again");
+		use(helper, player, AT);
+		check(helper, player.getMainHandItem().getCount() == 1, "the same again is not used up");
+		leave(helper, player);
+		helper.getLevel().destroyBlock(helper.absolutePos(AT), true);
+		helper.runAfterDelay(2, () -> {
+			check(helper, dropped(helper, turbo) == 1 && dropped(helper, part("bolts").getItem()) == 2, "its materials drop once");
+			helper.succeed();
+		});
+	}
+
+	/** Every older block can be built in one frame; it then is that block, faces the same way, and nothing of the site is left. */
+	@GameTest(maxTicks = 40)
+	public void theOlderBlocksAreBuiltInOneFrame(GameTestHelper helper) {
+		List<String> names = List.of("melter", "mixer", "bottler", "crusher", "electric_furnace", "solar_panel", "battery", "generator");
+		var player = builder(helper, new BlockPos(3, 1, 0), 0);
+		for (int i = 0; i < names.size(); i++) {
+			BlockPos at = new BlockPos(i % 4 * 2, 1, 2 + i / 4 * 2);
+			helper.setBlock(at, KitContent.FRAME);
+			choose(helper, player, at, names.get(i) + "_site");
+			MachineKitBlockEntity site = helper.getBlockEntity(at, MachineKitBlockEntity.class);
+			check(helper, site.plan().steps().size() >= 4, names.get(i) + " has a plan");
+			while (site.nextStep().isPresent()) {
+				check(helper, helper.getBlockState(at).getBlock() instanceof MachineKitBlock, names.get(i) + " is not done yet");
+				site.addNext();
+			}
+			BlockState state = helper.getBlockState(at);
+			check(helper, BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals(names.get(i)), "it became " + state);
+			var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+			check(helper, !state.hasProperty(facing) || state.getValue(facing) == Direction.NORTH, "towards the player: " + state);
+		}
+		leave(helper, player);
+		helper.runAfterDelay(5, () -> {
+			for (int i = 0; i < names.size(); i++) {
+				var host = helper.getBlockEntity(new BlockPos(i % 4 * 2, 1, 2 + i / 4 * 2), dev.nextech.mod.device.DeviceHostBlockEntity.class);
+				check(helper, host.deviceId().isPresent(), names.get(i) + " is a device");
+			}
+			check(helper, helper.getEntities(net.minecraft.world.entity.EntityType.ITEM).isEmpty(), "nothing dropped");
+			helper.succeed();
+		});
+	}
+
+	/** Three solar panels by hand, and the fourth is done in one go: with all materials, or not at all. */
+	@GameTest(maxTicks = 20)
+	public void whoHasBuiltAFewDoesItInOneGo(GameTestHelper helper) {
+		var player = builder(helper, AT.north(2), 0);
+		for (int i = 0; i <= dev.nextech.mod.content.kit.BuildingSite.LEARN; i++) {
+			boolean knows = i == dev.nextech.mod.content.kit.BuildingSite.LEARN;
+			List.of(part("iron_rod"), new ItemStack(part("bolts").getItem(), knows ? 2 : 3), part("copper_plate"), part("copper_wire"),
+					new ItemStack(part("solar_cell").getItem(), 4), new ItemStack(Items.GLASS_PANE)).forEach(player.getInventory()::add);
+			helper.setBlock(AT, KitContent.FRAME);
+			choose(helper, player, AT, "solar_panel_site");
+			MachineKitBlockEntity site = helper.getBlockEntity(AT, MachineKitBlockEntity.class);
+			while (!knows && helper.getBlockState(AT).getBlock() instanceof MachineKitBlock) {
+				use(helper, player, AT);
+				work(helper, player, AT, site);
+			}
+			check(helper, knows || player.getInventory().isEmpty(), "all is used up");
+		}
+		check(helper, helper.getBlockState(AT).getBlock() instanceof MachineKitBlock && player.getInventory().countItem(part("solar_cell").getItem()) == 4, "a bolt is missing: nothing is taken, the site stays");
+		String lacks = dev.nextech.mod.content.kit.Materials.missing(new net.minecraft.world.entity.player.Inventory(player, new net.minecraft.world.entity.EntityEquipment()), helper.getBlockEntity(AT, MachineKitBlockEntity.class).plan().steps().stream()
+				.flatMap(s -> s.parts().getFirst().needs().stream()).toList()).getString();
+		check(helper, lacks.contains("3 more Bolts") && lacks.indexOf("Bolts") == lacks.lastIndexOf("Bolts"), "each material is named once: " + lacks);
+		player.getInventory().add(part("bolts"));
+		helper.setBlock(AT, KitContent.FRAME);
+		choose(helper, player, AT, "solar_panel_site");
+		check(helper, helper.getBlockState(AT).is(EnergyContent.SOLAR_PANEL) && player.getInventory().isEmpty(), "done at once: " + helper.getBlockState(AT));
+		leave(helper, player);
 		helper.succeed();
 	}
 
@@ -187,9 +298,10 @@ public final class MachineKitGameTests {
 				BlockPos far = at.offset(size);
 				frames(helper, at, far);
 				Player player = player(helper, at, look.toYRot());
-				player.setItemInHand(InteractionHand.MAIN_HAND, part("diesel_engine"));
 				BlockPos aimed = far;
-				use(helper, player, aimed);
+				FrameSite site = FrameSite.find(helper.getLevel(), helper.absolutePos(aimed), DieselContent.GENERATOR, player);
+				check(helper, site.missing().isEmpty(), "all frames are there");
+				site.build(helper.getLevel(), player);
 				int left = 0;
 				int taken = 0;
 				for (BlockPos pos : BlockPos.betweenClosed(at, far)) {
@@ -224,7 +336,7 @@ public final class MachineKitGameTests {
 			for (BlockPos pos : BlockPos.betweenClosed(AT, far)) {
 				check(helper, helper.getBlockState(pos).isAir(), "gone at " + pos);
 			}
-			PARTS.forEach(p -> check(helper, dropped(helper, part(p).getItem()) == 1, "one " + p));
+			check(helper, dropped(helper, part("iron_plate").getItem()) == 0, "pieces that cost nothing give nothing back");
 			check(helper, dropped(helper, KitContent.FRAME_ITEM) == 12, "twelve frames");
 			helper.killAllEntities();
 			built(helper, AT);
@@ -243,7 +355,7 @@ public final class MachineKitGameTests {
 	public void burnsWhatTheGridTakes(GameTestHelper helper) {
 		DieselGeneratorBlockEntity machine = frame(helper, AT, Direction.NORTH);
 		check(helper, insert(helper, AT.above(), DieselContent.DIESEL, 100) == 0, "an unfinished one takes no fuel");
-		PARTS.forEach(p -> machine.fit(part(p)));
+		machine.complete();
 		check(helper, insert(helper, AT.offset(2, 1, 1), Fluids.WATER, 100) == 0, "no water");
 		check(helper, insert(helper, AT.offset(2, 1, 1), DieselContent.DIESEL, 100) == 100, "diesel");
 		check(helper, machine.status().startsWith("Idling"), "nobody takes power: " + machine.status());
@@ -280,7 +392,7 @@ public final class MachineKitGameTests {
 		check(helper, copy.tanks().getFirst().amount() == 1234 * MachineTank.MB && copy.tanks().getFirst().fluid().isOf(DieselContent.DIESEL), "the fuel");
 		check(helper, copy.redstone() == RedstoneMode.OFF_WHEN_POWERED && copy.isEnabled(), "the settings");
 		CompoundTag update = copy.getUpdateTag(helper.getLevel().registryAccess());
-		check(helper, update.contains("parts") && !update.contains("tank_fuel"), "players are told of the parts, not of the tank");
+		check(helper, update.getBooleanOr("whole", false) && !update.contains("tank_fuel"), "players are told of the pieces, not of the tank");
 		helper.succeed();
 	}
 
@@ -323,7 +435,7 @@ public final class MachineKitGameTests {
 		var plans = helper.getLevel().registryAccess().lookupOrThrow(BuildPlan.KEY);
 		check(helper, plans.size() >= 1, "there are plans");
 		plans.forEach(plan -> plan.steps().forEach(step -> step.parts().forEach(part ->
-				check(helper, part.item() != Items.AIR && !(part.models().isEmpty() && part.moving().isEmpty()), step.id() + " has an item and is seen"))));
+				check(helper, !part.needs().isEmpty() && part.needs().stream().noneMatch(n -> n.shown().isEmpty()) && !(part.models().isEmpty() && part.moving().isEmpty() && step.spots().isEmpty()), step.id() + " takes something and is seen"))));
 		helper.succeed();
 	}
 }

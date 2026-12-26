@@ -1,0 +1,319 @@
+{
+  "text": "Smelts like a furnace, with power instead of coal.",
+  "frame": [
+    {
+      "model": "nextech:machine_part/electric_furnace_site_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "oven",
+      "parts": [
+        {
+          "name": "Oven",
+          "needs": [
+            {
+              "item": "minecraft:cobblestone",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/electric_furnace_site_oven"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            13.6,
+            13.4,
+            0.9
+          ],
+          "side": "north",
+          "from": [
+            2.4,
+            13.4,
+            0.9
+          ],
+          "model": "nextech:machine_part/electric_furnace_site_seam_1"
+        },
+        {
+          "at": [
+            13.6,
+            2.4,
+            0.9
+          ],
+          "side": "north",
+          "from": [
+            2.4,
+            2.4,
+            0.9
+          ],
+          "model": "nextech:machine_part/electric_furnace_site_seam_2"
+        }
+      ]
+    },
+    {
+      "id": "coils",
+      "parts": [
+        {
+          "name": "Heating Coils",
+          "needs": [
+            {
+              "item": "nextech:wire_coil",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/electric_furnace_site_coils"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.copper.place",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            4.0,
+            2.6,
+            0.3
+          ],
+          "side": "north",
+          "from": [
+            4.0,
+            5.0,
+            0.9
+          ],
+          "model": "nextech:machine_part/electric_furnace_site_line_1"
+        },
+        {
+          "at": [
+            12.0,
+            2.6,
+            0.3
+          ],
+          "side": "north",
+          "from": [
+            12.0,
+            5.0,
+            0.9
+          ],
+          "model": "nextech:machine_part/electric_furnace_site_line_2"
+        }
+      ]
+    },
+    {
+      "id": "door",
+      "parts": [
+        {
+          "name": "Door",
+          "needs": [
+            {
+              "item": "minecraft:glass_pane",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/electric_furnace_site_door"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            2.5,
+            12.5,
+            0.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.5,
+            12.5,
+            0.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            2.5,
+            2.5,
+            0.4
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.5,
+            2.5,
+            0.4
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "lid",
+      "parts": [
+        {
+          "name": "Lid",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/electric_furnace_site_lid"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            2.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "parts": [
+        {
+          "name": "Controls",
+          "needs": [
+            {
+              "item": "nextech:circuit_board",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            },
+            {
+              "item": "minecraft:redstone",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/electric_furnace_site_controls"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            1.0,
+            -1.2
+          ],
+          "side": "north",
+          "from": [
+            7.4,
+            1.0,
+            -0.6
+          ],
+          "model": "nextech:machine_part/electric_furnace_site_line_3"
+        },
+        {
+          "at": [
+            14.0,
+            1.0,
+            -1.2
+          ],
+          "side": "north",
+          "from": [
+            11.0,
+            1.0,
+            -0.6
+          ],
+          "model": "nextech:machine_part/electric_furnace_site_line_4"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "text": "Items go in from above, what is done comes out below."
+    }
+  ]
+}

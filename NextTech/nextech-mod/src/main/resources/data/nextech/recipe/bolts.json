@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "O",
+    "N"
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "O": "nextech:iron_rod"
+  },
+  "result": {
+    "id": "nextech:bolts",
+    "count": 8
+  }
+}

@@ -25,15 +25,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Shows in the world where a machine would stand: with its first part in hand among the frames the player aims at, and with
- * frames in hand for the machine chosen in the menu.
+ * Shows in the world where the frames of the machine chosen in the menu go, with frames in hand, and where the panel in hand goes.
  */
 public final class KitSite {
 	private static @Nullable MachineKit<?> wanted;
 	private static @Nullable FrameSite site;
-	/** What of the machine is shown when no frame is missing. */
-	private static BuildPlan.@Nullable Part part;
-
 	private record Cover(MachineKitBlockEntity machine, ResourceLocation model, BlockPos cell, Direction side) {
 	}
 
@@ -62,7 +58,6 @@ public final class KitSite {
 
 	static void tick(Minecraft client) {
 		site = null;
-		part = null;
 		cover = null;
 		LocalPlayer player = client.player;
 		if (player == null || client.level == null) {
@@ -83,14 +78,7 @@ public final class KitSite {
 			}
 			return;
 		}
-		if (client.level.getBlockState(at).is(KitContent.FRAME)) {
-			ItemStack stack = player.getMainHandItem().isEmpty() ? player.getOffhandItem() : player.getMainHandItem();
-			site = FrameSite.find(client.level, at, stack, player);
-			if (site != null) {
-				part = FrameSite.plan(client.level, site.kit()).steps().getFirst().part(stack).orElse(null);
-				return;
-			}
-		} else if (!client.level.getBlockState(at).canBeReplaced()) {
+		if (!client.level.getBlockState(at).is(KitContent.FRAME) && !client.level.getBlockState(at).canBeReplaced()) {
 			at = at.relative(hit.getDirection());
 		}
 		if (wanted == null || !player.getMainHandItem().is(KitContent.FRAME_ITEM) && !player.getOffhandItem().is(KitContent.FRAME_ITEM)) {
@@ -101,10 +89,7 @@ public final class KitSite {
 			site = found;
 			return;
 		}
-		List<BuildPlan.Step> steps = FrameSite.plan(client.level, wanted).steps();
-		if (!steps.isEmpty()) {
-			tell(Component.literal("All frames are there. Now use the ").append(new ItemStack(steps.getFirst().parts().getFirst().item()).getHoverName()).append(" on them"));
-		}
+		tell(Component.literal("All frames are there. Use one with an empty hand and choose the ").append(wanted.block().getName()));
 		wanted = null;
 	}
 
@@ -132,15 +117,6 @@ public final class KitSite {
 			pose.translate(at.x, at.y, at.z);
 			KitModels.ghost(KitModels.shape(KitContent.FRAME.joined(side -> shown.missing().contains(pos.relative(side)) || client.level.getBlockState(pos.relative(side)).is(KitContent.FRAME))),
 					pose, out, free ? 0.55f : 1, free ? 0.95f : 0.3f, free ? 1 : 0.25f, glow);
-			pose.popPose();
-		}
-		if (shown.missing().isEmpty() && part != null) {
-			Vec3 at = Vec3.atLowerCornerOf(shown.control()).subtract(camera);
-			pose.pushPose();
-			pose.translate(at.x, at.y, at.z);
-			ScreenCanvas.face(pose, shown.facing());
-			part.models().forEach(m -> KitRenderer.ghost(m.model(), m.at(), glow, pose, out));
-			part.moving().forEach(m -> KitRenderer.ghost(m, glow, pose, out));
 			pose.popPose();
 		}
 	}

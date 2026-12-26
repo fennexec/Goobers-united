@@ -1,29 +1,33 @@
 # The machine kit
 
-Machines of one or many blocks that a player puts together part by part. An addon describes one with a small Java class (what it does)
+Machines of one or many blocks that a player builds piece by piece out of raw materials. An addon describes one with a small Java class (what it does)
 and a data file (how it is built and what it looks like). It needs no client code. NexTech's own diesel generator is made with nothing else.
 
 ## 1. What a player sees
 
 1. All larger machines stand in the same **Machine Frame**. A player puts up a box of frames as large as the machine; frames that touch look like one.
-2. The **first part** of a machine, used on the box, makes it that machine. In hand it shows where it goes, and which frames are missing: bluish where there is room, red where
-   something stands. The front turns towards the player if the box is right for it, or else to the side.
-3. The next part in hand shows, see-through, where it goes. Use it anywhere on the machine: both hands push it into place.
-4. **Then the part is fastened** in a short game with the mouse: tighten bolts, connect pipes, or plug in wires. "Do it for me" does it in four seconds. Until then the part is loose and nothing else goes in;
-   an empty hand on the machine goes on with it. Everybody sees the player at work: turned to the place, kneeling at a low one, a tool in one hand.
-   What machines and other mods put in holds at once, and `machines.fastenByHand` in the server's config turns the games off for everybody.
-5. A **better part** is swapped by using it on the machine; the old one comes back. This works on a finished machine too.
-6. Sneak-use with an empty hand takes the last part (or the loose one) out of an unfinished machine; after the first part it is plain frames again. On a finished one it changes the redstone mode, as on
-   NexTech's other machines.
+2. **Choose:** use a frame with an empty hand or a material, pick a machine, and press **Build it here**. If frames are missing, it says how many and shows where they go. The front turns towards the
+   player if the box is right for it, or else to the side. Sneak-use on a frame builds the same as last time.
+3. **Pieces are made of materials:** plates, rods, bolts, wire, coils, pistons, hoses, circuit boards. Look at the machine: the next piece shows see-through where it goes, and a panel says what it takes and
+   how much of that is in the inventory. Use the machine, and the materials become the piece; both hands push it in.
+4. **Then the piece is fastened, on the machine itself.** Its bolts, seams and loose ends are marked:
+   - **Bolts:** aim at one and hold the use key. **Weld:** hold it and follow the glowing point along the seam. **Hammer:** strike when the ring closes, such a blow counts double.
+   - **Pipes and wires:** hold the use key on a loose end, lead it to its socket and let go.
+   - Holding the key anywhere else on the machine does all of it by itself, only slowly.
+   Until then the piece is loose and nothing else goes in. Everybody sees each bolt go in and the player at work: turned to the place, kneeling at a low one, with wrench, hammer or torch. Several players
+   can work on one piece. What machines and other mods put in holds at once, and `machines.fastenByHand` in the server's config turns the work off for everybody.
+5. A **better version** of a piece, such as the Turbocharger, is put in by using its material on the machine; what the old one was made of comes back. This works on a finished machine too.
+6. Sneak-use with an empty hand takes the last piece out of an unfinished machine, all materials come back; without pieces it is plain frames again. On a finished one it changes the redstone mode, as
+   on NexTech's other machines.
 7. **Panels** cover a finished machine, one block and side each: the plain **Machine Panel** and the **Vented Panel**. In hand they show where they go. The other kind swaps them; sneak-use with
    an empty hand takes the one aimed at off. They are only for looks: cables, pipes and the screen work as before.
-8. A finished machine opens its screen from any of its blocks. Broken at any block, the whole machine falls apart into its frames, parts and panels. The fluid in it is lost.
+8. A finished machine opens its screen from any of its blocks. Broken at any block, the whole machine falls apart into its frames, materials and panels. The fluid in it is lost.
 
 **The build menu:** use a placed Machine Frame with empty hands, or hold the forward key (W) with the mouse on one in an inventory. It shows every machine and building idea of all mods, each with
 a turning picture. A click opens its guide.
 
 **The build guide:** a film shows how the machine is built and where cables and pipes go. It can be stopped, wound, turned and zoomed. **Show me where** closes it and shows in the world where the
-frames go, as long as the player holds Machine Frames. Holding W on a part leads straight to the guide of its machine. Menu and guide are made from the build plan: **your machine has both without any work.**
+frames go, as long as the player holds Machine Frames. Holding W on a material shows what it is good for. Menu and guide are made from the build plan: **your machine has both without any work.**
 
 **Cables connect at the control block only:** the lower front block on the right, as seen from the front. Give your model terminals there.
 Pipes, hoppers and redstone work at every block.
@@ -60,13 +64,13 @@ public final class OilHeater extends MachineKitBlockEntity {
 | `FEATURES` | `buildCapabilities`: call `super`, add your `DeviceFeatures` (DEVICE_API.md §8.3) |
 
 More to override: `work()` (once a tick), `speed()` (0 to 100: how fast parts turn, smoke rises and it sounds), `progress()` (a bar on the screen),
-`activity()` (a few words; about 21 letters fit on the screen), `signal()` (comparator), `partsChanged()`, `fluids(cell, side)` (which tank is reached where).
+`activity()` (a few words; about 21 letters fit on the screen), `signal()` (comparator), `partsChanged()`, `fluids(cell, side)` (which tank is reached where: return `tank.outside()`).
 
 - **Fluid out:** pipes never pull. Call `push(tank, cell, side, most)` in `work()` to press fluid out of a tank into the pipe, tank or machine at a side; otherwise it takes a pump.
 - **Never change** a machine's id, the ids of its tanks and steps, or the order of its slots. Worlds are saved with them. Never make it larger.
-- Up to 5 x 5 x 5 blocks, 16 steps, 16 tanks (the screen shows 3), 54 slots.
+- Up to 5 x 5 x 5 blocks, 64 steps with up to 16 spots each, 16 tanks (the screen shows 4, beside at most 6 parts), 54 slots.
 - `MachineSize.ONE`: a machine of one block has an item of its own instead of frames. Without a build plan it is finished as soon as it is placed, and takes a normal block state and model.
-- A larger machine **needs** a build plan with at least one step: only its first part tells it from others. Give it a first part that no other machine of the same size begins with.
+- A larger machine **needs** a build plan with at least one step.
 - What you save yourself goes into `saveAdditional` and `loadAdditional`, both with `super`.
 
 ## 3. The build plan
@@ -79,13 +83,14 @@ More to override: `work()` (once a tick), `speed()` (0 to 100: how fast parts tu
   "steps": [
     { "id": "burner",
       "parts": [
-        { "item": "mymod:burner", "stats": { "power": 64 },
+        { "name": "Burner", "needs": [ { "item": "#c:plates/iron", "count": 4 }, { "item": "nextech:bolts", "count": 2 } ], "stats": { "power": 64 },
           "models": [ { "model": "mymod:machine_part/burner", "at": [0, 4, 0] } ],
           "moving": [ { "model": "mymod:machine_part/burner_fan", "axis": "x", "pivot": [8, 8, 8], "turns": 2 } ],
           "effects": [ { "particle": { "type": "minecraft:smoke" }, "at": [8, 33, 8], "speed": [0, 0.05, 0], "every": 4 } ] },
-        { "item": "mymod:better_burner", "stats": { "power": 128 }, "models": [ { "model": "mymod:machine_part/better_burner" } ] }
+        { "id": "better", "name": "Better Burner", "needs": [ { "item": "mymod:better_burner" } ], "stats": { "power": 128 }, "models": [ { "model": "mymod:machine_part/better_burner" } ] }
       ],
-      "from": [0, 14, 0], "sound": "minecraft:block.anvil.land", "fasten": "bolts" }
+      "from": [0, 14, 0], "sound": "minecraft:block.anvil.land", "fasten": "bolts",
+      "spots": [ { "at": [4, 6, 2], "side": "north" }, { "at": [12, 6, 2], "side": "north" } ] }
   ],
   "text": "Makes hot oil from crude oil.",
   "running": { "sound": "minecraft:block.piston.contract", "every": 4, "volume": 0.12, "pitch": 0.6 },
@@ -94,14 +99,17 @@ More to override: `work()` (once a tick), `speed()` (0 to 100: how fast parts tu
 ```
 
 - **Places** are sixteenths of a block for a machine that faces north, from the lower north-west corner of the control block: x to the east, y up, z to the south.
-- **Steps** are built in their order. Several `parts` in one step are upgrades of each other.
+- **Steps** are built in their order. Several `parts` in one step are upgrades of each other; each but the first needs an `id`, and a first material that tells it from the others.
+- **`needs`** is what a piece is made of: items or tags, up to a stack each.
 - **`moving`** turns while the machine runs; `turns` is turns per second at full speed. With `"swing": 15` it does not go round but rocks 15 degrees to each side, with `"slide": [0, 6, 0]` it goes
   6 sixteenths up and down; `turns` then counts strokes. `phase` (0 to 1) lets it rock a part of a stroke ahead. Parts with the same `turns` stay in step: crank, rods and beam of the pumpjack
   (`nextech-oil`) are done like this. A machine without steps may have `moving` beside `frame`. **`from`** is where a part slides in from.
-- **`fasten`** is the game after the part is in: `bolts` (if you write nothing), `pipes`, `wires` or `none`.
+- **`fasten`** is the work when the piece is in: `bolts` (if you write nothing), `hammer`, `weld`, `pipes`, `wires` or `none`.
+- **`spots`** are the places it is done at, and the `side` they are reached from. `from` is where a hose begins or a seam starts. `model` is seen once a spot is done: the hose, the seam; for bolts there
+  is one already. **Without `spots`** they are put on the front of the piece, so a plan works without them.
 - **`notes`** (up to 8) are what the build guide says of the finished machine; `cell` is a block to point out. Where cables connect it says by itself.
 - **`text`** is what the machine is good for, in a line. The build menu shows it.
-- **`frame`** is seen from the first part on, in place of the plain frames.
+- **`frame`** is seen from the choice on, in place of the plain frames.
 - **`stats`** are yours: ask with `weakest("power")`, `total("power")` or `part("burner")`. The tooltip shows them if there is a name
   `machine_stat.power`, such as `"Power: up to %s FE/t"`. The names are shared by all mods.
 
@@ -157,14 +165,24 @@ edge, elsewhere end two sixteenths before it, at the beam. An item model shows a
 
 You also add the names, recipes, and the block in `minecraft:mineable/pickaxe`. Without a loot table the machine drops its frames.
 
+### An ordinary block, built in one frame
+
+A block that has nothing to do with the kit can be built like this too: `MachineKit.registerSite(id("drill_site"), MyMod.DRILL)`, and a build plan `drill_site`. The player builds it in one Machine Frame; when the
+last piece holds, your block takes its place, facing the same way, as if the player had placed it. The block itself needs no change and costs nothing more. NexTech's Melter, Mixer, Bottler, Crusher, Electric
+Furnace, Solar Panel, Battery and Generator are done like this; `design/blockbench/generate_sites.py` cuts their pieces out of the blocks' own models.
+
+- It takes less than the recipe on the crafting table, which stays for automatic crafting.
+- Who has built a kind of block three times by hand does the next ones in one go, if all materials are in the inventory: a roof of solar panels is not a hundred games.
+
 ## 5. The diesel generator
 
-3 blocks wide, 2 deep, 2 high. Engine, electrical generator, drive shaft, fuel line, exhaust pipe, control panel.
+3 blocks wide, 2 deep, 2 high, 19 pieces: engine block, pistons, cylinder head, valve cover, injectors, starter, fan, radiator, coolant hoses, housing, coils, end cover, terminal box, shaft, fuel tank, fuel
+filter, exhaust manifold, muffler and control panel.
 
-| | Engine | Electrical generator |
+| | Valve cover | Coils |
 |---|---|---|
-| 1,024 FE/t | Diesel Engine | Electrical Generator |
-| 2,048 FE/t | Turbo Diesel Engine | Heavy Electrical Generator |
+| 1,024 FE/t | plain | Copper Coils |
+| 2,048 FE/t | with a Turbocharger | Heavy Coils |
 
 The weaker of the two counts. Diesel holds 1,000 FE per mB, the tank 8,000 mB. It burns only what the grid takes; idling is free. It takes every fluid in the tag
 `nextech:diesel_fuel`, which includes `c:diesel`. Until the oil mod is there, a melter makes 150 mB of diesel from a piece of coal.

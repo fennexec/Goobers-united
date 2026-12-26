@@ -237,9 +237,7 @@ final class FactoryLoadCommands {
 			BlockPos pos = generator(at, i);
 			level.setBlockAndUpdate(pos, DieselContent.GENERATOR.block().defaultBlockState().setValue(MachineKitBlock.FACING, i % 2 == 0 ? Direction.NORTH : Direction.SOUTH));
 			if (level.getBlockEntity(pos) instanceof MachineKitBlockEntity machine) {
-				for (String part : new String[] {"diesel_engine", "electrical_generator", "drive_shaft", "fuel_line", "exhaust_pipe", "control_panel"}) {
-					machine.fit(new ItemStack(BuiltInRegistries.ITEM.getValue(ResourceLocation.fromNamespaceAndPath("nextech", part))));
-				}
+				machine.complete();
 			}
 		}
 		for (int i = 0; i < 4; i++) {

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/copper_wire",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/copper_wire"
+    }
+  }
+}

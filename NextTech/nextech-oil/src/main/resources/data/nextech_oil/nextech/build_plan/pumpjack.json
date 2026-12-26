@@ -7,65 +7,369 @@
   ],
   "steps": [
     {
-      "id": "wellhead",
+      "id": "casing",
       "parts": [
         {
-          "item": "nextech_oil:wellhead",
+          "name": "Well Casing",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 4
+            },
+            {
+              "item": "nextech:metal_pipe",
+              "count": 3
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
           "models": [
             {
-              "model": "nextech_oil:machine_part/wellhead"
+              "model": "nextech_oil:machine_part/pumpjack_casing"
             }
           ]
         }
       ],
       "from": [
         0,
-        14,
+        12,
         0
       ],
       "sound": "minecraft:block.anvil.land",
-      "fasten": "pipes"
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            67.5,
+            2.4,
+            3.5
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            76.5,
+            2.4,
+            3.5
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            67.5,
+            2.4,
+            12.5
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            76.5,
+            2.4,
+            12.5
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "valve",
+      "parts": [
+        {
+          "name": "Well Valve",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "#c:plates/copper",
+              "count": 2
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_valve"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            68.0,
+            13.0,
+            4.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            76.0,
+            13.0,
+            4.0
+          ],
+          "side": "up"
+        }
+      ]
     },
     {
       "id": "gearbox",
       "parts": [
         {
-          "item": "nextech_oil:pump_gearbox",
-          "models": [
+          "name": "Gearbox Housing",
+          "needs": [
             {
-              "model": "nextech_oil:machine_part/pump_gearbox"
+              "item": "#c:plates/iron",
+              "count": 8
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
             }
           ],
-          "moving": [
+          "models": [
             {
-              "model": "nextech_oil:machine_part/pump_crank",
-              "axis": "z",
-              "pivot": [
-                22,
-                17,
-                8
-              ],
-              "turns": 0.35
+              "model": "nextech_oil:machine_part/pumpjack_gearbox"
             }
           ]
         }
       ],
       "from": [
         0,
-        14,
+        12,
         0
       ],
       "sound": "minecraft:block.anvil.land",
-      "fasten": "bolts"
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            15.4,
+            10.5,
+            5.1
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            28.6,
+            10.5,
+            5.1
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            15.4,
+            19.1,
+            5.1
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            28.6,
+            19.1,
+            5.1
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "bearings",
+      "parts": [
+        {
+          "name": "Bearings",
+          "needs": [
+            {
+              "item": "#c:plates/copper",
+              "count": 2
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_bearings"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -8
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            22.0,
+            17.0,
+            4.9
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            17.4,
+            13.4,
+            4.8
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "crank",
+      "parts": [
+        {
+          "name": "Crank Arms",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 4
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_crank",
+              "axis": "z",
+              "turns": 0.35,
+              "pivot": [
+                22,
+                17,
+                8
+              ]
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            22.0,
+            17.0,
+            3.2
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            28.0,
+            17.0,
+            3.4
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "weights",
+      "parts": [
+        {
+          "name": "Counterweights",
+          "needs": [
+            {
+              "item": "minecraft:iron_block",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_weights",
+              "axis": "z",
+              "turns": 0.35,
+              "pivot": [
+                22,
+                17,
+                8
+              ]
+            }
+          ]
+        }
+      ],
+      "from": [
+        -10,
+        0,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            13.0,
+            17.0,
+            3.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            16.6,
+            17.0,
+            3.0
+          ],
+          "side": "north"
+        }
+      ]
     },
     {
       "id": "motor",
       "parts": [
         {
-          "item": "nextech_oil:electric_motor",
+          "name": "Electric Motor",
+          "needs": [
+            {
+              "item": "nextech:wire_coil",
+              "count": 2
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            }
+          ],
           "models": [
             {
-              "model": "nextech_oil:machine_part/electric_motor"
+              "model": "nextech_oil:machine_part/pumpjack_motor"
             }
           ],
           "stats": {
@@ -74,10 +378,25 @@
           }
         },
         {
-          "item": "nextech_oil:heavy_electric_motor",
+          "name": "Heavy Electric Motor",
+          "needs": [
+            {
+              "item": "nextech:heavy_coil",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            }
+          ],
+          "id": "heavy",
           "models": [
             {
-              "model": "nextech_oil:machine_part/heavy_electric_motor"
+              "model": "nextech_oil:machine_part/pumpjack_heavy_motor"
             }
           ],
           "stats": {
@@ -92,43 +411,277 @@
         0
       ],
       "sound": "minecraft:block.anvil.land",
-      "fasten": "wires"
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            3.7,
+            13.0,
+            9.8
+          ],
+          "side": "north",
+          "from": [
+            2.8,
+            4.4,
+            9.8
+          ],
+          "model": "nextech_oil:machine_part/pumpjack_line_1"
+        },
+        {
+          "at": [
+            3.7,
+            14.0,
+            11.4
+          ],
+          "side": "north",
+          "from": [
+            1.4,
+            3.0,
+            11.4
+          ],
+          "model": "nextech_oil:machine_part/pumpjack_line_2"
+        }
+      ]
     },
     {
-      "id": "tower",
+      "id": "belt",
       "parts": [
         {
-          "item": "nextech_oil:support_tower",
+          "name": "Drive Belt",
+          "needs": [
+            {
+              "item": "nextech:rubber_hose",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 2
+            }
+          ],
           "models": [
             {
-              "model": "nextech_oil:machine_part/support_tower"
+              "model": "nextech_oil:machine_part/pumpjack_belt"
             }
           ]
         }
       ],
       "from": [
         0,
-        14,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            8.6,
+            9.8,
+            5.3
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.6,
+            12.4,
+            5.3
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "legs",
+      "parts": [
+        {
+          "name": "Tower Legs",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 6
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_legs"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            35.4,
+            3.7,
+            2.8
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            35.4,
+            3.7,
+            13.2
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            52.6,
+            3.7,
+            2.8
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            52.6,
+            3.7,
+            13.2
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "braces",
+      "parts": [
+        {
+          "name": "Tower Braces",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 6
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_braces"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
         0
       ],
       "sound": "minecraft:block.metal.place",
-      "fasten": "bolts"
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            49.561,
+            16.0,
+            3.498
+          ],
+          "side": "north",
+          "from": [
+            38.439,
+            16.0,
+            3.498
+          ]
+        },
+        {
+          "at": [
+            47.58,
+            30.0,
+            4.249
+          ],
+          "side": "north",
+          "from": [
+            40.42,
+            30.0,
+            4.249
+          ]
+        }
+      ]
+    },
+    {
+      "id": "saddle",
+      "parts": [
+        {
+          "name": "Saddle",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 3
+            },
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_saddle"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            41.6,
+            45.0,
+            4.2
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            46.4,
+            45.0,
+            4.2
+          ],
+          "side": "north"
+        }
+      ]
     },
     {
       "id": "beam",
       "parts": [
         {
-          "item": "nextech_oil:walking_beam",
+          "name": "Walking Beam",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 8
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 4
+            }
+          ],
           "moving": [
             {
-              "model": "nextech_oil:machine_part/walking_beam",
+              "model": "nextech_oil:machine_part/pumpjack_beam",
               "axis": "z",
+              "turns": 0.35,
               "pivot": [
                 44,
                 48,
                 8
               ],
-              "turns": 0.35,
               "swing": -15.827
             }
           ]
@@ -136,27 +689,104 @@
       ],
       "from": [
         0,
-        14,
+        12,
         0
       ],
       "sound": "minecraft:block.anvil.land",
-      "fasten": "bolts"
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            42.8,
+            48.0,
+            7.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            45.2,
+            48.0,
+            7.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "head",
+      "parts": [
+        {
+          "name": "Horse Head",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 6
+            }
+          ],
+          "moving": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_head",
+              "axis": "z",
+              "turns": 0.35,
+              "pivot": [
+                44,
+                48,
+                8
+              ],
+              "swing": -15.827
+            }
+          ]
+        }
+      ],
+      "from": [
+        10,
+        0,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "weld",
+      "spots": [
+        {
+          "at": [
+            65.6,
+            43.0,
+            5.8
+          ],
+          "side": "north",
+          "from": [
+            65.6,
+            53.0,
+            5.8
+          ]
+        }
+      ]
     },
     {
       "id": "rods",
       "parts": [
         {
-          "item": "nextech_oil:connecting_rods",
+          "name": "Connecting Rods",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 4
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
           "moving": [
             {
-              "model": "nextech_oil:machine_part/connecting_rods",
+              "model": "nextech_oil:machine_part/pumpjack_rods",
               "axis": "z",
+              "turns": 0.35,
               "pivot": [
                 22,
                 48,
                 8
               ],
-              "turns": 0.35,
               "swing": 11.16,
               "phase": 0.25,
               "slide": [
@@ -174,23 +804,51 @@
         -12
       ],
       "sound": "minecraft:block.metal.place",
-      "fasten": "bolts"
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            22.0,
+            17.0,
+            1.8
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            22.0,
+            48.0,
+            1.8
+          ],
+          "side": "north"
+        }
+      ]
     },
     {
       "id": "pump_rod",
       "parts": [
         {
-          "item": "nextech_oil:pump_rod",
+          "name": "Pump Rod",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 3
+            },
+            {
+              "item": "minecraft:iron_chain",
+              "count": 1
+            }
+          ],
           "moving": [
             {
-              "model": "nextech_oil:machine_part/pump_rod",
+              "model": "nextech_oil:machine_part/pumpjack_pump_rod",
               "axis": "z",
+              "turns": 0.35,
               "pivot": [
                 72,
                 30,
                 8
               ],
-              "turns": 0.35,
               "slide": [
                 0,
                 -7.636,
@@ -202,11 +860,76 @@
       ],
       "from": [
         0,
-        14,
+        12,
         0
       ],
       "sound": "minecraft:block.metal.place",
-      "fasten": "bolts"
+      "fasten": "pipes",
+      "spots": [
+        {
+          "at": [
+            72.0,
+            42.0,
+            4.6
+          ],
+          "side": "north",
+          "from": [
+            72.0,
+            33.0,
+            5.2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "parts": [
+        {
+          "name": "Pump Controls",
+          "needs": [
+            {
+              "item": "nextech:circuit_board",
+              "count": 1
+            },
+            {
+              "item": "minecraft:glass_pane",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech_oil:machine_part/pumpjack_controls"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            33.0,
+            9.0,
+            1.6
+          ],
+          "side": "north",
+          "from": [
+            33.0,
+            3.2,
+            3.0
+          ],
+          "model": "nextech_oil:machine_part/pumpjack_line_3"
+        }
+      ]
     }
   ],
   "running": {

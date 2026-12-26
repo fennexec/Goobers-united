@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/heavy_coil",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/heavy_coil"
+    }
+  }
+}

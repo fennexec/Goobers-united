@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/solar_cell",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/solar_cell"
+    }
+  }
+}

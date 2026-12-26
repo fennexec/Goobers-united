@@ -156,8 +156,8 @@ public final class MachineTank {
 		return inside;
 	}
 
-	/** @return the tank as pipes and buckets see it */
-	Storage<FluidVariant> outside() {
+	/** @return the tank as pipes and buckets see it, for {@link MachineKitBlockEntity#fluids} */
+	public Storage<FluidVariant> outside() {
 		return outside;
 	}
 

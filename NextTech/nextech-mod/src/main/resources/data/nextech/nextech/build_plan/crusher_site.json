@@ -1,0 +1,351 @@
+{
+  "text": "Crushes ores into more dust, with power.",
+  "frame": [
+    {
+      "model": "nextech:machine_part/crusher_site_frame"
+    }
+  ],
+  "steps": [
+    {
+      "id": "motor",
+      "parts": [
+        {
+          "name": "Motor Block",
+          "needs": [
+            {
+              "item": "nextech:wire_coil",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/crusher_site_motor"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            3.0,
+            4.0,
+            7.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.0,
+            4.0,
+            7.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            3.0,
+            12.0,
+            7.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            13.0,
+            12.0,
+            7.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "cheeks",
+      "parts": [
+        {
+          "name": "Side Walls",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/crusher_site_cheeks"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            3.6,
+            3.0,
+            1.8
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            12.4,
+            3.0,
+            1.8
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "lower",
+      "parts": [
+        {
+          "name": "Lower Roller",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/crusher_site_lower"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            4.0,
+            5.7,
+            2.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            12.0,
+            5.7,
+            2.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "upper",
+      "parts": [
+        {
+          "name": "Upper Roller",
+          "needs": [
+            {
+              "item": "#c:rods/iron",
+              "count": 1
+            },
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/crusher_site_upper"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -12
+      ],
+      "sound": "minecraft:block.anvil.land",
+      "fasten": "hammer",
+      "spots": [
+        {
+          "at": [
+            4.0,
+            10.3,
+            2.0
+          ],
+          "side": "north"
+        },
+        {
+          "at": [
+            12.0,
+            10.3,
+            2.0
+          ],
+          "side": "north"
+        }
+      ]
+    },
+    {
+      "id": "lid",
+      "parts": [
+        {
+          "name": "Hopper Lid",
+          "needs": [
+            {
+              "item": "#c:plates/iron",
+              "count": 1
+            },
+            {
+              "item": "nextech:bolts",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/crusher_site_lid"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "sound": "minecraft:block.metal.place",
+      "fasten": "bolts",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            2.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            2.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        },
+        {
+          "at": [
+            14.0,
+            16.0,
+            14.0
+          ],
+          "side": "up"
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "parts": [
+        {
+          "name": "Controls",
+          "needs": [
+            {
+              "item": "nextech:circuit_board",
+              "count": 1
+            },
+            {
+              "item": "nextech:copper_wire",
+              "count": 2
+            },
+            {
+              "item": "minecraft:redstone",
+              "count": 2
+            }
+          ],
+          "models": [
+            {
+              "model": "nextech:machine_part/crusher_site_controls"
+            }
+          ]
+        }
+      ],
+      "from": [
+        0,
+        0,
+        -10
+      ],
+      "sound": "minecraft:block.smithing_table.use",
+      "fasten": "wires",
+      "spots": [
+        {
+          "at": [
+            2.0,
+            1.0,
+            -1.2
+          ],
+          "side": "north",
+          "from": [
+            7.4,
+            1.0,
+            -0.6
+          ],
+          "model": "nextech:machine_part/crusher_site_line_1"
+        },
+        {
+          "at": [
+            14.0,
+            1.0,
+            -1.2
+          ],
+          "side": "north",
+          "from": [
+            11.0,
+            1.0,
+            -0.6
+          ],
+          "model": "nextech:machine_part/crusher_site_line_2"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "text": "Items go in from above, dust comes out below."
+    }
+  ]
+}

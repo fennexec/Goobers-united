@@ -82,7 +82,7 @@ final class GuideHint {
 			List<Guide> guides = guides(client, aimed);
 			aimed = ItemStack.EMPTY;
 			held = 0;
-			client.setScreen(guides.size() == 1 ? new GuideScreen(guides, 0, client.screen) : new BuildMenuScreen(guides, client.screen));
+			client.setScreen(guides.size() == 1 ? new GuideScreen(guides, 0, client.screen, null) : new BuildMenuScreen(guides, client.screen, null));
 		}
 	}
 }

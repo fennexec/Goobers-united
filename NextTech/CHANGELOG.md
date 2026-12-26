@@ -5,19 +5,22 @@
 For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.
 
 ### New
-- **Machines you put together:** put up a box of Machine Frames, hold the first part and see where it goes, and build the machine step by step. Better parts are swapped in later.
+- **Machines you build out of raw materials:** put up a box of Machine Frames, choose what it shall be, and build it piece by piece with plates, rods, bolts, wire, coils, pistons, hoses and circuit boards.
+  The next piece shows where it goes and what it takes.
 - **Build menu:** use a Machine Frame with empty hands, or hold W on one in your inventory, and choose what to build: machines, and building ideas such as a Magma Cream Tower without a single pipe.
-- **Build guide:** watch how it is built. You can stop, wind, turn and zoom it. "Show me where" shows in the world where the frames go. Hold W on a part to get to its machine at once.
-- **Putting it together by hand:** your hands push a part in, then you tighten its bolts, connect its pipes or plug in its wires in a short game. "Do it for me" skips it. Others see you at work, tool in hand.
-  A server can turn the games off (`machines.fastenByHand`).
+- **Build guide:** watch how it is built. You can stop, wind, turn and zoom it. "Show me where" shows in the world where the frames go. Hold W on a material to see what it is good for.
+- **The work is on the real machine:** turn in each bolt, hammer things into place, weld along a seam, lead hoses and wires to their sockets. Hold the key anywhere else on the machine and it is done
+  slowly by itself. Others see every bolt go in, and you at work with wrench, hammer or torch. Friends can help. A server can turn it off (`machines.fastenByHand`).
+- **The older blocks can be built like this too**, in a single frame: Melter, Mixer, Bottler, Crusher, Electric Furnace, Solar Panel, Battery and Generator. It is cheaper than the recipe, which stays. After three
+  of a kind you know how, and the next ones are done in one go.
 - **Machine Panel and Vented Panel:** cover a finished machine from outside, block by block.
-- **Diesel Generator:** the first of them, 3 by 2 blocks and 2 high: engine, electrical generator, drive shaft, fuel line, exhaust pipe and control panel. It makes up to
-  1,024 FE/t, with the Turbo Diesel Engine and the Heavy Electrical Generator 2,048. The shaft and the fan turn, and the exhaust smokes. Its parts are square and stepped, as fits Minecraft, with bolts, pipes and real fan blades. Give it Reinforced Cable.
+- **Diesel Generator:** the first large machine, 3 by 2 blocks and 2 high, of 19 pieces from the engine block to the control panel. It makes up to 1,024 FE/t, with a Turbocharger and Heavy Coils 2,048.
+  The shaft and the fan turn, and the exhaust smokes. Give it Reinforced Cable.
 - **Diesel:** a new fluid. A Melter makes 150 mB of it from a piece of coal.
 - **For addon mods (API 1.2):** the machine kit. A small class and a data file make a machine with power, tanks, slots, a screen, redstone, the laptop, models and animation
-  (docs/MACHINE_KIT.md). Parts can be shapes of any form from Blender or Blockbench (.obj), and building ideas are data files.
+  (docs/MACHINE_KIT.md). An ordinary block can be built in a frame too (`registerSite`). Pieces can be shapes of any form from Blender or Blockbench (.obj), and building ideas are data files.
   Parts turn, rock or slide in step (`swing`, `slide`), machines press fluid into pipes (`push`), and a laptop app may show a small picture, such as a map (`AppPage.Picture`).
-- **NexTech: Oil**, a mod of its own on top of this one, begins in the folder `nextech-oil` (its README says how to play).
+- **NexTech: Oil**, a mod of its own on top of this one, begins in the folder `nextech-oil` (its README says how to play): oil fields, surveyor, pumpjack and refinery.
 
 ### Changed
 - **Less server time for big factories**, with nothing taken out: power networks are worked out on several processor cores, and solar panels, batteries, machines, pipes and

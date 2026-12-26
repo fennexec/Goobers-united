@@ -17,6 +17,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
@@ -57,11 +58,16 @@ public final class KitClient {
 		SpecialGuiElementRegistry.register(context -> new GuideView(context.vertexConsumers()));
 		ClientTickEvents.END_CLIENT_TICK.register(GuideHint::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(KitSite::tick);
-		ClientTickEvents.END_CLIENT_TICK.register(Assembling::tick);
-		KitContent.clientMenu = () -> {
+		HandWork.register();
+		BuildHud.register();
+		ClientTickEvents.END_CLIENT_TICK.register(HandWork::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(BuildHud::tick);
+		KitContent.clientMenu = frame -> {
 			Minecraft client = Minecraft.getInstance();
-			if (client.level != null) {
-				client.setScreen(new BuildMenuScreen(Guide.all(client.level), null));
+			if (client.level != null && client.player != null && client.player.isShiftKeyDown() && GuideScreen.last() != null) {
+				ClientPlayNetworking.send(new dev.nextech.mod.content.kit.Assembly.Choice(frame, GuideScreen.last()));
+			} else if (client.level != null) {
+				client.setScreen(new BuildMenuScreen(Guide.all(client.level), null, frame));
 			}
 		};
 		KitContent.clientTick = KitClient::tick;
@@ -120,6 +126,18 @@ public final class KitClient {
 		return turned(at.subtract(0.5, 0, 0.5), facing).add(0.5, 0, 0.5);
 	}
 
+	/** Where a place of a machine, in its pixels, is in the world. */
+	static Vec3 world(MachineKitBlockEntity machine, Vec3 pixels) {
+		return world(pixels.scale(1 / 16.0), machine.facing()).add(Vec3.atLowerCornerOf(machine.getBlockPos()));
+	}
+
+	/** Where a place in the world is in a machine, in its pixels. */
+	static Vec3 inside(MachineKitBlockEntity machine, Vec3 at) {
+		Vec3 v = at.subtract(Vec3.atLowerCornerOf(machine.getBlockPos())).subtract(0.5, 0, 0.5);
+		Direction facing = machine.facing();
+		return turned(v, facing.getAxis() == Direction.Axis.X ? facing.getOpposite() : facing).add(0.5, 0, 0.5).scale(16);
+	}
+
 	private static Vec3 turned(Vec3 v, Direction facing) {
 		return switch (facing) {
 			case EAST -> new Vec3(-v.z, v.y, v.x);
@@ -150,16 +168,17 @@ public final class KitClient {
 
 	// ------------------------------------------------------------------ tooltips
 
-	/** Says of a part which machines it is for and what it is good for. */
+	/** Says of a material which machines it is for, and of a better part what it is good for. */
 	private static void tooltip(ItemStack stack, List<Component> lines) {
 		ClientLevel level = Minecraft.getInstance().level;
-		if (level == null || stack.isEmpty()) {
+		if (level == null || stack.isEmpty() || BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft")) {
 			return;
 		}
 		level.registryAccess().lookup(BuildPlan.KEY).ifPresent(plans -> plans.entrySet().forEach(entry -> {
+			Component machine = Component.translatable(entry.getKey().location().toLanguageKey("block"));
 			for (BuildPlan.Step step : entry.getValue().steps()) {
-				step.part(stack).ifPresent(part -> {
-					lines.add(Component.literal("Part of: ").append(Component.translatable(entry.getKey().location().toLanguageKey("block"))).withStyle(ChatFormatting.GRAY));
+				step.better(stack).ifPresent(part -> {
+					lines.add(Component.empty().append(part.name()).append(" for: ").append(machine).withStyle(ChatFormatting.GRAY));
 					part.stats().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey()).forEach(stat -> lines.add(Component.literal(" ").append(
 							Component.translatable("machine_stat." + stat.getKey(), String.format(Locale.ROOT, "%,d", stat.getValue()))).withStyle(ChatFormatting.DARK_AQUA)));
 				});

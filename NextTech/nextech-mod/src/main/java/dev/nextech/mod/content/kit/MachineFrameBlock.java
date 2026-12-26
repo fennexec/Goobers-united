@@ -6,6 +6,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -23,7 +24,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * The machine frame: a box of them is what every machine of more than one block is built in. Frames that touch look like one.
- * The first part used on a box says which machine it becomes ({@link FrameSite}).
+ * What a box of them becomes is chosen in the menu it opens ({@link FrameSite}).
  */
 public final class MachineFrameBlock extends Block {
 	MachineFrameBlock(Properties properties) {
@@ -79,19 +80,21 @@ public final class MachineFrameBlock extends Block {
 		return state.setValue(joined(side), beside.is(this));
 	}
 
+	/** Blocks are placed beside it; with a material or with empty hands the menu opens. */
 	@Override
 	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-		return FrameSite.use(stack, level, pos, player, hit);
+		return stack.getItem() instanceof BlockItem ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND;
 	}
 
-	/** With empty hands: the menu of what can be built. */
+	/** The menu of what can be built here. */
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-		if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) {
-			return InteractionResult.PASS; // a part in the other hand is used next
+		boolean free = player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
+		if (!free && !FrameSite.isMaterial(level, player.getMainHandItem())) {
+			return InteractionResult.PASS;
 		}
 		if (level.isClientSide()) {
-			KitContent.clientMenu.run();
+			KitContent.clientMenu.accept(pos);
 		}
 		return InteractionResult.SUCCESS;
 	}

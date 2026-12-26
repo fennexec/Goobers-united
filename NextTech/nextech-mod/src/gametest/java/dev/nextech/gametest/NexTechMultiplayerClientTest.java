@@ -1121,23 +1121,34 @@ public final class NexTechMultiplayerClientTest implements FabricClientGameTest 
 		return statusContains(ctx, pos, text);
 	}
 
-	/** A puts a part into a machine and has it fastened; B sees A at work, and that it ends. */
+	/** A begins a machine in the menu, puts its first piece in and fastens it; B sees A at work, and that it ends. */
 	private void assembly(ClientGameTestContext ctx) {
 		cmd(ctx, "fill 8 " + Y + " -12 10 " + (Y + 1) + " -11 nextech:machine_frame");
-		give(ctx, "@s", 8, "nextech:diesel_engine");
+		cmd(ctx, "item replace entity @s hotbar.8 with air");
 		tp(ctx, "PlayerB", 6.5, -15.5);
 		tp(ctx, "@s", 9.5, -14.5);
 		slot(ctx, 8);
 		lookAt(ctx, 9.5, Y + 0.6, -12);
 		use(ctx);
-		check(waitUntil(ctx, 60, mc -> mc.screen instanceof dev.nextech.client.FastenScreen), "A: the game opens after A puts the engine in");
+		check(waitUntil(ctx, 60, mc -> mc.screen instanceof dev.nextech.client.BuildMenuScreen), "A: a frame opens the menu");
+		MachineKitClientTest.card(ctx, "Diesel Generator");
+		ctx.clickScreenButton("Build it here");
+		check(waitUntil(ctx, 60, mc -> mc.screen == null && blockAt(mc, new BlockPos(8, Y, -12)).getBlock() instanceof dev.nextech.mod.api.machine.MachineKitBlock), "A: the frames become a generator to be built");
+		give(ctx, "@s", 8, "nextech:iron_plate 6");
+		cmd(ctx, "give @s nextech:bolts 4");
+		pause(ctx, 5);
+		use(ctx);
+		check(waitUntil(ctx, 100, mc -> dev.nextech.client.HandWork.machine() != null), "A: the block is in and is to be fastened");
+		ctx.getInput().holdKey(options -> options.keyUse);
 		int n = request(ctx, "observe-work");
 		awaitFile(ctx, "ack-" + n, 1200);
-		ctx.clickScreenButton("Do it for me");
-		check(waitUntil(ctx, 200, mc -> mc.screen == null && !mc.player.hasAttached(Assembly.WORK)), "A: the part is fastened and the game closes");
+		check(waitUntil(ctx, 300, mc -> dev.nextech.client.HandWork.machine() == null && !mc.player.hasAttached(Assembly.WORK)), "A: holding the key fastens it");
+		ctx.getInput().releaseKey(options -> options.keyUse);
 		checkResult(ctx, n);
 		cmd(ctx, "fill 8 " + Y + " -12 10 " + (Y + 1) + " -11 air");
 		cmd(ctx, "kill @e[type=item]");
+		cmd(ctx, "clear @s nextech:iron_plate");
+		cmd(ctx, "clear @s nextech:bolts");
 		tp(ctx, "PlayerB", 2.5, -5.5);
 		tp(ctx, "@s", -1.5, -3.5);
 	}

@@ -1,6 +1,8 @@
 {
   "values": [
     "nextech_oil:pumpjack",
-    "nextech_oil:oil_surveyor"
+    "nextech_oil:oil_surveyor",
+    "nextech_oil:refinery",
+    "nextech_oil:asphalt"
   ]
 }

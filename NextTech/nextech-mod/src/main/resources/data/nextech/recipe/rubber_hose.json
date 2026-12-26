@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "KKK",
+    "LNL",
+    "KKK"
+  ],
+  "key": {
+    "K": "minecraft:dried_kelp",
+    "L": "#c:slime_balls",
+    "N": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "nextech:rubber_hose",
+    "count": 4
+  }
+}

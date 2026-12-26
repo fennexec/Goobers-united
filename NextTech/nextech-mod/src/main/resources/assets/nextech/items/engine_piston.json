@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "nextech:item/engine_piston",
+    "model": {
+      "type": "nextech:machine_part",
+      "model": "nextech:machine_part/engine_piston"
+    }
+  }
+}

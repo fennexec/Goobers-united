@@ -37,7 +37,6 @@ import java.util.List;
 
 /** The oil mod in a real server world. */
 public final class OilGameTests {
-	static final List<String> PARTS = List.of("wellhead", "pump_gearbox", "electric_motor", "support_tower", "walking_beam", "connecting_rods", "pump_rod");
 	private static final BlockPos AT = new BlockPos(1, 1, 3);
 	/** Regions no real field has: tests run side by side, each with a small field of its own. */
 	private static int region = 1_000_000;
@@ -66,10 +65,8 @@ public final class OilGameTests {
 	private static PumpjackBlockEntity jack(GameTestHelper helper, BlockPos at, String motor) {
 		helper.setBlock(at, NexTechOil.PUMPJACK.block().defaultBlockState());
 		PumpjackBlockEntity jack = helper.getBlockEntity(at, PumpjackBlockEntity.class);
-		for (String p : PARTS) {
-			ItemStack left = jack.fit(part(p.equals("electric_motor") ? motor : p));
-			check(helper, left != null, p + " goes in");
-		}
+		jack.complete();
+		jack.change("motor", motor);
 		check(helper, jack.finished(), "all parts are in");
 		return jack;
 	}
@@ -93,7 +90,7 @@ public final class OilGameTests {
 	public void aPumpjackLiftsOilIntoATank(GameTestHelper helper) {
 		OilField field = field(helper, AT.offset(PumpjackBlockEntity.WELL), 1);
 		OilUse use = OilFields.of(helper.getLevel()).use(field);
-		PumpjackBlockEntity jack = jack(helper, AT, "heavy_electric_motor");
+		PumpjackBlockEntity jack = jack(helper, AT, "heavy");
 		battery(helper, AT.west());
 		helper.setBlock(AT.east(5), nextech("tank"));
 		long before = use.taken();
@@ -116,7 +113,7 @@ public final class OilGameTests {
 	@GameTest(maxTicks = 40)
 	public void withoutOilItStandsStill(GameTestHelper helper) {
 		field(helper, AT.west(30), 0.5f);
-		PumpjackBlockEntity jack = jack(helper, AT, "electric_motor");
+		PumpjackBlockEntity jack = jack(helper, AT, "basic");
 		battery(helper, AT.west());
 		helper.runAfterDelay(20, () -> {
 			check(helper, !jack.running() && jack.energy() == 0 && jack.tanks().getFirst().amount() == 0, "nothing");
@@ -129,7 +126,7 @@ public final class OilGameTests {
 	@GameTest(maxTicks = 60)
 	public void aFullTankStopsIt(GameTestHelper helper) {
 		OilField field = field(helper, AT.offset(PumpjackBlockEntity.WELL), 0.5f);
-		PumpjackBlockEntity jack = jack(helper, AT, "electric_motor");
+		PumpjackBlockEntity jack = jack(helper, AT, "basic");
 		MachineTank tank = jack.tanks().getFirst();
 		tank.add(FluidVariant.of(NexTechOil.CRUDE_OIL), tank.capacity() - 100);
 		battery(helper, AT.west());
@@ -141,6 +138,70 @@ public final class OilGameTests {
 				check(helper, outside.insert(FluidVariant.of(NexTechOil.CRUDE_OIL), 1, transaction) == 0, "nothing goes in");
 				check(helper, outside.extract(FluidVariant.of(NexTechOil.CRUDE_OIL), 81_000, transaction) == 81_000, "a pump or bucket takes it at any block");
 			}
+			helper.succeed();
+		});
+	}
+
+	private static RefineryBlockEntity refinery(GameTestHelper helper, BlockPos at, String furnace) {
+		helper.setBlock(at, NexTechOil.REFINERY.block().defaultBlockState());
+		RefineryBlockEntity refinery = helper.getBlockEntity(at, RefineryBlockEntity.class);
+		refinery.complete();
+		refinery.change("burner", furnace);
+		check(helper, refinery.finished(), "all parts are in");
+		return refinery;
+	}
+
+	private static long inTank(GameTestHelper helper, BlockPos at, net.minecraft.world.level.material.Fluid fluid) {
+		long sum = 0;
+		for (StorageView<FluidVariant> view : FluidStorage.SIDED.find(helper.getLevel(), helper.absolutePos(at), Direction.UP)) {
+			check(helper, view.isResourceBlank() || view.getResource().isOf(fluid), "the right fluid at " + at + ": " + view.getResource());
+			sum += view.getAmount();
+		}
+		return sum;
+	}
+
+	/** Every droplet of crude oil becomes diesel, petrol or bitumen, and each comes out at its own connection. */
+	@GameTest(maxTicks = 100)
+	public void aRefineryPartsCrudeOil(GameTestHelper helper) {
+		RefineryBlockEntity refinery = refinery(helper, AT, "heavy");
+		BlockPos diesel = AT.offset(1, 0, 2);
+		BlockPos petrol = AT.offset(3, 0, 2);
+		BlockPos bitumen = AT.offset(-1, 0, 1);
+		List.of(diesel, petrol, bitumen).forEach(at -> helper.setBlock(at, nextech("tank")));
+		long given = 1_000 * MachineTank.MB;
+		try (var transaction = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+			Storage<FluidVariant> side = FluidStorage.SIDED.find(helper.getLevel(), helper.absolutePos(AT.offset(3, 0, 0)), Direction.EAST);
+			check(helper, side.insert(FluidVariant.of(NexTechOil.PETROL), 1, transaction) == 0, "only crude oil goes in");
+			check(helper, side.insert(FluidVariant.of(NexTechOil.CRUDE_OIL), given, transaction) == given, "crude oil goes in");
+			transaction.commit();
+		}
+		battery(helper, AT.west());
+		helper.runAfterDelay(12, () -> check(helper, refinery.status().equals("40.0 mB/t") && refinery.energy() == 512, refinery.status() + " for " + refinery.energy()));
+		helper.runAfterDelay(60, () -> {
+			check(helper, refinery.tanks().stream().allMatch(t -> t.amount() == 0), "all of it is used and has gone out: " + refinery.tanks().stream().map(t -> t.id() + " " + t.amount()).toList() + refinery.status());
+			check(helper, inTank(helper, diesel, NexTechOil.diesel()) == given / 2, "half is diesel");
+			check(helper, inTank(helper, petrol, NexTechOil.PETROL) == given * 3 / 10, "three tenths are petrol");
+			check(helper, inTank(helper, bitumen, NexTechOil.BITUMEN) == given / 5, "a fifth is bitumen");
+			check(helper, refinery.energy() == 0 && refinery.status().equals("No crude oil"), refinery.status());
+			helper.succeed();
+		});
+	}
+
+	/** By-products without room are burnt; a full diesel tank stops it and spares the oil. */
+	@GameTest(maxTicks = 60)
+	public void aRefineryFlaresWhatNobodyTakes(GameTestHelper helper) {
+		RefineryBlockEntity refinery = refinery(helper, AT, "basic");
+		List<MachineTank> tanks = refinery.tanks();
+		tanks.get(0).add(FluidVariant.of(NexTechOil.CRUDE_OIL), tanks.get(0).capacity());
+		tanks.get(1).add(FluidVariant.of(NexTechOil.diesel()), tanks.get(1).capacity() - 100 * MachineTank.MB - 3);
+		tanks.get(2).add(FluidVariant.of(NexTechOil.PETROL), tanks.get(2).capacity());
+		tanks.get(3).add(FluidVariant.of(NexTechOil.BITUMEN), tanks.get(3).capacity());
+		battery(helper, AT.west());
+		helper.runAfterDelay(6, () -> check(helper, refinery.status().equals("20.0 mB/t, flaring"), refinery.status()));
+		helper.runAfterDelay(40, () -> {
+			check(helper, tanks.get(1).capacity() - tanks.get(1).amount() == 3, "the diesel tank is full but for less than a portion");
+			check(helper, tanks.get(0).capacity() - tanks.get(0).amount() == 200 * MachineTank.MB, "just the oil for it was used");
+			check(helper, refinery.energy() == 0 && refinery.status().equals("Diesel tank is full"), refinery.status());
 			helper.succeed();
 		});
 	}
@@ -238,12 +299,12 @@ public final class OilGameTests {
 	/** Its parts, its place in the box of frames, and what comes back when it is broken. */
 	@GameTest(maxTicks = 20)
 	public void itFallsApartIntoItsParts(GameTestHelper helper) {
-		jack(helper, AT, "electric_motor");
+		jack(helper, AT, "basic");
 		BuildPlan plan = helper.getLevel().registryAccess().lookupOrThrow(BuildPlan.KEY).getValue(NexTechOil.PUMPJACK.id());
-		check(helper, plan.steps().size() == PARTS.size() && plan.steps().getLast().parts().getFirst().moving().getFirst().slide().y < 0, "the plan is loaded");
+		check(helper, plan.steps().size() == 16 && plan.steps().getLast().parts().size() == 1 && plan.steps().stream().filter(s -> s.id().equals("pump_rod")).findFirst().orElseThrow().parts().getFirst().moving().getFirst().slide().y < 0, "the plan is loaded");
 		helper.getLevel().destroyBlock(helper.absolutePos(AT.offset(4, 3, 0)), true);
 		helper.runAfterDelay(2, () -> {
-			PARTS.forEach(p -> helper.assertItemEntityCountIs(part(p).getItem(), AT.offset(2, 1, 0), 6, 1));
+			helper.assertItemEntityCountIs(MachineKit.all().getFirst().item(), AT.offset(2, 1, 0), 6, 20);
 			helper.succeed();
 		});
 	}
@@ -252,7 +313,7 @@ public final class OilGameTests {
 	@GameTest(maxTicks = 5)
 	public void everythingHasARecipe(GameTestHelper helper) {
 		var recipes = helper.getLevel().recipeAccess();
-		for (String name : List.of("oil_surveyor", "wellhead", "pump_gearbox", "electric_motor", "heavy_electric_motor", "support_tower", "walking_beam", "connecting_rods", "pump_rod")) {
+		for (String name : List.of("oil_surveyor", "heavy_burner", "asphalt", "bottling/bitumen_lump")) {
 			check(helper, recipes.byKey(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE, NexTechOil.id(name))).isPresent(), "a recipe for " + name);
 		}
 		check(helper, MachineKit.all().contains(NexTechOil.PUMPJACK) && NexTechOil.CRUDE_OIL.defaultFluidState().is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID,
