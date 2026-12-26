@@ -7,9 +7,11 @@ import dev.bellum.gun.Aiming;
 import dev.bellum.gun.BellumSounds;
 import dev.bellum.gun.Cartridge;
 import dev.bellum.gun.Grip;
+import dev.bellum.gun.Dirt;
 import dev.bellum.gun.GunItem;
 import dev.bellum.gun.GunState;
 import dev.bellum.gun.Handling;
+import dev.bellum.gun.Jam;
 import dev.bellum.gun.MagazineItem;
 import dev.bellum.net.AimC2S;
 import dev.bellum.net.FireC2S;
@@ -137,6 +139,7 @@ public final class GunClient {
 	private static void tick(Minecraft client) {
 		LocalPlayer player = client.player;
 		Effects.tick(client);
+		HandlingClient.tick();
 		if (player == null || client.isPaused()) {
 			return;
 		}
@@ -181,7 +184,8 @@ public final class GunClient {
 		if (doing != null && doing.handling() == Handling.CHECK && (int) doing.ticks() == CHECKED) {
 			GunState state = GunItem.state(now);
 			client.gui.setOverlayMessage(Component.translatable("bellum.check", Component.translatable(state.magazine().map(magazine -> "bellum.magazine." + MagazineItem.fullness(magazine)).orElse("bellum.check.none")),
-					Component.translatable(state.chamber().isPresent() ? "bellum.chamber.loaded" : "bellum.chamber.empty")), false);
+					Component.translatable(state.jam() == Jam.STUCK || state.jam() == Jam.FEED ? "bellum.chamber.blocked" : state.chamber().isPresent() ? "bellum.chamber.loaded" : "bellum.chamber.empty"),
+					Component.translatable("bellum.dirt." + Dirt.grade(state.dirt()))), false);
 		}
 	}
 
@@ -234,6 +238,10 @@ public final class GunClient {
 		cooldown = GunItem.FASTEST;
 		ItemStack stack = player.getMainHandItem();
 		GunState state = GunItem.state(stack);
+		if (state.jam() != Jam.NONE) { // the trigger is dead, and one looks why
+			Minecraft.getInstance().gui.setOverlayMessage(Component.translatable("bellum.jam." + state.jam().getSerializedName(), RELOAD.getTranslatedKeyMessage()), false);
+			return;
+		}
 		if (!state.canFire()) {
 			if (!state.open()) {
 				hear(player, BellumSounds.DRY, 0.5f);
@@ -245,10 +253,17 @@ public final class GunClient {
 		float[] drift = drift(player, 1);
 		Vec3 way = Vec3.directionFromRotation(player.getXRot() + drift[1], player.getYRot() + drift[0]);
 		ClientPlayNetworking.send(new FireC2S(way, seen(player, way)));
-		GunItem.state(stack, state.fired()); // the server says the same a moment later
+		if (state.clicks()) {
+			GunItem.state(stack, state.clicked());
+			hear(player, BellumSounds.DRY, 0.5f);
+			GunView.dryFire();
+			return;
+		}
+		GunState after = state.fired();
+		GunItem.state(stack, after); // the server says the same a moment later
 		HandlingClient.shot(player);
 		GunView.kick(player.getRandom(), aim, (1 + 0.8f * Grip.weakness(player)) * (1 - 0.25f * prone) * (alone(player) ? 1.5f : 1));
-		Effects.ownShot(player, cartridge, way);
+		Effects.ownShot(player, cartridge, way, after.jam() == Jam.STUCK);
 		hear(player, BellumSounds.SHOT, 1.6f);
 	}
 

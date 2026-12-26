@@ -364,13 +364,15 @@ if __name__ == "__main__":
     sheet_ = effects()
     g, mag, fmj, hp, spent = gun(), magazine(), cartridge("cartridge_9mm", False), cartridge("cartridge_9mm_hollow", True), case()
     for m in (g, mag, fmj, hp, spent): m.write()
+    SOOT, LEVELS = [(8, 32, -26, 34), (0, 26, -150, 24), (0, 24, 22, 20)], (0.35, 0.68, 1.0)  # the opening, the muzzle, the hammer; see Dirt.grade
+    g.grimy("corvus", SOOT, LEVELS)
     far = Model("case_far", 32, 0.8); far.bone("cartridge")
     far.lathe("case", "z", (0, 0), [(-9.5, 0), (-9.5, 4.8), (9.5, 4.8), (9.5, 0)], brass, 5); far.paint().write()
     import geo
     geo.DETAIL = globals()["DETAIL"] = 0.4  # for guns that are far away, on a small texture of its own
-    gun().write(name="corvus_far")
+    m = gun(); m.write(name="corvus_far"); m.grimy("corvus_far", SOOT, LEVELS)
     geo.DETAIL = globals()["DETAIL"] = 0.2
-    gun().write(name="corvus_low")
+    m = gun(); m.write(name="corvus_low"); m.grimy("corvus_low", SOOT, LEVELS)
     geo.DETAIL = globals()["DETAIL"] = 1.0
     NONE, BACK, COCKED = ("magazine", "round", "follower"), {"slide": ((0, 0, 36), (0, 0, 0)), "hammer": ((0, 0, 0), (30, 0, 0))}, {"hammer": ((0, 0, 0), (30, 0, 0))}
     gun_view, both = dict(view=(10, 106), turned=-24, light=(-0.35, 0.75, 0.75), strong=1.35), [(g, None, ()), (g, BACK, ())]

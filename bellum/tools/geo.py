@@ -23,6 +23,17 @@ def noise(*at):
         h = ((h ^ h >> 13) * 1274126177) & 0xffffffff
     return ((h ^ h >> 16) & 1023) / 1023
 
+def smooth(at, seed):
+    """Noise in space from 0 to 1 without edges, for many places at once."""
+    cell = np.floor(at).astype(np.int64); f = at - cell; f = f * f * (3 - 2 * f)
+    total = np.zeros(at.shape[:-1])
+    for k in range(8):
+        o = np.array((k & 1, k >> 1 & 1, k >> 2 & 1)); c = cell + o
+        h = (c[..., 0] * 374761393 + c[..., 1] * 668265263 + c[..., 2] * 2147483647 + seed * 1274126177) & 0xffffffff
+        h = ((h ^ h >> 13) * 1274126177) & 0xffffffff
+        total += ((h ^ h >> 16) & 1023) / 1023 * np.prod(np.where(o == 1, f, 1 - f), axis=-1)
+    return total
+
 class Side:
     """Where a texel is: u, v in mm on a piece of surface of size w, h; its name; how far the next sharp edge is, and which way it looks."""
     def __init__(self, u, v, w, h, name, part, px, edge, normal):
@@ -327,6 +338,47 @@ class Model:
         if p.turned: a, b = b, a
         inset = 0.06
         return (x + inset + a * (w - 2 * inset), y + inset + b * (h - 2 * inset))
+
+    def places(self):
+        """Where on the model each texel lies, in mm; not a number where nothing is."""
+        out = np.full((self.size, self.size, 3), np.nan)
+        for p in self.patches():
+            for f in p.faces:
+                at = np.array([self.uv(p, c[2]) for c in f]); pts = np.array([c[0] for c in f])
+                for a, b, c in ((0, 1, 2), (0, 2, 3)):
+                    d = (at[b][1] - at[c][1]) * (at[a][0] - at[c][0]) + (at[c][0] - at[b][0]) * (at[a][1] - at[c][1])
+                    if abs(d) < 1e-9: continue
+                    t = at[[a, b, c]]
+                    x0, y0 = np.maximum(0, np.floor(t.min(0)).astype(int)); x1, y1 = np.minimum(self.size - 1, np.floor(t.max(0)).astype(int))
+                    gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+                    wa = ((at[b][1] - at[c][1]) * (gx - at[c][0]) + (at[c][0] - at[b][0]) * (gy - at[c][1])) / d
+                    wb = ((at[c][1] - at[a][1]) * (gx - at[c][0]) + (at[a][0] - at[c][0]) * (gy - at[c][1])) / d
+                    wc = 1 - wa - wb
+                    inside = (wa > -0.6) & (wb > -0.6) & (wc > -0.6)
+                    spot = out[y0:y1 + 1, x0:x1 + 1]
+                    spot[inside] = (wa[..., None] * pts[a] + wb[..., None] * pts[b] + wc[..., None] * pts[c])[inside]
+        return out
+
+    def grimy(self, name, soot, levels):
+        """Saves the texture once more for each level of dirt, from 0 to 1: dust that lies in patches, and soot, thickest around the places (x, y, z, reach) where gas comes out."""
+        at = self.places()
+        known = ~np.isnan(at[..., 0])
+        at = np.where(known[..., None], at, 0)
+        dust = 0.6 * smooth(at / 17, 1) + 0.4 * smooth(at / 6, 2)
+        fine = smooth(at / 2.2, 3)
+        black = np.zeros(dust.shape)
+        for x, y, z, reach in soot:
+            black = np.maximum(black, np.clip(1.15 - np.linalg.norm(at - (x, y, z), axis=-1) / reach, 0, 1))
+        clean = np.asarray(self.image).astype(float)
+        for i, level in enumerate(levels, 1):
+            lies = np.clip((dust * 1.5 + 0.25 * fine - 1.35 + level) * 1.7, 0, 1) * (0.35 + 0.45 * level)
+            burnt = np.clip((black * 1.3 + 0.5 * fine - 0.75 + 0.45 * level) * 1.6, 0, 1) * (black > 0) * (0.45 + 0.45 * level)
+            c = clean[..., :3]
+            c = c + (np.array((112, 94, 70)) * (0.75 + 0.45 * fine[..., None]) - c) * lies[..., None]
+            c = c + (np.array((27, 24, 22)) * (0.8 + 0.5 * fine[..., None]) - c) * burnt[..., None]
+            out = np.dstack([np.where(known[..., None], c, clean[..., :3]), clean[..., 3]])
+            Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGBA").save(f"{ASSETS}/textures/gun/{name}_dirt{i}.png", optimize=True)
+        return self
 
     # ---------------------------------------------------------------- files
     def write(self, texture=True, name=None):

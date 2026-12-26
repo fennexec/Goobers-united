@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import java.io.Reader;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /** Models and movements, read when they are first needed and kept until the resource packs change. */
 public final class Models {
@@ -54,7 +55,8 @@ public final class Models {
 		if (!GEOMETRIES.containsKey(name)) {
 			Geometry geometry = null;
 			try {
-				geometry = new Geometry(read(name + ".geo"), Bellum.id("textures/gun/" + name + ".png"));
+				geometry = new Geometry(read(name + ".geo"), Stream.of("", "_dirt1", "_dirt2", "_dirt3").map(dirt -> Bellum.id("textures/gun/" + name + dirt + ".png"))
+						.filter(texture -> texture.getPath().endsWith(name + ".png") || Minecraft.getInstance().getResourceManager().getResource(texture).isPresent()).toArray(ResourceLocation[]::new));
 			} catch (RuntimeException e) {
 				LOGGER.error("No model {}", name, e);
 			}

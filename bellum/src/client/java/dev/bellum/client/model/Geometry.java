@@ -29,14 +29,15 @@ public final class Geometry {
 	private record Bone(String name, Bone parent, Vector3f pivot, float[] sides) {
 	}
 
-	private final ResourceLocation texture;
+	/** Clean, and then dirtier and dirtier if there are such pictures. */
+	private final ResourceLocation[] textures;
 	private final List<Bone> bones = new ArrayList<>();
 	private final Map<String, Bone> byName = new HashMap<>();
 	private final Vector3f least = new Vector3f(Float.MAX_VALUE);
 	private final Vector3f most = new Vector3f(-Float.MAX_VALUE);
 
-	Geometry(JsonObject file, ResourceLocation texture) {
-		this.texture = texture;
+	Geometry(JsonObject file, ResourceLocation... textures) {
+		this.textures = textures;
 		JsonObject model = file.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
 		JsonObject description = model.getAsJsonObject("description");
 		float width = description.get("texture_width").getAsFloat();
@@ -194,8 +195,8 @@ public final class Geometry {
 		}
 	}
 
-	/** Draws all bones but the hidden ones. */
-	public void submit(PoseStack poses, SubmitNodeCollector collector, Movement.Pose pose, Set<String> hidden, int light, int overlay) {
+	/** Draws all bones but the hidden ones. @param dirt see Dirt.grade */
+	public void submit(PoseStack poses, SubmitNodeCollector collector, Movement.Pose pose, Set<String> hidden, int dirt, int light, int overlay) {
 		List<PoseStack.Pose> places = new ArrayList<>(bones.size());
 		List<float[]> sides = new ArrayList<>(bones.size());
 		for (Bone bone : bones) {
@@ -208,7 +209,7 @@ public final class Geometry {
 			sides.add(bone.sides);
 			poses.popPose();
 		}
-		collector.submitCustomGeometry(poses, RenderType.entityCutout(texture), (at, consumer) -> {
+		collector.submitCustomGeometry(poses, RenderType.entityCutout(textures[Math.min(dirt, textures.length - 1)]), (at, consumer) -> {
 			for (int i = 0; i < places.size(); i++) {
 				draw(places.get(i), consumer, sides.get(i), light, overlay);
 			}
@@ -216,7 +217,7 @@ public final class Geometry {
 	}
 
 	public void submit(PoseStack poses, SubmitNodeCollector collector, int light) {
-		submit(poses, collector, Movement.Pose.STILL, Set.of(), light, OverlayTexture.NO_OVERLAY);
+		submit(poses, collector, Movement.Pose.STILL, Set.of(), 0, light, OverlayTexture.NO_OVERLAY);
 	}
 
 	private static void draw(PoseStack.Pose pose, VertexConsumer consumer, float[] sides, int light, int overlay) {

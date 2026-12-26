@@ -5,10 +5,14 @@ import com.mojang.math.Axis;
 import dev.bellum.client.effect.Effects;
 import dev.bellum.client.model.Geometry;
 import dev.bellum.client.model.HeldModel;
+import dev.bellum.client.model.Jammed;
 import dev.bellum.client.model.Models;
 import dev.bellum.client.model.Movement;
+import dev.bellum.gun.Cartridge;
+import dev.bellum.gun.Dirt;
 import dev.bellum.gun.GunItem;
 import dev.bellum.gun.GunState;
+import dev.bellum.gun.Jam;
 import dev.malady.client.api.Hands;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -229,8 +233,9 @@ public final class GunView {
 		if (state.open() || shot < SLIDE_TICKS) {
 			slide.z += state.open() ? OPEN * Math.min(1, shot / 0.5f) : OPEN * Mth.sin(Math.min(1, shot / SLIDE_TICKS + 0.12f) * Mth.PI);
 		}
-		slide.z = Mth.clamp(slide.z, 0, OPEN);
-		float cocks = Math.max(slide.z / OPEN, state.chamber().isPresent() || state.open() ? 1 : 0);
+		Jam jam = HandlingClient.jam(player, partialTick);
+		slide.z = Mth.clamp(Math.max(slide.z, Jammed.open(jam)), 0, OPEN);
+		float cocks = Math.max(slide.z / OPEN, jam != Jam.DUD && (state.chamber().isPresent() || state.open() || jam != Jam.NONE) ? 1 : 0);
 		pose.at("hammer").rotation().x += 30 * cocks;
 		float pull = Math.max(shot < 3 ? 1 - shot / 3 : 0, time - dry < 3 && time >= dry ? 1 - (time - dry) / 3 : 0);
 		pose.at("trigger").rotation().x += -16 * pull;
@@ -247,7 +252,8 @@ public final class GunView {
 			}
 			arm(poses, collector, model, pose, player, arm, arm == player.getMainArm(), light);
 		}
-		model.submit(poses, collector, pose, hidden, light, OverlayTexture.NO_OVERLAY);
+		model.submit(poses, collector, pose, hidden, Dirt.grade(state.dirt()), light, OverlayTexture.NO_OVERLAY);
+		Jammed.submit(poses, collector, model, pose, jam, state.chamber().orElse(Cartridge.FMJ_9MM), false, light);
 		poses.pushPose();
 		model.enter(poses, "muzzle", pose);
 		Vec3 muzzle = inWorld(poses);

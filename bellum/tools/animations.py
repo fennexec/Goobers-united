@@ -67,6 +67,43 @@ def racked():
     slide, left, turn, root, tilt = rack(0.0)
     return 0.85, {"slide": bone(slide), "left_hand": bone(left, turn), "root": bone(root, tilt), "camera": head({0.0: O, 0.20: (0.2, 0.4, -0.5), 0.35: (0.5, 0.7, -1.1), 0.48: (-0.4, 0.2, 0.5), 0.80: O})}
 
+LOOK, LOOK_TILT = (-52, 0, 0), (47, 39, 34)  # the muzzle turned inwards and the opening to the eyes
+PULL = (10, -30, -10)        # so the arm comes from below
+WAITS = (-60, -150, 60)      # the left hand, low and out of the way
+
+def clear_stuck():  # the case stands in the opening: looked at, one pull that does not do it, and a hard one
+    S = lambda back: (SLIDE[0] - 2, SLIDE[1] - 4, SLIDE[2] + back)
+    slide = {0.0: O, 0.55: (0, 0, 12), 0.62: (0, 0, 22), 0.68: (0, 0, 13), 0.80: (0, 0, 36), 1.02: (0, 0, 36), 1.065: O}
+    left = {0.0: O, 0.16: WAITS, 0.30: WAITS, 0.50: S(12), 0.55: S(12), 0.62: S(22), 0.68: S(13), 0.80: S(36), 1.02: S(36), 1.12: (SLIDE[0] - 24, SLIDE[1] - 10, SLIDE[2] + 56), 1.40: O}
+    turn = {0.0: O, 0.30: (10, -6, 6), 0.50: PULL, 1.02: PULL, 1.40: O}
+    root = {0.0: O, 0.22: LOOK, 0.45: (-54, 2, -2), 0.62: (-46, -4, 6), 0.68: (-52, 1, -2), 0.80: (-42, -8, 8), 0.88: (-44, 2, 4), 0.96: (-42, -6, 8), 1.065: (-46, 4, -8), 1.45: O}
+    tilt = {0.0: O, 0.22: LOOK_TILT, 0.45: (49, 40, 36), 0.62: (43, 36, 30), 0.68: (48, 40, 35), 0.80: (36, 38, 12), 0.88: (32, 36, 0), 0.96: (35, 38, 10), 1.065: (28, 26, 14), 1.45: O}
+    return 1.45, {"slide": bone(slide), "left_hand": bone(left, turn), "root": bone(root, tilt),
+                  "camera": head({0.0: O, 0.22: (1.0, 0.9, 0.6), 0.62: (1.3, 0.9, 0.9), 0.68: (0.9, 0.8, 0.5), 0.81: (1.5, 0.9, -0.6), 0.90: (1.0, 0.8, -1.1), 1.07: (-0.4, 0.2, 0.3), 1.42: O})}
+
+def clear_feed():  # a round presses against the barrel: only without the magazine it gets loose
+    mag, magr, left, turn, root, tilt = swap(True, 1.14)
+    wait = 0.76  # the slide is pulled in between
+    later = lambda keys: {**{a: v for a, v in keys.items() if a <= 0.57}, **{a + wait: v for a, v in keys.items() if a >= 0.57}}
+    S = lambda back: (SLIDE[0] - 2, SLIDE[1] - 4, SLIDE[2] + back)
+    mag, magr, left, turn, root, tilt = (later(k) for k in (mag, magr, left, turn, root, tilt))
+    for keys in (left, turn, root, tilt): keys.pop(0.60 + wait, None)
+    left.update({0.82: S(20), 0.86: S(20), 0.95: S(36), 1.04: S(36), 1.14: (SLIDE[0] - 14, SLIDE[1] + 8, SLIDE[2] + 58), 1.38: POUCH})
+    turn.update({0.82: PULL, 1.04: PULL, 1.38: (30, 10, 20)})
+    root.update({0.80: (-50, 0, 0), 0.86: (-50, 1, -2), 0.95: (-42, -7, 8), 1.06: (-46, 0, 2), 1.38: (4, 12, 30)})
+    tilt.update({0.80: (46, 38, 32), 0.86: (47, 39, 33), 0.95: (38, 37, 16), 1.06: (42, 37, 22), 1.38: (17, 15, -21)})
+    stop, a = (-7, 42, 0), wait
+    left.update({1.40 + a: stop, 1.50 + a: (stop[0] + 3, stop[1] - 3, stop[2]), 1.60 + a: stop, 1.86 + a: O}); turn.update({1.40 + a: (8, 6, -12), 1.60 + a: (8, 6, -12), 1.86 + a: O})
+    root.update({1.42 + a: (3, 10, 22), 1.51 + a: (3, 9, 21), 1.57 + a: (2, 13, 8), 1.88 + a: O}); tilt.update({1.42 + a: (11, 12, -15), 1.51 + a: (12, 12, -16), 1.57 + a: (3, 9, -12), 1.68 + a: (7, 7, -8), 1.90 + a: O})
+    slide = {0.0: O, 0.85: O, 0.86: (0, 0, 20), 0.95: (0, 0, 36), 1.90: (0, 0, 36), 2.00: O, 1.51 + a: O, 1.555 + a: (0, 0, -36)}  # from 0.95 on the gun itself holds it open
+    eyes = {0.0: O, 0.26: (0.5, 0.9, 0.9), 0.55: (1.3, 1.0, 1.1), 0.86: (0.6, 0.7, -0.4), 0.96: (1.0, 0.9, -1.1), 1.38: (1.5, 1.2, 1.2), 1.82: (1.2, 0.8, 0.9), 1.91: (-0.5, 0.6, 0.2), 2.00: (0.5, 0.5, 0.6), 2.33: (-0.4, 0.1, -0.3), 2.66: O}
+    look = 0.36  # first of all
+    moved = lambda keys: {a + look if a > 0 else 0.0: v for a, v in keys.items()}
+    mag, magr, left, turn, root, tilt, slide, eyes = (moved(k) for k in (mag, magr, left, turn, root, tilt, slide, eyes))
+    left.update({0.16: WAITS, 0.34: WAITS}); turn.update({0.34: (8, 0, 8)})
+    root.update({0.20: LOOK, 0.38: (-54, 2, -2)}); tilt.update({0.20: LOOK_TILT, 0.38: (49, 40, 36)}); eyes.update({0.20: (1.0, 0.5, 0.6), 0.36: (1.1, 0.5, 0.7)})
+    return 2.7 + look, {**with_magazine(mag, magr), "slide": bone(slide), "left_hand": bone(left, turn), "root": bone(root, tilt), "camera": head(eyes)}
+
 def check():  # half out and looked at, then the slide a little back
     mag = {0.0: O, 0.34: O, 0.56: (0, -62, 16.6), 1.16: (0, -62, 16.6), 1.36: (0, 2, 0), 1.42: O}
     left = {0.0: O, 0.30: UNDER, 0.34: UNDER, 0.56: (UNDER[0], UNDER[1] - 62, UNDER[2] + 16.6), 1.16: (UNDER[0], UNDER[1] - 62, UNDER[2] + 16.6), 1.36: (UNDER[0], UNDER[1] + 2, UNDER[2]), 1.44: UNDER,
@@ -108,4 +145,4 @@ def flipped(kind, v):  # Bedrock's x points the other way
 
 if __name__ == "__main__":
     with open(f"{ASSETS}/geo/corvus.animation.json", "w") as f:
-        json.dump(written({"reload": reload(), "reload_empty": reload_empty(), "unload": unload(), "rack": racked(), "check": check(), "draw": draw(), "safety": safety(), "dry": dry()}), f, separators=(",", ":"))
+        json.dump(written({"reload": reload(), "reload_empty": reload_empty(), "unload": unload(), "rack": racked(), "check": check(), "draw": draw(), "safety": safety(), "dry": dry(), "clear_stuck": clear_stuck(), "clear_feed": clear_feed()}), f, separators=(",", ":"))

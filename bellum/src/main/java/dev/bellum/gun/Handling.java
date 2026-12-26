@@ -14,7 +14,11 @@ public enum Handling {
 	RACK("rack", 17, -1, -1, 7, 11),
 	CHECK("check", 54, -1, -1, -1, -1),
 	SAFETY("safety", 6, -1, -1, -1, -1),
-	DRAW("draw", 13, -1, -1, -1, -1);
+	DRAW("draw", 13, -1, -1, -1, -1),
+	/** Turns the opening to the eyes and pulls the slide until the stuck case falls out. */
+	CLEAR_STUCK("clear_stuck", 29, -1, -1, 16, 21),
+	/** After a look: magazine out, slide back, magazine in, slide forward. */
+	CLEAR_FEED("clear_feed", 61, 18, 45, 26, 53);
 
 	public static final StreamCodec<ByteBuf, Handling> STREAM_CODEC = ByteBufCodecs.idMapper(ByIdMap.continuous(Handling::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO), Handling::ordinal);
 

@@ -1,13 +1,17 @@
 package dev.bellum.gun;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 
 public final class GunItem extends Item {
 	/** Ticks between two shots; nobody pulls a trigger faster. */
@@ -31,6 +35,11 @@ public final class GunItem extends Item {
 
 	public static void state(ItemStack stack, GunState state) {
 		stack.set(BellumItems.GUN, state);
+	}
+
+	@Override
+	public void inventoryTick(ItemStack stack, ServerLevel level, Entity carrier, @Nullable EquipmentSlot slot) {
+		Dirt.tick(stack, level, carrier, slot);
 	}
 
 	/** Nobody digs with a pistol. */

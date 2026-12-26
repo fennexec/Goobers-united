@@ -4,8 +4,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import dev.bellum.gun.BellumItems;
+import dev.bellum.gun.Cartridge;
+import dev.bellum.gun.Dirt;
 import dev.bellum.gun.GunItem;
 import dev.bellum.gun.GunState;
+import dev.bellum.gun.Jam;
 import dev.bellum.gun.Magazine;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
@@ -22,8 +25,8 @@ public record HeldModel(String geometry) implements SpecialModelRenderer<HeldMod
 	/** Blocks for a millimetre: larger than life, as all that Minecraft's hands hold. */
 	private static final float SCALE = 1 / 330f;
 
-	public record Look(Set<String> hidden, boolean open, boolean cocked) {
-		static final Look PLAIN = new Look(Set.of(), false, false);
+	public record Look(Set<String> hidden, boolean open, boolean cocked, Jam jam, Cartridge round, int dirt) {
+		static final Look PLAIN = new Look(Set.of(), false, false, Jam.NONE, Cartridge.FMJ_9MM, 0);
 	}
 
 	/** Which parts of a gun or magazine are not there. */
@@ -38,10 +41,10 @@ public record HeldModel(String geometry) implements SpecialModelRenderer<HeldMod
 	public Look extractArgument(ItemStack stack) {
 		if (stack.getItem() instanceof GunItem) {
 			GunState state = GunItem.state(stack);
-			return new Look(missing(state.magazine().orElse(null)), state.open(), state.open() || state.chamber().isPresent());
+			return new Look(missing(state.magazine().orElse(null)), state.open(), state.open() || state.chamber().isPresent() && state.jam() != Jam.DUD || state.jam() == Jam.STUCK, state.jam(), state.chamber().orElse(Cartridge.FMJ_9MM), Dirt.grade(state.dirt()));
 		}
 		Magazine magazine = stack.get(BellumItems.MAGAZINE_CONTENTS);
-		return magazine == null ? Look.PLAIN : new Look(missing(magazine), false, false);
+		return magazine == null ? Look.PLAIN : new Look(missing(magazine), false, false, Jam.NONE, Cartridge.FMJ_9MM, 0);
 	}
 
 	/** Nobody sees each screw from far away, and there may be many players. */
@@ -63,8 +66,8 @@ public record HeldModel(String geometry) implements SpecialModelRenderer<HeldMod
 		if (look != null && look.cocked) {
 			pose.at("hammer").rotation().x = 30;
 		}
-		if (look != null && look.open) {
-			pose.at("slide").position().z = dev.bellum.client.gun.GunView.OPEN;
+		if (look != null) {
+			pose.at("slide").position().z = look.open ? dev.bellum.client.gun.GunView.OPEN : Jammed.open(look.jam);
 		}
 		poses.pushPose();
 		poses.translate(0.5f, 0.5f, 0.5f);
@@ -72,7 +75,10 @@ public record HeldModel(String geometry) implements SpecialModelRenderer<HeldMod
 		if (!context.firstPerson() && context != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND && context != ItemDisplayContext.THIRD_PERSON_LEFT_HAND && geometry.equals("corvus")) {
 			poses.translate(0, 25, 55); // its middle, not its grip
 		}
-		model.submit(poses, collector, pose, look == null ? new HashSet<>() : look.hidden, light, overlay);
+		model.submit(poses, collector, pose, look == null ? new HashSet<>() : look.hidden, look == null ? 0 : look.dirt, light, overlay);
+		if (look != null) {
+			Jammed.submit(poses, collector, model, pose, look.jam, look.round, !version(poses, context).isEmpty(), light);
+		}
 		poses.popPose();
 	}
 

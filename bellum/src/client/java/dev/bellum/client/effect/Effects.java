@@ -141,7 +141,7 @@ public final class Effects {
 		ownAside = aside;
 	}
 
-	public static void ownShot(Player player, Cartridge cartridge, Vec3 way) {
+	public static void ownShot(Player player, Cartridge cartridge, Vec3 way, boolean stuck) {
 		boolean own = Minecraft.getInstance().options.getCameraType().isFirstPerson() && ownMuzzle != null;
 		Vec3 muzzle = own ? ownMuzzle : muzzle(player, way);
 		STREAKS.add(new Streak(muzzle.add(way.scale(1.5)), way.scale(cartridge.speed()), cartridge.drag(), false));
@@ -150,7 +150,15 @@ public final class Effects {
 		}
 		smoke(player, muzzle, way);
 		smokes = 26;
-		eject(player, way, own);
+		if (!stuck) {
+			eject(player, way, own);
+		}
+	}
+
+	/** One that was stuck, at last. */
+	public static void caseOut(Player player) {
+		boolean own = player == Minecraft.getInstance().player && Minecraft.getInstance().options.getCameraType().isFirstPerson() && ownPort != null;
+		eject(player, player.getLookAngle(), own);
 	}
 
 	public static void othersShot(ShotS2C shot) {
@@ -174,7 +182,9 @@ public final class Effects {
 				Vec3 muzzle = muzzle(shooter, way);
 				FLAMES.add(new Flame(shooter, muzzle, shooter.tickCount));
 				smoke(shooter, muzzle, way);
-				eject(shooter, way, false);
+				if (!shot.stuck()) {
+					eject(shooter, way, false);
+				}
 			}
 		}
 	}

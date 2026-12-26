@@ -18,8 +18,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.List;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -89,12 +89,18 @@ public final class Guns {
 			return false;
 		}
 		FIRED.put(player.getUUID(), next + GunItem.FASTEST);
+		if (state.clicks()) {
+			GunItem.state(stack, state.clicked());
+			player.level().playSound(player, player, BellumSounds.DRY, SoundSource.PLAYERS, 0.5f, 1); // the shooter has heard it already
+			return false;
+		}
 		Cartridge cartridge = state.chamber().orElseThrow();
-		GunItem.state(stack, state.fired());
+		GunState after = state.fired();
+		GunItem.state(stack, after);
 		Vec3 from = player.getEyePosition();
 		Vec3 speed = way.normalize().scale(cartridge.speed());
 		Bullets.fire(player, cartridge, from, speed, seen);
-		ShotS2C shot = new ShotS2C(player.getId(), cartridge, from, speed);
+		ShotS2C shot = new ShotS2C(player.getId(), cartridge, from, speed, after.jam() == Jam.STUCK);
 		for (ServerPlayer other : PlayerLookup.around(player.level(), from, HEARD)) {
 			if (other != player) {
 				ServerPlayNetworking.send(other, shot);
@@ -136,7 +142,7 @@ public final class Guns {
 			return;
 		}
 		GunState state = GunItem.state(stack);
-		Handling handling = switch (asked) {
+		Handling handling = state.jam() != Jam.NONE && (asked == Handling.RELOAD || asked == Handling.RACK) ? state.jam().clearing() : switch (asked) {
 			case RELOAD, RELOAD_EMPTY, UNLOAD -> {
 				boolean spare = fullest(player) >= 0;
 				if (!spare || asked == Handling.UNLOAD) {
@@ -148,6 +154,7 @@ public final class Guns {
 				}
 				yield state.open() || state.chamber().isEmpty() ? Handling.RELOAD_EMPTY : Handling.RELOAD;
 			}
+			case CLEAR_STUCK, CLEAR_FEED -> null; // only as an answer
 			default -> asked;
 		};
 		if (handling == null) {
@@ -156,6 +163,8 @@ public final class Guns {
 		if (handling == Handling.SAFETY) {
 			GunItem.state(stack, state.withSafe(!state.safe()));
 			sound(player, BellumSounds.SAFETY, 0.4f);
+		} else {
+			GunItem.state(stack, state.withLuck(player.getRandom().nextInt())); // or all new guns would jam at the same shot
 		}
 		float pace = Grip.pace(player);
 		DOING.put(player.getUUID(), new Doing(handling, player.getInventory().getSelectedSlot(), pace));

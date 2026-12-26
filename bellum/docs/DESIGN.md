@@ -23,7 +23,7 @@ slide, hammer, trigger and magazine.
 | Fire | left click | only if a round is in the chamber and the safety is off |
 | Aim | right click | through the real sights; no crosshair while a gun is held |
 | Reload | R | swaps the magazine for the fullest one carried; the old one is kept. Without a loaded one, or sneaking, it is only taken out |
-| Rack the slide | hold R | chambers a round, throws out the one that was in there, clears a jam |
+| Rack the slide | hold R | chambers a round, throws out the one that was in there; with a jam, R clears it, held or not |
 | Check | N | tilts the gun and looks at magazine and chamber: roughly how full, never an exact number |
 | Safety | Y | |
 
@@ -73,6 +73,8 @@ into the chest.
 - Each gun carries dirt and the wear of barrel, slide and springs. Rain, mud and swimming add dirt.
 - Jams follow from dirt, wear, bad magazines and bad cartridges: failure to feed, a case stuck in the slide, a dud. Each looks
   different and is cleared by the matching movement. A clean, well-made gun practically never jams.
+- Numbers (`Dirt`): 250 shots fill a clean gun with dirt; one shot in some thousands jams when clean, one in 140 at half, one in 14 when filthy.
+  Whether a shot jams follows from the `luck` in the gun's state, so that the shooter's game shows it at once and always agrees with the server.
 - **Cleaning** is done by hand at the bench: take apart, brush, oil, put together.
 
 ## Production
@@ -112,7 +114,7 @@ Recipes are game recipes, not instructions: they name materials of the game and 
 
 1. **Shooting** (built 2026-12-25, except leaning on walls): the Corvus with model, animations and sounds; magazines and chamber; ballistics, materials, impacts. Items from the creative tab.
 2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with steps 1 and 2 of Malady's organs: bullets tell Malady what they went through, and it decides how animals die); aiming with a hurt body (built 2026-12-26); two players shooting at each other (tested 2026-12-26, `./gradlew runTwoPlayers`).
-3. **Dirt, wear, jams,** cleaning and taking apart.
+3. **Dirt, wear, jams,** cleaning and taking apart. Dirt and jams built 2026-12-26; still to do: the bench for cleaning, wear of the parts.
 4. **Handmade:** steel, bench, parts, assembly, hand press.
 5. **Machines** on NexTech power.
 6. **Balance,** game rules, guide, release. Then the next guns: shotgun, rifle, revolver.

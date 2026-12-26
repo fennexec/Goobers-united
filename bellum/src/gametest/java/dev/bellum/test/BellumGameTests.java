@@ -328,6 +328,95 @@ public final class BellumGameTests {
 		helper.succeed();
 	}
 
+	private static GunState loaded(dev.bellum.gun.Jam jam, int dirt, int luck) {
+		return new GunState(Optional.of(Cartridge.FMJ_9MM), Optional.of(Magazine.full(12, Cartridge.FMJ_9MM)), false, false, jam, dirt, luck);
+	}
+
+	@GameTest
+	public void dirtMakesJams(GameTestHelper helper) {
+		int[] wrong = new int[3];
+		int[][] kinds = new int[3][4];
+		int[] dirts = {0, 500, 1000};
+		for (int i = 0; i < 3; i++) {
+			GunState state = loaded(dev.bellum.gun.Jam.NONE, dirts[i], 77);
+			for (int shot = 0; shot < 40000; shot++) {
+				GunState after = state.clicks() ? state.clicked() : state.fired();
+				kinds[i][after.jam().ordinal()]++;
+				wrong[i] += after.jam() == dev.bellum.gun.Jam.NONE ? 0 : 1;
+				check(helper, after.luck() != state.luck(), "luck goes on");
+				check(helper, after.jam() == dev.bellum.gun.Jam.NONE == after.canFire(), "fires on or not: " + after);
+				int rounds = after.magazine().orElseThrow().rounds().size() + (after.chamber().isPresent() ? 1 : 0);
+				check(helper, rounds == (after.jam() == dev.bellum.gun.Jam.DUD ? 13 : 12), "no round gets lost: " + after);
+				state = loaded(dev.bellum.gun.Jam.NONE, dirts[i], after.luck());
+			}
+		}
+		System.out.println("JAMS of 40000 shots, clean, half and all dirty: " + java.util.Arrays.deepToString(kinds));
+		check(helper, wrong[0] < 30 && wrong[1] > 200 && wrong[1] < 500 && wrong[2] > 2400 && wrong[2] < 3200, "how often: " + java.util.Arrays.toString(wrong));
+		check(helper, java.util.Arrays.stream(kinds[2]).allMatch(many -> many > 400), "all kinds: " + java.util.Arrays.toString(kinds[2]));
+		GunState jammed = loaded(dev.bellum.gun.Jam.FEED, 321, -5);
+		var ops = helper.getLevel().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+		check(helper, GunState.CODEC.parse(ops, GunState.CODEC.encodeStart(ops, jammed).getOrThrow()).getOrThrow().equals(jammed), "is saved");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void jamsAreClearedByHand(GameTestHelper helper) {
+		var jams = List.of(dev.bellum.gun.Jam.STUCK, dev.bellum.gun.Jam.FEED, dev.bellum.gun.Jam.DUD);
+		List<ServerPlayer> players = new java.util.ArrayList<>();
+		for (int i = 0; i < jams.size(); i++) {
+			ServerPlayer player = player(helper, 1.5 + 2 * i, 3.5, BellumItems.loaded(Cartridge.FMJ_9MM));
+			GunState state = loaded(jams.get(i), 600, 5);
+			GunItem.state(player.getMainHandItem(), jams.get(i) == dev.bellum.gun.Jam.STUCK ? new GunState(Optional.empty(), state.magazine(), false, false, jams.get(i), 600, 5) : state);
+			check(helper, !Guns.fire(player, new Vec3(0, 1, 0.1), List.of()), "does not fire with " + jams.get(i));
+			Guns.begin(player, Handling.CLEAR_STUCK);
+			check(helper, !Guns.busy(player), "nobody asks for that");
+			Guns.begin(player, i == 0 ? Handling.RELOAD : Handling.RACK);
+			check(helper, Guns.busy(player), "clears " + jams.get(i));
+			players.add(player);
+		}
+		helper.runAfterDelay(70, () -> {
+			for (int i = 0; i < jams.size(); i++) {
+				ServerPlayer player = players.get(i);
+				GunState state = gun(player);
+				check(helper, state.canFire() && state.dirt() == 600 && state.magazine().orElseThrow().rounds().size() == 11, jams.get(i) + " is cleared: " + state);
+				int loose = player.getInventory().countItem(BellumItems.CARTRIDGE_9MM);
+				check(helper, loose == (jams.get(i) == dev.bellum.gun.Jam.STUCK ? 0 : 1), "the round that was in the way of " + jams.get(i) + ": " + loose);
+				check(helper, magazines(player) == 0, "no second magazine");
+			}
+			remove(players.toArray(ServerPlayer[]::new));
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 120)
+	public void gunsGetDirty(GameTestHelper helper) {
+		ServerPlayer shooter = player(helper, 5.5, 0.5, BellumItems.loaded(Cartridge.FMJ_9MM));
+		check(helper, Guns.fire(shooter, new Vec3(0, 1, 0.1), List.of()) && gun(shooter).dirt() == dev.bellum.gun.Dirt.SHOT, "soot: " + gun(shooter));
+		GunState state = loaded(dev.bellum.gun.Jam.NONE, 1000, 0);
+		while (!state.clicks()) {
+			state = state.withLuck(state.luck() + 1);
+		}
+		GunItem.state(shooter.getMainHandItem(), state);
+		helper.runAfterDelay(5, () -> check(helper, !Guns.fire(shooter, new Vec3(0, 1, 0.1), List.of()) && gun(shooter).jam() == dev.bellum.gun.Jam.DUD && gun(shooter).chamber().isPresent(), "only clicks: " + gun(shooter)));
+		ServerPlayer swims = player(helper, 2.5, 5.5, BellumItems.loaded(Cartridge.FMJ_9MM));
+		for (int y = 2; y < 4; y++) {
+			helper.setBlock(new net.minecraft.core.BlockPos(2, y, 5), net.minecraft.world.level.block.Blocks.WATER);
+		}
+		helper.onEachTick(() -> { // nobody ticks a player without a game
+			swims.updateSwimming();
+			swims.baseTick();
+			swims.getInventory().tick();
+			shooter.getInventory().tick();
+		});
+		helper.runAfterDelay(100, () -> {
+			int dirt = gun(swims).dirt();
+			check(helper, dirt >= 9 && dirt <= 24, "water brings dirt: " + dirt + ", in water: " + swims.isInWater());
+			check(helper, gun(shooter).dirt() == 1000, "never more than all: " + gun(shooter));
+			remove(shooter, swims);
+			helper.succeed();
+		});
+	}
+
 	@GameTest
 	public void nobodyFiresFasterThanTheGun(GameTestHelper helper) {
 		ServerPlayer shooter = player(helper, 5.5, 0.5, BellumItems.loaded(Cartridge.FMJ_9MM));

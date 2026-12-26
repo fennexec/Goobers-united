@@ -5,6 +5,7 @@ import dev.bellum.gun.BellumItems;
 import dev.bellum.gun.Cartridge;
 import dev.bellum.gun.GunItem;
 import dev.bellum.gun.GunState;
+import dev.bellum.gun.Jam;
 import dev.bellum.gun.Magazine;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -30,7 +31,7 @@ public final class BellumPictures implements FabricClientGameTest {
 			TwoShooters.run(context);
 			return;
 		}
-		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "hurt", "impacts", "fresh", "icons", "items") : List.of(only.split(","));
+		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "hurt", "jams", "impacts", "fresh", "icons", "items") : List.of(only.split(","));
 		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
 			TestServerContext server = world.getServer();
 			server.runCommand("gamemode survival @p");
@@ -54,6 +55,7 @@ public final class BellumPictures implements FabricClientGameTest {
 					case "prone" -> prone(context, server);
 					case "walk" -> walk(context, server);
 					case "hurt" -> hurt(context, server);
+					case "jams" -> jams(context, server);
 					case "icons" -> icons(context, server);
 					case "fresh" -> fresh(context, server);
 					case "water" -> water(context, server);
@@ -195,6 +197,77 @@ public final class BellumPictures implements FabricClientGameTest {
 		moments(context, "others-reload", 9, 16, 24);
 		context.waitTicks(20);
 		context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+	}
+
+	/** A gun whose next shot goes wrong in this way. */
+	private static void jamsNext(TestServerContext server, Jam jam) {
+		server.runOnServer(running -> {
+			GunState state = GunItem.state(BellumItems.loaded(Cartridge.FMJ_9MM)).withDirt(jam == Jam.FEED ? 600 : 900);
+			while (jam == Jam.DUD ? !state.clicks() : state.clicks() || state.fired().jam() != jam) {
+				state = state.withLuck(state.luck() + 1);
+			}
+			GunItem.state(running.getPlayerList().getPlayers().getFirst().getMainHandItem(), state);
+		});
+	}
+
+	private static GunState own(ClientGameTestContext context) {
+		return context.computeOnClient(client -> GunItem.state(client.player.getMainHandItem()));
+	}
+
+	private static void jams(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		server.runCommand("tp @p 0.5 " + Y + " 0.5 0 0");
+		for (int dirt = 0; dirt < 4; dirt++) { // what each stage looks like
+			int now = new int[] {0, 300, 600, 950}[dirt];
+			give(server, true);
+			server.runOnServer(running -> {
+				ItemStack gun = running.getPlayerList().getPlayers().getFirst().getMainHandItem();
+				GunItem.state(gun, GunItem.state(gun).withDirt(now));
+			});
+			context.waitTicks(20);
+			context.takeScreenshot("dirt-" + dirt);
+		}
+		for (Jam jam : List.of(Jam.STUCK, Jam.FEED, Jam.DUD)) {
+			String name = "jam-" + jam.getSerializedName();
+			give(server, true);
+			jamsNext(server, jam);
+			context.waitTicks(25);
+			input.pressMouse(0);
+			context.waitTicks(1);
+			GunState soon = own(context);
+			if (soon.jam() != jam) {
+				throw new AssertionError("this game has to know at once: " + soon);
+			}
+			context.waitTicks(12);
+			context.takeScreenshot(name);
+			GunState real = server.computeOnServer(running -> GunItem.state(running.getPlayerList().getPlayers().getFirst().getMainHandItem()));
+			if (!real.equals(soon)) {
+				throw new AssertionError("the server says " + real + ", this game said " + soon);
+			}
+			input.pressMouse(0); // in vain
+			context.waitTicks(2);
+			context.takeScreenshot(name + "-why");
+			if (!own(context).equals(soon)) {
+				throw new AssertionError("a jammed gun did something: " + own(context));
+			}
+			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+			camera = new double[] {-0.55, Y + 1.75, 1.5, -130, 22};
+			context.waitTicks(3);
+			context.takeScreenshot(name + "-others");
+			camera = null;
+			context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+			context.waitTicks(40);
+			input.pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_R);
+			switch (jam) {
+				case STUCK -> moments(context, name + "-clear", 3, 6, 9, 11, 13, 15, 17, 19, 21, 24);
+				case FEED -> moments(context, name + "-clear", 4, 7, 12, 17, 23, 25, 27, 35, 43, 47, 52, 55);
+				default -> moments(context, name + "-clear", 5, 8, 12);
+			}
+			context.waitTicks(16);
+			if (!own(context).canFire()) {
+				throw new AssertionError("still jammed: " + own(context));
+			}
+		}
 	}
 
 	private static void walls(ClientGameTestContext context, TestServerContext server) {
