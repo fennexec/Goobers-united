@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
@@ -14,9 +15,10 @@ import java.util.Optional;
  * @param chamber the round that the next shot fires
  * @param open    the slide is held back, after the last round or to show that nothing is in it
  * @param dirt    see {@link Dirt}
+ * @param made    how well
  * @param luck    decides whether the next shot jams, so that the shooter's computer knows it as soon as the server
  */
-public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine, boolean open, boolean safe, Jam jam, int dirt, int luck) {
+public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine, boolean open, boolean safe, Jam jam, int dirt, int luck, Made made) {
 	/** As a new one is handed over: no magazine, an empty chamber, and open so that everybody sees it. */
 	public static final GunState EMPTY = new GunState(Optional.empty(), Optional.empty(), true, false);
 	public static final Codec<GunState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -26,10 +28,11 @@ public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine,
 			Codec.BOOL.optionalFieldOf("safe", false).forGetter(GunState::safe),
 			Jam.CODEC.optionalFieldOf("jam", Jam.NONE).forGetter(GunState::jam),
 			Codec.intRange(0, Dirt.MOST).optionalFieldOf("dirt", 0).forGetter(GunState::dirt),
-			Codec.INT.optionalFieldOf("luck", 0).forGetter(GunState::luck)).apply(instance, GunState::new));
+			Codec.INT.optionalFieldOf("luck", 0).forGetter(GunState::luck),
+			Made.CODEC.optionalFieldOf("made", Made.SOUND).forGetter(GunState::made)).apply(instance, GunState::new));
 	public static final StreamCodec<ByteBuf, GunState> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.optional(Cartridge.STREAM_CODEC), GunState::chamber, ByteBufCodecs.optional(Magazine.STREAM_CODEC), GunState::magazine,
-			ByteBufCodecs.BOOL, GunState::open, ByteBufCodecs.BOOL, GunState::safe, Jam.STREAM_CODEC, GunState::jam, ByteBufCodecs.VAR_INT, GunState::dirt, ByteBufCodecs.INT, GunState::luck, GunState::new);
+			ByteBufCodecs.BOOL, GunState::open, ByteBufCodecs.BOOL, GunState::safe, Jam.STREAM_CODEC, GunState::jam, ByteBufCodecs.VAR_INT, GunState::dirt, ByteBufCodecs.INT, GunState::luck, Made.STREAM_CODEC, GunState::made, GunState::new);
 
 	// Of all jams
 	private static final float DUDS = 0.2f;
@@ -38,7 +41,7 @@ public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine,
 
 	/** A clean one. */
 	public GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine, boolean open, boolean safe) {
-		this(chamber, magazine, open, safe, Jam.NONE, 0, 0);
+		this(chamber, magazine, open, safe, Jam.NONE, 0, 0, Made.SOUND);
 	}
 
 	public boolean canFire() {
@@ -46,7 +49,7 @@ public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine,
 	}
 
 	private GunState with(Optional<Cartridge> chamber, Optional<Magazine> magazine, boolean open, Jam jam) {
-		return new GunState(chamber, magazine, open, safe, jam, dirt, luck);
+		return new GunState(chamber, magazine, open, safe, jam, dirt, luck, made);
 	}
 
 	public GunState withMagazine(Optional<Magazine> with) {
@@ -54,15 +57,19 @@ public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine,
 	}
 
 	public GunState withSafe(boolean on) {
-		return new GunState(chamber, magazine, open, on, jam, dirt, luck);
+		return new GunState(chamber, magazine, open, on, jam, dirt, luck, made);
 	}
 
 	public GunState withDirt(int now) {
-		return new GunState(chamber, magazine, open, safe, jam, Math.clamp(now, 0, Dirt.MOST), luck);
+		return new GunState(chamber, magazine, open, safe, jam, Math.clamp(now, 0, Dirt.MOST), luck, made);
 	}
 
 	public GunState withLuck(int now) {
-		return new GunState(chamber, magazine, open, safe, jam, dirt, now);
+		return new GunState(chamber, magazine, open, safe, jam, dirt, now, made);
+	}
+
+	public GunState withMade(Made how) {
+		return new GunState(chamber, magazine, open, safe, jam, dirt, luck, how);
 	}
 
 	public GunState dirtier(int by) {
@@ -92,9 +99,22 @@ public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine,
 		return with(Optional.empty(), magazine, magazine.isPresent(), Jam.NONE);
 	}
 
+	private float jams() {
+		return Dirt.jams(dirt) * made.jams();
+	}
+
+	/** Where the next bullet goes when the barrel points this way. */
+	public Vec3 strays(Vec3 way) {
+		Vec3 ahead = way.normalize();
+		Vec3 aside = ahead.cross(Math.abs(ahead.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
+		double far = Math.tan(Math.toRadians(made.spread())) * Math.sqrt(-2 * Math.log(1 - 0.98 * roll(3))); // most are near the middle
+		double around = 2 * Math.PI * roll(4);
+		return ahead.add(aside.scale(far * Math.cos(around))).add(aside.cross(ahead).scale(far * Math.sin(around))).normalize();
+	}
+
 	/** Whether the hammer will fall on the round in vain. */
 	public boolean clicks() {
-		return roll(1) < DUDS * Dirt.jams(dirt);
+		return roll(1) < DUDS * jams();
 	}
 
 	/** After it has. */
@@ -104,7 +124,7 @@ public record GunState(Optional<Cartridge> chamber, Optional<Magazine> magazine,
 
 	/** After a shot. */
 	public GunState fired() {
-		float roll = roll(2) / Dirt.jams(dirt);
+		float roll = roll(2) / jams();
 		GunState after;
 		if (roll < STUCK) {
 			after = with(Optional.empty(), magazine, false, Jam.STUCK);

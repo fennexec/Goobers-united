@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Lets the pictures look at the player from where they like. Only in the test mod. */
-@Mixin(Camera.class)
+@Mixin(value = Camera.class, priority = 2000)
 abstract class CameraTestMixin {
 	@Shadow
 	private boolean detached;

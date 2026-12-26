@@ -31,7 +31,11 @@ public final class BellumPictures implements FabricClientGameTest {
 			TwoShooters.run(context);
 			return;
 		}
-		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "hurt", "jams", "impacts", "fresh", "icons", "items") : List.of(only.split(","));
+		context.runOnClient(client -> { // or it stands still while its window is hidden
+			client.options.enableVsync().set(false);
+			client.options.framerateLimit().set(60);
+		});
+		List<String> scenes = only == null ? List.of("hip", "reload", "check", "others", "walls", "prone", "walk", "hurt", "jams", "bench", "impacts", "fresh", "icons", "items") : List.of(only.split(","));
 		try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create()) {
 			TestServerContext server = world.getServer();
 			server.runCommand("gamemode survival @p");
@@ -56,6 +60,7 @@ public final class BellumPictures implements FabricClientGameTest {
 					case "walk" -> walk(context, server);
 					case "hurt" -> hurt(context, server);
 					case "jams" -> jams(context, server);
+					case "bench" -> BenchPictures.run(context, server);
 					case "icons" -> icons(context, server);
 					case "fresh" -> fresh(context, server);
 					case "water" -> water(context, server);

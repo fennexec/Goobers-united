@@ -53,7 +53,7 @@ def slant(z, wide, y0, y1, by):
 def gun():
     m = Model("corvus", 512, 0.9)
     # ---------------------------------------------------------------- frame: a profile from the side, as if milled
-    m.bone("frame")
+    m.bone("frame"); m.bone("grips", "frame"); m.now = "frame"
     m.extrude("frame", "x", rounded([(-137, 13, 0), (-137, 4.5, 5), (-126, 0.5, 6), (-66, 0.5, 3), (-60, -1.5, 4), (-22, -1.5, 3), (-14, -6, 5), (8, -8, 5), (24, 0, 7), (34, 5, 6), (47, 6.5, 3.2), (46.5, 11, 2.6), (34, 11.6, 4), (24, 13, 0)]), -12, 12, frame, bevel=2.6)
     for i in range(3):
         m.extrude("rail", "x", rounded([(-128 + i * 13, 1.2, 0), (-127.2 + i * 13, -2, 0.8), (-119.8 + i * 13, -2, 0.8), (-119 + i * 13, 1.2, 0)], 1), -9.2, 9.2, frame, bevel=0.9, steps=1)
@@ -66,12 +66,14 @@ def gun():
     for i in range(13 if DETAIL == 1 else 0):  # cut across the front
         m.extrude("front rib", "y", rounded([(-6.5, -23.2, 1.2), (6.5, -23.2, 1.2), (7.5, -20, 0), (-7.5, -20, 0)], 1), -82 + i * 5.4, -79 + i * 5.4, dark, rings=[(-81.9 + i * 5.4, 1, 1, 0, -0.4 - 1.4 * math.sin(max(0, i - 2) / 10 * math.pi))], bevel=0.5, steps=1, **GRIP)
     m.extrude("grip foot", "y", rounded([(-13, -23, 7), (13, -23, 7), (13.6, 26, 7), (-13.6, 26, 7)]), -96, -90.5, frame, bevel=1.8, **GRIP)
+    m.now = "grips"
     panel = rounded([(-16, -4, 4), (-15, -30, 9), (-17, -60, 9), (-16.5, -88, 5), (20, -88, 5), (21.5, -60, 9), (22.5, -34, 9), (17, -4, 6)])
     m.both("grip panel", panel, 7, 17.2, grip_panel, bevel=4.2, steps=3, **GRIP)
     disc = lambda z, y, r, n=14: arc(z, y, r, 0, 360 - 360 / n, n - 1)
     m.both("medallion", disc(2, -21, 6.4), 16.8, 17.9, dark, cap=medallion, bevel=0.6, steps=1, **GRIP)
     for y in (-10, -82):
         m.both("screw", disc(1.5, y, 2.7, 10), 16, 17.4, bright, cap=lambda s: shade(bright(s), 0.35 if abs(s.v - s.h / 2) < 0.6 else 1), bevel=0.6, steps=1, **GRIP)
+    m.now = "frame"
     # trigger guard: one bent strap
     guard = rounded([(-62.5, 2, 0), (-64.5, -19, 0), (-66.5, -26.5, 5), (-54, -27.5, 8), (-28, -27, 9), (-17, -17, 6), (-12, -8, 0)], 4)[0:]
     m.extrude("guard", "x", band(guard, 3.8), -5, 5, frame, bevel=1.5)
@@ -101,6 +103,7 @@ def gun():
     m.lathe("barrel", "z", (0, 26), [(-140, 3.9), (-152.2, 4.1), (-153, 5), (-153, 6.4), (-152, 7.4), (-40, 7.4)], bright, 16)
     m.lathe("bore", "z", (0, 26), [(-146, 0), (-146, 4.2)], hole, 16)
     m.extrude("chamber", "z", rounded([(9, 17, 0), (9, 31, 4), (6, 36.8, 3), (-6, 36.8, 3), (-9, 31, 4), (-9, 17, 0)]), -47, -9.6, bright, bevel=0.6, steps=1)
+    m.bone("rod", "root", (0, 16.6, -40))
     m.lathe("guide rod", "z", (0, 16.6), [(-148.6, 0), (-148.6, 2.2), (-148, 3), (-130, 3)], dark, 12)
     # ---------------------------------------------------------------- slide: open on the right and above from -46 to -10
     m.bone("slide", "root", (0, 26, 0))

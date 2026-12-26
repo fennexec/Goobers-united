@@ -290,7 +290,7 @@ class Model:
         for p in self.patches():
             p.turned = p.name in ("side", "round") and p.h > p.w * 1.0
             w, h = (p.h, p.w) if p.turned else (p.w, p.h)
-            pw, ph = max(1, round(w * self.density)), max(1, round(h * self.density))
+            pw, ph = min(self.size, max(1, round(w * self.density))), max(1, round(h * self.density))
             jobs.setdefault((p.part, p.name, pw, ph), []).append(p)
         x = y = row = 0
         for (part, name, pw, ph), users in sorted(jobs.items(), key=lambda j: (-j[0][3], -j[0][2], j[0])):

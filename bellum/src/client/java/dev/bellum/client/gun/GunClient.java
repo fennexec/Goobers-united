@@ -2,6 +2,7 @@ package dev.bellum.client.gun;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.bellum.Bellum;
+import dev.bellum.bench.Bench;
 import dev.bellum.client.effect.Effects;
 import dev.bellum.gun.Aiming;
 import dev.bellum.gun.BellumSounds;
@@ -132,7 +133,7 @@ public final class GunClient {
 		BlockState state = client.level.getBlockState(hit.getBlockPos());
 		var block = state.getBlock();
 		opensSomething = state.getMenuProvider(client.level, hit.getBlockPos()) != null || block instanceof DoorBlock || block instanceof TrapDoorBlock || block instanceof FenceGateBlock || block instanceof ButtonBlock
-				|| block instanceof LeverBlock || block instanceof BedBlock;
+				|| block instanceof LeverBlock || block instanceof BedBlock || block instanceof Bench;
 		return opensSomething;
 	}
 
@@ -259,6 +260,7 @@ public final class GunClient {
 			GunView.dryFire();
 			return;
 		}
+		way = state.strays(way);
 		GunState after = state.fired();
 		GunItem.state(stack, after); // the server says the same a moment later
 		HandlingClient.shot(player);

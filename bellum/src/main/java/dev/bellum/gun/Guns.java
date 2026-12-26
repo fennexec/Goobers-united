@@ -98,7 +98,7 @@ public final class Guns {
 		GunState after = state.fired();
 		GunItem.state(stack, after);
 		Vec3 from = player.getEyePosition();
-		Vec3 speed = way.normalize().scale(cartridge.speed());
+		Vec3 speed = state.strays(way).scale(cartridge.speed());
 		Bullets.fire(player, cartridge, from, speed, seen);
 		ShotS2C shot = new ShotS2C(player.getId(), cartridge, from, speed, after.jam() == Jam.STUCK);
 		for (ServerPlayer other : PlayerLookup.around(player.level(), from, HEARD)) {

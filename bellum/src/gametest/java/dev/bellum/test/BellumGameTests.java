@@ -1,5 +1,9 @@
 package dev.bellum.test;
 
+import dev.bellum.bench.Act;
+import dev.bellum.bench.Bench;
+import dev.bellum.bench.BenchEntity;
+import dev.bellum.bench.Benches;
 import dev.bellum.gun.BellumItems;
 import dev.bellum.gun.Cartridge;
 import dev.bellum.gun.Grip;
@@ -7,7 +11,9 @@ import dev.bellum.gun.GunItem;
 import dev.bellum.gun.GunState;
 import dev.bellum.gun.Guns;
 import dev.bellum.gun.Handling;
+import dev.bellum.gun.Made;
 import dev.bellum.gun.Magazine;
+import dev.bellum.net.BenchC2S;
 import dev.bellum.wound.BulletWounds;
 import dev.malady.api.Health;
 import dev.malady.body.BodyStat;
@@ -23,6 +29,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.TrapDoorBlock;
@@ -329,7 +336,7 @@ public final class BellumGameTests {
 	}
 
 	private static GunState loaded(dev.bellum.gun.Jam jam, int dirt, int luck) {
-		return new GunState(Optional.of(Cartridge.FMJ_9MM), Optional.of(Magazine.full(12, Cartridge.FMJ_9MM)), false, false, jam, dirt, luck);
+		return new GunState(Optional.of(Cartridge.FMJ_9MM), Optional.of(Magazine.full(12, Cartridge.FMJ_9MM)), false, false, jam, dirt, luck, dev.bellum.gun.Made.SOUND);
 	}
 
 	@GameTest
@@ -366,7 +373,7 @@ public final class BellumGameTests {
 		for (int i = 0; i < jams.size(); i++) {
 			ServerPlayer player = player(helper, 1.5 + 2 * i, 3.5, BellumItems.loaded(Cartridge.FMJ_9MM));
 			GunState state = loaded(jams.get(i), 600, 5);
-			GunItem.state(player.getMainHandItem(), jams.get(i) == dev.bellum.gun.Jam.STUCK ? new GunState(Optional.empty(), state.magazine(), false, false, jams.get(i), 600, 5) : state);
+			GunItem.state(player.getMainHandItem(), jams.get(i) == dev.bellum.gun.Jam.STUCK ? new GunState(Optional.empty(), state.magazine(), false, false, jams.get(i), 600, 5, dev.bellum.gun.Made.SOUND) : state);
 			check(helper, !Guns.fire(player, new Vec3(0, 1, 0.1), List.of()), "does not fire with " + jams.get(i));
 			Guns.begin(player, Handling.CLEAR_STUCK);
 			check(helper, !Guns.busy(player), "nobody asks for that");
@@ -535,5 +542,113 @@ public final class BellumGameTests {
 			remove(player);
 			helper.succeed();
 		});
+	}
+
+	private static final BlockPos BENCH = new BlockPos(3, 2, 3);
+
+	/** Faces south, so its right half is at the east. */
+	private static BenchEntity bench(GameTestHelper helper) {
+		helper.setBlock(BENCH.below(), Blocks.STONE);
+		BlockState left = Benches.BENCH.defaultBlockState().setValue(Bench.FACING, net.minecraft.core.Direction.SOUTH);
+		helper.getLevel().setBlock(helper.absolutePos(BENCH), left, 18); // both halves before either looks for the other
+		helper.getLevel().setBlock(helper.absolutePos(BENCH.east()), left.setValue(Bench.HALF, Bench.Half.RIGHT), 3);
+		return helper.getBlockEntity(BENCH, BenchEntity.class);
+	}
+
+	private static void say(ServerPlayer player, BenchEntity bench, BenchC2S.What what, int act, int value) {
+		bench.hear(player, new BenchC2S(bench.getBlockPos(), what, act, value));
+	}
+
+	private static void materials(ServerPlayer player) {
+		player.getInventory().setItem(9, new ItemStack(Items.IRON_INGOT, 5));
+		player.getInventory().setItem(10, new ItemStack(Items.IRON_INGOT, 5));
+		player.getInventory().setItem(11, new ItemStack(Items.IRON_NUGGET, 6));
+		player.getInventory().setItem(12, new ItemStack(Items.OAK_PLANKS, 3));
+	}
+
+	private static void use(GameTestHelper helper, ServerPlayer player, BlockPos at) {
+		BlockPos pos = helper.absolutePos(at);
+		helper.getLevel().getBlockState(pos).useWithoutItem(helper.getLevel(), player, new net.minecraft.world.phys.BlockHitResult(pos.getCenter(), net.minecraft.core.Direction.UP, pos, false));
+	}
+
+	@GameTest(maxTicks = 700)
+	public void aGunIsMadeAtTheBench(GameTestHelper helper) {
+		BenchEntity bench = bench(helper);
+		ServerPlayer smith = player(helper, 4, 5.2, ItemStack.EMPTY);
+		ServerPlayer other = player(helper, 3, 5.2, ItemStack.EMPTY);
+		say(smith, bench, BenchC2S.What.BEGIN, -1, 0);
+		check(helper, bench.act() == null, "nobody has stepped up yet");
+		use(helper, smith, BENCH.east()); // either half will do
+		say(smith, bench, BenchC2S.What.BEGIN, -1, 0);
+		check(helper, bench.act() == null, "nothing comes of nothing");
+		materials(smith);
+		materials(other);
+		use(helper, other, BENCH);
+		say(other, bench, BenchC2S.What.BEGIN, -1, 0);
+		check(helper, bench.act() == null, "someone else works here");
+		say(smith, bench, BenchC2S.What.BEGIN, -1, 0);
+		check(helper, bench.act() == Act.DRILL && smith.getInventory().countItem(Items.IRON_INGOT) == 2 && smith.getInventory().countItem(Items.IRON_NUGGET) == 0 && smith.getInventory().countItem(Items.OAK_PLANKS) == 1,
+				"takes what it needs, no more: " + smith.getInventory().countItem(Items.IRON_INGOT));
+		say(smith, bench, BenchC2S.What.DONE, 0, 100);
+		check(helper, bench.act() == Act.DRILL, "nobody drills in no time");
+		int at = 2;
+		for (Act act : Act.values()) {
+			at += act.fastest() + 1;
+			helper.runAtTickTime(at, () -> {
+				say(other, bench, BenchC2S.What.DONE, act.ordinal(), 100);
+				say(smith, bench, BenchC2S.What.DONE, act.ordinal() + 1, 100);
+				check(helper, bench.act() == act, "only the worker, and only this: " + bench.act() + " at " + act);
+				say(smith, bench, BenchC2S.What.DONE, act.ordinal(), act.part() == Act.Part.BARREL ? 300 : 40);
+			});
+		}
+		helper.runAtTickTime(at + 1, () -> {
+			GunState gun = gun(smith);
+			check(helper, smith.getMainHandItem().is(BellumItems.CORVUS) && gun.made().equals(new Made(100, 40)), "a gun with a good barrel that fits badly: " + gun.made());
+			check(helper, gun.chamber().isEmpty() && gun.magazine().orElseThrow().rounds().isEmpty() && gun.dirt() == 0, "empty and clean");
+			check(helper, bench.act() == null, "the bench is free again");
+			remove(smith, other);
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void aBrokenBenchGivesTheMaterialsBack(GameTestHelper helper) {
+		BenchEntity bench = bench(helper);
+		ServerPlayer smith = player(helper, 4, 5.2, ItemStack.EMPTY);
+		materials(smith);
+		use(helper, smith, BENCH);
+		say(smith, bench, BenchC2S.What.BEGIN, -1, 0);
+		say(smith, bench, BenchC2S.What.LEAVE, 0, 0);
+		check(helper, bench.act() == Act.DRILL && bench.worker() == null, "the work waits");
+		var saved = bench.saveWithFullMetadata(helper.getLevel().registryAccess());
+		check(helper, saved.toString().contains("iron_ingot"), "and is saved with what it was made of");
+		remove(smith);
+		helper.getLevel().destroyBlock(helper.absolutePos(BENCH.east()), true);
+		helper.runAfterDelay(3, () -> {
+			helper.assertBlockPresent(Blocks.AIR, BENCH);
+			helper.assertItemEntityCountIs(Items.IRON_INGOT, BENCH, 4, 8);
+			helper.assertItemEntityCountIs(Items.OAK_PLANKS, BENCH, 4, 2);
+			helper.assertItemEntityCountIs(Benches.ITEM, BENCH, 4, 1);
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void goodWorkShootsStraighterAndJamsLess(GameTestHelper helper) {
+		double[] astray = new double[3];
+		int[] jams = new int[3];
+		Vec3 way = new Vec3(0.3, 0.1, 1).normalize();
+		for (int i = 0; i < 3; i++) {
+			GunState gun = new GunState(Optional.of(Cartridge.FMJ_9MM), Optional.of(Magazine.full(12, Cartridge.FMJ_9MM)), false, false).withDirt(300).withMade(new Made(20 + 40 * i, 20 + 40 * i));
+			for (int luck = 0; luck < 4000; luck++) {
+				GunState now = gun.withLuck(luck * 7919);
+				astray[i] += Math.toDegrees(Math.acos(Math.min(1, now.strays(way).dot(way)))) / 4000;
+				jams[i] += now.fired().jam() == dev.bellum.gun.Jam.NONE ? 0 : 1;
+			}
+		}
+		check(helper, astray[0] > 2 * astray[1] && astray[1] > 2 * astray[2] && astray[0] < 1 && astray[2] < 0.05, "degrees astray: " + java.util.Arrays.toString(astray));
+		check(helper, jams[0] > 1.5 * jams[1] && jams[1] > 1.3 * jams[2], "jams in 4000: " + java.util.Arrays.toString(jams));
+		System.out.println("MADE astray " + java.util.Arrays.toString(astray) + " jams " + java.util.Arrays.toString(jams));
+		helper.succeed();
 	}
 }

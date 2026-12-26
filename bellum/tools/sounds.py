@@ -102,6 +102,13 @@ def flesh(seed):
     r = np.random.default_rng(seed); t = seconds(0.24)
     return band(white(r, t), 90, 900) * decay(t, 0.0015, 0.035) * 3 + np.sin(2 * np.pi * np.cumsum(70 + 130 * np.exp(-t / 0.018)) / RATE) * decay(t, 0.001, 0.04) + band(white(r, t), 1500, 4500) * decay(t, 0.004, 0.02) * 0.5
 
+def grind(seed, length, low, high, teeth, tone=0):
+    """A tool with teeth goes over steel or wood: teeth a second."""
+    r = np.random.default_rng(seed); t = seconds(length); shape = np.sin(np.pi * np.minimum(1, t / length)) ** 0.6
+    x = band(white(r, t), low, high) * (0.45 + 0.55 * np.abs(np.sin(np.pi * teeth * t + 0.8 * np.sin(9 * t))) ** 2)
+    if tone: x = x / np.max(np.abs(x)) + 0.22 * np.sin(2 * np.pi * tone * t + 2.5 * np.sin(2 * np.pi * 23 * t))
+    return x * shape
+
 SOUNDS = {}
 def save(name, samples, loud=0.9, subtitle=None, distance=None):
     """Variants end in a number."""
@@ -132,4 +139,15 @@ for i in (1, 2): save(f"hit_metal{i}", parts(90 + i, 0.4, (0, 1, heavy), (0, 0.6
 for i in (1, 2): save(f"hit_soft{i}", crackle(100 + i, 0.28, 90, 1100, 18, 0.04), 0.75, distance=32)
 for i in (1, 2): save(f"hit_flesh{i}", flesh(110 + i), 0.75, distance=32)
 for i in (1, 2, 3): save(f"case{i}", case(120 + i), 0.3)
+# At the bench
+for i in (1, 2, 3): save(f"bench_drill{i}", grind(130 + i, 0.42, 300, 3800, 26, 410 + 30 * i), 0.4, distance=12)
+for i in (1, 2): save(f"bench_rifle{i}", grind(140 + i, 0.55, 1400, 8000, 60, 1650), 0.35, distance=12)
+for i in (1, 2, 3): save(f"bench_saw{i}", grind(150 + i, 0.38, 900, 6500, 75), 0.5, distance=16)
+for i in (1, 2, 3): save(f"bench_file{i}", grind(160 + i, 0.40, 1800, 9500, 120), 0.4, distance=12)
+for i in (1, 2): save(f"bench_rasp{i}", grind(170 + i, 0.36, 250, 2600, 55), 0.5, distance=12)
+for i in (1, 2): save(f"bench_wind{i}", parts(180 + i, 0.3, (0, 0.8, light), (0.09, 0.6, light), (0.17, 0.7, light), (0, 0.10, lambda r: scrape(r, 0.25, 700, 3000))), 0.35, distance=10)
+for i in (1, 2, 3): save(f"bench_tap{i}", parts(190 + i, 0.3, (0, 1, heavy), (0.004, 0.7, lambda r: click(r, (1890, 3120, 4700), 0.22, 9000, 0.7))), 0.6, distance=16)
+for i in (1, 2): save(f"bench_lay{i}", parts(200 + i, 0.25, (0, 0.6, thud), (0.05, 0.25, light)), 0.4, distance=10)
+for i in (1, 2): save(f"bench_screw{i}", parts(210 + i, 0.32, (0, 0.5, lambda r: scrape(r, 0.3, 500, 2200)), (0.12, 0.3, light)), 0.35, distance=10)
+save("bench_click", mix(0.3, (0, 1, recorded("small_click", 0.11, 0.26)), (0.012, 0.7, recorded("bolt_click", 0.12, 0.36))), 0.6, distance=12)
 with open(ASSETS + "/sounds.json", "w") as f: json.dump(SOUNDS, f, indent="\t")

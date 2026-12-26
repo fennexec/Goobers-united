@@ -3,6 +3,7 @@ package dev.bellum.client.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.bellum.client.bench.BenchClient;
 import dev.bellum.client.gun.GunClient;
 import dev.bellum.client.gun.GunView;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -21,13 +22,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ItemInHandRendererMixin {
 	@Inject(method = "renderHandsWithItems", at = @At("HEAD"))
 	private void bellum$gun(float partialTick, PoseStack poses, SubmitNodeCollector collector, LocalPlayer player, int light, CallbackInfo info) {
+		if (BenchClient.works()) {
+			return; // the hands are at the bench
+		}
 		GunView.submit(poses, collector, player, partialTick, light);
 	}
 
 	@WrapMethod(method = "renderArmWithItem")
 	private void bellum$noArm(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing, ItemStack stack, float equip, PoseStack poses,
 			SubmitNodeCollector collector, int light, Operation<Void> original) {
-		if (!GunClient.holds(player)) {
+		if (!GunClient.holds(player) && !BenchClient.works()) {
 			original.call(player, partialTick, pitch, hand, swing, stack, equip, poses, collector, light);
 		}
 	}

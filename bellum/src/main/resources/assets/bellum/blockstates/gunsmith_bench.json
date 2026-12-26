@@ -1,0 +1,34 @@
+{
+	"variants": {
+		"facing=south,half=left": {
+			"model": "bellum:block/gunsmith_bench_left"
+		},
+		"facing=south,half=right": {
+			"model": "bellum:block/gunsmith_bench_right"
+		},
+		"facing=west,half=left": {
+			"model": "bellum:block/gunsmith_bench_left",
+			"y": 90
+		},
+		"facing=west,half=right": {
+			"model": "bellum:block/gunsmith_bench_right",
+			"y": 90
+		},
+		"facing=north,half=left": {
+			"model": "bellum:block/gunsmith_bench_left",
+			"y": 180
+		},
+		"facing=north,half=right": {
+			"model": "bellum:block/gunsmith_bench_right",
+			"y": 180
+		},
+		"facing=east,half=left": {
+			"model": "bellum:block/gunsmith_bench_left",
+			"y": 270
+		},
+		"facing=east,half=right": {
+			"model": "bellum:block/gunsmith_bench_right",
+			"y": 270
+		}
+	}
+}

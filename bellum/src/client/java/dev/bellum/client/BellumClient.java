@@ -1,6 +1,7 @@
 package dev.bellum.client;
 
 import dev.bellum.Bellum;
+import dev.bellum.client.bench.BenchClient;
 import dev.bellum.client.effect.Effects;
 import dev.bellum.client.gun.GunClient;
 import dev.bellum.client.gun.HandlingClient;
@@ -23,6 +24,7 @@ public final class BellumClient implements ClientModInitializer {
 		ConditionalItemModelProperties.ID_MAPPER.put(Bellum.id("gun"), GunLooks.CODEC);
 		Models.register();
 		GunClient.register();
+		BenchClient.register();
 		ClientPlayNetworking.registerGlobalReceiver(ShotS2C.TYPE, (payload, context) -> Effects.othersShot(payload));
 		ClientPlayNetworking.registerGlobalReceiver(ImpactS2C.TYPE, (payload, context) -> Effects.impact(payload));
 		ClientPlayNetworking.registerGlobalReceiver(HandlingS2C.TYPE, (payload, context) -> {

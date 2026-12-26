@@ -1,6 +1,7 @@
 package dev.bellum.gun;
 
 import dev.bellum.Bellum;
+import dev.bellum.bench.Benches;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
@@ -58,6 +59,7 @@ public final class BellumItems {
 	public static void register() {
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Bellum.id("bellum"), FabricItemGroup.builder().title(Component.translatable("itemGroup.bellum")).icon(() -> new ItemStack(CORVUS))
 				.displayItems((parameters, output) -> {
+					output.accept(Benches.ITEM);
 					output.accept(CORVUS);
 					output.accept(loaded(Cartridge.FMJ_9MM));
 					output.accept(CORVUS_MAGAZINE);

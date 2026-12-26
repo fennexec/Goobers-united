@@ -360,6 +360,24 @@ public final class Effects {
 		}
 	}
 
+	/** What a file or drill takes off. @param scale blocks for a millimetre */
+	public static void filings(Vec3 at, int many, int colour, float scale) {
+		ClientLevel level = level();
+		for (int i = Particles.count(many); level != null && i > 0; i--) {
+			RandomSource random = level.random;
+			Particles.add(level, Particles.SHARD + random.nextInt(2), 1, at.add(Particles.scatter(random, 5 * scale)), Particles.scatter(random, 0.008).add(0, 0.022, 0))
+					.size(3.2 * scale, 2.4 * scale).turn(random.nextInt(360), random.nextInt(60) - 30).colour(colour, 1).falls(0.007, 0.95).bounces(0.2).life(14 + random.nextInt(14));
+		}
+	}
+
+	/** Steel that is worked too fast smokes. */
+	public static void hot(Vec3 at) {
+		ClientLevel level = level();
+		if (level != null) {
+			Particles.add(level, Particles.SMOKE, 8, at, new Vec3(0, 0.02, 0).add(Particles.scatter(level.random, 0.003))).size(0.03, 0.12).turn(level.random.nextInt(360), 2).colour(0xB8B8BC, 0.35f).life(22);
+		}
+	}
+
 	private static void dust(ClientLevel level, Vec3 at, Vec3 out, int many, double size, int colour, float alpha, RandomSource random) {
 		for (int i = Particles.count(many); i > 0; i--) {
 			Particles.add(level, Particles.DUST, 8, at.add(out.scale(0.06)), out.scale(0.03 + 0.045 * i).add(Particles.scatter(random, 0.016))).life(14 + random.nextInt(14)).size(size * 0.25, size * (0.7 + 0.5 * random.nextDouble()))

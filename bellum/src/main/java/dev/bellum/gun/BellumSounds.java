@@ -26,6 +26,17 @@ public final class BellumSounds {
 	public static final SoundEvent HIT_FLESH = sound("hit_flesh");
 	public static final SoundEvent CASE = sound("case");
 
+	public static final SoundEvent BENCH_DRILL = sound("bench_drill");
+	public static final SoundEvent BENCH_RIFLE = sound("bench_rifle");
+	public static final SoundEvent BENCH_SAW = sound("bench_saw");
+	public static final SoundEvent BENCH_FILE = sound("bench_file");
+	public static final SoundEvent BENCH_RASP = sound("bench_rasp");
+	public static final SoundEvent BENCH_WIND = sound("bench_wind");
+	public static final SoundEvent BENCH_TAP = sound("bench_tap");
+	public static final SoundEvent BENCH_LAY = sound("bench_lay");
+	public static final SoundEvent BENCH_SCREW = sound("bench_screw");
+	public static final SoundEvent BENCH_CLICK = sound("bench_click");
+
 	private BellumSounds() {
 	}
 

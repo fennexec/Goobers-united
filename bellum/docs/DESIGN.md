@@ -91,6 +91,10 @@ Work happens in the world, as with Malady's hearth, not in a crafting grid.
 
 Quality (rough, sound, fine, precise) belongs to each part and decides spread, wear and jams. Parts can be replaced one by one.
 
+**As built (2026-12-26):** `bench/Act` lists the 17 steps, from drilling the barrel to pushing in the magazine, each with one of four things the mouse does: go round, push and pull, tap, carry. The bench wants 8 iron ingots, 6 iron nuggets and 2 planks before it begins; they lie on it until they are used, come back if it is broken, and unfinished work waits. Work that is too fast, crooked or beside the pin is worse. There are two qualities so far, not one for each part: the **barrel** (spread from 0.02 to half a degree) and the **fit** (0.6 to 4 times as many jams as a sound gun). Hurt arms tremble and limit what can be reached. Small parts (trigger, hammer, pins, magazine) have no work of their own yet, and iron stands in for steel.
+
+`client/bench/Layout` knows where everything is in each step, `Work` turns the mouse into work, `BenchRenderer` draws it. Others are only sent how far a step is; tools, hands, sounds and filings follow from that on their side.
+
 ### By machine (NexTech power)
 | Machine | Does |
 |---|---|
@@ -115,7 +119,7 @@ Recipes are game recipes, not instructions: they name materials of the game and 
 1. **Shooting** (built 2026-12-25, except leaning on walls): the Corvus with model, animations and sounds; magazines and chamber; ballistics, materials, impacts. Items from the creative tab.
 2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with steps 1 and 2 of Malady's organs: bullets tell Malady what they went through, and it decides how animals die); aiming with a hurt body (built 2026-12-26); two players shooting at each other (tested 2026-12-26, `./gradlew runTwoPlayers`).
 3. **Dirt, wear, jams,** cleaning and taking apart. Dirt and jams built 2026-12-26; still to do: the bench for cleaning, wear of the parts.
-4. **Handmade:** steel, bench, parts, assembly, hand press.
+4. **Handmade:** steel, bench, parts, assembly, hand press. Bench, parts and assembly built 2026-12-26; still to do: steel, hand press.
 5. **Machines** on NexTech power.
 6. **Balance,** game rules, guide, release. Then the next guns: shotgun, rifle, revolver.
 
@@ -131,7 +135,7 @@ Recipes are game recipes, not instructions: they name materials of the game and 
   and where it stops. `BulletWounds` makes wounds of it: entry and larger exit, bullet or fragments inside, bone splinters, broken bones, bruises behind armor, one cut for a graze.
   A 9 mm full metal jacket leaves about 350 of its 520 joules in a chest, a hollow point all. A player hit in heart or brain dies (`maladyDeadlyOrgans`).
 - **Armor** counts by the piece that covers the part (`Armor`): diamond holds a 9 mm, iron takes about 380 joules, leather nearly nothing; what is through once has to get out through it again.
-- **Making things:** `python3 tools/corvus.py [preview folder]`, `tools/animations.py`, `tools/sounds.py`. Animations are Bedrock files. The geometry is a Bedrock `poly_mesh` with rounded edges; whether Blockbench opens it has not been tried.
+- **Making things:** `python3 tools/corvus.py [preview folder]`, `tools/bench.py [preview folder]`, `tools/animations.py`, `tools/sounds.py`. Animations are Bedrock files. The geometry is a Bedrock `poly_mesh` with rounded edges; whether Blockbench opens it has not been tried.
 - **Tests:** `./gradlew runGameTest` (server), `BELLUM_SCENE=hip,reload,rack,check,others,walls,prone,walk,impacts,water,fresh,icons,items ./gradlew runClientGameTest` (pictures; any of these).
 - **Effects:** none of Minecraft's particles. `client/effect/Particles` (at most 500: smoke, dust, sparks, drops, shards), `Chips` (at most 220 pieces with the block's texture), at most 120 cases and 200 marks; all only on the client, and fewer with Minecraft's particle setting.
 - **Three versions of a gun:** full before one's own eyes (5444 sides), `_far` within 6 blocks (2508), `_low` beyond (1000).

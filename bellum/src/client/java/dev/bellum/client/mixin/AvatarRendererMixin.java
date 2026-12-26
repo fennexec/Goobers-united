@@ -1,5 +1,6 @@
 package dev.bellum.client.mixin;
 
+import dev.bellum.client.bench.BenchClient;
 import dev.bellum.client.gun.GunPose;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class AvatarRendererMixin {
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
 	private void bellum$gun(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo info) {
+		state.setData(BenchClient.KEY, avatar instanceof Player player ? BenchClient.reach(player) : null);
 		state.setData(GunPose.KEY, avatar instanceof Player player ? GunPose.of(player, partialTick) : null);
 	}
 }

@@ -1,6 +1,7 @@
 package dev.bellum;
 
 import dev.bellum.ballistics.Bullets;
+import dev.bellum.bench.Benches;
 import dev.bellum.gun.Aiming;
 import dev.bellum.gun.BellumItems;
 import dev.bellum.gun.BellumSounds;
@@ -24,6 +25,7 @@ public final class Bellum implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		BellumSounds.register();
+		Benches.register();
 		BellumItems.register();
 		Aiming.register();
 		Net.register();

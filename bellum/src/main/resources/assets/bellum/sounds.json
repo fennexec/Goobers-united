@@ -190,5 +190,147 @@
 				"name": "bellum:case3"
 			}
 		]
+	},
+	"bench_drill": {
+		"subtitle": "subtitles.bellum.bench_drill",
+		"sounds": [
+			{
+				"name": "bellum:bench_drill1",
+				"attenuation_distance": 12
+			},
+			{
+				"name": "bellum:bench_drill2",
+				"attenuation_distance": 12
+			},
+			{
+				"name": "bellum:bench_drill3",
+				"attenuation_distance": 12
+			}
+		]
+	},
+	"bench_rifle": {
+		"subtitle": "subtitles.bellum.bench_rifle",
+		"sounds": [
+			{
+				"name": "bellum:bench_rifle1",
+				"attenuation_distance": 12
+			},
+			{
+				"name": "bellum:bench_rifle2",
+				"attenuation_distance": 12
+			}
+		]
+	},
+	"bench_saw": {
+		"subtitle": "subtitles.bellum.bench_saw",
+		"sounds": [
+			{
+				"name": "bellum:bench_saw1",
+				"attenuation_distance": 16
+			},
+			{
+				"name": "bellum:bench_saw2",
+				"attenuation_distance": 16
+			},
+			{
+				"name": "bellum:bench_saw3",
+				"attenuation_distance": 16
+			}
+		]
+	},
+	"bench_file": {
+		"subtitle": "subtitles.bellum.bench_file",
+		"sounds": [
+			{
+				"name": "bellum:bench_file1",
+				"attenuation_distance": 12
+			},
+			{
+				"name": "bellum:bench_file2",
+				"attenuation_distance": 12
+			},
+			{
+				"name": "bellum:bench_file3",
+				"attenuation_distance": 12
+			}
+		]
+	},
+	"bench_rasp": {
+		"subtitle": "subtitles.bellum.bench_rasp",
+		"sounds": [
+			{
+				"name": "bellum:bench_rasp1",
+				"attenuation_distance": 12
+			},
+			{
+				"name": "bellum:bench_rasp2",
+				"attenuation_distance": 12
+			}
+		]
+	},
+	"bench_wind": {
+		"subtitle": "subtitles.bellum.bench_wind",
+		"sounds": [
+			{
+				"name": "bellum:bench_wind1",
+				"attenuation_distance": 10
+			},
+			{
+				"name": "bellum:bench_wind2",
+				"attenuation_distance": 10
+			}
+		]
+	},
+	"bench_tap": {
+		"subtitle": "subtitles.bellum.bench_tap",
+		"sounds": [
+			{
+				"name": "bellum:bench_tap1",
+				"attenuation_distance": 16
+			},
+			{
+				"name": "bellum:bench_tap2",
+				"attenuation_distance": 16
+			},
+			{
+				"name": "bellum:bench_tap3",
+				"attenuation_distance": 16
+			}
+		]
+	},
+	"bench_lay": {
+		"subtitle": "subtitles.bellum.bench_lay",
+		"sounds": [
+			{
+				"name": "bellum:bench_lay1",
+				"attenuation_distance": 10
+			},
+			{
+				"name": "bellum:bench_lay2",
+				"attenuation_distance": 10
+			}
+		]
+	},
+	"bench_screw": {
+		"subtitle": "subtitles.bellum.bench_screw",
+		"sounds": [
+			{
+				"name": "bellum:bench_screw1",
+				"attenuation_distance": 10
+			},
+			{
+				"name": "bellum:bench_screw2",
+				"attenuation_distance": 10
+			}
+		]
+	},
+	"bench_click": {
+		"subtitle": "subtitles.bellum.bench_click",
+		"sounds": [
+			{
+				"name": "bellum:bench_click",
+				"attenuation_distance": 12
+			}
+		]
 	}
 }
