@@ -15,6 +15,7 @@ import dev.malady.food.Nutrition;
 import dev.malady.hearth.Hearths;
 import dev.malady.hearth.Work;
 import dev.malady.herbs.Herbs;
+import dev.malady.hunting.Hunting;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
 import dev.malady.treatment.Kept;
@@ -56,6 +57,7 @@ public final class Malady implements ModInitializer {
 		Waters.register();
 		Hearths.register();
 		Herbs.register();
+		Hunting.register();
 		SmartWatch.register();
 		Devices.register();
 		HealthApp.register();

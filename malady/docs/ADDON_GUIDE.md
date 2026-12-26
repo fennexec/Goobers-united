@@ -80,8 +80,9 @@ Register all of this in your `ModInitializer`, on both sides. Ids are saved in w
   wounds with nothing in them. Each point of damage costs 3.5 % vitality besides.
 - **What it goes through:** `Anatomy.passage(entity, from, way)` gives the body parts, organs and bones on a line, in order and with their depth, in the
   stance the entity has now; null if nothing is known about such a body, empty if the line misses it. How far your weapon gets is up to you:
-  `passage.until(blocks)` cuts it off there. `Organ.gravity()` says how much worse than muscle it is, for mobs. `Health.deadly(player, passage)` says whether
-  it kills a player at once.
+  `passage.until(blocks)` cuts it off there. `Health.deadly(player, passage)` says whether it kills a player at once.
+- **Mobs:** right before you hurt one, call `damage = Health.struck(mob, shooter, passage, from, way, damage)` and do the damage it returns. The mob then bleeds, flees
+  and dies by what was hit, and its carcass shows the shot. Arrows and tridents of any mod do this by themselves.
 - **To try it:** `/malady injure <player> <type> <part> <severity> [<foreign body> <count>]`.
 
 When a mod is taken out of a world, its wounds disappear and all others stay.
@@ -94,4 +95,5 @@ When a mod is taken out of a world, its wounds disappear and all others stay.
 | where organs are, for mobs of your own (`tools/anatomy.py` writes Malady's) | `data/<namespace>/malady/anatomy/*.json` |
 | what keeps warm and dry | `data/<namespace>/malady/clothing/*.json` |
 | covers the breath, shades the eyes, measures vital signs | item tags `malady:covers_breath`, `malady:shades_eyes`, `malady:measures_vitals` |
+| what dresses animals well; which mobs do not bleed | item tag `malady:knives`; entity tag `malady:bloodless` |
 | who bites, who hits bluntly | entity tags `malady:bites`, `malady:blunt` |

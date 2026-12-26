@@ -9,6 +9,7 @@ import dev.malady.client.climate.ClimateClient;
 import dev.malady.client.device.DeviceClient;
 import dev.malady.client.dressing.DressingLayer;
 import dev.malady.client.hearth.HearthClient;
+import dev.malady.client.hunting.HuntingClient;
 import dev.malady.client.herbs.HerbClient;
 import dev.malady.client.wear.WearClient;
 import dev.malady.client.hud.ConditionHud;
@@ -52,5 +53,6 @@ public final class MaladyClient implements ClientModInitializer {
 		TreatingClient.register();
 		ClientTickEvents.END_CLIENT_TICK.register(TreatingClient::tick);
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Malady.id("treating"), TreatingClient::renderProgress);
+		HuntingClient.register();
 	}
 }

@@ -300,6 +300,7 @@ Everything is in `dev.malady.wear`, and `dev.malady.client.wear` for the looks. 
 | `maladyHealing` | how fast bodies heal |
 | `maladyClimate` | what cold and heat do; 0 nothing |
 | `maladyCollapse` (yes/no) | whether a body collapses before it dies |
+| `maladyHunting` (yes/no) | whether creatures bleed, flee and die by what was hit, and dead animals are dressed by hand |
 | `maladyDeadlyOrgans` (yes/no) | whether a hit in the brain or the heart kills a player at once ([ORGANS.md](ORGANS.md)) |
 | `maladyDifficulty` (yes/no) | on Easy thirst, hunger, tiredness, infection, cold and heat are a quarter weaker, on Hard a quarter stronger |
 

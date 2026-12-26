@@ -4,7 +4,7 @@
 	"compatibilityLevel": "JAVA_21",
 	"client": [
 		"AbstractClientPlayerMixin", "AbstractRecipeBookScreenMixin", "AnvilScreenMixin", "AvatarRendererMixin", "CameraMixin", "ClientLevelMixin", "CreativeModeInventoryScreenMixin", "EnchantmentScreenMixin", "GameRendererAccessor", "HumanoidModelMixin", "InventoryScreenMixin", "ItemInHandLayerMixin", "ItemInHandRendererMixin",
-		"LivingEntityRendererInvoker", "LevelRendererMixin", "KeyboardInputMixin", "LocalPlayerMixin", "OptionsMixin", "PlayerJumpMixin", "PlayerMoveMixin", "MinecraftMixin", "MultiPlayerGameModeMixin", "SectionCompilerMixin"
+		"LivingEntityRendererInvoker", "LivingEntityRendererMixin", "LevelRendererMixin", "KeyboardInputMixin", "LocalPlayerMixin", "OptionsMixin", "PlayerJumpMixin", "PlayerMoveMixin", "MinecraftMixin", "MultiPlayerGameModeMixin", "SectionCompilerMixin"
 	],
 	"injectors": { "defaultRequire": 1 }
 }

@@ -3,6 +3,8 @@ package dev.malady.client.anatomy;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.malady.anatomy.Anatomy;
+import dev.malady.anatomy.Organ;
+import dev.malady.hunting.Shot;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.client.Minecraft;
@@ -13,7 +15,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
+import org.joml.Vector3f;
+
+import java.util.List;
+import java.util.Set;
 
 /** Looks into bodies, to see whether the organs are where they belong: {@code /anatomy}, for operators, as it also shows who stands behind a wall. */
 public final class AnatomyView {
@@ -75,6 +82,48 @@ public final class AnatomyView {
 				box(pose, buffer, place, inside.box(), (inside.organ().bone() ? 0x50000000 : 0xB0000000) | inside.organ().colour());
 			}
 		}
+	}
+
+	/**
+	 * Into one body, with the ways through it.
+	 *
+	 * @param hit    the organs that are shown strongly
+	 * @param weight 0 to 1, to fade it in
+	 */
+	public static void inside(PoseStack poses, SubmitNodeCollector collector, Anatomy anatomy, LivingEntity body, Vec3 feet, Set<Organ> hit, List<Shot> shots, float weight) {
+		collector.order(LAST).submitCustomGeometry(poses, RenderType.textBackgroundSeeThrough(), (pose, buffer) -> {
+			for (boolean strong : new boolean[] {false, true}) { // the later ones cover the others
+				for (Anatomy.Part part : anatomy.parts()) {
+					Matrix4d place = anatomy.place(body, part, feet);
+					for (Anatomy.Inside inside : part.inside()) {
+						Organ organ = inside.organ();
+						if ((hit.contains(organ) && !organ.bone()) == strong) {
+							int alpha = strong ? 0xE0 : organ.bone() ? 0x68 : 0x58;
+							box(pose, buffer, place, inside.box(), (int) (alpha * weight) << 24 | organ.colour());
+						}
+					}
+				}
+			}
+			Matrix4d place = anatomy.body(body, feet);
+			for (Shot shot : shots) {
+				line(pose, buffer, place, shot, weight);
+			}
+		});
+	}
+
+	/** Thin inside of the body, and a mark where it went in. */
+	private static void line(PoseStack.Pose pose, VertexConsumer buffer, Matrix4d place, Shot shot, float weight) {
+		Vector3d in = new Vector3d(shot.in());
+		Vector3d way = new Vector3d(shot.out()).sub(in);
+		double length = way.length();
+		if (length < 0.01) {
+			return;
+		}
+		Matrix4d along = new Matrix4d(place).translate(in).rotate(new Quaterniond().rotationTo(new Vector3d(0, 0, 1), way.normalize()));
+		float far = (float) length;
+		box(pose, buffer, along, new Anatomy.Box(new Vector3f(-0.16f, -0.16f, -8), new Vector3f(0.16f, 0.16f, 0)), (int) (0x70 * weight) << 24 | 0xFFE9A0);
+		box(pose, buffer, along, new Anatomy.Box(new Vector3f(-0.22f, -0.22f, 0), new Vector3f(0.22f, 0.22f, far)), (int) (0xFF * weight) << 24 | 0xFFD23C);
+		box(pose, buffer, along, new Anatomy.Box(new Vector3f(-0.6f, -0.6f, -0.15f), new Vector3f(0.6f, 0.6f, 0.15f)), (int) (0xFF * weight) << 24 | 0xFF5A3C);
 	}
 
 	private static void box(PoseStack.Pose pose, VertexConsumer buffer, Matrix4d place, Anatomy.Box box, int colour) {

@@ -1,0 +1,32 @@
+{
+	"entities": [
+		"minecraft:cave_spider"
+	],
+	"scale": 0.7,
+	"parts": [
+		{
+			"part": "head",
+			"box": {"from": [-4.0, 5.0, 3.0], "to": [4.0, 13.0, 11.0]},
+			"pivot": [0.0, 9.0, 3.0],
+			"looks": true,
+			"inside": [
+				{"organ": "brain", "box": {"from": [-1.8, 8.5, 4.5], "to": [1.8, 11.5, 8.0]}}
+			]
+		},
+		{
+			"part": "torso",
+			"box": {"from": [-3.0, 6.0, -3.0], "to": [3.0, 12.0, 3.0]},
+			"inside": [
+				{"organ": "stomach", "box": {"from": [-1.8, 7.5, -2.4], "to": [1.8, 10.5, 2.4]}}
+			]
+		},
+		{
+			"part": "torso",
+			"box": {"from": [-5.0, 5.0, -15.0], "to": [5.0, 13.0, -3.0]},
+			"inside": [
+				{"organ": "heart", "box": {"from": [-0.9, 10.3, -12.0], "to": [0.9, 12.2, -4.5]}},
+				{"organ": "guts", "box": {"from": [-3.4, 6.0, -13.0], "to": [3.4, 10.0, -5.0]}}
+			]
+		}
+	]
+}

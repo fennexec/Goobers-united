@@ -1,6 +1,6 @@
 # Organs — design draft
 
-Asked for and approved 2026-12-26. Step 1 is built (2026-12-26): players, villagers and illagers, piglins, zombies, skeletons, cow, mooshroom, pig, sheep, wolf, fox, rabbit, chicken, horse, donkey, mule. The rest is still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
+Asked for and approved 2026-12-26. Steps 1 and 2 are built (2026-12-26). Fish, birds, squids and other small animals have no anatomy yet. Steps 3 to 5 are still to come. Models: the hit zones of Sniper Elite and theHunter: Call of the Wild.
 
 ## Core idea
 
@@ -73,6 +73,21 @@ Washing out, removing bullets and splinters, and closing the skin use the miniga
   grazes: the server does not know how far a leg is swung.
 - `/anatomy` (operators, on the client) shows parts and organs through the skin.
 - Arrows and tridents hit the part they strike, no longer one by chance. What they do to organs comes with steps 2 and 3.
+
+## How step 2 works
+
+- `Health.struck(...)` tells Malady what went through a creature; Malady does it itself for arrows and tridents, and Bellum for bullets. It returns the damage that is left to do: animals take half,
+  and never more than 35 % of their health from one hit, as their wounds do the rest. A brain hit kills at once. Animals as small as a chicken take the plain damage.
+- **Bleeding,** in % of the blood each second: heart 30, artery 8, each lung 4, liver 1.8, each kidney 1.4, stomach and guts 0.6 each, muscle 0.5. Only muscle stops by itself, after about 40 seconds.
+- **Slower:** a broken leg takes 35 % of the speed, blood loss up to 65 %. With a broken spine or less than 25 % of its blood, an animal lies down. A broken leg mends within three minutes.
+- **Flight:** 15 seconds, or until it falls if something inside is hit; away from the shooter. Others of its kind within 14 blocks start as well.
+- **Trail:** bright red from arteries, pink with bubbles from the lung, nearly black from liver and kidneys, brown from the guts. It stays for about 6 minutes, less in rain, at most 700 spots, and only
+  for those who had the animal loaded: it is gone after joining again.
+- **Carcass:** a wild, grown animal that a player has shot lies there for 5 minutes. Looking at it shows bones, organs, the way of each shot, the distance and how far it ran.
+- **Dressing** takes 3 seconds with a hunting knife. A sword works too, but halves hides, wool and feathers. Stomach and guts spoil half of the meat, each further hole 12 %; more than two holes halve the hide.
+  A clean kill, one shot that hit neither, gives the best of three rolls of Minecraft's loot.
+- Villagers, illagers and piglins bleed and limp too, but drop their loot as before. Undead, spiders, creepers and endermen (tag `malady:bloodless`) only have weak places. Pets are left out of flight and carcass.
+- The game rule `maladyHunting` turns all of this off.
 
 ## Fitting in
 

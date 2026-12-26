@@ -37,6 +37,7 @@ public final class Balance {
 	private static final Map<Rate, GameRules.Key<GameRules.IntegerValue>> PERCENT = new EnumMap<>(Rate.class);
 	private static GameRules.Key<GameRules.BooleanValue> collapse;
 	private static GameRules.Key<GameRules.BooleanValue> deadlyOrgans;
+	private static GameRules.Key<GameRules.BooleanValue> hunting;
 	private static GameRules.Key<GameRules.BooleanValue> difficulty;
 
 	private Balance() {
@@ -60,6 +61,7 @@ public final class Balance {
 		percent(Rate.EXPOSURE, "maladyClimate", defaults, all);
 		collapse = yes("maladyCollapse", defaults, all);
 		deadlyOrgans = yes("maladyDeadlyOrgans", defaults, all);
+		hunting = yes("maladyHunting", defaults, all);
 		difficulty = yes("maladyDifficulty", defaults, all);
 		if (!all.equals(defaults)) {
 			write(file, all);
@@ -127,6 +129,11 @@ public final class Balance {
 	/** Whether a hit in the brain or the heart kills a player at once. */
 	public static boolean deadlyOrgans(ServerLevel level) {
 		return level.getGameRules().getBoolean(deadlyOrgans);
+	}
+
+	/** Whether creatures bleed and run by what was hit, and dead animals are dressed by hand. */
+	public static boolean hunting(ServerLevel level) {
+		return level.getGameRules().getBoolean(hunting);
 	}
 
 	/** A rate before other mods change it. */

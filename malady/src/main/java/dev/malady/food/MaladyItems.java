@@ -121,6 +121,7 @@ public final class MaladyItems {
 						output.accept(item);
 					}
 					dev.malady.hearth.Hearths.items().forEach(output::accept);
+					output.accept(dev.malady.hunting.Hunting.KNIFE);
 					dev.malady.herbs.Herbs.items().forEach(output::accept);
 					Devices.items().forEach(output::accept);
 				}).build());

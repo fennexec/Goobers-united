@@ -109,6 +109,9 @@ public final class MaladyPictures implements FabricClientGameTest {
 			if (scenes.isEmpty() || scenes.contains("anatomy")) {
 				anatomy(context, server);
 			}
+			if (scenes.isEmpty() || scenes.contains("hunting")) {
+				hunting(context, server);
+			}
 			if (scenes.isEmpty() || scenes.contains("doors")) {
 				doors(context, server);
 			}
@@ -1146,6 +1149,16 @@ public final class MaladyPictures implements FabricClientGameTest {
 			}
 		}
 		server.runCommand("kill @e[type=!player]");
+		String[] more = {"goat", "polar_bear", "llama", "camel", "cat", "ocelot", "panda", "hoglin", "ravager", "turtle", "creeper", "enderman", "spider", "armadillo"};
+		for (int i = 0; i < more.length; i++) {
+			server.runCommand("summon " + more[i] + " " + (403.5 + i % 7 * 5) + " " + Y + " " + (12.5 + i / 7 * 9) + " {NoAI:1b,Silent:1b,Rotation:[65f,0f],PersistenceRequired:1b,IsImmuneToZombification:1b}");
+		}
+		context.waitTicks(20);
+		for (int i = 0; i < more.length; i++) {
+			look(context, 403.5 + i % 7 * 5 + 1.8, Y + 2.6, 12.5 + i / 7 * 9 - 3.8, 25, 20);
+			context.takeScreenshot("malady-more-" + more[i]);
+		}
+		server.runCommand("kill @e[type=!player]");
 		var input = context.getInput();
 		look(context, 418.3, Y + 1.2, 1.3, -110, 18);
 		context.waitTicks(25);
@@ -1170,6 +1183,83 @@ public final class MaladyPictures implements FabricClientGameTest {
 			dev.malady.client.anatomy.AnatomyView.show(false);
 			camera = null;
 		});
+	}
+
+	/** The player shoots the nearest animal of this kind through a point of its body, in blocks up from the ground and to the front. */
+	private static void shoot(TestServerContext server, String type, double y, double front, float damage) {
+		server.runOnServer(running -> {
+			var player = running.getPlayerList().getPlayers().getFirst();
+			var body = player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(30), mob -> net.minecraft.world.entity.EntityType.getKey(mob.getType()).getPath().equals(type)).getFirst();
+			var forward = net.minecraft.world.phys.Vec3.directionFromRotation(0, body.yBodyRot);
+			var way = new net.minecraft.world.phys.Vec3(0.1, -0.04, 1).normalize();
+			var from = body.position().add(forward.scale(front)).add(0, y, 0).subtract(way.scale(4));
+			var passage = dev.malady.anatomy.Anatomy.passage(body, from, way);
+			body.invulnerableTime = 0;
+			body.hurtServer(player.level(), body.damageSources().generic(), dev.malady.api.Health.struck(body, player, passage, from, way, damage));
+		});
+	}
+
+	/** A blood trail, animals that lie, a carcass that tells how it died, and dressing it. */
+	private static void hunting(ClientGameTestContext context, TestServerContext server) {
+		server.runCommand("clear @p");
+		server.runCommand("malady body reset @p");
+		server.runCommand("time set noon");
+		server.runCommand("tp @p 500.5 " + Y + " 0.5 0 15");
+		context.waitTicks(30);
+		String still = " {NoAI:1b,Silent:1b,Rotation:[90f,0f],PersistenceRequired:1b}";
+		server.runCommand("summon cow 500.5 " + Y + " 3.5" + still.replace("NoAI:1b,", ""));
+		context.waitTicks(5);
+		shoot(server, "cow", 1.1, 0.3, 4);
+		context.waitTicks(70);
+		look(context, 500.5, Y + 6, -1, 0, 35);
+		context.takeScreenshot("malady-hunt-trail-far");
+		look(context, 500.5, Y + 1.8, 2, 0, 50);
+		context.takeScreenshot("malady-hunt-trail-near");
+		server.runCommand("kill @e[type=!player]");
+		String[] mobs = {"cow", "pig", "sheep", "horse", "wolf", "fox", "chicken", "rabbit"};
+		for (int i = 0; i < mobs.length; i++) {
+			server.runCommand("summon " + mobs[i] + " " + (506.5 + i % 4 * 3) + " " + Y + " " + (8.5 + i / 4 * 4) + still);
+			server.runCommand("summon " + mobs[i] + " " + (524.5 + i % 4 * 3) + " " + Y + " " + (8.5 + i / 4 * 4) + still);
+		}
+		server.runCommand("tp @p 518.5 " + Y + " 3.5 0 15");
+		context.waitTicks(20);
+		server.runOnServer(running -> {
+			var player = running.getPlayerList().getPlayers().getFirst();
+			var way = new net.minecraft.world.phys.Vec3(0, 0, 1);
+			for (var body : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(30))) {
+				boolean kills = body.getX() < 519;
+				var spine = dev.malady.anatomy.Anatomy.of(body).parts().stream().filter(part -> part.part() == BodyPart.TORSO).findFirst().orElseThrow().box();
+				double high = kills ? 0.55 : 0.91; // the spine, for those on the right
+				var from = body.position().add(0, (spine.from().y + (spine.to().y - spine.from().y) * high) / 16 * dev.malady.anatomy.Anatomy.of(body).scale(), -4);
+				var passage = dev.malady.anatomy.Anatomy.passage(body, from, way);
+				float left = dev.malady.api.Health.struck(body, player, passage, from, way, 0.1f);
+				body.hurtServer(player.level(), body.damageSources().generic(), kills ? 1000 : left);
+			}
+		});
+		context.waitTicks(40);
+		look(context, 511, Y + 4, 3, 0, 32);
+		context.takeScreenshot("malady-hunt-dead");
+		look(context, 529, Y + 4, 3, 0, 32);
+		context.takeScreenshot("malady-hunt-down");
+		context.runOnClient(client -> dev.malady.client.anatomy.AnatomyView.show(false));
+		context.runOnClient(client -> camera = null);
+		server.runCommand("tp @p 506.5 " + Y + " 6.4 0 38");
+		context.runOnClient(client -> client.options.hideGui = false);
+		context.waitTicks(20);
+		context.takeScreenshot("malady-hunt-told");
+		server.runCommand("tp @p 515.5 " + Y + " 6.4 0 38");
+		context.waitTicks(20);
+		context.takeScreenshot("malady-hunt-told-horse");
+		server.runCommand("tp @p 506.5 " + Y + " 6.4 0 38");
+		server.runCommand("give @p malady:hunting_knife");
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0));
+		context.waitTicks(20);
+		context.getInput().pressKey(options -> options.keyUse);
+		moments(context, "dress", dev.malady.hearth.Work.Kind.DRESS, false, 6, 9, 12, 14);
+		moments(context, "dress", dev.malady.hearth.Work.Kind.DRESS, true, 22, 28);
+		context.waitTicks(50);
+		context.takeScreenshot("malady-hunt-done");
+		server.runCommand("kill @e[type=!player]");
 	}
 
 	private static void doors(ClientGameTestContext context, TestServerContext server) {

@@ -24,7 +24,9 @@ public final class Work {
 	public enum Kind {
 		CHOP(18, 9, false), SPLIT(22, 12, false), LAY(16, 9, true), TAKE(16, 8, true), DRILL(100, 99, true), MASON(44, 43, true), FIT(18, 11, true), STRIKE(22, 17, true),
 		/** At a mortar, see {@link dev.malady.herbs.Mortar}: a herb into it, its pestle, and the paste out of it. */
-		PUT(14, 8, true), GRIND(86, 80, true), SCOOP(20, 11, true);
+		PUT(14, 8, true), GRIND(86, 80, true), SCOOP(20, 11, true),
+		/** A dead animal, see {@link dev.malady.hunting.Hunting}. */
+		DRESS(70, 64, true);
 
 		/** How long it takes, and when it has its effect, in ticks. */
 		public final int ticks;

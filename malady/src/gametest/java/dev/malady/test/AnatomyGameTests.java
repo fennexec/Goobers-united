@@ -84,7 +84,7 @@ public final class AnatomyGameTests {
 		}
 		for (Aim aim : new Aim[] {new Aim(EntityType.COW, 0.92, 0.3, Organ.HEART), new Aim(EntityType.COW, 1.1, 0.3, Organ.LEFT_LUNG), new Aim(EntityType.COW, 0.98, -0.3, Organ.GUTS), new Aim(EntityType.COW, 1.33, 0.65, Organ.BRAIN),
 				new Aim(EntityType.PIG, 0.5, 0.32, Organ.HEART), new Aim(EntityType.SHEEP, 0.85, 0.32, Organ.HEART), new Aim(EntityType.WOLF, 0.55, 0.2, Organ.HEART), new Aim(EntityType.HORSE, 0.95, 0.55, Organ.HEART),
-				new Aim(EntityType.CHICKEN, 0.42, 0.15, Organ.HEART), new Aim(EntityType.ZOMBIE, 1.8, 0, Organ.BRAIN)}) {
+				new Aim(EntityType.CHICKEN, 0.42, 0.15, Organ.HEART), new Aim(EntityType.GOAT, 0.55, 0.36, Organ.HEART), new Aim(EntityType.CAMEL, 1.5, 0.5, Organ.HEART), new Aim(EntityType.SPIDER, 0.62, 0.38, Organ.BRAIN), new Aim(EntityType.CREEPER, 1.42, 0, Organ.BRAIN), new Aim(EntityType.ENDERMAN, 2.6, 0, Organ.BRAIN), new Aim(EntityType.ZOMBIE, 1.8, 0, Organ.BRAIN)}) {
 			Mob mob = helper.spawnWithNoFreeWill(aim.type, new Vec3(3.5, 2, 3.5));
 			for (float yaw : new float[] {0, 130}) {
 				face(mob, yaw);
@@ -107,7 +107,7 @@ public final class AnatomyGameTests {
 	@GameTest
 	public void everythingIsInside(GameTestHelper helper) {
 		var all = helper.getLevel().registryAccess().lookupOrThrow(Anatomy.REGISTRY);
-		check(helper, all.size() >= 17, "all are loaded: " + all.keySet());
+		check(helper, all.size() >= 32, "all are loaded: " + all.keySet());
 		all.entrySet().forEach(entry -> entry.getValue().parts().forEach(part -> part.inside().forEach(inside -> {
 			for (int axis = 0; axis < 3; axis++) {
 				check(helper, inside.box().from().get(axis) >= part.box().from().get(axis) - 0.01 && inside.box().to().get(axis) <= part.box().to().get(axis) + 0.01 && inside.box().from().get(axis) < inside.box().to().get(axis),

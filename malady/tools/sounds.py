@@ -239,3 +239,24 @@ def grind(seed, pitch):
 for k, pitch in enumerate((1.0, 0.92, 1.1), 1):
     save(f"mortar_pound{k}", pound(50 + k, pitch), 0.6)
     save(f"mortar_grind{k}", grind(60 + k, pitch), 0.45)
+
+# ---------------------------------------------------------------- hunting
+
+def cut(seed, pitch):
+    """A blade through hide: a dull tearing rasp that speeds up, over something soft."""
+    noise = random.Random(seed)
+    samples = []
+    seconds = 0.42
+    low = lower = deep = grit = 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        low += 0.3 * pitch * (noise.uniform(-1, 1) - low)
+        lower += 0.3 * pitch * (low - lower)
+        deep += 0.02 * (lower - deep)
+        if i % int(260 - 380 * t) == 0:
+            grit = noise.random()
+        shape = min(1, t * 18) * (1 - t / seconds) ** 0.8
+        samples.append(((lower - deep) * (0.25 + grit) + 2.2 * deep) * shape)
+    return samples
+for k, pitch in enumerate((1.0, 0.86, 1.14), 1):
+    save(f"hide_cut{k}", cut(70 + k, pitch), 0.4)

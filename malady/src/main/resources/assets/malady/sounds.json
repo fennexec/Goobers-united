@@ -60,6 +60,14 @@
 			"malady:sterilizer_done"
 		]
 	},
+	"hide_cut": {
+		"subtitle": "subtitles.malady.hide_cut",
+		"sounds": [
+			"malady:hide_cut1",
+			"malady:hide_cut2",
+			"malady:hide_cut3"
+		]
+	},
 	"chop": {
 		"subtitle": "subtitles.malady.chop",
 		"sounds": [

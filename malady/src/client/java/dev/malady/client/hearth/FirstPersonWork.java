@@ -110,6 +110,7 @@ final class FirstPersonWork {
 			case DRILL -> drill(pose.ticks());
 			case MASON -> mason(pose.ticks());
 			case STRIKE -> strike(pose.ticks());
+			case DRESS -> dress(pose.ticks());
 			case PUT, GRIND, SCOOP -> throw new IllegalArgumentException("the hands are at a mortar"); // see MortarWork
 		};
 		return blend(scene, pose.weight(), stack);
@@ -186,6 +187,19 @@ final class FirstPersonWork {
 		Vector3f along = new Vector3f(-0.42f - 0.12f * stroke, 0.3f, -0.86f).normalize();
 		Quaternionf turn = Shape.TOOL.to(along, new Vector3f(-0.9f, 0.1f + 0.35f * stroke, 0.35f));
 		return new Scene(hand(new Vector3f(along).mul(0.12f).add(end), true), hand(-0.27f, -0.3f - 0.02f * in, -1.05f, false), new Item(new Vector3f(along).mul(HANDLE * 0.68f).add(end), turn, 0.68f));
+	}
+
+	/** Long cuts towards oneself, heard from 4 ticks into each, while the other hand holds the hide up. */
+	private static Scene dress(float tick) {
+		float beat = tick % 16;
+		float cut = beat < 4 ? 0 : beat < 12 ? smooth((beat - 4) / 8) : 1 - smooth((beat - 12) / 4);
+		float lifted = beat >= 12 ? Mth.sin((beat - 12) / 4 * Mth.PI) : 0;
+		float aside = 0.09f * Mth.sin((int) (tick / 16) * 2.1f); // each a bit beside the last one
+		Vector3f end = new Vector3f(0.3f + aside + 0.05f * cut, -0.27f - 0.04f * cut + 0.07f * lifted, -0.95f + 0.2f * cut);
+		Vector3f along = new Vector3f(-0.72f, -0.06f + 0.3f * lifted, -0.55f).normalize();
+		Quaternionf turn = Shape.TOOL.to(along, new Vector3f(0.05f, -0.95f, 0.3f));
+		return new Scene(hand(new Vector3f(along).mul(0.1f).add(end), true), hand(-0.27f + 0.4f * aside, -0.27f + 0.05f * cut, -1.05f + 0.06f * cut, false),
+				new Item(new Vector3f(along).mul(HANDLE * 0.62f).add(end), turn, 0.62f));
 	}
 
 	/** Three strikes past the other hand, down into the wood. */

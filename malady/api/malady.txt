@@ -30,6 +30,10 @@ dev.malady.anatomy.Anatomy | public dev.malady.anatomy.Anatomy(net.minecraft.cor
 dev.malady.anatomy.Anatomy | public static void register()
 dev.malady.anatomy.Anatomy | public static dev.malady.anatomy.Anatomy of(net.minecraft.world.entity.LivingEntity)
 dev.malady.anatomy.Anatomy | public static dev.malady.anatomy.Passage passage(net.minecraft.world.entity.LivingEntity, net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3)
+dev.malady.anatomy.Anatomy | public org.joml.Matrix4d body(net.minecraft.world.entity.LivingEntity, net.minecraft.world.phys.Vec3)
+dev.malady.anatomy.Anatomy | public double tall()
+dev.malady.anatomy.Anatomy | public double thick()
+dev.malady.anatomy.Anatomy | public double sinks()
 dev.malady.anatomy.Anatomy | public org.joml.Matrix4d place(net.minecraft.world.entity.LivingEntity, dev.malady.anatomy.Anatomy$Part, net.minecraft.world.phys.Vec3)
 dev.malady.anatomy.Anatomy | public final java.lang.String toString()
 dev.malady.anatomy.Anatomy | public final int hashCode()
@@ -112,6 +116,7 @@ dev.malady.api.Health | public static float pain(net.minecraft.world.entity.play
 dev.malady.api.Health | public static boolean collapsed(net.minecraft.world.entity.player.Player)
 dev.malady.api.Health | public static dev.malady.climate.Surroundings surroundings(net.minecraft.world.entity.player.Player)
 dev.malady.api.Health | public static boolean deadly(net.minecraft.server.level.ServerPlayer, dev.malady.anatomy.Passage)
+dev.malady.api.Health | public static float struck(net.minecraft.world.entity.LivingEntity, net.minecraft.world.entity.Entity, dev.malady.anatomy.Passage, net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, float)
 dev.malady.api.Health | public static boolean active(net.minecraft.server.level.ServerPlayer)
 dev.malady.api.Health | public static void healFully(net.minecraft.server.level.ServerPlayer)
 public interface dev.malady.api.HealthEvents$Collapsed

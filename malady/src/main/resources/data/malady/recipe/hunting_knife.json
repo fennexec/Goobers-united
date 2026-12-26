@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"pattern": [
+		" i",
+		"s "
+	],
+	"key": {
+		"i": "minecraft:iron_ingot",
+		"s": "minecraft:stick"
+	},
+	"result": {
+		"id": "malady:hunting_knife",
+		"count": 1
+	}
+}

@@ -223,6 +223,11 @@ public final class WorkClient {
 			float tap = Math.max(0, Mth.sin((pose.ticks - 3) / 9 * Mth.TWO_PI));
 			to.set(side * (2 + 1.5f * Mth.sin(pose.ticks / 18 * Mth.TWO_PI)), low, -9.5f - 3.5f * tap);
 			and.set(-side * 3.5f, low, -11.5f);
+		} else if (pose.kind == Work.Kind.DRESS) {
+			float beat = pose.ticks % 16;
+			float cut = beat < 4 ? 0 : beat < 12 ? (float) Mth.smoothstep((beat - 4) / 8) : 1 - (float) Mth.smoothstep((beat - 12) / 4);
+			to.set(side * (2.5f + 1.5f * Mth.sin((int) (pose.ticks / 16) * 2.1f)), low - 1.5f * (beat >= 12 ? Mth.sin((beat - 12) / 4 * Mth.PI) : 0), -13 + 5.5f * cut);
+			and.set(-side * 3, low - 1 - cut, -12 + cut);
 		} else if (pose.kind == Work.Kind.STRIKE) { // hits at 5, 11 and 17
 			float beat = (pose.ticks + 1) % 6;
 			float hit = pose.ticks > 18 ? 0 : beat < 4 ? 1 - beat / 4 : (beat - 4) / 2;

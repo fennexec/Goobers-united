@@ -6,12 +6,17 @@ import dev.malady.body.Bodies;
 import dev.malady.body.Body;
 import dev.malady.climate.Climate;
 import dev.malady.climate.Surroundings;
+import dev.malady.hunting.Hunting;
 import dev.malady.injury.Injuries;
 import dev.malady.injury.Injury;
 import dev.malady.injury.Trauma;
 import dev.malady.needs.Needs;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.UnaryOperator;
 
@@ -65,6 +70,19 @@ public final class Health {
 	/** Whether something that goes this way through a player kills at once: it hits the brain or the heart, and the game rule does not spare them. */
 	public static boolean deadly(ServerPlayer player, Passage passage) {
 		return passage.vital() && Balance.deadlyOrgans(player.level());
+	}
+
+	/**
+	 * Tells what something did on its way through a creature that is no player, right before it is hurt. It then bleeds, flees and dies by what was hit, and keeps the way to be looked at.
+	 * Arrows and tridents do this by themselves.
+	 *
+	 * @param shooter who did it, or null
+	 * @param passage what was reached, see {@link Passage#until}; from the same place in the same direction as given here
+	 * @param damage  what it would do anywhere
+	 * @return the damage to do instead: more for zombies and the like with a hit in the brain, less for animals, whose wounds do the rest
+	 */
+	public static float struck(LivingEntity body, @Nullable Entity shooter, Passage passage, Vec3 from, Vec3 way, float damage) {
+		return Hunting.struck(body, shooter, passage, from, way, damage);
 	}
 
 	/** Whether the body changes at all: not in creative or spectator mode, and not in peaceful. An illness should then stand still too. */

@@ -3,6 +3,7 @@ package dev.malady.anatomy;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.malady.Malady;
+import dev.malady.hunting.Hunting;
 import dev.malady.injury.BodyPart;
 import dev.malady.injury.Trauma;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistries;
@@ -186,6 +187,41 @@ public record Anatomy(HolderSet<EntityType<?>> entities, float scale, List<Part>
 		}
 	}
 
+	/** From the pixels of the whole body into the world: what {@link #place} does before the parts move against each other. */
+	public Matrix4d body(LivingEntity entity, Vec3 feet) {
+		double grown = entity.getScale() * entity.getAgeScale();
+		Matrix4d place = new Matrix4d().translation(feet.x, feet.y, feet.z).rotateY(Math.toRadians(-entity.yBodyRot));
+		switch (Stance.of(entity)) {
+			case SWIMMING -> place.translate(0, 0.3 * grown, -grown).rotateX(Math.PI / 2);
+			case CRAWLING -> place.translate(0, 0.13 * grown, -grown).rotateX(Math.PI / 2);
+			case LYING -> place.translate(0, 0.13 * grown, 0.7 * grown).rotateX(-Math.PI / 2);
+			default -> {
+				if (Hunting.carcass(entity) != null) { // on its side, as LivingEntityRenderer turns the dead
+					double fallen = Math.min(1, Math.sqrt(Math.max(0, entity.deathTime - 1) / 20.0 * 1.6));
+					place.translate(-tall() / 2 * grown * fallen, thick() / 2 * grown * fallen, 0).rotateZ(-Math.PI / 2 * fallen);
+				} else if (Hunting.down(entity)) {
+					place.translate(0, -sinks() * grown, 0);
+				}
+			}
+		}
+		return place.scale(scale * grown / 16);
+	}
+
+	/** How high it stands, in blocks. */
+	public double tall() {
+		return parts.stream().mapToDouble(part -> part.box.to.y).max().orElse(0) * scale / 16;
+	}
+
+	/** From side to side, in blocks. */
+	public double thick() {
+		return parts.stream().mapToDouble(part -> Math.max(part.box.to.x, -part.box.from.x)).max().orElse(0) * 2 * scale / 16;
+	}
+
+	/** How far an animal goes down when it lies on its folded legs, in blocks. */
+	public double sinks() {
+		return parts.stream().filter(part -> part.part == BodyPart.TORSO).mapToDouble(part -> part.box.from.y).min().orElse(0) * 0.85 * scale / 16;
+	}
+
 	/**
 	 * From the pixels of a part into the world, in the stance the entity has.
 	 *
@@ -193,16 +229,7 @@ public record Anatomy(HolderSet<EntityType<?>> entities, float scale, List<Part>
 	 */
 	public Matrix4d place(LivingEntity entity, Part part, Vec3 feet) {
 		Stance stance = Stance.of(entity);
-		double grown = entity.getScale() * entity.getAgeScale();
-		Matrix4d place = new Matrix4d().translation(feet.x, feet.y, feet.z).rotateY(Math.toRadians(-entity.yBodyRot));
-		switch (stance) {
-			case SWIMMING -> place.translate(0, 0.3 * grown, -grown).rotateX(Math.PI / 2);
-			case CRAWLING -> place.translate(0, 0.13 * grown, -grown).rotateX(Math.PI / 2);
-			case LYING -> place.translate(0, 0.13 * grown, 0.7 * grown).rotateX(-Math.PI / 2);
-			default -> {
-			}
-		}
-		place.scale(scale * grown / 16);
+		Matrix4d place = body(entity, feet);
 		boolean arm = part.part == BodyPart.RIGHT_ARM || part.part == BodyPart.LEFT_ARM;
 		double tilt = part.pitch;
 		if (stance == Stance.CROUCHING) {
