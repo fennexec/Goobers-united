@@ -88,6 +88,17 @@ def tools():
     m.bone("rod")  # with the cutter that makes the grooves
     m.lathe("pull rod", "x", (0, 0), [(-190, 0), (-190, 3.4), (-176, 3.4), (-174, 2.6), (-10, 2.6)], BRIGHT_, 8)
     m.lathe("pull grip", "y", (-4, 0), [(-34, 0), (-34, 6), (-30, 8), (30, 8), (34, 6), (34, 0)], HANDLE, 12)
+    m.bone("brush")  # brass bristles, at -100
+    m.extrude("brush back", "y", rounded([(-134, -7, 5), (-30, -7, 3), (0, -5, 4), (44, -6, 5), (44, 6, 5), (0, 5, 4), (-30, 7, 3), (-134, 7, 5)]), 0, 7, HANDLE, bevel=2)
+    for i in range(9): m.block("bristles", (-130 + i * 7.4, -9, -5.4), (-125 + i * 7.4, 0.5, 5.4), ribbed_(metal("#c79a4a", 0.1, 0.2)), 0.8)
+    m.bone("bore")   # the same on a rod
+    m.lathe("bore rod", "x", (0, 0), [(-150, 1.8), (-6, 1.8)], BRIGHT_, 8)
+    for i in range(8): m.lathe("bore bristles", "x", (0, 0), [(-190 + i * 5, 1.4), (-188.6 + i * 5, 3.9), (-186.6 + i * 5, 3.9), (-185 + i * 5, 1.4)], metal("#c79a4a", 0.1, 0.2), 10)
+    m.lathe("bore grip", "x", (0, 0), [(-8, 0), (-8, 5), (-2, 7), (24, 8), (34, 6), (36, 0)], HANDLE, 10)
+    m.bone("oiler")  # its tip at -43, -62
+    m.lathe("oil can", "y", (8, 0), [(-34, 0), (-34, 21), (-32, 22), (-12, 22), (-8, 19), (6, 9), (8, 6), (8, 0)], metal("#9c2f28", 0.04, 0.35, 0.25), 16)
+    m.lathe("oil cap", "y", (8, 0), [(7, 7), (13, 7), (14, 5), (14, 0)], metal("#a5854a", 0.04, 0.1), 12)
+    m.extrude("oil spout", "z", band([(4, 9), (-14, 16), (-30, -8), (-43, -62)], [5, 4.4, 3.4, 2]), -1.8, 1.8, metal("#a5854a", 0.04, 0.1), bevel=0.8, steps=1)
     m.bone("winder")  # stands in the vice; x along the rod, its handle to the right
     m.block("winder post", (-60, -30, -7), (-46, 12, 7), IRON, 2)
     m.block("winder post", (46, -30, -7), (60, 12, 7), IRON, 2)
@@ -179,8 +190,8 @@ if __name__ == "__main__":
         sheet = Image.new("RGBA", (1500, 1300), bg)
         sheet.alpha_composite(look([(s.image, s.quads())], (28, 0), 1500, 760, 2, (330, 110, 160), bg), (0, 0))
         x = 0
-        for n in ("file", "saw", "hammer", "driver", "rod"):
-            sheet.alpha_composite(look([(t.image, t.quads(hidden=[b for b in t.order if b != n]))], (25, 10), 300, 270, 1.3, (-70 if n not in ("driver",) else 0, 0 if n != "driver" else -25, 0), bg), (x, 760)); x += 300
+        for n in ("file", "saw", "brush", "oiler", "bore"):
+            sheet.alpha_composite(look([(t.image, t.quads(hidden=[b for b in t.order if b != n]))], (25, 10), 300, 270, 1.3, (-70 if n not in ("oiler",) else 0, 0 if n != "oiler" else -20, 0), bg), (x, 760)); x += 300
         x = 0
         for names in (("winder", "mandrel"), ("bar",), tuple(f"slide_block{i}" for i in range(9)) + ("offcut",), tuple(f"frame_block{i}" for i in range(9)), ("ingot",), ("plank",), ("coil",)):
             mm = t if "winder" in names else p

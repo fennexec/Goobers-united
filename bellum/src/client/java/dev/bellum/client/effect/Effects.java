@@ -370,6 +370,15 @@ public final class Effects {
 		}
 	}
 
+	/** A drop lands. */
+	public static void oil(Vec3 at, float scale) {
+		ClientLevel level = level();
+		if (level != null) {
+			Particles.add(level, Particles.DROP, 1, at.add(0, 8 * scale, 0), new Vec3(0, -0.008, 0)).size(3 * scale, 3 * scale).colour(0xC79A2E, 0.9f).falls(0.002, 0.98).life(5);
+			Particles.add(level, Particles.SPLAT, 1, at.add(0, scale, 0), Vec3.ZERO).flat().size(2 * scale, 8 * scale).colour(0xC79A2E, 0.55f).life(50);
+		}
+	}
+
 	/** Steel that is worked too fast smokes. */
 	public static void hot(Vec3 at) {
 		ClientLevel level = level();

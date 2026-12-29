@@ -76,6 +76,8 @@ into the chest.
 - Numbers (`Dirt`): 250 shots fill a clean gun with dirt; one shot in some thousands jams when clean, one in 140 at half, one in 14 when filthy.
   Whether a shot jams follows from the `luck` in the gun's state, so that the shooter's game shows it at once and always agrees with the server.
 - **Cleaning** is done by hand at the bench: take apart, brush, oil, put together.
+  Built 2026-12-26: whoever steps up to an empty bench with a gun in the hand can take it apart (12 steps, 10 without a magazine).
+  Of the dirt goes as large a part as the brushing and oiling is good. The gun waits on the bench if one leaves, and drops if it is broken.
 
 ## Production
 
@@ -118,7 +120,7 @@ Recipes are game recipes, not instructions: they name materials of the game and 
 
 1. **Shooting** (built 2026-12-25, except leaning on walls): the Corvus with model, animations and sounds; magazines and chamber; ballistics, materials, impacts. Items from the creative tab.
 2. **Wounds:** ways through the body, exits, bones, fragments, armor, both kinds of bullet (built 2026-12-26 with steps 1 and 2 of Malady's organs: bullets tell Malady what they went through, and it decides how animals die); aiming with a hurt body (built 2026-12-26); two players shooting at each other (tested 2026-12-26, `./gradlew runTwoPlayers`).
-3. **Dirt, wear, jams,** cleaning and taking apart. Dirt and jams built 2026-12-26; still to do: the bench for cleaning, wear of the parts.
+3. **Dirt, wear, jams,** cleaning and taking apart. Dirt, jams and cleaning built 2026-12-26; still to do: wear of the parts.
 4. **Handmade:** steel, bench, parts, assembly, hand press. Bench, parts and assembly built 2026-12-26; still to do: steel, hand press.
 5. **Machines** on NexTech power.
 6. **Balance,** game rules, guide, release. Then the next guns: shotgun, rifle, revolver.

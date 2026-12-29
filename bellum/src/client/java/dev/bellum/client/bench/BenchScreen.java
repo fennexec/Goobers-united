@@ -4,6 +4,9 @@ import dev.bellum.bench.Act;
 import dev.bellum.bench.Bench;
 import dev.bellum.bench.BenchEntity;
 import dev.bellum.bench.Material;
+import dev.bellum.gun.Dirt;
+import dev.bellum.gun.GunItem;
+import dev.bellum.gun.GunState;
 import dev.bellum.net.BenchC2S;
 import dev.malady.api.Health;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -57,13 +60,18 @@ public final class BenchScreen extends Screen {
 	@Override
 	protected void init() {
 		minecraft.options.hideGui = true;
-		begin = addRenderableWidget(Button.builder(Component.translatable("bellum.bench.begin"), button -> tell(BenchC2S.What.BEGIN, 0)).bounds(width / 2 - 60, height / 2 + 34, 120, 20).build());
+		begin = addRenderableWidget(Button.builder(Component.translatable("bellum.bench.begin"), button -> tell(BenchC2S.What.BEGIN, cleans() ? BenchC2S.CLEAN : BenchC2S.MAKE)).bounds(width / 2 - 60, height / 2 + 34, 120, 20).build());
 		begin.visible = bench.act() == null;
 	}
 
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	/** Whether a gun is in the hand, to be cleaned. */
+	private boolean cleans() {
+		return minecraft.player.getMainHandItem().getItem() instanceof GunItem;
 	}
 
 	private void tell(BenchC2S.What what, int value) {
@@ -92,7 +100,8 @@ public final class BenchScreen extends Screen {
 		}
 		hadWork |= act != null;
 		begin.visible = act == null;
-		begin.active = act == null && Material.all(player);
+		begin.active = act == null && (cleans() || Material.all(player));
+		begin.setMessage(Component.translatable(cleans() ? "bellum.bench.clean" : "bellum.bench.begin"));
 		if (act == null) {
 			work = null;
 		} else if (work == null || work.act != act) {
@@ -219,12 +228,14 @@ public final class BenchScreen extends Screen {
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		Act act = bench.act();
-		if (act == null) {
+		if (act == null && cleans()) {
+			dirt(graphics);
+		} else if (act == null) {
 			materials(graphics);
 		} else {
 			int middle = width / 2;
 			Component name = Component.translatable(act.key());
-			Component hint = Component.translatable("bellum.gesture." + (act == Act.RIFLE ? "pull" : act.gesture().name().toLowerCase(java.util.Locale.ROOT)));
+			Component hint = Component.translatable("bellum.gesture." + (act == Act.RIFLE ? "pull" : act == Act.OIL ? "drop" : act == Act.BRUSH_BARREL || act == Act.BRUSH_SLIDE || act == Act.BRUSH_FRAME ? "brush" : act.gesture().name().toLowerCase(java.util.Locale.ROOT)));
 			int wide = Math.max(font.width(name), font.width(hint)) + 20;
 			int top = height - 46;
 			graphics.fill(middle - wide / 2, top, middle + wide / 2, top + 33, 0xA0101214);
@@ -235,10 +246,29 @@ public final class BenchScreen extends Screen {
 			if (work != null && work.fault() != Work.Fault.NONE) {
 				graphics.drawCenteredString(font, Component.translatable("bellum.fault." + work.fault().name().toLowerCase(java.util.Locale.ROOT)), middle, top - 12, 0xFFFF7A5C);
 			}
-			Component count = Component.translatable("bellum.bench.step", act.ordinal() + 1, Act.values().length);
+			if (act == Act.OIL && work != null) { // where the next drop is wanted
+				Vector3f spot = Layout.pin(act, motion().done());
+				double[] at = onWindow(spot.x, spot.y, spot.z);
+				int x = (int) (at[0] * width / minecraft.getWindow().getScreenWidth());
+				int y = (int) (at[1] * height / minecraft.getWindow().getScreenHeight());
+				for (int side = -1; side <= 1; side += 2) {
+					graphics.fill(x - 5, y + 5 * side, x + 6, y + 5 * side + 1, 0xFFD9A441);
+					graphics.fill(x + 5 * side, y - 5, x + 5 * side + 1, y + 6, 0xFFD9A441);
+				}
+			}
+			Component count = Component.translatable("bellum.bench.step", act.step(), act.steps());
 			graphics.drawString(font, count, width - font.width(count) - 8, height - 16, 0xFFA8ADB4);
 		}
 		super.render(graphics, mouseX, mouseY, partialTick);
+	}
+
+	private void dirt(GuiGraphics graphics) {
+		int top = height / 2 - 18;
+		graphics.fill(width / 2 - 90, top - 10, width / 2 + 90, top + 82, 0xB0101214);
+		GunState state = GunItem.state(minecraft.player.getMainHandItem());
+		graphics.drawCenteredString(font, minecraft.player.getMainHandItem().getHoverName(), width / 2, top - 2, 0xFFF2E6CC);
+		graphics.renderItem(minecraft.player.getMainHandItem(), width / 2 - 8, top + 12);
+		graphics.drawCenteredString(font, Component.translatable("bellum.dirt." + Dirt.grade(state.dirt())), width / 2, top + 34, 0xFFD8DADD);
 	}
 
 	/** What is needed, and what one has. */

@@ -149,5 +149,7 @@ for i in (1, 2): save(f"bench_wind{i}", parts(180 + i, 0.3, (0, 0.8, light), (0.
 for i in (1, 2, 3): save(f"bench_tap{i}", parts(190 + i, 0.3, (0, 1, heavy), (0.004, 0.7, lambda r: click(r, (1890, 3120, 4700), 0.22, 9000, 0.7))), 0.6, distance=16)
 for i in (1, 2): save(f"bench_lay{i}", parts(200 + i, 0.25, (0, 0.6, thud), (0.05, 0.25, light)), 0.4, distance=10)
 for i in (1, 2): save(f"bench_screw{i}", parts(210 + i, 0.32, (0, 0.5, lambda r: scrape(r, 0.3, 500, 2200)), (0.12, 0.3, light)), 0.35, distance=10)
+for i in (1, 2, 3): save(f"bench_brush{i}", grind(220 + i, 0.34, 2200, 9000, 38), 0.35, distance=10)
+for i in (1, 2): save(f"bench_oil{i}", mix(0.3, (0, 0.8, click(np.random.default_rng(230 + i), (260, 390), 0.12, 1500, 0.8)), (0.1, 0.5, np.sin(2 * np.pi * np.cumsum(620 + 900 * seconds(0.09) / 0.09) / RATE) * decay(seconds(0.09), 0.004, 0.02))), 0.4, distance=8)
 save("bench_click", mix(0.3, (0, 1, recorded("small_click", 0.11, 0.26)), (0.012, 0.7, recorded("bolt_click", 0.12, 0.36))), 0.6, distance=12)
 with open(ASSETS + "/sounds.json", "w") as f: json.dump(SOUNDS, f, indent="\t")

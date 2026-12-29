@@ -35,6 +35,8 @@ public final class BellumSounds {
 	public static final SoundEvent BENCH_TAP = sound("bench_tap");
 	public static final SoundEvent BENCH_LAY = sound("bench_lay");
 	public static final SoundEvent BENCH_SCREW = sound("bench_screw");
+	public static final SoundEvent BENCH_BRUSH = sound("bench_brush");
+	public static final SoundEvent BENCH_OIL = sound("bench_oil");
 	public static final SoundEvent BENCH_CLICK = sound("bench_click");
 
 	private BellumSounds() {

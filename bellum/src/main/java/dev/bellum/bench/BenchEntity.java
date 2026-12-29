@@ -4,6 +4,7 @@ import dev.bellum.gun.BellumItems;
 import dev.bellum.gun.Grip;
 import dev.bellum.gun.GunItem;
 import dev.bellum.gun.GunState;
+import dev.bellum.gun.Jam;
 import dev.bellum.gun.Made;
 import dev.bellum.gun.Magazine;
 import dev.bellum.net.BenchC2S;
@@ -42,11 +43,16 @@ public final class BenchEntity extends BlockEntity {
 	private int act = -1;
 	private int[] done = new int[Act.values().length];
 	private List<ItemStack> materials = new ArrayList<>();
+	/** What is being cleaned, or empty. */
+	private ItemStack gun = ItemStack.EMPTY;
 	// Not saved
 	private int worker = -1;
 	private long since;
 	/** Percent of this act. */
 	private int progress;
+	/** Of the gun, on the client; and whether its magazine is here. */
+	private int dirt;
+	private boolean magazine;
 	/** When the client heard of this act, for what moves by itself. */
 	private int seenAct = -2;
 	private long seenSince;
@@ -63,6 +69,14 @@ public final class BenchEntity extends BlockEntity {
 
 	public int progress() {
 		return progress;
+	}
+
+	public int dirt() {
+		return dirt;
+	}
+
+	public boolean magazine() {
+		return magazine;
 	}
 
 	/** Null if nobody works here. */
@@ -119,7 +133,9 @@ public final class BenchEntity extends BlockEntity {
 				changed();
 			}
 			case BEGIN -> {
-				if (act < 0 && Material.all(player)) {
+				if (act < 0 && said.value() == BenchC2S.CLEAN) {
+					takeApart(player);
+				} else if (act < 0 && Material.all(player)) {
 					materials = new ArrayList<>(Material.take(player));
 					done = new int[Act.values().length];
 					next(0);
@@ -134,8 +150,14 @@ public final class BenchEntity extends BlockEntity {
 			case DONE -> {
 				if (said.act() == act && act >= 0 && level.getGameTime() - since >= Act.of(act).fastest() && !Health.collapsed(player)) {
 					done[act] = Mth.clamp(said.value(), 0, best(player));
-					if (Act.of(act + 1) != null) {
-						next(act + 1);
+					Act then = Act.of(act).next();
+					if (then == Act.MAGAZINE_IN && GunItem.state(gun).magazine().isEmpty()) {
+						then = null;
+					}
+					if (then != null) {
+						next(then.ordinal());
+					} else if (Act.of(act).cleans()) {
+						cleaned(player);
 					} else {
 						finish(player);
 					}
@@ -156,6 +178,29 @@ public final class BenchEntity extends BlockEntity {
 		changed();
 	}
 
+	/** Lays the gun in the hand on the bench. What was in its chamber lies beside it until the end. */
+	private void takeApart(ServerPlayer player) {
+		ItemStack held = player.getMainHandItem();
+		if (!(held.getItem() instanceof GunItem)) {
+			return;
+		}
+		gun = held.copyAndClear();
+		GunState state = GunItem.state(gun);
+		materials = new ArrayList<>();
+		state.chamber().filter(round -> state.jam() != Jam.DUD).ifPresent(round -> materials.add(new ItemStack(BellumItems.cartridge(round))));
+		GunItem.state(gun, new GunState(Optional.empty(), state.magazine(), false, false, Jam.NONE, state.dirt(), state.luck(), state.made()));
+		done = new int[Act.values().length];
+		next((state.magazine().isPresent() ? Act.MAGAZINE_OUT : Act.SLIDE_OFF).ordinal());
+	}
+
+	private void cleaned(ServerPlayer player) {
+		ItemStack out = gun;
+		GunState state = GunItem.state(out);
+		GunItem.state(out, state.withDirt(Math.round(state.dirt() * (1 - made(Act.Part.CLEAN) / 100f))));
+		gun = ItemStack.EMPTY;
+		hand(player, out);
+	}
+
 	private int made(Act.Part part) {
 		int sum = 0;
 		int many = 0;
@@ -169,10 +214,15 @@ public final class BenchEntity extends BlockEntity {
 	}
 
 	private void finish(ServerPlayer player) {
-		ItemStack gun = new ItemStack(BellumItems.CORVUS);
-		GunItem.state(gun, new GunState(Optional.empty(), Optional.of(Magazine.empty(BellumItems.CORVUS_ROUNDS)), false, false).withLuck(player.getRandom().nextInt())
+		ItemStack made = new ItemStack(BellumItems.CORVUS);
+		GunItem.state(made, new GunState(Optional.empty(), Optional.of(Magazine.empty(BellumItems.CORVUS_ROUNDS)), false, false).withLuck(player.getRandom().nextInt())
 				.withMade(new Made(made(Act.Part.BARREL), made(Act.Part.FIT))));
 		materials.clear();
+		hand(player, made);
+	}
+
+	/** All is done: the bench is empty again. */
+	private void hand(ServerPlayer player, ItemStack gun) {
 		act = -1;
 		progress = 0;
 		changed();
@@ -181,6 +231,8 @@ public final class BenchEntity extends BlockEntity {
 		} else {
 			player.getInventory().placeItemBackInInventory(gun);
 		}
+		materials.forEach(player.getInventory()::placeItemBackInInventory);
+		materials.clear();
 	}
 
 	/** Unfinished work falls apart into what it was made of. */
@@ -190,6 +242,10 @@ public final class BenchEntity extends BlockEntity {
 			Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, stack);
 		}
 		materials.clear();
+		if (!gun.isEmpty()) {
+			Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, gun);
+			gun = ItemStack.EMPTY;
+		}
 	}
 
 	// ------------------------------------------------------------------ saved and sent
@@ -209,6 +265,7 @@ public final class BenchEntity extends BlockEntity {
 		output.putInt("act", act);
 		output.putIntArray("done", done);
 		output.store("materials", ItemStack.CODEC.listOf(), materials);
+		output.store("gun", ItemStack.OPTIONAL_CODEC, gun);
 	}
 
 	@Override
@@ -218,6 +275,9 @@ public final class BenchEntity extends BlockEntity {
 		int[] was = input.getIntArray("done").orElse(new int[0]);
 		done = java.util.Arrays.copyOf(was, Act.values().length);
 		materials = new ArrayList<>(input.read("materials", ItemStack.CODEC.listOf()).orElse(List.of()));
+		gun = input.read("gun", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+		dirt = input.getIntOr("dirt", 0);
+		magazine = input.getBooleanOr("magazine", false);
 		worker = input.getIntOr("worker", -1);
 		progress = input.getIntOr("progress", 0);
 	}
@@ -228,6 +288,10 @@ public final class BenchEntity extends BlockEntity {
 		tag.putInt("act", act);
 		tag.putInt("worker", worker);
 		tag.putInt("progress", progress);
+		if (!gun.isEmpty()) {
+			tag.putInt("dirt", GunItem.state(gun).dirt());
+			tag.putBoolean("magazine", GunItem.state(gun).magazine().isPresent());
+		}
 		return tag;
 	}
 

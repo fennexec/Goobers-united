@@ -13,9 +13,12 @@ import net.minecraft.util.ByIdMap;
  * What someone does at a bench.
  *
  * @param act   which piece of work it is about
- * @param value percent: how far it is, or how well it was done
+ * @param value percent: how far it is, or how well it was done; to begin, MAKE or CLEAN
  */
 public record BenchC2S(BlockPos pos, What what, int act, int value) implements CustomPacketPayload {
+	public static final int MAKE = 0;
+	public static final int CLEAN = 1;
+
 	public enum What {
 		BEGIN, PROGRESS, DONE, LEAVE;
 

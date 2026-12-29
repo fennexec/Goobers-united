@@ -31,6 +31,7 @@ final class Work {
 	private float blow;
 	private boolean holds;
 	private boolean guided;
+	private boolean free;
 	private float snapped;
 	private float score;
 	private float weight;
@@ -116,9 +117,11 @@ final class Work {
 			return;
 		}
 		at.add(shakes);
-		boolean rifle = act == Act.RIFLE;
-		float wanted = Mth.clamp(rifle ? (at.x - 408) / 112 : (338 - at.z) / 98, 0, 1);
-		float aside = rifle ? at.z - tool.at().z : at.x - tool.at().x;
+		Vector3f[] ends = Layout.stroke(act, done);
+		Vector3f along = new Vector3f(ends[1]).sub(ends[0]);
+		at.sub(ends[0]);
+		float wanted = Mth.clamp(at.dot(along) / along.lengthSquared(), 0, 1);
+		float aside = at.dot(new Vector3f(along).cross(0, 1, 0).normalize());
 		tilt = Mth.lerp(Math.min(1, 12 * seconds), tilt, Mth.clamp(-aside * 0.3f, -14, 14));
 		float by = Mth.clamp(wanted - stroke, -MOST * 1.6f * seconds, MOST * 1.6f * seconds);
 		stroke += by;
@@ -163,6 +166,7 @@ final class Work {
 	private void carry(Vector3f shakes, Vector3f from, Vector3f way, boolean held, boolean clicked, float seconds) {
 		Vector3f goal = Layout.goal(act);
 		Vector3f before = Layout.before(act);
+		Vector3f out = Layout.out(act);
 		if (snapped > 0) {
 			snapped += seconds;
 			carry.lerp(goal, Math.min(1, 22 * seconds));
@@ -183,8 +187,8 @@ final class Work {
 		}
 		if (!held || !holds) {
 			holds = false;
-			if (!guided) { // falls back to where it lay
-				carry.lerp(new Vector3f(), Math.min(1, 9 * seconds));
+			if (!guided && (free || out == null)) { // falls back to where it lay
+				carry.lerp(free ? out : new Vector3f(), Math.min(1, 9 * seconds));
 			}
 			return;
 		}
@@ -197,6 +201,12 @@ final class Work {
 			if (now.distance(goal) < 5) {
 				snapped = 0.01f;
 			}
+			return;
+		}
+		if (out != null && !free) {
+			float in = Mth.approach(carry.length() / out.length(), Mth.clamp(new Vector3f(at.x, 0, at.z).dot(out) / out.lengthSquared(), 0, 1), 5 * seconds);
+			carry.set(out).mul(in);
+			free = in > 0.97f;
 			return;
 		}
 		at.add(shakes).y = 14;
@@ -230,7 +240,9 @@ final class Work {
 		float shown = done;
 		if (act.gesture() == Act.Gesture.PLACE && done < 1) {
 			Vector3f goal = Layout.goal(act);
-			shown = guided ? 0.6f + 0.4f * inWay() : 0.6f * Mth.clamp(1 - new Vector3f(carry).sub(goal).length() / Math.max(1, goal.length()), 0, 1);
+			Vector3f out = Layout.out(act);
+			float close = Mth.clamp(1 - new Vector3f(carry).sub(goal).length() / Math.max(1, goal.length()), 0, 1);
+			shown = out != null ? free ? 0.4f + 0.6f * close : 0.4f * Math.min(1, carry.length() / out.length()) : guided ? 0.6f + 0.4f * inWay() : 0.6f * close;
 		}
 		float lifted = struck < 0.09f ? 1 - struck / 0.09f : Mth.clamp((struck - 0.1f) / 0.14f, 0, 1);
 		return new Motion(shown, angle, stroke, new Vector3f(carry), new Vector3f(aim), lifted, tilt, true);

@@ -1,6 +1,6 @@
 package dev.bellum.bench;
 
-/** One piece of work at the bench. A gun is made by all of them, one after another. */
+/** One piece of work at the bench. A gun is made by all of the first job, one after another, and cleaned by all of the second. */
 public enum Act {
 	/** Turns the drill down into a steel bar. */
 	DRILL(Gesture.CRANK, 12, Part.BARREL),
@@ -23,7 +23,23 @@ public enum Act {
 	SLIDE_ON(Gesture.PLACE, 1, null),
 	GRIPS(Gesture.PLACE, 1, null),
 	SCREWS(Gesture.CRANK, 6, null),
-	MAGAZINE(Gesture.PLACE, 1, null);
+	MAGAZINE(Gesture.PLACE, 1, null),
+
+	// Cleaning: left out if there is no magazine in the gun
+	MAGAZINE_OUT(Gesture.PLACE, 1, null),
+	SLIDE_OFF(Gesture.PLACE, 1, null),
+	SPRING_OUT(Gesture.PLACE, 1, null),
+	BARREL_OUT(Gesture.PLACE, 1, null),
+	/** A brush on a rod goes through the bore. */
+	BRUSH_BARREL(Gesture.STROKE, 5, Part.CLEAN),
+	BRUSH_SLIDE(Gesture.STROKE, 5, Part.CLEAN),
+	BRUSH_FRAME(Gesture.STROKE, 5, Part.CLEAN),
+	/** A drop on each rail. */
+	OIL(Gesture.TAP, 4, Part.CLEAN),
+	BARREL_IN(Gesture.PLACE, 1, null),
+	SPRING_IN(Gesture.PLACE, 1, null),
+	SLIDE_BACK(Gesture.PLACE, 1, null),
+	MAGAZINE_IN(Gesture.PLACE, 1, null);
 
 	/** What the mouse does. */
 	public enum Gesture {
@@ -45,7 +61,7 @@ public enum Act {
 
 	/** What the work makes better or worse. */
 	public enum Part {
-		BARREL, FIT
+		BARREL, FIT, CLEAN
 	}
 
 	private static final Act[] ALL = values();
@@ -81,6 +97,30 @@ public enum Act {
 
 	public String key() {
 		return "bellum.act." + name().toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/** Whether a gun is cleaned and not made. */
+	public boolean cleans() {
+		return ordinal() >= MAGAZINE_OUT.ordinal();
+	}
+
+	/** Null after the last of its job. */
+	public Act next() {
+		return this == MAGAZINE || this == MAGAZINE_IN ? null : ALL[ordinal() + 1];
+	}
+
+	/** Null before the first of its job. */
+	public Act previous() {
+		return this == DRILL || this == MAGAZINE_OUT ? null : ALL[ordinal() - 1];
+	}
+
+	/** From 1. */
+	public int step() {
+		return cleans() ? ordinal() - MAGAZINE_OUT.ordinal() + 1 : ordinal() + 1;
+	}
+
+	public int steps() {
+		return (cleans() ? MAGAZINE_IN : MAGAZINE).step();
 	}
 
 	/** Null for no work. */

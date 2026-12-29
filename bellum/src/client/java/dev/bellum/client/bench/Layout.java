@@ -57,12 +57,18 @@ final class Layout {
 		}
 
 		boolean seen(Act act) {
+			if (act.cleans()) {
+				return switch (this) {
+					case BARREL, SLIDE, FRAME, GRIPS, SPRING, TRIGGER, HAMMER, MAGAZINE -> true;
+					default -> false;
+				};
+			}
 			return act.compareTo(from) >= 0 && act.compareTo(to) <= 0;
 		}
 	}
 
 	enum Tool {
-		FILE, SAW, HAMMER, DRIVER, ROD, WINDER
+		FILE, SAW, HAMMER, DRIVER, ROD, WINDER, BRUSH, BORE, OILER
 	}
 
 	private Layout() {
@@ -79,8 +85,34 @@ final class Layout {
 		return new Place(turn.transform(new Vector3f(x, y, z)).negate().add(at), turn);
 	}
 
+	/** Where something was before an act. */
+	static Place was(Part part, Act act) {
+		return act.previous() != null ? place(part, act.previous()) : act.cleans() ? lying(0, 0) : place(part, act);
+	}
+
+	/** Of a gun that is taken apart and put together again: it lies as when it was made. */
+	private static Place placeCleaned(Part part, Act act) {
+		boolean open = act.compareTo(Act.SLIDE_OFF) >= 0 && act.compareTo(Act.SLIDE_BACK) < 0;
+		return switch (part) {
+			case SLIDE -> open ? lying(52, 0) : lying(0, 0);
+			case SPRING -> act.compareTo(Act.SPRING_OUT) >= 0 && act.compareTo(Act.SPRING_IN) < 0 ? lying(-96, -14) : placeCleaned(Part.SLIDE, act);
+			case BARREL -> act == Act.BRUSH_BARREL ? new Place(new Vector3f(411, 51, 191.6f), UPRIGHT)
+					: act.compareTo(Act.BARREL_OUT) >= 0 && act.compareTo(Act.BARREL_IN) < 0 ? lying(-78, -14) : placeCleaned(Part.SLIDE, act);
+			case MAGAZINE -> act != Act.MAGAZINE_IN ? lying(-4, 64) : lying(0, 0);
+			default -> lying(0, 0);
+		};
+	}
+
+	/** Whether the spring is to be seen, and not inside the gun. */
+	static boolean springSeen(Act act) {
+		return act.cleans() ? act.compareTo(Act.SLIDE_OFF) >= 0 && act.compareTo(Act.SLIDE_BACK) <= 0 : act.compareTo(Act.SLIDE_ON) <= 0;
+	}
+
 	/** Where something is during an act; for what is carried in it, at its end. */
 	static Place place(Part part, Act act) {
+		if (act.cleans()) {
+			return placeCleaned(part, act);
+		}
 		int now = act.ordinal();
 		return switch (part) {
 			case BAR -> act == Act.DRILL ? new Place(new Vector3f(95, 13, 165), new Quaternionf()) : new Place(new Vector3f(273, 77, 194), new Quaternionf().rotationZ(-90 * D));
@@ -114,11 +146,11 @@ final class Layout {
 		return switch (act) {
 			case TRIGGER -> EnumSet.of(Part.TRIGGER);
 			case HAMMER -> EnumSet.of(Part.HAMMER);
-			case FIT_BARREL -> EnumSet.of(Part.BARREL);
-			case FIT_SPRING -> EnumSet.of(Part.SPRING);
-			case SLIDE_ON -> EnumSet.of(Part.SLIDE, Part.BARREL, Part.SPRING);
+			case FIT_BARREL, BARREL_OUT, BARREL_IN -> EnumSet.of(Part.BARREL);
+			case FIT_SPRING, SPRING_OUT, SPRING_IN -> EnumSet.of(Part.SPRING);
+			case SLIDE_ON, SLIDE_OFF, SLIDE_BACK -> EnumSet.of(Part.SLIDE, Part.BARREL, Part.SPRING);
 			case GRIPS -> EnumSet.of(Part.GRIPS);
-			case MAGAZINE -> EnumSet.of(Part.MAGAZINE);
+			case MAGAZINE, MAGAZINE_OUT, MAGAZINE_IN -> EnumSet.of(Part.MAGAZINE);
 			default -> Set.of();
 		};
 	}
@@ -129,20 +161,35 @@ final class Layout {
 			return new Vector3f();
 		}
 		Part part = carried(act).iterator().next();
-		return new Vector3f(place(part, act).at).sub(place(part, Act.of(act.ordinal() - 1)).at);
+		return new Vector3f(place(part, act).at).sub(was(part, act).at);
 	}
 
 	/** Where it has to go first, because it slides into its place from there. Null if it goes straight. */
 	@Nullable
 	static Vector3f before(Act act) {
 		return switch (act) {
-			case SLIDE_ON -> goal(act).add(-34, 0, 0);
-			case MAGAZINE -> goal(act).add(0.259f * 74, 0, 0.966f * 74);
+			case SLIDE_ON, SLIDE_BACK -> goal(act).add(-34, 0, 0);
+			case MAGAZINE, MAGAZINE_IN -> goal(act).add(0.259f * 74, 0, 0.966f * 74);
+			default -> null;
+		};
+	}
+
+	/** How far it has to be drawn out before it is free. Null if it only lies there. */
+	@Nullable
+	static Vector3f out(Act act) {
+		return switch (act) {
+			case SLIDE_OFF -> new Vector3f(-34, 0, 0);
+			case MAGAZINE_OUT -> new Vector3f(0.259f * 74, 0, 0.966f * 74);
 			default -> null;
 		};
 	}
 
 	static Vector3f path(Act act, float done) {
+		Vector3f out = out(act);
+		if (out != null) {
+			float free = (done - 0.4f) / 0.6f;
+			return done < 0.4f ? out.mul(done / 0.4f) : out.lerp(goal(act), free).add(0, 14 * Mth.clamp(4 * Math.min(free, 1 - free), 0, 1), 0);
+		}
 		Vector3f goal = goal(act);
 		Vector3f before = before(act);
 		float up = 14 * Mth.clamp(4 * Math.min(done, (before == null ? 1 : 0.6f) - done), 0, 1);
@@ -155,11 +202,15 @@ final class Layout {
 		return switch (act) {
 			case TRIGGER -> new Vector3f(480, 9, 66);
 			case HAMMER -> new Vector3f(520, 9, 66);
-			case FIT_BARREL -> new Vector3f(515, 28, 242);
-			case FIT_SPRING -> new Vector3f(484, 28, 270);
-			case SLIDE_ON -> new Vector3f(545, 36, 112);
+			case FIT_BARREL, BARREL_IN -> new Vector3f(515, 28, 242);
+			case FIT_SPRING, SPRING_IN -> new Vector3f(484, 28, 270);
+			case SLIDE_ON, SLIDE_BACK -> new Vector3f(545, 36, 112);
 			case GRIPS -> new Vector3f(646, 38, 172);
-			case MAGAZINE -> new Vector3f(638, 32, 285);
+			case MAGAZINE, MAGAZINE_IN -> new Vector3f(638, 32, 285);
+			case MAGAZINE_OUT -> new Vector3f(574, 32, 289);
+			case SLIDE_OFF -> new Vector3f(545, 36, 164);
+			case SPRING_OUT -> new Vector3f(498, 28, 122);
+			case BARREL_OUT -> new Vector3f(529, 28, 112);
 			default -> new Vector3f();
 		};
 	}
@@ -171,13 +222,14 @@ final class Layout {
 			case SAW, FILE_SLIDE -> 29;
 			case FILE_FRAME -> 32.8f;
 			case FILE_GRIPS -> 36.8f;
+			case BRUSH_BARREL -> 14.8f;
 			default -> 12;
 		};
 	}
 
 	/** Ingots and planks that are left during an act. */
 	static int ingots(Act act) {
-		return act.ordinal() < Act.SAW.ordinal() ? 7 : act.ordinal() < Act.FILE_FRAME.ordinal() ? 4 : act.ordinal() < Act.SPRING.ordinal() ? 1 : 0;
+		return act.cleans() ? 0 : act.ordinal() < Act.SAW.ordinal() ? 7 : act.ordinal() < Act.FILE_FRAME.ordinal() ? 4 : act.ordinal() < Act.SPRING.ordinal() ? 1 : 0;
 	}
 
 	static int planks(Act act) {
@@ -195,6 +247,9 @@ final class Layout {
 			case SPRING -> Tool.WINDER;
 			case TRIGGER_PIN, HAMMER_PIN -> Tool.HAMMER;
 			case SCREWS -> Tool.DRIVER;
+			case BRUSH_BARREL -> Tool.BORE;
+			case BRUSH_SLIDE, BRUSH_FRAME -> Tool.BRUSH;
+			case OIL -> Tool.OILER;
 			default -> null;
 		};
 	}
@@ -206,6 +261,9 @@ final class Layout {
 			case HAMMER -> new Place(new Vector3f(610, 130, 26), new Quaternionf());
 			case ROD -> new Place(new Vector3f(636, 86, 24), new Quaternionf());
 			case DRIVER -> new Place(new Vector3f(200, 110, 26), new Quaternionf());
+			case BRUSH -> new Place(new Vector3f(262, 9, 284), new Quaternionf().rotationY(6 * D));
+			case BORE -> new Place(new Vector3f(384, 8, 304), new Quaternionf());
+			case OILER -> new Place(new Vector3f(196, 34, 226), new Quaternionf().rotationY(50 * D));
 			case WINDER -> new Place(new Vector3f(216, 34, 120), new Quaternionf());
 		};
 	}
@@ -240,13 +298,37 @@ final class Layout {
 		};
 	}
 
+	/** Both ends of a stroke for the hand: it cuts or cleans on the way to the second. */
+	static Vector3f[] stroke(Act act, float done) {
+		return switch (act) {
+			case RIFLE -> new Vector3f[] {new Vector3f(408, 77, 194), new Vector3f(520, 77, 194)};
+			case BRUSH_BARREL -> new Vector3f[] {new Vector3f(558, 77, 191.6f), new Vector3f(456, 77, 191.6f)};
+			case BRUSH_SLIDE -> new Vector3f[] {new Vector3f(662, 41, 108), new Vector3f(542, 41, 108)};
+			case BRUSH_FRAME -> new Vector3f[] {new Vector3f(652, 39, 184), new Vector3f(532, 39, 184)};
+			default -> new Vector3f[] {new Vector3f(line(act, done), height(act, done), 338), new Vector3f(line(act, done), height(act, done), 240)};
+		};
+	}
+
+	private static Vector3f stroked(Act act, Motion motion) {
+		Vector3f[] ends = stroke(act, motion.done());
+		return ends[0].lerp(ends[1], motion.stroke());
+	}
+
 	/** The screw that is turned now lies there. */
 	private static Vector3f screw(float done) {
 		return done < 0.5f ? new Vector3f(MAT.x + 4, MAT.y + 17.4f, MAT.z + 9.3f) : new Vector3f(MAT.x + 22.7f, MAT.y + 17.4f, MAT.z + 78.8f);
 	}
 
-	/** Upper end of the pin that is driven in. */
+	/** Where a blow or a drop has to go: the upper end of a pin, or the next place that wants oil. */
 	static Vector3f pin(Act act, float done) {
+		if (act == Act.OIL) {
+			return switch (Math.min(3, Mth.floor(done * 4 + 0.01f))) {
+				case 0 -> new Vector3f(440, 34, 183);
+				case 1 -> new Vector3f(545, 34, 183);
+				case 2 -> new Vector3f(450, 35, 117);
+				default -> new Vector3f(545, 35, 117);
+			};
+		}
 		return new Vector3f(MAT.x + (act == Act.TRIGGER_PIN ? -3 : 14), MAT.y + 12.5f + 16 * (1 - done), MAT.z - 3.2f);
 	}
 
@@ -254,8 +336,11 @@ final class Layout {
 	static Place held(Act act, Motion motion) {
 		float done = motion.done();
 		return switch (act) {
-			case RIFLE -> new Place(new Vector3f(408 + 112 * motion.stroke(), 77, 194), new Quaternionf().rotationX(100 * D * motion.stroke()));
-			case SAW, FILE_SLIDE, FILE_FRAME, FILE_GRIPS -> new Place(new Vector3f(line(act, done), height(act, done), 338 - 98 * motion.stroke()), new Quaternionf().rotationY(motion.tilt() * D).mul(AWAY));
+			case RIFLE -> new Place(stroked(act, motion), new Quaternionf().rotationX(100 * D * motion.stroke()));
+			case SAW, FILE_SLIDE, FILE_FRAME, FILE_GRIPS -> new Place(stroked(act, motion), new Quaternionf().rotationY(motion.tilt() * D).mul(AWAY));
+			case BRUSH_BARREL -> new Place(stroked(act, motion), new Quaternionf().rotationX(-200 * D * motion.stroke()));
+			case BRUSH_SLIDE, BRUSH_FRAME -> new Place(stroked(act, motion), new Quaternionf().rotationY(motion.tilt() * D).rotateZ(-5 * D));
+			case OIL -> new Place(pin(act, done).add(motion.aim()).add(43, 62 + 12 * motion.lifted(), 0), new Quaternionf().rotationZ(12 * D * (1 - motion.lifted())));
 			case SPRING -> new Place(new Vector3f(WINDER), new Quaternionf());
 			case TRIGGER_PIN, HAMMER_PIN -> {
 				float up = 30 * D * motion.lifted();
@@ -299,12 +384,14 @@ final class Layout {
 		return switch (act) {
 			case DRILL -> right ? knob(act, motion, 50) : new Vector3f(146, 40, 168);
 			case SPRING -> right ? knob(act, motion, 36) : new Vector3f(WINDER).add(-44 + 84 * motion.done(), -8, 74);
-			case RIFLE -> right ? held(act, motion).at : new Vector3f(282, 88, 222);
+			case BRUSH_SLIDE, BRUSH_FRAME -> right ? held(act, motion).of(8, 4, 0) : new Vector3f(398, 36, act == Act.BRUSH_SLIDE ? 122 : 196);
+			case OIL -> right ? held(act, motion).of(8, -6, 0) : new Vector3f(424, 14, 292);
+			case RIFLE, BRUSH_BARREL -> right ? held(act, motion).at : new Vector3f(282, 88, 222);
 			case SAW -> right ? held(act, motion).of(4, -20, 0) : new Vector3f(300, 104, 214);
 			case FILE_SLIDE, FILE_FRAME, FILE_GRIPS -> right ? held(act, motion).of(10, 0, 0) : new Vector3f(act == Act.FILE_SLIDE ? 236 : 252, act == Act.FILE_SLIDE ? 92 : 128, 214);
 			case TRIGGER_PIN, HAMMER_PIN -> right ? held(act, motion).of(16, 0, 0) : new Vector3f(502, 44, 215);
 			case SCREWS -> right ? held(act, motion).of(0, 14, 0) : new Vector3f(500, 44, 205);
-			default -> right ? grip(act).add(motion.carry()) : act == Act.FIT_BARREL || act == Act.FIT_SPRING ? new Vector3f(418, 38, 118) : new Vector3f(488, 40, 205);
+			default -> right ? grip(act).add(motion.carry()) : EnumSet.of(Act.FIT_BARREL, Act.FIT_SPRING, Act.SPRING_OUT, Act.BARREL_OUT, Act.BARREL_IN, Act.SPRING_IN).contains(act) ? new Vector3f(418, 38, 118) : new Vector3f(488, 40, 205);
 		};
 	}
 
@@ -314,12 +401,12 @@ final class Layout {
 	static Vector3f eye(Act act) {
 		return switch (act) {
 			case DRILL -> new Vector3f(250, 310, 610);
-			case RIFLE -> new Vector3f(425, 270, 500);
+			case RIFLE, BRUSH_BARREL -> new Vector3f(425, 270, 500);
 			case SAW -> new Vector3f(505, 285, 480);
 			case FILE_SLIDE -> new Vector3f(420, 300, 520);
 			case FILE_FRAME, FILE_GRIPS -> new Vector3f(430, 335, 540);
 			case SPRING -> new Vector3f(600, 265, 400);
-			case FIT_BARREL, FIT_SPRING, SLIDE_ON, TRIGGER, HAMMER -> new Vector3f(530, 345, 345);
+			case FIT_BARREL, FIT_SPRING, SLIDE_ON, TRIGGER, HAMMER, SLIDE_OFF, SPRING_OUT, BARREL_OUT, BRUSH_SLIDE, BRUSH_FRAME, OIL, BARREL_IN, SPRING_IN, SLIDE_BACK -> new Vector3f(530, 345, 345);
 			case SCREWS -> new Vector3f(395, 270, 425);
 			default -> new Vector3f(548, 335, 400);
 		};
@@ -328,12 +415,12 @@ final class Layout {
 	static Vector3f focus(Act act) {
 		return switch (act) {
 			case DRILL -> new Vector3f(128, 180, 170);
-			case RIFLE -> new Vector3f(395, 60, 194);
+			case RIFLE, BRUSH_BARREL -> new Vector3f(395, 60, 194);
 			case SAW -> new Vector3f(385, 70, 215);
 			case FILE_SLIDE -> new Vector3f(330, 75, 215);
 			case FILE_FRAME, FILE_GRIPS -> new Vector3f(330, 95, 215);
 			case SPRING -> new Vector3f(345, 95, 200);
-			case FIT_BARREL, FIT_SPRING, SLIDE_ON, TRIGGER, HAMMER -> new Vector3f(525, 10, 180);
+			case FIT_BARREL, FIT_SPRING, SLIDE_ON, TRIGGER, HAMMER, SLIDE_OFF, SPRING_OUT, BARREL_OUT, BRUSH_SLIDE, BRUSH_FRAME, OIL, BARREL_IN, SPRING_IN, SLIDE_BACK -> new Vector3f(525, 10, 180);
 			case SCREWS -> new Vector3f(560, 45, 222);
 			default -> new Vector3f(545, 20, 215);
 		};
@@ -343,7 +430,7 @@ final class Layout {
 	static float stands(Act act) {
 		return switch (act) {
 			case DRILL -> 190;
-			case RIFLE, SAW, FILE_SLIDE, FILE_FRAME, FILE_GRIPS, SPRING -> 370;
+			case RIFLE, BRUSH_BARREL, SAW, FILE_SLIDE, FILE_FRAME, FILE_GRIPS, SPRING -> 370;
 			default -> 500;
 		};
 	}

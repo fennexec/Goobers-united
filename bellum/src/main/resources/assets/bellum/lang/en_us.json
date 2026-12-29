@@ -105,5 +105,22 @@
 	"subtitles.bellum.bench_tap": "Hammer taps",
 	"subtitles.bellum.bench_lay": "Part is taken",
 	"subtitles.bellum.bench_screw": "Screw turns",
-	"subtitles.bellum.bench_click": "Part clicks in"
+	"subtitles.bellum.bench_click": "Part clicks in",
+	"bellum.bench.clean": "Take it apart",
+	"bellum.act.magazine_out": "Take out the magazine",
+	"bellum.act.slide_off": "Push the slide off its rails",
+	"bellum.act.spring_out": "Take out the spring",
+	"bellum.act.barrel_out": "Take out the barrel",
+	"bellum.act.brush_barrel": "Brush the bore",
+	"bellum.act.brush_slide": "Brush the slide",
+	"bellum.act.brush_frame": "Brush the frame",
+	"bellum.act.oil": "Oil the rails",
+	"bellum.act.barrel_in": "Put the barrel into the slide",
+	"bellum.act.spring_in": "Put the spring under the barrel",
+	"bellum.act.slide_back": "Push the slide onto its rails",
+	"bellum.act.magazine_in": "Push in the magazine",
+	"bellum.gesture.brush": "Hold the button; brush to the left and back, straight",
+	"bellum.gesture.drop": "Click where the drop is wanted",
+	"subtitles.bellum.bench_brush": "Brush scrubs",
+	"subtitles.bellum.bench_oil": "Oil drips"
 }

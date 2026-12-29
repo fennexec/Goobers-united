@@ -216,11 +216,11 @@ public final class Geometry {
 		});
 	}
 
-	/** Draws some bones alone, clean. */
-	public void submitOnly(PoseStack poses, SubmitNodeCollector collector, Movement.Pose pose, Set<String> shown, int light) {
+	/** Draws some bones alone. */
+	public void submitOnly(PoseStack poses, SubmitNodeCollector collector, Movement.Pose pose, Set<String> shown, int dirt, int light) {
 		Set<String> hidden = new java.util.HashSet<>(byName.keySet());
 		hidden.removeAll(shown);
-		submit(poses, collector, pose, hidden, 0, light, OverlayTexture.NO_OVERLAY);
+		submit(poses, collector, pose, hidden, dirt, light, OverlayTexture.NO_OVERLAY);
 	}
 
 	public void submit(PoseStack poses, SubmitNodeCollector collector, int light) {

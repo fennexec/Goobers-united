@@ -9,6 +9,7 @@ import dev.bellum.client.bench.Layout.Tool;
 import dev.bellum.client.model.Geometry;
 import dev.bellum.client.model.Models;
 import dev.bellum.client.model.Movement;
+import dev.bellum.gun.Dirt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -70,7 +71,7 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 
 	private static Vector3f hand(State state, boolean right) {
 		Vector3f now = Layout.hand(state.act, state.motion, right);
-		Act before = Act.of(state.act.ordinal() - 1);
+		Act before = state.act.previous();
 		return before == null || state.moved == 1 ? now : Layout.hand(before, Motion.of(before, 1), right).lerp(now, state.moved);
 	}
 
@@ -82,7 +83,7 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 		tools(state, poses, collector);
 		if (state.act != null && !state.far) {
 			for (Part part : Part.values()) {
-				if (part.seen(state.act)) {
+				if (part.seen(state.act) && (part != Part.MAGAZINE || !state.act.cleans() || state.bench.magazine())) {
 					part(state, part, poses, collector);
 				}
 			}
@@ -110,7 +111,7 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 		Movement.Pose pose = new Movement.Pose();
 		float gap = 12;
 		if (state.act != null) {
-			Act before = Act.of(state.act.ordinal() - 1);
+			Act before = state.act.previous();
 			float from = before == null ? 12 : Layout.gap(before);
 			float to = Layout.gap(state.act);
 			// opens wide while something new comes, and closes on it
@@ -127,11 +128,11 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 		model.submit(poses, collector, pose, Set.of(), 0, state.light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
 	}
 
-	private static void put(Geometry model, Place place, Movement.Pose pose, Set<String> shown, State state, PoseStack poses, SubmitNodeCollector collector) {
+	private static void put(Geometry model, Place place, Movement.Pose pose, Set<String> shown, int dirt, State state, PoseStack poses, SubmitNodeCollector collector) {
 		poses.pushPose();
 		poses.translate(place.at().x, place.at().y, place.at().z);
 		poses.mulPose(place.turn());
-		model.submitOnly(poses, collector, pose, shown, state.light);
+		model.submitOnly(poses, collector, pose, shown, dirt, state.light);
 		poses.popPose();
 	}
 
@@ -141,7 +142,7 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 			return;
 		}
 		Tool used = state.act == null ? null : Layout.tool(state.act);
-		Act before = state.act == null ? null : Act.of(state.act.ordinal() - 1);
+		Act before = state.act == null ? null : state.act.previous();
 		Tool last = before == null ? null : Layout.tool(before);
 		for (Tool tool : Tool.values()) {
 			if (state.far && tool != used) {
@@ -156,12 +157,12 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 				if (tool == used) {
 					pose.at("mandrel").rotation().x = -state.motion.angle() * 360;
 				}
-				put(model, place, pose, Set.of("winder", "mandrel"), state, poses, collector);
+				put(model, place, pose, Set.of("winder", "mandrel"), 0, state, poses, collector);
 				if (tool == used) {
 					wire(state, place, poses, collector);
 				}
 			} else {
-				put(model, place, pose, Set.of(tool.name().toLowerCase(java.util.Locale.ROOT)), state, poses, collector);
+				put(model, place, pose, Set.of(tool.name().toLowerCase(java.util.Locale.ROOT)), 0, state, poses, collector);
 			}
 		}
 	}
@@ -184,7 +185,7 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 		poses.translate(from.x, from.y, from.z);
 		poses.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), new Vector3f(way).normalize()));
 		poses.scale(1, way.length() / 100, 1);
-		pieces.submitOnly(poses, collector, new Movement.Pose(), Set.of("wire"), state.light);
+		pieces.submitOnly(poses, collector, new Movement.Pose(), Set.of("wire"), 0, state.light);
 		poses.popPose();
 	}
 
@@ -195,7 +196,7 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 			poses.translate(0, 0, from + apart * i);
 			poses.mulPose(new Quaternionf().rotationX(0.18f));
 			poses.scale(wide, wide, 1);
-			pieces.submitOnly(poses, collector, new Movement.Pose(), Set.of("coil"), light);
+			pieces.submitOnly(poses, collector, new Movement.Pose(), Set.of("coil"), 0, light);
 			poses.popPose();
 		}
 	}
@@ -203,8 +204,8 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 	private static void part(State state, Part part, PoseStack poses, SubmitNodeCollector collector) {
 		Act act = state.act;
 		boolean carried = Layout.carried(act).contains(part);
-		Act before = Act.of(act.ordinal() - 1);
-		Place place = Layout.place(part, carried ? before : act);
+		Act before = act.previous();
+		Place place = carried ? Layout.was(part, act) : Layout.place(part, act);
 		if (carried) {
 			place = place.moved(state.motion.carry());
 		} else if (before != null && state.moved < 1) {
@@ -223,12 +224,13 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 			return;
 		}
 		Movement.Pose still = new Movement.Pose();
+		int dirt = act.cleans() ? Dirt.grade(dirt(part, act, done, state.bench.dirt())) : 0;
 		switch (part) {
-			case BAR -> put(pieces, place, still, Set.of("bar"), state, poses, collector);
-			case BARREL -> put(gun, place, still, Set.of("barrel"), state, poses, collector);
+			case BAR -> put(pieces, place, still, Set.of("bar"), 0, state, poses, collector);
+			case BARREL -> put(gun, place, still, Set.of("barrel"), dirt, state, poses, collector);
 			case SPRING -> {
-				put(gun, place, still, Set.of("rod"), state, poses, collector);
-				if (act.compareTo(Act.SLIDE_ON) <= 0) {
+				put(gun, place, still, Set.of("rod"), dirt, state, poses, collector);
+				if (Layout.springSeen(act)) {
 					poses.pushPose();
 					poses.translate(place.at().x, place.at().y, place.at().z);
 					poses.mulPose(place.turn());
@@ -237,23 +239,33 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 					poses.popPose();
 				}
 			}
-			case SLIDE_BLOCK -> put(pieces, place, still, left("slide_block", 9, act == Act.FILE_SLIDE ? done : 0), state, poses, collector);
-			case OFFCUT -> put(pieces, place, still, Set.of("offcut"), state, poses, collector);
-			case SLIDE -> put(gun, place, still, Set.of("slide"), state, poses, collector);
-			case FRAME_BLOCK -> put(pieces, place, still, left("frame_block", 9, done), state, poses, collector);
-			case FRAME -> put(gun, place, still, Set.of("frame", "safety"), state, poses, collector);
-			case GRIP_BLOCK -> put(pieces, place, still, left("grip_block", 6, done), state, poses, collector);
+			case SLIDE_BLOCK -> put(pieces, place, still, left("slide_block", 9, act == Act.FILE_SLIDE ? done : 0), 0, state, poses, collector);
+			case OFFCUT -> put(pieces, place, still, Set.of("offcut"), 0, state, poses, collector);
+			case SLIDE -> put(gun, place, still, Set.of("slide"), dirt, state, poses, collector);
+			case FRAME_BLOCK -> put(pieces, place, still, left("frame_block", 9, done), 0, state, poses, collector);
+			case FRAME -> put(gun, place, still, Set.of("frame", "safety"), dirt, state, poses, collector);
+			case GRIP_BLOCK -> put(pieces, place, still, left("grip_block", 6, done), 0, state, poses, collector);
 			case GRIPS -> {
-				put(gun, place, still, Set.of("grips"), state, poses, collector);
+				put(gun, place, still, Set.of("grips"), dirt, state, poses, collector);
 				if (act == Act.FILE_GRIPS) {
-					put(pieces, place, still, Set.of("grip_core"), state, poses, collector);
+					put(pieces, place, still, Set.of("grip_core"), 0, state, poses, collector);
 				}
 			}
-			case TRIGGER -> put(gun, place, still, Set.of("trigger"), state, poses, collector);
-			case HAMMER -> put(gun, place, still, Set.of("hammer"), state, poses, collector);
-			case MAGAZINE -> put(gun, place, still, Set.of("magazine", "follower"), state, poses, collector);
-			case FIRST_PIN, SECOND_PIN -> put(pieces, place, still, Set.of("pin"), state, poses, collector);
+			case TRIGGER -> put(gun, place, still, Set.of("trigger"), dirt, state, poses, collector);
+			case HAMMER -> put(gun, place, still, Set.of("hammer"), dirt, state, poses, collector);
+			case MAGAZINE -> put(gun, place, still, Set.of("magazine", "follower"), dirt, state, poses, collector);
+			case FIRST_PIN, SECOND_PIN -> put(pieces, place, still, Set.of("pin"), 0, state, poses, collector);
 		}
+	}
+
+	/** What is left on a part while the gun is cleaned. */
+	private static int dirt(Part part, Act act, float done, int all) {
+		Act brushed = switch (part) {
+			case BARREL -> Act.BRUSH_BARREL;
+			case SLIDE, SPRING -> Act.BRUSH_SLIDE;
+			default -> Act.BRUSH_FRAME;
+		};
+		return act.compareTo(brushed) < 0 ? all : act == brushed ? Math.round(all * (1 - done)) : 0;
 	}
 
 	/** The slices of a rough block that are not filed off yet. */
@@ -271,10 +283,10 @@ final class BenchRenderer implements BlockEntityRenderer<BenchEntity, BenchRende
 			return;
 		}
 		for (int i = 0; i < Layout.ingots(state.act); i++) {
-			put(pieces, new Place(new Vector3f(470 + 54 * (i % 3), 12.2f * (i / 3), 60 + 2 * (i / 3)), new Quaternionf().rotationY(0.06f * (i % 4 - 1.5f))), new Movement.Pose(), Set.of("ingot"), state, poses, collector);
+			put(pieces, new Place(new Vector3f(470 + 54 * (i % 3), 12.2f * (i / 3), 60 + 2 * (i / 3)), new Quaternionf().rotationY(0.06f * (i % 4 - 1.5f))), new Movement.Pose(), Set.of("ingot"), 0, state, poses, collector);
 		}
 		for (int i = 0; i < Layout.planks(state.act); i++) {
-			put(pieces, new Place(new Vector3f(617, 8.1f * i, 124 + 2 * i), new Quaternionf().rotationY(1.5f + 0.1f * i)), new Movement.Pose(), Set.of("plank"), state, poses, collector);
+			put(pieces, new Place(new Vector3f(617, 8.1f * i, 124 + 2 * i), new Quaternionf().rotationY(1.5f + 0.1f * i)), new Movement.Pose(), Set.of("plank"), 0, state, poses, collector);
 		}
 	}
 }

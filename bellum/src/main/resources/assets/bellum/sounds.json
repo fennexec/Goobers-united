@@ -324,6 +324,36 @@
 			}
 		]
 	},
+	"bench_brush": {
+		"subtitle": "subtitles.bellum.bench_brush",
+		"sounds": [
+			{
+				"name": "bellum:bench_brush1",
+				"attenuation_distance": 10
+			},
+			{
+				"name": "bellum:bench_brush2",
+				"attenuation_distance": 10
+			},
+			{
+				"name": "bellum:bench_brush3",
+				"attenuation_distance": 10
+			}
+		]
+	},
+	"bench_oil": {
+		"subtitle": "subtitles.bellum.bench_oil",
+		"sounds": [
+			{
+				"name": "bellum:bench_oil1",
+				"attenuation_distance": 8
+			},
+			{
+				"name": "bellum:bench_oil2",
+				"attenuation_distance": 8
+			}
+		]
+	},
 	"bench_click": {
 		"subtitle": "subtitles.bellum.bench_click",
 		"sounds": [

@@ -133,7 +133,7 @@ public final class BenchClient {
 			Shown shown = entry.getValue();
 			Act act = bench.act();
 			if (shown.act != act) {
-				if (shown.act != null && shown.heard < shown.act.times() && act != null && act.ordinal() == shown.act.ordinal() + 1) {
+				if (shown.act != null && shown.heard < shown.act.times() && act != null && shown.act.next() == act) {
 					ends(bench, shown.act); // the last of it was too quick to be sent
 				}
 				shown.act = act;
@@ -157,7 +157,7 @@ public final class BenchClient {
 
 	private static void ends(BenchEntity bench, Act act) {
 		if (act.gesture() == Act.Gesture.PLACE) {
-			hear(bench, BellumSounds.BENCH_CLICK, new Vector3f(552, 20, 190), 0.8f);
+			hear(bench, act == Act.SPRING_OUT || act == Act.BARREL_OUT || act == Act.SLIDE_OFF || act == Act.MAGAZINE_OUT ? BellumSounds.BENCH_LAY : BellumSounds.BENCH_CLICK, new Vector3f(552, 20, 190), 0.8f);
 		}
 	}
 
@@ -170,7 +170,7 @@ public final class BenchClient {
 				ends(bench, act);
 			} else if (shown.done > 0.12f && shown.heard < 0.1f) {
 				shown.heard = 0.1f;
-				hear(bench, BellumSounds.BENCH_LAY, Layout.grip(act), 0.5f);
+				hear(bench, act == Act.MAGAZINE_OUT ? BellumSounds.MAGAZINE_OUT : act == Act.SLIDE_OFF ? BellumSounds.SLIDE_BACK : BellumSounds.BENCH_LAY, Layout.grip(act), 0.5f);
 			}
 			return;
 		}
@@ -178,6 +178,9 @@ public final class BenchClient {
 		Vector3f at = switch (act) {
 			case DRILL -> new Vector3f(95, 128, 165);
 			case RIFLE -> new Vector3f(388, 77, 194);
+			case BRUSH_BARREL -> new Vector3f(262, 77, 192);
+			case BRUSH_SLIDE, BRUSH_FRAME -> Layout.held(act, motion).of(-104, -3, 0);
+			case OIL -> Layout.pin(act, Math.max(0, motion.done() - 0.25f));
 			case SAW -> new Vector3f(395, 98 - 36 * shown.done, 206);
 			case FILE_SLIDE, FILE_FRAME, FILE_GRIPS -> new Vector3f(Layout.held(act, motion).at()).sub(0, 3, 0).setComponent(2, 206);
 			default -> Layout.hand(act, motion, true);
@@ -186,6 +189,8 @@ public final class BenchClient {
 			switch (act) {
 				case DRILL, RIFLE, SAW, FILE_SLIDE, FILE_FRAME -> Effects.filings(world(bench, at), 1, 0xB9BEC6, SCALE);
 				case FILE_GRIPS -> Effects.filings(world(bench, at), 2, 0x9A6A3C, SCALE);
+				case BRUSH_BARREL, BRUSH_SLIDE, BRUSH_FRAME -> Effects.filings(world(bench, at), bench.dirt() > 200 ? 2 : 0, 0x3A332B, SCALE);
+				case OIL -> Effects.oil(world(bench, at), SCALE);
 				default -> {
 				}
 			}
@@ -207,6 +212,8 @@ public final class BenchClient {
 				case FILE_GRIPS -> BellumSounds.BENCH_RASP;
 				case SPRING -> BellumSounds.BENCH_WIND;
 				case SCREWS -> BellumSounds.BENCH_SCREW;
+				case BRUSH_BARREL, BRUSH_SLIDE, BRUSH_FRAME -> BellumSounds.BENCH_BRUSH;
+				case OIL -> BellumSounds.BENCH_OIL;
 				default -> BellumSounds.BENCH_TAP;
 			}, at, 0.8f);
 		}

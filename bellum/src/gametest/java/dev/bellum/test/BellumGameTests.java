@@ -592,7 +592,8 @@ public final class BellumGameTests {
 		say(smith, bench, BenchC2S.What.DONE, 0, 100);
 		check(helper, bench.act() == Act.DRILL, "nobody drills in no time");
 		int at = 2;
-		for (Act act : Act.values()) {
+		for (Act each = Act.DRILL; each != null; each = each.next()) {
+			Act act = each;
 			at += act.fastest() + 1;
 			helper.runAtTickTime(at, () -> {
 				say(other, bench, BenchC2S.What.DONE, act.ordinal(), 100);
@@ -650,5 +651,41 @@ public final class BellumGameTests {
 		check(helper, jams[0] > 1.5 * jams[1] && jams[1] > 1.3 * jams[2], "jams in 4000: " + java.util.Arrays.toString(jams));
 		System.out.println("MADE astray " + java.util.Arrays.toString(astray) + " jams " + java.util.Arrays.toString(jams));
 		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 300)
+	public void aGunIsCleanedAtTheBench(GameTestHelper helper) {
+		BenchEntity bench = bench(helper);
+		ItemStack dirty = new ItemStack(BellumItems.CORVUS);
+		GunItem.state(dirty, new GunState(Optional.of(Cartridge.HOLLOW_9MM), Optional.empty(), false, true, dev.bellum.gun.Jam.NONE, 800, 5, new Made(91, 33)));
+		ServerPlayer smith = player(helper, 4, 5.2, dirty);
+		materials(smith);
+		use(helper, smith, BENCH);
+		say(smith, bench, BenchC2S.What.BEGIN, -1, BenchC2S.CLEAN);
+		check(helper, bench.act() == Act.SLIDE_OFF, "no magazine to be taken out: " + bench.act());
+		check(helper, smith.getMainHandItem().isEmpty() && smith.getInventory().countItem(Items.IRON_INGOT) == 10,
+				"the gun lies on the bench, no iron is taken");
+		var saved = bench.saveWithFullMetadata(helper.getLevel().registryAccess());
+		check(helper, saved.toString().contains("bellum:corvus"), "the gun is saved with the bench");
+		int at = 2;
+		for (Act each = Act.SLIDE_OFF; each != Act.MAGAZINE_IN; each = each.next()) {
+			Act act = each;
+			at += act.fastest() + 1;
+			helper.runAtTickTime(at, () -> {
+				check(helper, bench.act() == act, "at " + bench.act() + " and not " + act);
+				say(smith, bench, BenchC2S.What.DONE, act.ordinal(), act.part() == null ? 100 : 75);
+			});
+		}
+		helper.runAtTickTime(at + 1, () -> {
+			GunState gun = gun(smith);
+			check(helper, bench.act() == null && gun.dirt() == 200 && gun.made().equals(new Made(91, 33)) && gun.magazine().isEmpty() && gun.chamber().isEmpty(), "three quarters of the dirt are gone, and it is the same gun: " + gun);
+			check(helper, smith.getInventory().countItem(BellumItems.cartridge(Cartridge.HOLLOW_9MM)) == 1, "with the round that was in it");
+			say(smith, bench, BenchC2S.What.BEGIN, -1, BenchC2S.CLEAN);
+			check(helper, bench.act() == Act.SLIDE_OFF, "and once more");
+			remove(smith);
+			helper.getLevel().destroyBlock(helper.absolutePos(BENCH), true);
+			helper.assertItemEntityCountIs(BellumItems.CORVUS, BENCH, 4, 1);
+			helper.succeed();
+		});
 	}
 }

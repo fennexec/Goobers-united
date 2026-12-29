@@ -4,6 +4,7 @@ import dev.bellum.bench.Act;
 import dev.bellum.bench.BenchEntity;
 import dev.bellum.client.bench.BenchScreen;
 import dev.bellum.gun.BellumItems;
+import dev.bellum.gun.Cartridge;
 import dev.bellum.gun.GunItem;
 import dev.bellum.gun.Made;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -20,21 +21,64 @@ final class BenchPictures {
 	private BenchPictures() {
 	}
 
-	static void run(ClientGameTestContext context, TestServerContext server) {
-		var input = context.getInput();
+	private static void workshop(TestServerContext server) {
 		server.runCommand("fill 16 " + (Y - 1) + " 17 26 " + (Y - 1) + " 26 minecraft:spruce_planks");
 		server.runCommand("fill 16 " + Y + " 19 26 " + (Y + 3) + " 19 minecraft:bricks");
 		server.runCommand("setblock 19 " + (Y + 2) + " 20 minecraft:lantern");
 		server.runCommand("clear @p");
 		server.runCommand("tp @p 21 " + Y + " 22.2 180 30");
+	}
+
+	private static void bench(TestServerContext server) {
+		server.runCommand("setblock 20 " + Y + " 20 bellum:gunsmith_bench[facing=south,half=left] strict");
+		server.runCommand("setblock 21 " + Y + " 20 bellum:gunsmith_bench[facing=south,half=right] strict");
+	}
+
+	/** Takes a filthy gun apart, brushes and oils it and puts it together. */
+	static void clean(ClientGameTestContext context, TestServerContext server) {
+		workshop(server);
+		bench(server);
+		server.runOnServer(running -> {
+			ItemStack gun = BellumItems.loaded(Cartridge.FMJ_9MM);
+			GunItem.state(gun, GunItem.state(gun).withDirt(950));
+			running.getPlayerList().getPlayers().getFirst().setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, gun);
+		});
+		context.waitTicks(20);
+		context.getInput().pressMouse(1);
+		context.waitForScreen(BenchScreen.class);
+		context.waitTicks(12);
+		context.takeScreenshot("clean-ready");
+		context.clickScreenButton("bellum.bench.clean");
+		for (Act act = Act.MAGAZINE_OUT; act != null; act = act.next()) {
+			wait(context, act);
+			context.waitTicks(16);
+			context.takeScreenshot(name(act) + "-0");
+			work(context, act);
+		}
+		context.waitFor(client -> client.screen == null, 60);
+		context.waitTicks(12);
+		context.takeScreenshot("clean-done");
+		String after = server.computeOnServer(running -> {
+			var player = running.getPlayerList().getPlayers().getFirst();
+			var state = GunItem.state(player.getMainHandItem());
+			return "dirt " + state.dirt() + ", rounds " + state.magazine().map(magazine -> magazine.rounds().size()).orElse(-1) + ", chamber " + state.chamber().isPresent() + ", loose " + player.getInventory().countItem(BellumItems.cartridge(Cartridge.FMJ_9MM));
+		});
+		System.out.println("BENCH cleaned " + after);
+		if (!after.endsWith("rounds 12, chamber false, loose 1") || Integer.parseInt(after.substring(5, after.indexOf(','))) > 100) {
+			throw new AssertionError("clean, with all its rounds: " + after);
+		}
+	}
+
+	static void run(ClientGameTestContext context, TestServerContext server) {
+		var input = context.getInput();
+		workshop(server);
 		server.runOnServer(running -> {
 			var player = running.getPlayerList().getPlayers().getFirst();
 			player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(dev.bellum.bench.Benches.ITEM));
 		});
 		context.waitTicks(20);
 		context.takeScreenshot("bench-item");
-		server.runCommand("setblock 20 " + Y + " 20 bellum:gunsmith_bench[facing=south,half=left] strict");
-		server.runCommand("setblock 21 " + Y + " 20 bellum:gunsmith_bench[facing=south,half=right] strict");
+		bench(server);
 		server.runCommand("clear @p");
 		context.waitTicks(10);
 		context.takeScreenshot("bench-stands");
@@ -51,7 +95,7 @@ final class BenchPictures {
 		context.waitTicks(10);
 		context.takeScreenshot("bench-ready");
 		context.clickScreenButton("bellum.bench.begin");
-		for (Act act : Act.values()) {
+		for (Act act = Act.DRILL; act != null; act = act.next()) {
 			wait(context, act);
 			context.waitTicks(4);
 			context.takeScreenshot(name(act) + "-0");
@@ -130,6 +174,9 @@ final class BenchPictures {
 					phase += 0.35;
 					double done = Math.min(1, phase / (2 * Math.PI) / act.times());
 					switch (act) {
+						case BRUSH_BARREL -> point(context, 558 - 102 * s, 77, 191.6);
+						case BRUSH_SLIDE -> point(context, 662 - 120 * s, 41, 108);
+						case BRUSH_FRAME -> point(context, 652 - 120 * s, 39, 184);
 						case RIFLE -> point(context, 408 + 112 * s, 77, 194);
 						case SAW -> point(context, 395, 120 - 36 * done, 338 - 98 * s);
 						case FILE_SLIDE -> point(context, 395 - 180 * done, 101, 338 - 98 * s);
@@ -149,7 +196,11 @@ final class BenchPictures {
 			}
 			case TAP -> {
 				for (int i = 0; now(context) == act && i < 12; i++) {
-					point(context, 552 + (act == Act.TRIGGER_PIN ? -3 : 14), 33 + 16 * (1 - Math.min(1, i / 3.0)), 187);
+					if (act == Act.OIL) {
+						double[][] spots = {{440, 34, 183}, {545, 34, 183}, {450, 35, 117}, {545, 35, 117}};
+						double[] spot = spots[Math.min(i, 3)];
+						point(context, spot[0], spot[1], spot[2]);
+					} else point(context, 552 + (act == Act.TRIGGER_PIN ? -3 : 14), 33 + 16 * (1 - Math.min(1, i / 3.0)), 187);
 					context.waitTicks(3);
 					input.pressMouse(0);
 					context.waitTicks(6);
@@ -162,9 +213,13 @@ final class BenchPictures {
 				double[][] way = switch (act) { // hand, target and what comes before it
 					case TRIGGER -> new double[][] {{480, 19, 66}, {515, 19, 198}};
 					case HAMMER -> new double[][] {{520, 19, 66}, {583, 19, 167}};
-					case FIT_BARREL -> new double[][] {{515, 38, 242}, {529, 38, 112}};
-					case FIT_SPRING -> new double[][] {{484, 38, 270}, {498, 38, 122}};
-					case SLIDE_ON -> new double[][] {{545, 46, 112}, {511, 46, 164}, {552, 46, 164}};
+					case MAGAZINE_OUT -> new double[][] {{574, 42, 289}, {594, 42, 362}, {638, 42, 293}};
+					case SLIDE_OFF -> new double[][] {{545, 46, 164}, {508, 46, 164}, {545, 46, 112}};
+					case SPRING_OUT -> new double[][] {{498, 38, 122}, {484, 38, 270}};
+					case BARREL_OUT -> new double[][] {{529, 38, 112}, {515, 38, 242}};
+					case FIT_BARREL, BARREL_IN -> new double[][] {{515, 38, 242}, {529, 38, 112}};
+					case FIT_SPRING, SPRING_IN -> new double[][] {{484, 38, 270}, {498, 38, 122}};
+					case SLIDE_ON, SLIDE_BACK -> new double[][] {{545, 46, 112}, {511, 46, 164}, {552, 46, 164}};
 					case GRIPS -> new double[][] {{646, 48, 172}, {580, 48, 269}};
 					default -> new double[][] {{638, 42, 285}, {593, 42, 352}, {572, 42, 275}};
 				};
