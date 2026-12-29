@@ -5,7 +5,7 @@ devices with persistent identities, a graph-based FE energy system, simulated co
 persistent data and automation. It is built so that other mods can add devices, capabilities
 and services without modifying NexTech.
 
-> **Version 1.2.0.** The core is complete, and its addon API is stable. Back up your worlds before every update. What is new:
+> **Version 1.3.0.** The core is complete, and its addon API is stable. Back up your worlds before every update. What is new:
 > [CHANGELOG.md](CHANGELOG.md). What is planned: [ROADMAP.md](ROADMAP.md).
 > **Want to build a mod on it?** [docs/ADDON_GUIDE.md](docs/ADDON_GUIDE.md).
 >
@@ -20,13 +20,13 @@ and services without modifying NexTech.
 
 ## Installing
 
-NexTech 1.2.0 was tested only on Minecraft 1.21.9 with Fabric Loader 0.20.1 and Fabric API
+NexTech 1.3.0 was tested only on Minecraft 1.21.9 with Fabric Loader 0.20.1 and Fabric API
 0.134.1+1.21.9, with Java 21 (client and dedicated server).
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 1.21.9, on the client and,
    for multiplayer, on the server.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.9 and
-   `nextech-1.2.0.jar` into the `mods` folder. NexTech is needed on both sides in
+   `nextech-1.3.0.jar` into the `mods` folder. NexTech is needed on both sides in
    multiplayer.
 3. Start the game. NexTech blocks and items are in the NexTech creative tab, and all are craftable.
 
@@ -55,7 +55,7 @@ All blocks, apps and settings in detail: **[docs/PLAYING.md](docs/PLAYING.md)**.
   has no options beyond notifications yet.
 - One laptop window per application. Drag its title to move it, an edge or the lower corners to resize it; □ or a
   double-click on the title maximizes it. A small window cuts off what does not fit. They stay open until the laptop is shut down; its lid shows them as they were left, not live.
-- Power sources: the fuel generator and the solar panel. Solar has no night storage of its own (use batteries).
+- Power sources: the fuel generator, the Diesel Generator and the solar panel. Solar has no night storage of its own (use batteries).
 - Worlds from 0.1.0-alpha.1: generators start without fuel, and routers, switches, access points
   and terminals stay offline until they are powered. Energy cable blocks become hidden cables for good.
 - Batteries placed before battery banks without a known owner (by commands) stay single until an operator

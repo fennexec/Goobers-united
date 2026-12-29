@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 (not released yet)
+## 1.3.0 (2026-12-29)
 
 For Minecraft 1.21.9 with Fabric. Back up your world before updating. Everyone on a server needs the new version.
 
