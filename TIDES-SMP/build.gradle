@@ -67,7 +67,6 @@ tasks.register("prepareDevServer") {
 					{
 					  "combat": { "playerSeconds": 30, "mobSeconds": 5 },
 					  "lifesteal": { "pairCooldownMinutes": 1, "windowMinutes": 5, "minVictimPlayMinutes": 0 },
-					  "domain": { "chargeSeconds": 60 },
 					  "classes": {
 					    "windburst": 8, "grapple": 6, "echo": 8, "secondWind": 120
 					  }

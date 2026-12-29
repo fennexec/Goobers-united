@@ -1,0 +1,23 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": {
+			"item": "minecraft:arrow"
+		},
+		"B": {
+			"item": "minecraft:glowstone_dust"
+		},
+		"C": {
+			"item": "minecraft:book"
+		}
+	},
+	"pattern": [
+		" A ",
+		"BCB",
+		" A "
+	],
+	"result": {
+		"id": "tides:farsight_keen_eye_glyph"
+	}
+}

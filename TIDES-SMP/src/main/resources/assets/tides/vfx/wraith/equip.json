@@ -1,11 +1,11 @@
 {
-	"duration": 22,
+	"duration": 30,
 	"actors": [
 		{
 			"model": "tides:vfx/common/disc",
-			"texture": "tides:textures/entity/vfx/common/ring.png",
+			"texture": "tides:textures/entity/vfx/common/rune_ring.png",
 			"start": 0,
-			"duration": 20,
+			"duration": 28,
 			"anchor": "source_feet",
 			"path": [
 				{
@@ -15,26 +15,98 @@
 						0.05,
 						0
 					],
-					"scale": 0.4,
+					"scale": 0.3,
 					"ease": "out"
 				},
 				{
-					"time": 19,
+					"time": 27,
 					"offset": [
 						0,
 						0.05,
 						0
 					],
-					"scale": 2.2,
+					"scale": 2.4,
 					"ease": "out"
 				}
 			],
 			"face": "forward",
 			"fullbright": true,
-			"tint": "#A8B0BC",
-			"alpha": 0.9,
+			"tint": "#8FE8D8",
+			"alpha": 0.85,
 			"fade_in": 2,
-			"fade_out": 8
+			"fade_out": 10,
+			"spin": 4
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/rune_ring.png",
+			"start": 2,
+			"duration": 26,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 2.0,
+					"ease": "out"
+				},
+				{
+					"time": 25,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.8,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#FFFFFF",
+			"alpha": 0.7,
+			"fade_in": 2,
+			"fade_out": 8,
+			"spin": -6
+		},
+		{
+			"model": "tides:vfx/common/column",
+			"texture": "tides:textures/entity/vfx/common/beam.png",
+			"start": 0,
+			"duration": 26,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.35,
+					"ease": "out"
+				},
+				{
+					"time": 25,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.35,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.55,
+			"fade_in": 4,
+			"fade_out": 12
 		}
 	],
 	"cues": [
@@ -51,11 +123,36 @@
 			"time": 0,
 			"anchor": "source",
 			"particles": {
-				"particle": "minecraft:end_rod",
-				"count": 20,
-				"spread": 0.8,
-				"speed": 0.2,
-				"shape": "ring"
+				"particle": "tides:wisp",
+				"count": 11,
+				"spread": 0.9,
+				"speed": 0.05,
+				"shape": "inward",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 3,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 13,
+				"spread": 0.7,
+				"speed": 0.08,
+				"shape": "rise",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 6,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:mote",
+				"count": 14,
+				"spread": 1.4,
+				"speed": 0.1,
+				"shape": "ring",
+				"color": "#7FE0E8"
 			}
 		}
 	]

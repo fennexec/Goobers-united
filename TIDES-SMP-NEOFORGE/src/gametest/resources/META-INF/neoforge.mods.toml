@@ -1,0 +1,18 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="CC0-1.0"
+
+[[mods]]
+modId="tides_test"
+version="1.0.0"
+displayName="Tides Game Tests"
+description='''
+Game tests for TIDES SMP, including test-only content added the way new content would be. Development only.
+'''
+
+[[dependencies.tides_test]]
+    modId="tides"
+    type="required"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"

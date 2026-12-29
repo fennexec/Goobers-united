@@ -1,7 +1,6 @@
 package dev.grimm.tides.command;
 
 import dev.grimm.tides.ability.AbilityState;
-import dev.grimm.tides.content.TidesBlocks;
 import dev.grimm.tides.content.TidesContent;
 import dev.grimm.tides.equipment.TidesAttachments;
 import dev.grimm.tides.patron.Wounds;
@@ -16,7 +15,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 
 import java.util.Map;
 
-/** Items and resets for testing by hand. Used by {@code /totem kit} and {@code /totem reset}. */
+/** Items and resets for testing by hand. Used by {@code /tides kit} and {@code /tides reset}. */
 final class TestKit {
 
 	private TestKit() {}
@@ -26,14 +25,8 @@ final class TestKit {
 		ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
 		sword.enchant(enchantments.getOrThrow(Enchantments.SHARPNESS), 5);
 		stacks(player, sword, new ItemStack(Items.SHIELD), new ItemStack(Items.BOW), new ItemStack(Items.ARROW, 64),
-				new ItemStack(TidesContent.ARBITER_TOTEM), new ItemStack(TidesContent.BULWARK_TOTEM),
-				new ItemStack(TidesContent.DRIFTER_TOTEM), new ItemStack(TidesContent.MIRAGE_TOTEM),
-				new ItemStack(TidesContent.MARAUDER_TOTEM), new ItemStack(TidesContent.FARSIGHT_TOTEM),
-				new ItemStack(TidesContent.HERMIT_TOTEM), new ItemStack(TidesContent.WRAITH_TOTEM),
-				new ItemStack(TidesContent.SEED_OF_LIFE, 8), new ItemStack(TidesContent.DEMON_HEART, 8),
-				new ItemStack(TidesContent.SOUL_OF_THE_END), new ItemStack(TidesContent.RUNE_OF_FATE, 8),
 				new ItemStack(TidesContent.ASH_OF_MENDING, 16),
-				new ItemStack(TidesContent.RESONANCE_IN_A_BOTTLE, 4), new ItemStack(TidesContent.ATTUNED_SOUL, 4), new ItemStack(TidesBlocks.TOTEM_SHRINE_ITEM, 4),
+				new ItemStack(TidesContent.RESONANCE_IN_A_BOTTLE, 4), new ItemStack(TidesContent.ATTUNED_SOUL, 4),
 				new ItemStack(TidesContent.STOLEN_HEART, 4),
 				new ItemStack(Items.GOLDEN_APPLE, 16), new ItemStack(Items.COOKED_BEEF, 32),
 				new ItemStack(Items.ENDER_PEARL, 16), new ItemStack(Items.WIND_CHARGE, 16),
@@ -47,6 +40,8 @@ final class TestKit {
 			stacks(player, piece);
 		}
 		TidesContent.FRAMES.values().forEach(frame -> stacks(player, new ItemStack(frame)));
+		// One of every Glyph, to learn by hand.
+		TidesContent.GLYPHS.values().forEach(glyph -> stacks(player, new ItemStack(glyph)));
 		player.sendSystemMessage(Component.literal("Test items added to your inventory. Wear the armour yourself."));
 	}
 

@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "dev.grimm.tides.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"WindowMonitorMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -33,8 +33,8 @@ import java.util.UUID;
 
 /**
  * Hearts move between players on PvP kills. They are a flat change to maximum health, so that
- * percentage bonuses apply on top. This is independent of Totems and Patrons: a death that a Totem
- * of Undying or a rebirth prevents is simply not a death.
+ * percentage bonuses apply on top. This is independent of abilities: a death that a Totem of Undying
+ * or a rebirth prevents is simply not a death.
  */
 public final class LifestealService {
 
@@ -68,7 +68,7 @@ public final class LifestealService {
 		Identifier afterDataCopy = TidesSMP.id("after_data_copy");
 		ServerPlayerEvents.AFTER_RESPAWN.addPhaseOrdering(Event.DEFAULT_PHASE, afterDataCopy);
 		ServerPlayerEvents.AFTER_RESPAWN.register(afterDataCopy, (oldPlayer, newPlayer, alive) -> {
-			// Totem bonuses first, so that "full health" below means the right amount.
+			// Passive bonuses first, so that "full health" below means the right amount.
 			AttributeBonuses.apply(newPlayer);
 			apply(newPlayer);
 			if (!alive) {

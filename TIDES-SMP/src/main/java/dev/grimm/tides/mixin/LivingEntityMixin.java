@@ -1,10 +1,6 @@
 package dev.grimm.tides.mixin;
 
-import dev.grimm.tides.domain.DomainService;
-import dev.grimm.tides.equipment.EquipmentService;
-import dev.grimm.tides.patron.TotemItem;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,15 +14,6 @@ public class LivingEntityMixin {
 	@ModifyVariable(method = "hurtServer", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private float tides$classBonuses(float amount, ServerLevel level, DamageSource source) {
 		return dev.grimm.tides.patron.abilities.ClassHooks.modify(tides$self(), source, amount);
-	}
-
-	/** Natural regeneration is stronger in the player's own Domain. */
-	@ModifyVariable(method = "healNaturally", at = @At("HEAD"), argsOnly = true)
-	private float tides$domainRegeneration(float amount) {
-		return tides$self() instanceof ServerPlayer player
-				&& EquipmentService.equipment(player).totem().getItem() instanceof TotemItem totem
-				&& DomainService.isInOwnDomain(player)
-				? amount * (1 + totem.patron().domainRegeneration()) : amount;
 	}
 
 	/** A Wraith's servants cannot aim at the Wraith or its friends. */
@@ -50,6 +37,13 @@ public class LivingEntityMixin {
 				cir.setReturnValue((int) Math.round(cir.getReturnValueI() * speed));
 			}
 		}
+	}
+
+	/** What a raised shield stopped, for the Thornward Brooch. */
+	@org.spongepowered.asm.mixin.injection.Inject(method = "applyItemBlocking", at = @At("RETURN"))
+	private void tides$blocked(ServerLevel level, DamageSource source, float damage,
+			org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<java.util.Optional<Float>> cir) {
+		cir.getReturnValue().ifPresent(blocked -> dev.grimm.tides.frame.Frames.blocked(tides$self(), source, blocked));
 	}
 
 	@Unique

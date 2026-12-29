@@ -1,9 +1,6 @@
 {
 	"replace": false,
 	"values": [
-		"tides:thunderstep",
-		"tides:hellbite",
-		"tides:fireball",
 		"tides:siege",
 		"tides:echo",
 		"tides:counter",

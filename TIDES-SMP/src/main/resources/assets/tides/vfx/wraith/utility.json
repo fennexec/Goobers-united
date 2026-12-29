@@ -1,11 +1,47 @@
 {
-	"duration": 22,
+	"duration": 52,
 	"actors": [
 		{
 			"model": "tides:vfx/common/disc",
-			"texture": "tides:textures/entity/vfx/common/ring.png",
+			"texture": "tides:textures/entity/vfx/common/rune_ring.png",
 			"start": 0,
-			"duration": 20,
+			"duration": 44,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.5,
+					"ease": "out"
+				},
+				{
+					"time": 12,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 5.0,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.85,
+			"fade_in": 2,
+			"fade_out": 14,
+			"spin": -3
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/spiral.png",
+			"start": 0,
+			"duration": 40,
 			"anchor": "source_feet",
 			"path": [
 				{
@@ -19,22 +55,253 @@
 					"ease": "out"
 				},
 				{
-					"time": 19,
+					"time": 10,
 					"offset": [
 						0,
 						0.05,
 						0
 					],
-					"scale": 2.2,
+					"scale": 4.0,
 					"ease": "out"
 				}
 			],
 			"face": "forward",
 			"fullbright": true,
-			"tint": "#A8B0BC",
-			"alpha": 0.9,
+			"tint": "#FFFFFF",
+			"alpha": 0.6,
 			"fade_in": 2,
-			"fade_out": 8
+			"fade_out": 14,
+			"spin": 6
+		},
+		{
+			"model": "tides:vfx/common/column",
+			"texture": "tides:textures/entity/vfx/common/beam.png",
+			"start": 4,
+			"duration": 36,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						2.6,
+						0,
+						0.0
+					],
+					"scale": 0.2,
+					"ease": "linear"
+				},
+				{
+					"time": 10,
+					"offset": [
+						2.6,
+						0,
+						0.0
+					],
+					"scale": 0.8,
+					"ease": "out"
+				},
+				{
+					"time": 35,
+					"offset": [
+						2.6,
+						0,
+						0.0
+					],
+					"scale": 0.5,
+					"ease": "in"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.65,
+			"fade_in": 3,
+			"fade_out": 14,
+			"spin": 5
+		},
+		{
+			"model": "tides:vfx/common/column",
+			"texture": "tides:textures/entity/vfx/common/beam.png",
+			"start": 7,
+			"duration": 36,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0.8,
+						0,
+						2.47
+					],
+					"scale": 0.2,
+					"ease": "linear"
+				},
+				{
+					"time": 10,
+					"offset": [
+						0.8,
+						0,
+						2.47
+					],
+					"scale": 0.8,
+					"ease": "out"
+				},
+				{
+					"time": 35,
+					"offset": [
+						0.8,
+						0,
+						2.47
+					],
+					"scale": 0.5,
+					"ease": "in"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.65,
+			"fade_in": 3,
+			"fade_out": 14,
+			"spin": 5
+		},
+		{
+			"model": "tides:vfx/common/column",
+			"texture": "tides:textures/entity/vfx/common/beam.png",
+			"start": 10,
+			"duration": 36,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						-2.1,
+						0,
+						1.53
+					],
+					"scale": 0.2,
+					"ease": "linear"
+				},
+				{
+					"time": 10,
+					"offset": [
+						-2.1,
+						0,
+						1.53
+					],
+					"scale": 0.8,
+					"ease": "out"
+				},
+				{
+					"time": 35,
+					"offset": [
+						-2.1,
+						0,
+						1.53
+					],
+					"scale": 0.5,
+					"ease": "in"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.65,
+			"fade_in": 3,
+			"fade_out": 14,
+			"spin": 5
+		},
+		{
+			"model": "tides:vfx/common/column",
+			"texture": "tides:textures/entity/vfx/common/beam.png",
+			"start": 13,
+			"duration": 36,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						-2.1,
+						0,
+						-1.53
+					],
+					"scale": 0.2,
+					"ease": "linear"
+				},
+				{
+					"time": 10,
+					"offset": [
+						-2.1,
+						0,
+						-1.53
+					],
+					"scale": 0.8,
+					"ease": "out"
+				},
+				{
+					"time": 35,
+					"offset": [
+						-2.1,
+						0,
+						-1.53
+					],
+					"scale": 0.5,
+					"ease": "in"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.65,
+			"fade_in": 3,
+			"fade_out": 14,
+			"spin": 5
+		},
+		{
+			"model": "tides:vfx/common/column",
+			"texture": "tides:textures/entity/vfx/common/beam.png",
+			"start": 16,
+			"duration": 36,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0.8,
+						0,
+						-2.47
+					],
+					"scale": 0.2,
+					"ease": "linear"
+				},
+				{
+					"time": 10,
+					"offset": [
+						0.8,
+						0,
+						-2.47
+					],
+					"scale": 0.8,
+					"ease": "out"
+				},
+				{
+					"time": 35,
+					"offset": [
+						0.8,
+						0,
+						-2.47
+					],
+					"scale": 0.5,
+					"ease": "in"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.65,
+			"fade_in": 3,
+			"fade_out": 14,
+			"spin": 5
 		}
 	],
 	"cues": [
@@ -51,11 +318,48 @@
 			"time": 0,
 			"anchor": "source",
 			"particles": {
-				"particle": "minecraft:crit",
-				"count": 20,
-				"spread": 0.8,
-				"speed": 0.2,
-				"shape": "ring"
+				"particle": "tides:mote",
+				"count": 27,
+				"spread": 3.0,
+				"speed": 0.15,
+				"shape": "inward",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 4,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:wisp",
+				"count": 32,
+				"spread": 3.0,
+				"speed": 0.12,
+				"shape": "ring",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 10,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:rune",
+				"count": 12,
+				"spread": 2.5,
+				"speed": 0.1,
+				"shape": "rise",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 16,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 10,
+				"spread": 0.5,
+				"speed": 0.4,
+				"shape": "scatter",
+				"color": "#7FE0E8"
 			}
 		}
 	]

@@ -2,7 +2,6 @@ package dev.grimm.tides.client.vfx;
 
 import dev.grimm.tides.TidesSMP;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import dev.grimm.tides.vfx.VfxDefinition;
 import dev.grimm.tides.vfx.VfxPayloads;
 import net.minecraft.client.Minecraft;
@@ -65,7 +64,7 @@ public final class VfxManager {
 	private record Ambient(int entity, Identifier effect) {}
 
 	/**
-	 * The only lasting visual would be what an ability has done to someone. Having a Totem, even in the Avatar state, puts nothing around a player.
+	 * The only lasting visual would be what an ability has done to someone. Having abilities chosen puts nothing around a player.
 	 */
 	private static void ambient(Minecraft client) {
 		Set<Ambient> wanted = new HashSet<>();
@@ -130,8 +129,11 @@ public final class VfxManager {
 			}
 			Vec3 at = instance.position(cue.anchor(), cue.offset());
 			cue.sound().ifPresent(sound -> playSound(sound.id(), at, sound.volume(), sound.pitch()));
+			if (cue.shake() > 0) {
+				CameraShake.kick(cue.shake(), at);
+			}
 			cue.particles().ifPresent(burst -> {
-				ParticleOptions particle = particle(burst.particle());
+				ParticleOptions particle = particle(burst.particle(), burst.color().orElse(0xFFFFFF));
 				for (int i = 0; particle != null && i < burst.count(); i++) {
 					emit(particle, at, burst, i);
 				}
@@ -176,7 +178,7 @@ public final class VfxManager {
 				continue;
 			}
 			actor.definition.trail().ifPresent(trail -> {
-				ParticleOptions particle = particle(trail.particle());
+				ParticleOptions particle = particle(trail.particle(), trail.color().orElse(0xFFFFFF));
 				if (particle != null && time % trail.interval() == 0) {
 					Vec3 at = actor.definition.positionAt(time, instance::position);
 					level.addParticle(particle, at.x, at.y, at.z, 0, 0, 0);
@@ -197,10 +199,20 @@ public final class VfxManager {
 		}
 	}
 
-	/** Particles that need extra settings, such as block particles, are not supported. */
 	static ParticleOptions particle(Identifier id) {
-		if (BuiltInRegistries.PARTICLE_TYPE.getValue(id) instanceof ParticleOptions options) {
+		return particle(id, 0xFFFFFF);
+	}
+
+	/** Plain particles, and the mod's tinted ones in this colour. Particles that need other settings are not supported. */
+	static ParticleOptions particle(Identifier id, int rgb) {
+		var type = BuiltInRegistries.PARTICLE_TYPE.getValue(id);
+		if (type instanceof ParticleOptions options) {
 			return options;
+		}
+		if (type != null && TidesParticleColours.tinted(type)) {
+			@SuppressWarnings("unchecked")
+			var tinted = (net.minecraft.core.particles.ParticleType<net.minecraft.core.particles.ColorParticleOption>) type;
+			return dev.grimm.tides.content.TidesParticles.of(tinted, rgb);
 		}
 		if (REPORTED.add(id)) {
 			TidesSMP.LOGGER.warn("{} is not a simple particle", id);

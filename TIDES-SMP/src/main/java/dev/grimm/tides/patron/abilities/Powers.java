@@ -2,29 +2,22 @@ package dev.grimm.tides.patron.abilities;
 
 import dev.grimm.tides.TidesSMP;
 import dev.grimm.tides.ability.AbilityService;
-import dev.grimm.tides.equipment.EquipmentService;
-import dev.grimm.tides.equipment.TidesEquipment;
 import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
-import dev.grimm.tides.patron.Patron;
-import dev.grimm.tides.patron.SoulTimers;
-import dev.grimm.tides.patron.TotemItem;
-import dev.grimm.tides.content.TidesComponents;
 import dev.grimm.tides.vfx.Vfx;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/** What the four patrons' abilities have in common. */
+/** What the patrons' abilities have in common. */
 final class Powers {
 
 	private Powers() {}
@@ -38,9 +31,119 @@ final class Powers {
 		return entity.position().add(0, entity.getBbHeight() / 2, 0);
 	}
 
-	/** True if the middle of this creature is inside the sphere. */
+	/**
+	 * How far a point is from a creature: from its middle, except for the big ones (a Dragon's body is
+	 * eight blocks wide), which count from their edge, or from the nearest of their parts.
+	 */
+	static double reach(Entity entity, net.minecraft.world.phys.Vec3 point) {
+		double middle = centreOf(entity).distanceTo(point);
+		if (entity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon dragon) {
+			double nearest = middle;
+			for (var part : dragon.getSubEntities()) {
+				nearest = Math.min(nearest, Math.sqrt(part.getBoundingBox().distanceToSqr(point)));
+			}
+			return nearest;
+		}
+		return entity.getBbWidth() > 3 ? Math.min(middle, Math.sqrt(entity.getBoundingBox().distanceToSqr(point))) : middle;
+	}
+
+	/** True if this creature is inside the sphere (counted by {@link #reach}). */
 	static boolean inSphere(Entity entity, net.minecraft.world.phys.Vec3 centre, double radius) {
-		return centreOf(entity).distanceTo(centre) <= radius;
+		return reach(entity, centre) <= radius;
+	}
+
+	// --- The look of the abilities: each patron has one colour, and every particle it makes wears it. ---
+
+	static final int ARBITER = 0xE8C14E;
+	static final int BULWARK = 0x8FB4D4;
+	static final int DRIFTER = 0x7FD06A;
+	static final int MIRAGE = 0xB98CF0;
+	static final int MARAUDER = 0xE0583C;
+	static final int FARSIGHT = 0x55C9C0;
+	static final int HERMIT = 0x7484F0;
+	static final int WRAITH = 0x7FE0E8;
+
+	static net.minecraft.core.particles.ColorParticleOption glint(int rgb) {
+		return dev.grimm.tides.content.TidesParticles.of(dev.grimm.tides.content.TidesParticles.GLINT, rgb);
+	}
+
+	static net.minecraft.core.particles.ColorParticleOption mote(int rgb) {
+		return dev.grimm.tides.content.TidesParticles.of(dev.grimm.tides.content.TidesParticles.MOTE, rgb);
+	}
+
+	static net.minecraft.core.particles.ColorParticleOption wisp(int rgb) {
+		return dev.grimm.tides.content.TidesParticles.of(dev.grimm.tides.content.TidesParticles.WISP, rgb);
+	}
+
+	static net.minecraft.core.particles.ColorParticleOption shard(int rgb) {
+		return dev.grimm.tides.content.TidesParticles.of(dev.grimm.tides.content.TidesParticles.SHARD, rgb);
+	}
+
+	/** Smoke is the patron's colour dulled towards grey, so that it sits in the world and does not glow. */
+	static net.minecraft.core.particles.ColorParticleOption veil(int rgb) {
+		return dev.grimm.tides.content.TidesParticles.of(dev.grimm.tides.content.TidesParticles.VEIL, dull(rgb, 0x8A8A92, 0.55));
+	}
+
+	static int dull(int rgb, int with, double amount) {
+		int out = 0;
+		for (int shift = 16; shift >= 0; shift -= 8) {
+			out |= (int) (((rgb >> shift) & 255) * (1 - amount) + ((with >> shift) & 255) * amount) << shift;
+		}
+		return out;
+	}
+
+	/**
+	 * The ground answers a heavy blow: pieces of the very blocks under it fly up and out, and dust in
+	 * the colour of that ground rolls away in a ring. {@code force} is 1 for a heavy blow.
+	 */
+	static void impact(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 at, double radius, float force) {
+		net.minecraft.core.BlockPos ground = net.minecraft.core.BlockPos.containing(at).below();
+		net.minecraft.world.level.block.state.BlockState state = level.getBlockState(ground);
+		for (int i = 0; i < 3 && state.isAir(); i++) {
+			ground = ground.below();
+			state = level.getBlockState(ground);
+		}
+		if (state.isAir() || state.getRenderShape() == net.minecraft.world.level.block.RenderShape.INVISIBLE) {
+			return;
+		}
+		var chips = new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, state);
+		var random = level.getRandom();
+		double y = ground.getY() + 1.05;
+		int pieces = Math.min(36, (int) (8 * force + radius * 3));
+		for (int i = 0; i < pieces; i++) {
+			double angle = random.nextDouble() * Math.PI * 2;
+			double distance = radius * (0.2 + random.nextDouble() * 0.8);
+			double out = 0.07 + random.nextDouble() * 0.1 * force;
+			level.sendParticles(chips, at.x + Math.cos(angle) * distance, y, at.z + Math.sin(angle) * distance, 0,
+					Math.cos(angle) * out, 0.18 + random.nextDouble() * 0.22 * force, Math.sin(angle) * out, 1);
+		}
+		int colour = state.getMapColor(level, ground).col;
+		var dust = veil(dull(colour, 0xB0A898, 0.25));
+		int puffs = 6 + (int) (radius * 2);
+		for (int i = 0; i < puffs; i++) {
+			double angle = Math.PI * 2 * i / puffs + random.nextDouble() * 0.3;
+			level.sendParticles(dust, at.x + Math.cos(angle) * radius * 0.35, y + 0.1, at.z + Math.sin(angle) * radius * 0.35, 0,
+					Math.cos(angle) * 0.16 * force, 0.02, Math.sin(angle) * 0.16 * force, 1);
+		}
+	}
+
+	/** The ground lifted by a held gale: bits of the blocks rise in a spiral at the sphere's edge. */
+	static void lift(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 centre, double radius, long time) {
+		net.minecraft.core.BlockPos ground = net.minecraft.core.BlockPos.containing(centre).below();
+		for (int i = 0; i < 3 && level.getBlockState(ground).isAir(); i++) {
+			ground = ground.below();
+		}
+		var state = level.getBlockState(ground);
+		if (state.isAir()) {
+			return;
+		}
+		var chips = new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, state);
+		for (int i = 0; i < 3; i++) {
+			double angle = time * 0.45 + i * Math.PI * 2 / 3;
+			double r = radius * (0.35 + 0.5 * ((time + i * 5) % 14) / 14.0);
+			level.sendParticles(chips, centre.x + Math.cos(angle) * r, ground.getY() + 1.05, centre.z + Math.sin(angle) * r, 0,
+					-Math.sin(angle) * 0.12, 0.12, Math.cos(angle) * 0.12, 1);
+		}
 	}
 
 	/** A sphere of particles of this radius, slowly turning, so that a zone can be seen from every side. */
@@ -59,12 +162,6 @@ final class Powers {
 	/** Seconds, possibly fractional, as ticks (at least 1). */
 	static int ticks(double seconds) {
 		return Math.max(1, (int) Math.round(seconds * 20));
-	}
-
-	/** A length in seconds as ticks, longer in the Awakened form by the configured percent. */
-	static int lengthTicks(double seconds, boolean awakened) {
-		double scale = awakened ? TidesConfig.get().classes.awakenedDurationPercent / 100.0 : 1;
-		return ticks(seconds * scale);
 	}
 
 	static long now(ServerPlayer player) {
@@ -105,7 +202,7 @@ final class Powers {
 		};
 	}
 
-	/** A new-style skill: unlocked from the first stage, never charged by the gauge. */
+	/** A skill (R): never charged by the gauge. */
 	static Ability skill(String name, Predicate<AbilityContext> activate) {
 		return skill(name, activate, player -> false);
 	}
@@ -126,11 +223,6 @@ final class Powers {
 			}
 
 			@Override
-			public dev.grimm.tides.patron.TotemStage unlocksAt() {
-				return dev.grimm.tides.patron.TotemStage.PASSIVE;
-			}
-
-			@Override
 			public boolean chargeable() {
 				return false;
 			}
@@ -142,7 +234,7 @@ final class Powers {
 		};
 	}
 
-	/** An Ultimate: stage II, needs and empties a full Art gauge, and has no cooldown. */
+	/** An Ultimate (V): needs and empties a full Art gauge, and has no cooldown. */
 	static Ability ultimate(String name, Predicate<AbilityContext> activate) {
 		return ultimate(name, activate, player -> {});
 	}
@@ -160,11 +252,6 @@ final class Powers {
 			@Override
 			public Identifier id() {
 				return id;
-			}
-
-			@Override
-			public dev.grimm.tides.patron.TotemStage unlocksAt() {
-				return dev.grimm.tides.patron.TotemStage.UTILITY;
 			}
 
 			@Override
@@ -201,7 +288,7 @@ final class Powers {
 
 	/**
 	 * Start the cooldown of an ability that stays in use for {@code busy} ticks first: the cooldown
-	 * begins when the ability ends. A Domain shortens the cooldown, not the ability.
+	 * begins when the ability ends. Frames and wounds change the cooldown, not the ability.
 	 */
 	static void cooldown(ServerPlayer player, String ability, int busy, double seconds) {
 		Identifier id = TidesSMP.id(ability);
@@ -209,26 +296,9 @@ final class Powers {
 		AbilityService.startCooldown(player, id, busy + cooldown);
 	}
 
-	/** True if the equipped Totem is of this patron. */
-	static boolean follows(ServerPlayer player, Patron patron) {
-		return EquipmentService.equipment(player).totem().getItem() instanceof TotemItem totem
-				&& totem.patron().equals(patron);
-	}
-
-	/** Stage IV of this patron: the Soul applied to an Active Totem. */
-	static boolean ascended(ServerPlayer player, Patron patron) {
-		return follows(player, patron) && EquipmentService.equipment(player).avatar();
-	}
-
-	/** Change the timers kept on the equipped Soul. */
-	static void soul(ServerPlayer player, Function<SoulTimers, SoulTimers> change) {
-		TidesEquipment equipment = EquipmentService.equipment(player);
-		if (equipment.soul().isEmpty() || AbilityService.unlimited(player)) {
-			return;
-		}
-		ItemStack soul = equipment.soul().copy();
-		soul.set(TidesComponents.SOUL_TIMERS, change.apply(SoulTimers.of(soul)));
-		EquipmentService.set(player, equipment.withSoul(soul));
+	/** True if this ability is in its slot: whatever an ability does outside its own key depends on it. */
+	static boolean has(net.minecraft.world.entity.player.Player player, Ability ability) {
+		return dev.grimm.tides.ability.LoadoutService.has(player, ability);
 	}
 
 	static void show(String effect, Entity source, Entity target) {
@@ -237,9 +307,5 @@ final class Powers {
 
 	static void sound(Entity at, SoundEvent sound, float volume, float pitch) {
 		at.level().playSound(null, at.getX(), at.getY(), at.getZ(), sound, SoundSource.PLAYERS, volume, pitch);
-	}
-
-	static void forEachPlayer(net.minecraft.server.MinecraftServer server, Consumer<ServerPlayer> action) {
-		List.copyOf(server.getPlayerList().getPlayers()).forEach(action);
 	}
 }

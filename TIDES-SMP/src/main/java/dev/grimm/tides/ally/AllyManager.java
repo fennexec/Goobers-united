@@ -127,26 +127,12 @@ public class AllyManager {
 	}
 	
 	/**
-	 * Get count of active allies.
-	 */
-	public int getAllyCount() {
-		return activeAllies.size();
-	}
-	
-	/**
 	 * Remove an ally.
 	 * @param other the other player UUID to remove
 	 * @return true if removed, false if not found
 	 */
 	public boolean removeAlly(UUID other) {
 		return activeAllies.remove(other);
-	}
-	
-	/**
-	 * Clear all outgoing requests.
-	 */
-	public void clearOutgoingRequests() {
-		outgoingRequests.clear();
 	}
 	
 	/**

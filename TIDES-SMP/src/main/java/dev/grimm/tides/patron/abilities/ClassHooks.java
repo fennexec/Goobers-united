@@ -11,7 +11,6 @@ public final class ClassHooks {
 	public static float modify(LivingEntity victim, DamageSource source, float amount) {
 		float result = amount;
 		if (source.getEntity() != null) {
-			result = Mirage.ambush(source, result);
 			result = Farsight.projectileBonus(source, result);
 			result = Marauder.bannerBonus(source, result);
 		}

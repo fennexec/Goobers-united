@@ -1,15 +1,15 @@
 package dev.grimm.tides.client.ability;
 
-import dev.grimm.tides.TidesSMP;
+import dev.grimm.tides.ability.AbilityRegistry;
 import dev.grimm.tides.ability.AbilityService;
+import dev.grimm.tides.ability.AbilityState;
+import dev.grimm.tides.ability.LoadoutService;
 import dev.grimm.tides.combat.CombatTracker;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.equipment.TidesAttachments;
-import dev.grimm.tides.equipment.TidesEquipment;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilitySlot;
-import dev.grimm.tides.patron.TotemItem;
-import dev.grimm.tides.patron.TotemStage;
+import dev.grimm.tides.patron.abilities.Arbiter;
+import dev.grimm.tides.patron.abilities.Hermit;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,14 +18,15 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * What a bearer needs to see at a glance: a row of slots at the bottom right (passive, skill,
- * ultimate), each with its icon, key and state, plus wounds and the combat timer.
+ * What a player needs to see at a glance: a row of slots at the bottom right (passive, skill,
+ * ultimate), each with its icon, key and state, plus charges, wounds and the combat timer.
  */
 public final class AbilityHud {
 
@@ -111,36 +112,46 @@ public final class AbilityHud {
 		keys = mappings;
 	}
 
-	static void draw(GuiGraphicsExtractor graphics) {
+	/** The key of the skill or the ultimate, as bound now. */
+	public static Component keyLabel(AbilitySlot slot) {
+		return i(keys.get(), slot == AbilitySlot.UTILITY ? 0 : 1);
+	}
+
+	public static void draw(GuiGraphicsExtractor graphics) {
 		Minecraft client = Minecraft.getInstance();
 		LocalPlayer player = client.player;
 		if (player == null || player.isSpectator() || client.debugEntries.isOverlayVisible()) {
 			return;
 		}
-		if (hidden) {
+		if (hidden || !LoadoutService.hasAny(player)) {
 			return;
 		}
-		if (EquipmentService.equipment(player).totem().getItem() instanceof TotemItem current) {
-			drawSlots(graphics, client, player, current, !chargesOnly, chargesAtCrosshair);
-			if (chargesAtCrosshair) {
-				drawCrosshairCharges(graphics, player, current);
-			}
+		drawSlots(graphics, client, player, !chargesOnly, chargesAtCrosshair);
+		if (chargesAtCrosshair) {
+			drawCrosshairCharges(graphics, player);
 		}
 	}
 
 	/** The longest wait seen for each ability, to draw how much of it is left. */
 	private static final Map<Identifier, Long> LONGEST = new java.util.HashMap<>();
 
-	/**
-	 * The Nightfarer-style display: a row of square slots at the bottom right, one for the passive,
-	 * the skill and the ultimate, each with its icon, its key and its state.
-	 */
-	private static void drawSlots(GuiGraphicsExtractor graphics, Minecraft client, LocalPlayer player,
-			TotemItem totem, boolean showSlots, boolean cross) {
-		TidesEquipment equipment = EquipmentService.equipment(player);
-		TotemStage stage = TotemItem.stageOf(equipment.totem());
-		String patron = totem.patron().id().getPath();
-		int accent = switch (patron) {
+	/** A charge count shown with the passive: how many, at most, and in which colour. */
+	private record Charges(int held, int max, int colour) {}
+
+	/** Keen Guard's parry charges, or the Cocktail's residue, whichever is equipped (Keen Guard first). */
+	private static @Nullable Charges charges(LocalPlayer player) {
+		if (LoadoutService.has(player, Arbiter.KEEN_GUARD)) {
+			return new Charges(player.getAttachedOrElse(AbilityState.PARRIES, 0), parryMax, 0xE0B84A);
+		}
+		if (LoadoutService.has(player, Hermit.COCKTAIL)) {
+			return new Charges(player.getAttachedOrElse(AbilityState.RESIDUES, 0), 3, 0x6A78E0);
+		}
+		return null;
+	}
+
+	/** The colour of a patron's frames on the HUD. */
+	private static int accent(AbilityRegistry.Entry entry) {
+		return switch (entry.patron().id().getPath()) {
 			case "arbiter" -> 0xE0B84A;
 			case "bulwark" -> 0x7FA8C9;
 			case "drifter" -> 0x7FBF6A;
@@ -150,6 +161,14 @@ public final class AbilityHud {
 			case "wraith" -> 0xA8B0BC;
 			default -> 0xB07CE0;
 		};
+	}
+
+	/**
+	 * The Nightfarer-style display: a row of square slots at the bottom right, one for each chosen
+	 * ability (passive, skill, ultimate), each with its icon, its key and its state.
+	 */
+	private static void drawSlots(GuiGraphicsExtractor graphics, Minecraft client, LocalPlayer player, boolean showSlots,
+			boolean cross) {
 		long now = player.level().getGameTime();
 		Map<Identifier, Long> cooldowns = player.getAttachedOrElse(TidesAttachments.COOLDOWNS, Map.of());
 		int size = 30;
@@ -161,15 +180,14 @@ public final class AbilityHud {
 		boolean full = resonanceMax > 0 && value >= resonanceMax;
 		int index = 0;
 		for (AbilitySlot slot : AbilitySlot.values()) {
-			Ability ability = totem.ability(slot);
-			if (ability == null || !showSlots) {
+			AbilityRegistry.Entry entry = LoadoutService.equipped(player, slot);
+			if (entry == null || !showSlots) {
 				continue;
 			}
+			Ability ability = entry.ability();
+			int accent = accent(entry);
 			int sx = x + index * (size + gap);
 			index++;
-			var required = ability.unlocksAt() != null ? ability.unlocksAt() : slot.requiredStage();
-			boolean locked = !stage.atLeast(required);
-			String name = slot == AbilitySlot.PASSIVE ? "passive" : slot == AbilitySlot.UTILITY ? "skill" : "ultimate";
 			boolean ultimate = ability.usesGauge();
 			long wait = AbilityService.unlimited(player) ? 0 : cooldowns.getOrDefault(ability.id(), 0L) - now;
 			if (wait > 0) {
@@ -177,51 +195,36 @@ public final class AbilityHud {
 			} else {
 				LONGEST.remove(ability.id());
 			}
-			boolean ready = !locked && slot != AbilitySlot.PASSIVE && (ultimate ? full || AbilityService.unlimited(player)
-					: wait <= 0);
-			int border = locked ? 0xFF4A4458 : ready ? ARGB.opaque(accent) : slot == AbilitySlot.PASSIVE
+			boolean ready = slot != AbilitySlot.PASSIVE && (ultimate ? full || AbilityService.unlimited(player) : wait <= 0);
+			int border = ready ? ARGB.opaque(accent) : slot == AbilitySlot.PASSIVE
 					? ARGB.opaque(accent) & 0xFFB0B0B0 : 0xFF6A6478;
 			graphics.fill(sx - 1, y - 1, sx + size + 1, y + size + 1, border);
 			graphics.fill(sx, y, sx + size, y + size, 0xE0120E18);
-			Identifier icon = TidesSMP.id("textures/gui/sprites/hud/ability/" + patron + "_" + name + ".png");
-			int tint = locked ? 0x66FFFFFF : wait > 0 ? 0xAAFFFFFF : 0xFFFFFFFF;
-			graphics.blit(GuiPipeline.TEXTURED, icon, sx + 7, y + 7, 0, 0, 16, 16, 16, 16, tint);
-			if (ultimate && !locked && resonanceMax > 0 && !full) {
+			AbilityIcons.draw(graphics, entry, sx + 7, y + 7, 16, wait > 0 ? 0xAAFFFFFF : 0xFFFFFFFF);
+			if (ultimate && resonanceMax > 0 && !full) {
 				// The Art gauge fills from the bottom of the ultimate's slot.
 				int fill = (size * value) / resonanceMax;
 				graphics.fill(sx, y + size - fill, sx + size, y + size, 0x6050A0FF);
 			}
-			if (wait > 0 && !locked) {
+			if (wait > 0) {
 				long longest = Math.max(wait, LONGEST.getOrDefault(ability.id(), wait));
 				int cover = (int) (size * wait / longest);
 				graphics.fill(sx, y, sx + size, y + cover, 0xB0000000);
-				String text = time(wait);
-				graphics.centeredText(client.font, Component.literal(text), sx + size / 2, y + size / 2 - 4, 0xFFFFFFFF);
+				graphics.centeredText(client.font, Component.literal(time(wait)), sx + size / 2, y + size / 2 - 4, 0xFFFFFFFF);
 			}
 			if (ready && (now / 6) % 2 == 0 && ultimate) {
 				graphics.fill(sx, y, sx + size, y + 2, ARGB.opaque(accent));
 			}
-			if (locked) {
-				graphics.centeredText(client.font, Component.literal("II"), sx + size / 2, y + size / 2 - 4, 0xFF9C93A8);
-			}
-			Component label = slot == AbilitySlot.PASSIVE ? Component.translatable("hud.tides.passive")
-					: i(keys.get(), slot == AbilitySlot.UTILITY ? 0 : 1);
-			graphics.centeredText(client.font, label, sx + size / 2, y + size + 3, locked ? 0xFF6A6478 : 0xFFD8D0E8);
+			Component label = slot == AbilitySlot.PASSIVE ? Component.translatable("hud.tides.passive") : keyLabel(slot);
+			graphics.centeredText(client.font, label, sx + size / 2, y + size + 3, 0xFFD8D0E8);
 		}
-		if (!cross && patron.equals("arbiter")) {
-			// Sword-block charges: five pips over the passive slot.
-			int held = player.getAttachedOrElse(dev.grimm.tides.ability.AbilityState.PARRIES, 0);
-			for (int pip = 0; pip < parryMax; pip++) {
-				int px = x + 1 + pip * 6;
-				graphics.fill(px, y - 7, px + 5, y - 2, pip < held ? ARGB.opaque(accent) : 0xA0201A28);
-			}
-		}
-		if (!cross && patron.equals("hermit")) {
-			// Residue: three pips over the passive slot.
-			int held = player.getAttachedOrElse(dev.grimm.tides.ability.AbilityState.RESIDUES, 0);
-			for (int pip = 0; pip < 3; pip++) {
-				int px = x + 1 + pip * 8;
-				graphics.fill(px, y - 7, px + 7, y - 2, pip < held ? ARGB.opaque(accent) : 0xA0201A28);
+		Charges charges = charges(player);
+		if (!cross && showSlots && charges != null) {
+			// Charges as pips over the first slot.
+			int pip = Math.max(4, Math.min(7, (size - charges.max()) / charges.max()));
+			for (int i = 0; i < charges.max(); i++) {
+				int px = x + 1 + i * (pip + 1);
+				graphics.fill(px, y - 7, px + pip, y - 2, i < charges.held() ? ARGB.opaque(charges.colour()) : 0xA0201A28);
 			}
 		}
 		int wounds = dev.grimm.tides.patron.Wounds.get(player);
@@ -237,32 +240,21 @@ public final class AbilityHud {
 		}
 	}
 
-	/** The class's charge count (parry charges, residue) as small pips just above the crosshair. */
-	private static void drawCrosshairCharges(GuiGraphicsExtractor graphics, LocalPlayer player, TotemItem totem) {
-		String patron = totem.patron().id().getPath();
-		int held;
-		int max;
-		int colour;
-		if (patron.equals("arbiter")) {
-			held = player.getAttachedOrElse(dev.grimm.tides.ability.AbilityState.PARRIES, 0);
-			max = parryMax;
-			colour = 0xE0B84A;
-		} else if (patron.equals("hermit")) {
-			held = player.getAttachedOrElse(dev.grimm.tides.ability.AbilityState.RESIDUES, 0);
-			max = 3;
-			colour = 0x6A78E0;
-		} else {
+	/** The charge count (parry charges, residue) as small pips just above the crosshair. */
+	private static void drawCrosshairCharges(GuiGraphicsExtractor graphics, LocalPlayer player) {
+		Charges charges = charges(player);
+		if (charges == null) {
 			return;
 		}
 		int pip = 3;
 		int gap = 2;
-		int width = max * pip + (max - 1) * gap;
+		int width = charges.max() * pip + (charges.max() - 1) * gap;
 		int x = graphics.guiWidth() / 2 - width / 2;
 		int y = graphics.guiHeight() / 2 - 16;
-		for (int i = 0; i < max; i++) {
+		for (int i = 0; i < charges.max(); i++) {
 			int px = x + i * (pip + gap);
 			graphics.fill(px - 1, y - 1, px + pip + 1, y + pip + 1, 0x90000000);
-			graphics.fill(px, y, px + pip, y + pip, i < held ? ARGB.opaque(colour) : 0xA0302A38);
+			graphics.fill(px, y, px + pip, y + pip, i < charges.held() ? ARGB.opaque(charges.colour()) : 0xA0302A38);
 		}
 	}
 

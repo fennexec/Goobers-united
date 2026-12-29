@@ -1,116 +1,235 @@
 package dev.grimm.tides.client.menu;
 
 import dev.grimm.tides.TidesSMP;
-import dev.grimm.tides.content.TidesContent;
+import dev.grimm.tides.ability.AbilityRegistry;
+import dev.grimm.tides.ability.Loadout;
+import dev.grimm.tides.ability.LoadoutService;
+import dev.grimm.tides.client.ability.AbilityHud;
+import dev.grimm.tides.client.ability.AbilityIcons;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import dev.grimm.tides.equipment.EquipmentMenu;
-import dev.grimm.tides.equipment.EquipmentService;
-import dev.grimm.tides.equipment.TidesEquipment;
-import dev.grimm.tides.patron.TotemItem;
-import dev.grimm.tides.patron.TotemStage;
+import dev.grimm.tides.network.TidesNetworking;
+import dev.grimm.tides.patron.AbilitySlot;
+import dev.grimm.tides.patron.Patron;
+import net.minecraft.ChatFormatting;
+import net.minecraft.util.Util;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 /**
- * The Totem menu: a stone tablet with the Totem on an altar at its centre. The patron's seal,
- * colours and atmosphere come from its {@link TotemTheme}; all art is in
- * {@code textures/gui/container/equipment}. The seal grows stronger with each stage.
- *
- * <p>Slots are recognised by their index: Totem, Soul, Seed, Heart, then Frames.</p>
+ * The abilities menu, on a stone tablet: a table of every ability (a column for each patron, a row
+ * for each slot), the three chosen ones, the Frame slots and the inventory. Clicking a learned
+ * ability asks the server to put it in its slot, or to take it out again. The look follows the
+ * patron of the chosen ultimate ({@link PatronTheme}); the art is in {@code textures/gui/container/equipment}.
  */
 public class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
 
-	private static final int TOTEM = 0;
-	private static final int SOUL = 1;
-	private static final int SEED = 2;
-	private static final int HEART = 3;
-
-	private static final int CENTRE_X = EquipmentMenu.TOTEM_X + 8;
-	private static final int CENTRE_Y = EquipmentMenu.TOTEM_Y + 8;
-	private static final int MEDAL_Y = 119;
-	private static final int MEDAL_SPACING = 34;
 	private static final int MUTED = 0xFF9C93A8;
-
 	private static final long OPENING_MILLIS = 320;
-	private static final int GUIDE_WIDTH = 210;
 	private static final long FLASH_MILLIS = 700;
+	private static final int GUIDE_WIDTH = 200;
+	private static final int CENTRE_X = EquipmentMenu.WIDTH / 2;
+	private static final int CENTRE_Y = EquipmentMenu.GRID_Y + EquipmentMenu.CELL_SPACING + EquipmentMenu.CELL / 2;
+	/** Maximum health, in the top left corner of the tablet. */
+	private static final int HEARTS_X = 10;
+	private static final int HEARTS_Y = 9;
 
 	private final long opened = Util.getMillis();
 	private long changed;
-	private @Nullable String lastState;
+	private @Nullable Loadout last;
 
 	public EquipmentScreen(EquipmentMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, EquipmentMenu.WIDTH, EquipmentMenu.HEIGHT);
 	}
 
-	/** What the menu is currently showing, read from the synchronised equipment. */
-	private record View(TidesEquipment equipment, @Nullable TotemItem totem, int stage, TotemTheme theme) {
+	// --- Layout: the same numbers draw the table and find what the mouse is on. ---
+
+	private static List<Patron> patrons() {
+		return AbilityRegistry.patrons();
 	}
 
-	private View view() {
-		TidesEquipment equipment = EquipmentService.equipment(minecraft.player);
-		TotemItem totem = equipment.totem().getItem() instanceof TotemItem item ? item : null;
-		// 0 with no Totem, 1 to 3 for the stored stages, 4 in Avatar.
-		int stage = totem == null ? 0 : equipment.avatar() ? 4 : TotemItem.stageOf(equipment.totem()).ordinal() + 1;
-		return new View(equipment, totem, stage, TotemThemes.of(totem == null ? null : totem.patron().id()));
+	/** Columns narrow when more patrons are registered than fit. */
+	private static int spacing() {
+		return Math.min(EquipmentMenu.CELL_SPACING, (EquipmentMenu.WIDTH - 20) / Math.max(1, patrons().size()));
 	}
+
+	private static int cellX(int column) {
+		int width = (patrons().size() - 1) * spacing() + EquipmentMenu.CELL;
+		return (EquipmentMenu.WIDTH - width) / 2 + column * spacing();
+	}
+
+	private static int cellY(AbilitySlot slot) {
+		return EquipmentMenu.GRID_Y + slot.ordinal() * EquipmentMenu.CELL_SPACING;
+	}
+
+	private static int loadoutX(AbilitySlot slot) {
+		return EquipmentMenu.LOADOUT_X + slot.ordinal() * EquipmentMenu.LOADOUT_SPACING;
+	}
+
+	private static AbilityRegistry.@Nullable Entry at(Patron patron, AbilitySlot slot) {
+		for (AbilityRegistry.Entry entry : AbilityRegistry.all()) {
+			if (entry.patron().equals(patron) && entry.slot() == slot) {
+				return entry;
+			}
+		}
+		return null;
+	}
+
+	/** The ability in the table under the mouse, if any. */
+	private AbilityRegistry.@Nullable Entry cellAt(double mouseX, double mouseY) {
+		int x = (int) Math.floor(mouseX) - leftPos;
+		int y = (int) Math.floor(mouseY) - topPos;
+		List<Patron> patrons = patrons();
+		for (int column = 0; column < patrons.size(); column++) {
+			for (AbilitySlot slot : AbilitySlot.values()) {
+				if (x >= cellX(column) && x < cellX(column) + EquipmentMenu.CELL && y >= cellY(slot)
+						&& y < cellY(slot) + EquipmentMenu.CELL) {
+					return at(patrons.get(column), slot);
+				}
+			}
+		}
+		return null;
+	}
+
+	/** The chosen-ability box under the mouse, if any. */
+	private @Nullable AbilitySlot loadoutAt(double mouseX, double mouseY) {
+		int x = (int) Math.floor(mouseX) - leftPos;
+		int y = (int) Math.floor(mouseY) - topPos;
+		for (AbilitySlot slot : AbilitySlot.values()) {
+			if (x >= loadoutX(slot) && x < loadoutX(slot) + EquipmentMenu.LOADOUT_SIZE && y >= EquipmentMenu.LOADOUT_Y
+					&& y < EquipmentMenu.LOADOUT_Y + EquipmentMenu.LOADOUT_SIZE) {
+				return slot;
+			}
+		}
+		return null;
+	}
+
+	// --- Drawing ---
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics) {
 		super.extractBackground(graphics);
-		View view = view();
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		Loadout loadout = LoadoutService.loadout(minecraft.player);
 		long now = Util.getMillis();
-		String state = view.totem() + "/" + view.stage();
-		if (lastState != null && !lastState.equals(state)) {
+		if (last != null && !last.equals(loadout)) {
 			changed = now;
 		}
-		lastState = state;
+		last = loadout;
+		Patron themed = LoadoutService.theme(minecraft.player);
+		PatronTheme theme = PatronThemes.of(themed == null ? null : themed.id());
 		float opening = Math.min(1, (now - opened) / (float) OPENING_MILLIS);
 		opening = 1 - (1 - opening) * (1 - opening);
 		float flash = changed == 0 ? 0 : Math.max(0, 1 - (now - changed) / (float) FLASH_MILLIS);
 
 		image(graphics, texture("panel"), 0, 0, EquipmentMenu.WIDTH, EquipmentMenu.HEIGHT, 0xFFFFFFFF);
-		image(graphics, view.theme().backdrop(), 4, 4, 204, 136, ARGB.white(opening));
-		seal(graphics, view, now, opening, flash);
-		channels(graphics, view, now);
-		sockets(graphics, view);
-		medallions(graphics, view);
-		heading(graphics, view, opening);
+		image(graphics, theme.backdrop(), 4, 4, 204, 136, ARGB.color(Math.round(opening * 255), 0xFFFFFF));
+		// The patron's seal turns slowly behind the table, brighter for a moment after a change.
+		float alpha = Math.clamp((0.22F + flash * 0.4F) * opening, 0, 1);
+		spun(graphics, theme.seal(), now / 9000F, (0.6F + 0.4F * opening + flash * 0.12F) * 1.2F,
+				ARGB.color(Math.round(alpha * 255), themed == null ? theme.accent() : theme.glow()));
+		table(graphics, loadout, mouseX, mouseY);
+		chosen(graphics, mouseX, mouseY, theme);
+		for (Slot slot : menu.slots) {
+			boolean frame = slot.index < menu.slots.size() - 36;
+			socket(graphics, frame ? "socket_frame" : "slot", slot, frame ? 22 : 18);
+		}
+		heading(graphics, themed, theme, opening);
 	}
 
-	private void seal(GuiGraphicsExtractor graphics, View view, long now, float opening, float flash) {
-		float strength = switch (view.stage()) {
-			case 0 -> 0.22F;
-			case 1 -> 0.38F;
-			case 2 -> 0.55F;
-			case 3 -> 0.75F;
-			default -> 0.95F;
-		};
-		// A slow breath; stronger stages breathe more visibly.
-		float breath = (float) Math.sin(now / 900.0) * 0.06F * view.stage() / 4;
-		float alpha = Math.clamp((strength + breath + flash * 0.4F) * opening, 0, 1);
-		float scale = 0.6F + 0.4F * opening + flash * 0.12F;
-		int colour = view.stage() >= 4 ? view.theme().glow() : view.theme().accent();
-		spun(graphics, view.theme().seal(), now / 9000F, scale, ARGB.color(Math.round(alpha * 255), colour));
-		if (view.stage() == 4) {
-			// Avatar adds a second, counter-turning seal around the first.
-			spun(graphics, view.theme().seal(), -now / 6000F, scale * 1.3F,
-					ARGB.color(Math.round(alpha * 90), view.theme().glow()));
+	private void table(GuiGraphicsExtractor graphics, Loadout loadout, int mouseX, int mouseY) {
+		AbilityRegistry.Entry hovered = cellAt(mouseX, mouseY);
+		List<Patron> patrons = patrons();
+		for (int column = 0; column < patrons.size(); column++) {
+			Patron patron = patrons.get(column);
+			int accent = ARGB.opaque(PatronThemes.of(patron.id()).accent());
+			int x = cellX(column);
+			// A bar in the patron's colour heads its column.
+			fill(graphics, x + 2, EquipmentMenu.GRID_Y - 5, x + EquipmentMenu.CELL - 2, EquipmentMenu.GRID_Y - 3, accent);
+			for (AbilitySlot slot : AbilitySlot.values()) {
+				int y = cellY(slot);
+				AbilityRegistry.Entry entry = at(patron, slot);
+				if (entry == null) {
+					fill(graphics, x + 1, y + 1, x + EquipmentMenu.CELL - 1, y + EquipmentMenu.CELL - 1, 0x50000000);
+					continue;
+				}
+				boolean known = loadout.knows(entry.id());
+				boolean equipped = known && entry.id().equals(loadout.equipped(slot));
+				int border = equipped ? accent : entry == hovered ? 0xFFE8DDE8 : known ? 0xFF6A6478 : 0xFF2E2838;
+				fill(graphics, x, y, x + EquipmentMenu.CELL, y + EquipmentMenu.CELL, border);
+				fill(graphics, x + 1, y + 1, x + EquipmentMenu.CELL - 1, y + EquipmentMenu.CELL - 1, 0xE0120E18);
+				if (equipped) {
+					fill(graphics, x + 1, y + 1, x + EquipmentMenu.CELL - 1, y + EquipmentMenu.CELL - 1,
+							ARGB.color(0x50, accent));
+				}
+				AbilityIcons.draw(graphics, entry, leftPos + x + 2, topPos + y + 2, 16, known ? 0xFFFFFFFF : 0x38FFFFFF);
+			}
 		}
+		// Which row is which.
+		for (AbilitySlot slot : AbilitySlot.values()) {
+			Component label = slot == AbilitySlot.PASSIVE ? Component.literal("P") : AbilityHud.keyLabel(slot);
+			graphics.centeredText(font, label, leftPos + cellX(0) - 8, topPos + cellY(slot) + 6, MUTED);
+		}
+	}
+
+	/** The three chosen abilities, each over its key. */
+	private void chosen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, PatronTheme theme) {
+		AbilitySlot hovered = loadoutAt(mouseX, mouseY);
+		int size = EquipmentMenu.LOADOUT_SIZE;
+		int y = EquipmentMenu.LOADOUT_Y;
+		for (AbilitySlot slot : AbilitySlot.values()) {
+			int x = loadoutX(slot);
+			AbilityRegistry.Entry entry = LoadoutService.equipped(minecraft.player, slot);
+			int accent = entry == null ? 0xFF4A4458 : ARGB.opaque(PatronThemes.of(entry.patron().id()).accent());
+			fill(graphics, x - 1, y - 1, x + size + 1, y + size + 1, slot == hovered && entry != null ? 0xFFE8DDE8 : accent);
+			fill(graphics, x, y, x + size, y + size, 0xE0120E18);
+			if (entry != null) {
+				AbilityIcons.draw(graphics, entry, leftPos + x + 2, topPos + y + 2, size - 4, 0xFFFFFFFF);
+			}
+			Component label = slot == AbilitySlot.PASSIVE ? Component.translatable("hud.tides.passive")
+					: AbilityHud.keyLabel(slot);
+			graphics.centeredText(font, label, leftPos + x + size / 2, topPos + y + size + 4,
+					entry == null ? 0xFF6A6478 : 0xFFD8D0E8);
+		}
+		graphics.centeredText(font, Component.translatable("screen.tides.frames"),
+				leftPos + EquipmentMenu.FRAME_X + EquipmentMenu.FRAME_SPACING + 8, topPos + EquipmentMenu.FRAME_Y + 22, MUTED);
+		// Maximum health, whatever it is made of.
+		String hearts = String.valueOf((int) (minecraft.player.getMaxHealth() / 2));
+		int hx = HEARTS_X;
+		int hy = HEARTS_Y;
+		graphics.text(font, Component.literal(hearts), leftPos + hx, topPos + hy, 0xFFE8DDE8, true);
+		graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/heart/full"),
+				leftPos + hx + font.width(hearts) + 2, topPos + hy - 1, 9, 9);
+	}
+
+	private void heading(GuiGraphicsExtractor graphics, @Nullable Patron themed, PatronTheme theme, float opening) {
+		// Spaced capitals, like an inscription.
+		String inscription = String.join(" ", Component.translatable("screen.tides.equipment").getString()
+				.toUpperCase(Locale.ROOT).split(""));
+		graphics.centeredText(font, Component.literal(inscription), leftPos + CENTRE_X, topPos + 8,
+				ARGB.color(Math.round(opening * 255), theme.accent()));
+		// The patron the menu takes its look from gives its epithet; with nothing chosen, a hint.
+		String epithet = themed == null ? null
+				: "patron." + themed.id().getNamespace() + "." + themed.id().getPath() + ".epithet";
+		Component subtitle = epithet != null && net.minecraft.locale.Language.getInstance().has(epithet)
+				? Component.translatable(epithet) : Component.translatable("screen.tides.subtitle");
+		graphics.centeredText(font, subtitle, leftPos + CENTRE_X, topPos + 18,
+				ARGB.color(Math.round(opening * 255), MUTED));
 	}
 
 	private void spun(GuiGraphicsExtractor graphics, Identifier seal, float radians, float scale, int colour) {
@@ -123,169 +242,84 @@ public class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
 		pose.popMatrix();
 	}
 
-	/** Grooves from the relics to the altar, which fill with light once the relic is in place. */
-	private void channels(GuiGraphicsExtractor graphics, View view, long now) {
-		int lit = ARGB.color(190 + (int) (50 * Math.sin(now / 350.0)), view.theme().glow());
-		int groove = 0x90000000;
-		for (int i = 0; i < 2; i++) {
-			int y = EquipmentMenu.UPGRADE_Y + i * EquipmentMenu.UPGRADE_SPACING + 8;
-			int colour = view.stage() >= i + 2 ? lit : groove;
-			fill(graphics, 46, y, 60, y + 2, colour);
-			fill(graphics, 60, Math.min(y, CENTRE_Y - 1), 62, Math.max(y + 2, CENTRE_Y + 1), colour);
-			fill(graphics, 60, CENTRE_Y - 1, CENTRE_X - 15, CENTRE_Y + 1, colour);
-		}
-		fill(graphics, CENTRE_X + 15, CENTRE_Y - 1, EquipmentMenu.SOUL_X - 6, CENTRE_Y + 1,
-				view.stage() == 4 ? lit : groove);
-	}
-
-	private void sockets(GuiGraphicsExtractor graphics, View view) {
-		for (Slot slot : menu.slots) {
-			boolean relic = slot.index < menu.slots.size() - 36;
-			switch (relic ? Math.min(slot.index, HEART + 1) : -1) {
-				case TOTEM -> socket(graphics, "socket_totem", slot, 30);
-				case SOUL -> socket(graphics, "socket_soul", slot, 28);
-				case SEED, HEART -> socket(graphics, "socket_relic", slot, 24);
-				case -1 -> socket(graphics, "slot", slot, 18);
-				default -> socket(graphics, "socket_frame", slot, 22);
-			}
-			Item ghost = relic && !slot.hasItem() ? ghost(slot.index) : null;
-			if (ghost != null) {
-				Identifier id = BuiltInRegistries.ITEM.getKey(ghost);
-				image(graphics, id.withPath("textures/item/" + id.getPath() + ".png"), slot.x, slot.y, 16, 16,
-						0x48FFFFFF);
-			}
-		}
-	}
-
-	private static @Nullable Item ghost(int slot) {
-		return switch (slot) {
-			case TOTEM -> TidesContent.ARBITER_TOTEM;
-			case SOUL -> TidesContent.SOUL_OF_THE_END;
-			case SEED -> TidesContent.SEED_OF_LIFE;
-			case HEART -> TidesContent.DEMON_HEART;
-			default -> null;
-		};
-	}
-
-	/** Four marks for the four stages, joined by a line, with the reached ones lit. */
-	private void medallions(GuiGraphicsExtractor graphics, View view) {
-		for (int i = 0; i < 4; i++) {
-			int x = medalX(i);
-			boolean reached = view.stage() > i;
-			if (i < 3) {
-				fill(graphics, x + 8, MEDAL_Y - 1, x + MEDAL_SPACING - 8, MEDAL_Y + 1,
-						view.stage() > i + 1 ? ARGB.opaque(view.theme().accent()) : 0x90000000);
-			}
-			image(graphics, texture(reached ? "medallion_lit" : "medallion"), x - 8, MEDAL_Y - 8, 16, 16,
-					reached ? ARGB.opaque(i == 3 ? view.theme().glow() : view.theme().accent()) : 0xFFFFFFFF);
-		}
-		Component label = view.stage() == 0 ? Component.translatable("screen.tides.stage.none")
-				: Component.translatable("screen.tides.stage", roman(view.stage()), view.stage() == 4
-						? Component.translatable("stage.tides.avatar")
-						: TotemStage.values()[view.stage() - 1].displayName());
-		graphics.centeredText(font, label, leftPos + CENTRE_X, topPos + 130, MUTED);
-	}
-
-	private static int medalX(int index) {
-		return CENTRE_X - MEDAL_SPACING * 3 / 2 + index * MEDAL_SPACING;
-	}
-
-	private static String roman(int stage) {
-		return List.of("I", "II", "III", "IV").get(stage - 1);
-	}
-
-	private void heading(GuiGraphicsExtractor graphics, View view, float opening) {
-		Component name = view.totem() == null ? Component.translatable("screen.tides.empty_name")
-				: view.totem().patron().displayName();
-		String key = view.totem() == null ? null
-				: "patron." + view.totem().patron().id().getNamespace() + "." + view.totem().patron().id().getPath();
-		Component epithet = Component.translatable(key == null ? "screen.tides.empty_epithet" : key + ".epithet");
-
-		// Spaced capitals, like an inscription.
-		String inscription = String.join(" ", name.getString().toUpperCase(Locale.ROOT).split(""));
-		graphics.centeredText(font, Component.literal(inscription), leftPos + CENTRE_X, topPos + 10,
-				ARGB.color(Math.round(opening * 255), view.theme().accent()));
-		graphics.centeredText(font, epithet, leftPos + CENTRE_X, topPos + 21,
-				ARGB.color(Math.round(opening * 255), MUTED));
-
-		// Maximum health, whatever it is made of.
-		String hearts = String.valueOf((int) (minecraft.player.getMaxHealth() / 2));
-		graphics.text(font, Component.literal(hearts), leftPos + heartsX(), topPos + MEDAL_Y - 4, 0xFFE8DDE8, true);
-		graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/heart/full"),
-				leftPos + heartsX() + font.width(hearts) + 2, topPos + MEDAL_Y - 5, 9, 9);
-	}
-
-	private static int heartsX() {
-		return 12;
-	}
-
 	@Override
 	protected void extractLabels(GuiGraphicsExtractor graphics) {
 		// The vanilla title and "Inventory" labels do not belong on the tablet.
 	}
 
-	/**
-	 * Explain what each stage gives (over its socket or mark, filled or not), the empty sockets and
-	 * the hearts. Other items bring their own tooltips.
-	 */
+	// --- Explaining and choosing ---
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
 		if (!menu.getCarried().isEmpty()) {
 			return;
 		}
-		int x = graphics.mouseX() - leftPos;
-		int y = graphics.mouseY() - topPos;
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		List<Component> lines = null;
-		View view = view();
-		// The stage being pointed at, 1 to 4, or 0.
-		int about = 0;
-		for (Slot slot : menu.slots) {
-			if (slot.index < menu.slots.size() - 36 && x >= slot.x - 2 && x < slot.x + 18
-					&& y >= slot.y - 2 && y < slot.y + 18) {
-				about = switch (slot.index) {
-					case TOTEM -> 1;
-					case SEED -> 2;
-					case HEART -> 3;
-					case SOUL -> 4;
-					default -> 0;
-				};
-				if (slot.hasItem()) {
-					continue;
+		Loadout loadout = LoadoutService.loadout(minecraft.player);
+		AbilityRegistry.Entry cell = cellAt(mouseX, mouseY);
+		AbilitySlot box = loadoutAt(mouseX, mouseY);
+		if (cell != null) {
+			lines = about(cell, loadout);
+		} else if (box != null) {
+			AbilityRegistry.Entry entry = LoadoutService.equipped(minecraft.player, box);
+			lines = entry != null ? about(entry, loadout) : List.of(
+					Component.translatable("screen.tides.slot.empty", box.displayName()),
+					Component.translatable("screen.tides.slot.empty.hint").withColor(MUTED));
+		} else {
+			for (Slot slot : menu.slots) {
+				if (slot.index < menu.slots.size() - 36 && !slot.hasItem() && isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) {
+					lines = List.of(Component.translatable("screen.tides.slot.frame"),
+							Component.translatable("screen.tides.slot.frame.hint").withColor(MUTED));
 				}
-				String name = switch (slot.index) {
-					case TOTEM -> "totem";
-					case SOUL -> "soul";
-					case SEED -> "seed";
-					case HEART -> "heart";
-					default -> "frame";
-				};
-				lines = List.of(Component.translatable("screen.tides.slot." + name),
-						Component.translatable("screen.tides.slot." + name + ".hint").withColor(MUTED));
 			}
-		}
-		for (int i = 0; i < 4; i++) {
-			if (Math.abs(x - medalX(i)) <= 8 && Math.abs(y - MEDAL_Y) <= 8) {
-				about = i + 1;
-				lines = List.of(Component.translatable("screen.tides.medal." + (i + 1)),
-						Component.translatable(view.stage() > i ? "screen.tides.medal.reached"
-								: "screen.tides.medal.locked").withColor(MUTED));
+			if (isHovering(HEARTS_X, HEARTS_Y - 1, 26, 10, mouseX, mouseY)) {
+				lines = List.of(Component.translatable("screen.tides.hearts", (int) (minecraft.player.getMaxHealth() / 2)));
 			}
-		}
-		if (x >= heartsX() && x < heartsX() + 26 && Math.abs(y - MEDAL_Y) <= 6) {
-			lines = List.of(Component.translatable("screen.tides.hearts", (int) (minecraft.player.getMaxHealth() / 2)));
-		}
-		if (about > 0 && view.totem() != null) {
-			List<Component> guide = AbilityGuide.lines(view.totem(), about, view.stage());
-			lines = guide != null ? guide : lines;
 		}
 		if (lines != null) {
 			// Wrapped, and put in place of the tooltip of any item in the socket.
 			graphics.setTooltipForNextFrame(font, lines.stream().flatMap(line -> font.split(line, GUIDE_WIDTH).stream())
-					.toList(), Optional.empty(), DefaultTooltipPositioner.INSTANCE, graphics.mouseX(), graphics.mouseY(),
-					true, null);
+					.toList(), java.util.Optional.empty(), DefaultTooltipPositioner.INSTANCE, mouseX, mouseY, true, null);
 		}
 	}
+
+	/** Name, patron and slot, what it does, and what clicking would do. */
+	private static List<Component> about(AbilityRegistry.Entry entry, Loadout loadout) {
+		List<Component> lines = new ArrayList<>();
+		lines.add(entry.name().copy().withStyle(ChatFormatting.GOLD));
+		lines.add(entry.patron().displayName().copy().append(" · ").append(entry.slot().displayName()).withColor(MUTED));
+		lines.add(entry.description().copy().withStyle(ChatFormatting.GRAY));
+		boolean known = loadout.knows(entry.id());
+		boolean equipped = known && entry.id().equals(loadout.equipped(entry.slot()));
+		lines.add(Component.translatable(equipped ? "screen.tides.ability.chosen" : known ? "screen.tides.ability.choose"
+				: "screen.tides.ability.unknown").withStyle(equipped ? ChatFormatting.AQUA : known ? ChatFormatting.GREEN
+				: ChatFormatting.RED));
+		return lines;
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		double mouseX = event.x();
+		double mouseY = event.y();
+		if (event.button() == 0 && menu.getCarried().isEmpty()) {
+			AbilityRegistry.Entry entry = cellAt(mouseX, mouseY);
+			AbilitySlot box = loadoutAt(mouseX, mouseY);
+			if (entry == null && box != null) {
+				entry = LoadoutService.equipped(minecraft.player, box);
+			}
+			if (entry != null && LoadoutService.loadout(minecraft.player).knows(entry.id())) {
+				ClientPlayNetworking.send(new TidesNetworking.ChooseAbility(entry.id()));
+				minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F, 1.0F));
+				return true;
+			}
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	// --- Art ---
 
 	private static Identifier texture(String name) {
 		return TidesSMP.id("textures/gui/container/equipment/" + name + ".png");
@@ -296,10 +330,8 @@ public class EquipmentScreen extends AbstractContainerScreen<EquipmentMenu> {
 	}
 
 	/** A whole texture at menu coordinates. */
-	private void image(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height,
-			int colour) {
-		graphics.blit(GuiPipeline.TEXTURED, texture, leftPos + x, topPos + y, 0, 0, width, height, width, height,
-				colour);
+	private void image(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height, int colour) {
+		graphics.blit(GuiPipeline.TEXTURED, texture, leftPos + x, topPos + y, 0, 0, width, height, width, height, colour);
 	}
 
 	private void fill(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int colour) {

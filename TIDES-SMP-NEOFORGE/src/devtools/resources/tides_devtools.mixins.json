@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "dev.grimm.tides.devtools.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"minVersion": "0.8",
+	"client": [
+		"MouseHandlerAccessor",
+		"WindowMonitorMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

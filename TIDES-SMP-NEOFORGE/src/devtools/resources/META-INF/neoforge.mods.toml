@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="CC0-1.0"
+
+[[mods]]
+modId="tides_devtools"
+version="1.0.0"
+displayName="Tides Dev Tools"
+description='''
+Development only: opens the game window on a chosen monitor and takes screenshots on request.
+'''
+
+[[mixins]]
+config="tides_devtools.mixins.json"

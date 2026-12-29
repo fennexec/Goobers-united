@@ -97,11 +97,12 @@
 			"time": 12,
 			"anchor": "source",
 			"particles": {
-				"particle": "minecraft:end_rod",
-				"count": 16,
+				"particle": "tides:glint",
+				"count": 11,
 				"spread": 0.7,
 				"speed": 0.03,
-				"shape": "scatter"
+				"shape": "scatter",
+				"color": "#C9A6FF"
 			},
 			"offset": [
 				0,

@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "tides:item/marauder_thick_skin_glyph"
+	}
+}

@@ -1,0 +1,23 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": {
+			"item": "minecraft:iron_ingot"
+		},
+		"B": {
+			"item": "minecraft:gold_ingot"
+		},
+		"C": {
+			"item": "minecraft:nether_star"
+		}
+	},
+	"pattern": [
+		"ABA",
+		"BCB",
+		"ABA"
+	],
+	"result": {
+		"id": "tides:arbiter_primal_aspect_glyph"
+	}
+}

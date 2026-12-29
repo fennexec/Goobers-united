@@ -3,8 +3,8 @@ package dev.grimm.tides.frame;
 import java.util.Locale;
 
 /**
- * The effect of one crafted Frame. Each Frame carries exactly one, and it works only for the class
- * it was made for. Numbers live in the {@code frames} section of the config.
+ * The effect of one crafted Frame. Each Frame carries exactly one, and it works only while an ability
+ * of the patron it was made for is equipped. Numbers live in the {@code frames} section of the config.
  */
 public enum FrameEffect {
 	// Arbiter
@@ -38,7 +38,7 @@ public enum FrameEffect {
 		this.patron = patron;
 	}
 
-	/** The path of the class this Frame is for, such as {@code arbiter}. */
+	/** The path of the patron this Frame is for, such as {@code arbiter}. */
 	public String patron() {
 		return patron;
 	}

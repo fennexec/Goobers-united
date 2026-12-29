@@ -3,23 +3,17 @@ package dev.grimm.tides;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.content.TidesContent;
 import dev.grimm.tides.content.TidesRegistries;
-import dev.grimm.tides.domain.DomainStructure;
-import dev.grimm.tides.domain.DomainStructures;
 import dev.grimm.tides.mythic.FrameItem;
 import dev.grimm.tides.mythic.FrameSlots;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
 import dev.grimm.tides.patron.Patron;
-import dev.grimm.tides.patron.TotemItem;
 import net.fabricmc.api.ModInitializer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -79,34 +73,18 @@ public class ExpansionContent implements ModInitializer {
 	public static final RecordingAbility UTILITY = new RecordingAbility("utility");
 	public static final RecordingAbility ACTIVE = new RecordingAbility("active");
 
-	public static TotemItem testTotem;
-	public static TotemItem secondTotem;
+	/** The Glyphs of the test patron's abilities, by ability. */
+	public static final java.util.Map<Identifier, dev.grimm.tides.ability.GlyphItem> GLYPHS = new java.util.LinkedHashMap<>();
+	public static final Identifier PATRON = Identifier.fromNamespaceAndPath("tides-test", "patron");
 	public static final Identifier FRAME = Identifier.fromNamespaceAndPath("tides-test", "frame");
-	public static final Identifier STRUCTURE = Identifier.fromNamespaceAndPath("tides-test", "structure");
 	public static FrameItem testFrame;
 
 	@Override
 	public void onInitialize() {
-		Identifier patronId = Identifier.fromNamespaceAndPath("tides-test", "patron");
-		Patron patron = Registry.register(TidesRegistries.PATRONS, patronId, new Patron(patronId, "Testing"));
-		testTotem = TidesContent.registerTotem(Identifier.fromNamespaceAndPath("tides-test", "totem"), patron,
-				new TotemItem.Abilities(PASSIVE, UTILITY, ACTIVE));
-		secondTotem = TidesContent.registerTotem(Identifier.fromNamespaceAndPath("tides-test", "second_totem"),
-				patron, TotemItem.Abilities.NONE);
+		Patron patron = Registry.register(TidesRegistries.PATRONS, PATRON, new Patron(PATRON, "Testing"));
+		TidesContent.registerKit(patron, new dev.grimm.tides.patron.Kit(PASSIVE, UTILITY, ACTIVE), GLYPHS);
 		FrameSlots.register(FRAME);
 		var frameKey = ResourceKey.create(Registries.ITEM, FRAME);
 		testFrame = Registry.register(BuiltInRegistries.ITEM, frameKey, new FrameItem(new Item.Properties().setId(frameKey)));
-		// Test-only structure: a single gold block. The real structure has not been designed.
-		DomainStructures.register(new DomainStructure() {
-			@Override
-			public Identifier id() {
-				return STRUCTURE;
-			}
-
-			@Override
-			public boolean isComplete(ServerLevel level, BlockPos pos) {
-				return level.getBlockState(pos).is(Blocks.GOLD_BLOCK);
-			}
-		});
 	}
 }

@@ -96,11 +96,12 @@
 			"time": 0,
 			"anchor": "source_feet",
 			"particles": {
-				"particle": "minecraft:flame",
-				"count": 24,
+				"particle": "tides:wisp",
+				"count": 19,
 				"spread": 0.8,
 				"speed": 0.15,
-				"shape": "rise"
+				"shape": "rise",
+				"color": "#9EDC6A"
 			},
 			"every": 6,
 			"until": 80
@@ -109,11 +110,12 @@
 			"time": 0,
 			"anchor": "source_feet",
 			"particles": {
-				"particle": "tides:radiant_mote",
+				"particle": "tides:glint",
 				"count": 16,
 				"spread": 1.0,
 				"speed": 0.1,
-				"shape": "rise"
+				"shape": "rise",
+				"color": "#9EDC6A"
 			},
 			"every": 5,
 			"until": 90

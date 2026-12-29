@@ -2,19 +2,14 @@ package dev.grimm.tides.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.grimm.tides.TidesSMP;
-import dev.grimm.tides.client.block.ShrineRenderer;
-import dev.grimm.tides.content.TidesBlocks;
-import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import dev.grimm.tides.client.ability.AbilityClient;
 import dev.grimm.tides.client.ability.AbilityHud;
 import java.util.ArrayList;
 import java.util.List;
 import dev.grimm.tides.client.menu.EquipmentScreen;
-import dev.grimm.tides.client.menu.TotemThemes;
+import dev.grimm.tides.client.menu.PatronThemes;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.server.packs.PackType;
-import dev.grimm.tides.client.render.TotemManifestationLayer;
 import dev.grimm.tides.client.vfx.VfxClient;
 import dev.grimm.tides.equipment.EquipmentMenu;
 import dev.grimm.tides.network.TidesNetworking;
@@ -23,11 +18,9 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.core.WritableRegistry;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
@@ -37,20 +30,11 @@ public class TidesSMPClient implements ClientModInitializer {
 	@SuppressWarnings("unchecked")
 	public void onInitializeClient() {
 		ResourceLoader.get(PackType.CLIENT_RESOURCES)
-				.registerReloadListener(TidesSMP.id("totem_themes"), new TotemThemes());
+				.registerReloadListener(TidesSMP.id("patron_themes"), new PatronThemes());
 		MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
 				EquipmentMenu.TYPE, EquipmentScreen::new);
 
-		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
-			if (renderer instanceof AvatarRenderer<?> avatar) {
-				helper.register(new TotemManifestationLayer(avatar));
-			}
-		});
-
 		VfxClient.init();
-
-		BlockEntityRenderers.register((WritableRegistry<BlockEntityRendererProvider<?, ?>>)
-				BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, TidesBlocks.SHRINE_ENTITY, ShrineRenderer::new);
 
 		KeyMapping.Category category = KeyMapping.Category.register(TidesSMP.id("keys"));
 		key("key.tides.equipment", InputConstants.KEY_G, category, new TidesNetworking.OpenEquipment());

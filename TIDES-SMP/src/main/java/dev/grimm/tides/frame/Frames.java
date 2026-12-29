@@ -5,7 +5,6 @@ import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.Resonance;
-import dev.grimm.tides.patron.TotemItem;
 import dev.grimm.tides.patron.abilities.Wraith;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -25,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** What the crafted Frames do. Each acts only for the class it was made for, through hooks every class shares. */
+/** What the crafted Frames do. Each works only with an ability of its patron equipped, through hooks every ability shares. */
 public final class Frames {
 
 	private static final Map<UUID, Long> LAST_HURT = new HashMap<>();
@@ -33,19 +32,20 @@ public final class Frames {
 
 	private Frames() {}
 
-	/** True when this player wears the Frame and is of the class it was made for. */
+	/** True when this player wears the Frame and has an ability of the patron it was made for equipped. */
 	public static boolean active(Player player, FrameEffect effect) {
 		var equipment = EquipmentService.equipment(player);
-		if (equipment.frames().isEmpty() || !(equipment.totem().getItem() instanceof TotemItem totem)
-				|| !totem.patron().id().getPath().equals(effect.patron())) {
+		if (equipment.frames().isEmpty()) {
 			return false;
 		}
+		boolean worn = false;
 		for (var stack : equipment.frames().values()) {
 			if (stack.getItem() instanceof EffectFrameItem frame && frame.effect() == effect) {
-				return true;
+				worn = true;
+				break;
 			}
 		}
-		return false;
+		return worn && dev.grimm.tides.ability.LoadoutService.follows(player, dev.grimm.tides.TidesSMP.id(effect.patron()));
 	}
 
 	public static void init() {
@@ -59,7 +59,6 @@ public final class Frames {
 			}
 			if (victim instanceof ServerPlayer hurt) {
 				LAST_HURT.put(hurt.getUUID(), hurt.level().getGameTime());
-				reflect(hurt, source, taken);
 			}
 			if (source.getEntity() instanceof ServerPlayer hitter && victim != hitter) {
 				onHit(hitter, victim, source);
@@ -134,15 +133,20 @@ public final class Frames {
 		}
 	}
 
-	private static void reflect(ServerPlayer wearer, DamageSource source, float taken) {
-		if (reflecting || !(source.getEntity() instanceof LivingEntity attacker) || attacker == wearer
+	/**
+	 * A blow was stopped by a shield (or anything else raised to block), {@code blocked} of its damage.
+	 * The Thornward Brooch sends a share of that back to whoever caused it.
+	 */
+	public static void blocked(LivingEntity victim, DamageSource source, float blocked) {
+		if (blocked <= 0 || reflecting || !(victim instanceof ServerPlayer wearer)
+				|| !(source.getEntity() instanceof LivingEntity attacker) || attacker == wearer
 				|| !active(wearer, FrameEffect.THORNWARD_BROOCH)) {
 			return;
 		}
 		reflecting = true;
 		try {
 			attacker.hurtServer(wearer.level(), wearer.damageSources().thorns(wearer),
-					taken * TidesConfig.get().frames.reflectPercent / 100F);
+					blocked * TidesConfig.get().frames.reflectPercent / 100F);
 		} finally {
 			reflecting = false;
 		}

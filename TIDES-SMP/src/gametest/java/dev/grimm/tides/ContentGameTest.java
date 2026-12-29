@@ -45,22 +45,20 @@ public class ContentGameTest {
 		allies.sendRequest(caster.getUUID(), ally.getUUID());
 		allies.acceptRequest(ally.getUUID(), caster.getUUID());
 
-		ExpansionContent.UTILITY.calls.clear();
-		check(context, AbilityService.activate(caster, AbilitySlot.UTILITY) == AbilityService.Result.NO_TOTEM,
-				"Ability without a Totem");
-		TestPlayers.use(caster, new ItemStack(ExpansionContent.testTotem));
-		check(context, AbilityService.activate(caster, AbilitySlot.UTILITY) == AbilityService.Result.LOCKED,
-				"Utility before the Seed");
-
+		// Nothing chosen, nothing to use.
+		dev.grimm.tides.ability.LoadoutService.set(caster, dev.grimm.tides.ability.Loadout.EMPTY);
+		check(context, AbilityService.activate(caster, AbilitySlot.UTILITY) == AbilityService.Result.NO_ABILITY,
+				"An ability ran with nothing chosen");
+		// Another module's Glyphs teach its abilities like any other.
 		ExpansionContent.PASSIVE.calls.clear();
+		TestPlayers.use(caster, new ItemStack(ExpansionContent.GLYPHS.get(ExpansionContent.PASSIVE.id())));
 		AbilityService.tickPassive(caster);
 		check(context, ExpansionContent.PASSIVE.calls.size() == 1, "Passive did not run");
 
-		TestPlayers.use(caster, new ItemStack(TidesContent.SEED_OF_LIFE));
-		check(context, AbilityService.activate(caster, AbilitySlot.ACTIVE) == AbilityService.Result.LOCKED,
-				"Active before the Demon Heart");
+		ExpansionContent.UTILITY.calls.clear();
+		TestPlayers.use(caster, new ItemStack(ExpansionContent.GLYPHS.get(ExpansionContent.UTILITY.id())));
 		check(context, AbilityService.activate(caster, AbilitySlot.UTILITY) == AbilityService.Result.SUCCESS,
-				"Utility failed");
+				"Skill failed");
 		check(context, AbilityService.activate(caster, AbilitySlot.UTILITY) == AbilityService.Result.ON_COOLDOWN,
 				"No cooldown");
 		check(context, AbilityService.cooldownRemaining(caster, ExpansionContent.UTILITY.id()) == 100,
@@ -73,26 +71,21 @@ public class ContentGameTest {
 		check(context, helped.contains(ally) && helped.contains(caster), "Did not help an ally");
 		check(context, !helped.contains(other) && !helped.contains(zombie), "Helped a non-ally");
 
-		TestPlayers.use(caster, new ItemStack(TidesContent.DEMON_HEART));
-		TestPlayers.use(caster, new ItemStack(TidesContent.SOUL_OF_THE_END));
+		TestPlayers.use(caster, new ItemStack(ExpansionContent.GLYPHS.get(ExpansionContent.ACTIVE.id())));
 		ExpansionContent.ACTIVE.calls.clear();
 		check(context, AbilityService.activate(caster, AbilitySlot.ACTIVE) == AbilityService.Result.SUCCESS,
-				"Active failed");
-		check(context, ExpansionContent.ACTIVE.calls.getFirst().avatar(), "Ability not told about Avatar");
+				"Ultimate failed");
+		check(context, ExpansionContent.ACTIVE.calls.size() == 1, "Ultimate not run once");
 
-		// Removing the Totem ends the passive.
+		// Taking the passive out of its slot ends it; an emptied slot runs nothing.
 		ExpansionContent.PASSIVE.lost.clear();
-		AbilityService.tickPassive(caster);
-		EquipmentService.setTotem(caster, new ItemStack(ExpansionContent.secondTotem));
+		check(context, dev.grimm.tides.ability.LoadoutService.choose(caster, ExpansionContent.PASSIVE.id())
+				== dev.grimm.tides.ability.LoadoutService.Choice.TAKEN_OFF, "Passive not taken off");
 		AbilityService.tickPassive(caster);
 		check(context, ExpansionContent.PASSIVE.lost.contains(caster.getUUID()), "Passive not ended");
-		check(context, AbilityService.activate(caster, AbilitySlot.UTILITY) != AbilityService.Result.SUCCESS,
-				"A new Totem inherited another's stage");
-
-		EquipmentService.setTotem(caster, new ItemStack(ExpansionContent.secondTotem));
-		TestPlayers.use(caster, new ItemStack(TidesContent.SEED_OF_LIFE));
+		dev.grimm.tides.ability.LoadoutService.choose(caster, ExpansionContent.UTILITY.id());
 		check(context, AbilityService.activate(caster, AbilitySlot.UTILITY) == AbilityService.Result.NO_ABILITY,
-				"A Totem without abilities ran one");
+				"An emptied slot ran its old ability");
 
 		zombie.discard();
 		allies.removeAlly(caster.getUUID(), ally.getUUID());
@@ -105,20 +98,20 @@ public class ContentGameTest {
 		ServerPlayer player = TestPlayers.join(context);
 		EquipmentMenu.open(player);
 		var menu = player.containerMenu;
-		// Slots: Totem, Soul, two progression slots, then the test Frame slot.
+		// Frame slots come first, in order of their IDs' paths: the test one, "frame", is slot 0.
 		for (var item : new net.minecraft.world.item.Item[] {Items.DIAMOND, Items.HEART_OF_THE_SEA,
-				TidesContent.SOUL_OF_THE_END}) {
+				TidesContent.GLYPHS.values().iterator().next()}) {
 			menu.setCarried(new ItemStack(item));
-			menu.clicked(4, 0, ContainerInput.PICKUP, player);
+			menu.clicked(0, 0, ContainerInput.PICKUP, player);
 			check(context, EquipmentService.equipment(player).frame(ExpansionContent.FRAME).isEmpty(),
 					"A Frame slot took " + item);
 		}
 		menu.setCarried(new ItemStack(ExpansionContent.testFrame));
-		menu.clicked(4, 0, ContainerInput.PICKUP, player);
+		menu.clicked(0, 0, ContainerInput.PICKUP, player);
 		check(context, EquipmentService.equipment(player).frame(ExpansionContent.FRAME).getItem()
 				== ExpansionContent.testFrame, "The Frame slot did not take a Frame");
 		menu.setCarried(ItemStack.EMPTY);
-		menu.clicked(4, 0, ContainerInput.QUICK_MOVE, player);
+		menu.clicked(0, 0, ContainerInput.QUICK_MOVE, player);
 		check(context, EquipmentService.equipment(player).frames().isEmpty(), "Could not empty the Frame slot");
 		player.closeContainer();
 

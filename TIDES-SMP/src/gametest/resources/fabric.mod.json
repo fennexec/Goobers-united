@@ -17,20 +17,28 @@
 			"dev.grimm.tides.TidesGameTest",
 			"dev.grimm.tides.AllyGameTest",
 			"dev.grimm.tides.AllyCommandGameTest",
-			"dev.grimm.tides.TotemGameTest",
 			"dev.grimm.tides.ContentGameTest",
 			"dev.grimm.tides.ContractGameTest",
 			"dev.grimm.tides.DeathGameTest",
-			"dev.grimm.tides.DomainGameTest",
 			"dev.grimm.tides.LifestealGameTest",
 			"dev.grimm.tides.AbilityGameTest",
-			"dev.grimm.tides.ShrineGameTest",
+			"dev.grimm.tides.LoadoutGameTest",
+			"dev.grimm.tides.BossBalanceGameTest",
 			"dev.grimm.tides.ResonanceGameTest",
 			"dev.grimm.tides.NightfarerGameTest",
 			"dev.grimm.tides.CombatSimulationGameTest"
+		],
+		"client": [
+			"dev.grimm.tides.WindowCheck"
 		]
 	},
 	"depends": {
 		"tides": "*"
-	}
+	},
+	"mixins": [
+		{
+			"config": "tides-test.mixins.json",
+			"environment": "client"
+		}
+	]
 }

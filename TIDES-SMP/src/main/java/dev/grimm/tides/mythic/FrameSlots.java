@@ -7,8 +7,7 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 
 /**
- * The equipment slots surrounding the Totem slot. Any Frame fits any of them. One is registered,
- * for the one Frame that exists; the final number is undecided.
+ * The Frame slots of the abilities menu. Any Frame fits any of them; three are registered.
  *
  * <p>This is not a Minecraft registry because Minecraft reports an empty one as an error. Register
  * during mod initialisation, identically on client and server.</p>

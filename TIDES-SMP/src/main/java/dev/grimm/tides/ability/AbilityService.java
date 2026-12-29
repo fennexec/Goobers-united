@@ -2,19 +2,14 @@ package dev.grimm.tides.ability;
 
 import dev.grimm.tides.TidesSMP;
 import dev.grimm.tides.config.TidesConfig;
-import dev.grimm.tides.domain.DomainService;
 import dev.grimm.tides.patron.Resonance;
 import dev.grimm.tides.vfx.Vfx;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.equipment.TidesAttachments;
-import dev.grimm.tides.equipment.TidesEquipment;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
 import dev.grimm.tides.patron.AbilitySlot;
-import dev.grimm.tides.patron.TotemItem;
-import dev.grimm.tides.patron.TotemStage;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -28,12 +23,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Runs the abilities of equipped Totems, enforcing stages and cooldowns on the server. */
+/** Runs the chosen abilities, enforcing cooldowns and the Art gauge on the server. */
 public final class AbilityService {
 
-	public enum Result { SUCCESS, NO_TOTEM, LOCKED, NO_ABILITY, ON_COOLDOWN, FAILED, NOT_READY }
+	public enum Result { SUCCESS, NO_ABILITY, ON_COOLDOWN, FAILED, NOT_READY }
 
-	/** Lets another system, as Domains do, change a cooldown before it starts. */
+	/** Lets another system, as Frames and wounds do, change a cooldown before it starts. */
 	public static final Event<CooldownModifier> COOLDOWN_MODIFIER = EventFactory.createArrayBacked(
 			CooldownModifier.class, modifiers -> (player, ability, ticks) -> {
 				for (CooldownModifier modifier : modifiers) {
@@ -65,13 +60,11 @@ public final class AbilityService {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> PASSIVES.clear());
 	}
 
-	/** Apply the equipped Totem's passive for one tick, ending any passive that no longer applies. */
+	/** Apply the chosen passive for one tick, ending any passive that no longer applies. */
 	public static void tickPassive(ServerPlayer player) {
 		AttributeBonuses.apply(player);
-		TidesEquipment equipment = EquipmentService.equipment(player);
 		Ability passive = player.isAlive() && !player.isSpectator()
-				&& equipment.totem().getItem() instanceof TotemItem totem
-				? totem.ability(AbilitySlot.PASSIVE) : null;
+				? LoadoutService.ability(player, AbilitySlot.PASSIVE) : null;
 		Ability previous = passive == null
 				? PASSIVES.remove(player.getUUID())
 				: PASSIVES.put(player.getUUID(), passive);
@@ -79,36 +72,26 @@ public final class AbilityService {
 			previous.onLost(player);
 		}
 		if (passive != null) {
-			passive.tick(new AbilityContext(player, TotemItem.stageOf(equipment.totem()), equipment.avatar(),
-					DomainService.isInOwnDomain(player)));
+			passive.tick(new AbilityContext(player));
 		}
 	}
 
 	/**
-	 * Creative players wait for nothing: no cooldowns, charges or Soul timers. Timers already running
-	 * are ignored, not erased, so they still apply back in survival.
+	 * Creative players wait for nothing: no cooldowns, charges or gauge. Timers already running are
+	 * ignored, not erased, so they still apply back in survival.
 	 */
 	public static boolean unlimited(Player player) {
 		return player.getAbilities().instabuild;
 	}
 
-	/** Use the utility or active ability of the equipped Totem. */
+	/** Use the chosen skill or ultimate. */
 	public static Result activate(ServerPlayer player, AbilitySlot slot) {
 		if (slot == AbilitySlot.PASSIVE || !player.isAlive() || player.isSpectator()) {
 			return Result.FAILED;
 		}
-		TidesEquipment equipment = EquipmentService.equipment(player);
-		if (!(equipment.totem().getItem() instanceof TotemItem totem)) {
-			return Result.NO_TOTEM;
-		}
-		TotemStage stage = TotemItem.stageOf(equipment.totem());
-		Ability ability = totem.ability(slot);
+		Ability ability = LoadoutService.ability(player, slot);
 		if (ability == null) {
 			return Result.NO_ABILITY;
-		}
-		TotemStage needed = ability.unlocksAt() != null ? ability.unlocksAt() : slot.requiredStage();
-		if (!stage.atLeast(needed)) {
-			return Result.LOCKED;
 		}
 		if (ability.usesGauge() && !unlimited(player) && !Resonance.full(player)) {
 			player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.tides.gauge_empty"));
@@ -122,8 +105,7 @@ public final class AbilityService {
 		boolean charged = ability.chargeable() && !ability.usesGauge() && Resonance.full(player);
 		boolean primed = slot == AbilitySlot.ACTIVE && resonance.primedSeconds > 0
 				&& AbilityState.windows(player).primedUntil() > now;
-		AbilityContext context = new AbilityContext(player, stage, equipment.avatar(),
-				DomainService.isInOwnDomain(player), charged, primed);
+		AbilityContext context = new AbilityContext(player, charged, primed);
 		if (!ability.activate(context)) {
 			return Result.FAILED;
 		}
@@ -136,7 +118,7 @@ public final class AbilityService {
 			player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
 					SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.8F, 1.4F);
 		}
-		// A utility ability primes the next active one; using the active one uses the priming up.
+		// A skill primes the next ultimate; using the ultimate uses the priming up.
 		if (slot == AbilitySlot.UTILITY && resonance.primedSeconds > 0 && ability.chargeable()) {
 			AbilityState.set(player, AbilityState.windows(player).primed(now + resonance.primedSeconds * 20L));
 		} else if (primed) {
@@ -149,13 +131,11 @@ public final class AbilityService {
 		return Result.SUCCESS;
 	}
 
-	/** The key of the utility or active ability was let go. */
+	/** The key of the skill or ultimate was let go. */
 	public static void release(ServerPlayer player, AbilitySlot slot) {
-		if (slot != AbilitySlot.PASSIVE && EquipmentService.equipment(player).totem().getItem() instanceof TotemItem totem) {
-			Ability ability = totem.ability(slot);
-			if (ability != null) {
-				ability.released(player);
-			}
+		Ability ability = slot == AbilitySlot.PASSIVE ? null : LoadoutService.ability(player, slot);
+		if (ability != null) {
+			ability.released(player);
 		}
 	}
 

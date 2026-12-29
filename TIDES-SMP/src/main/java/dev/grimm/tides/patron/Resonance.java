@@ -3,7 +3,6 @@ package dev.grimm.tides.patron;
 import dev.grimm.tides.ability.AbilityService;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.config.TidesConfig;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.equipment.TidesAttachments;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -18,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Resonance fills while a Totem-bearer fights, and a full meter charges their next ability. Every
+ * Resonance fills while a player with an ability equipped fights, and a full meter charges their next ability. Every
  * gain comes from a real opponent (a player who is not an ally, or a hostile mob), so waiting
  * around fills nothing. The base abilities never need it.
  */
@@ -95,12 +94,12 @@ public final class Resonance {
 	}
 
 	/**
-	 * Add charge, scaled by wounds and by the {@code tides:charge_speed} rule. {@code fight} marks it as
+	 * Add charge, scaled by wounds and by the {@code tidesChargeSpeed} rule. {@code fight} marks it as
 	 * coming from combat, which holds off the drain.
 	 */
 	private static void add(ServerPlayer player, float amount, boolean fight) {
 		TidesConfig.Resonance rules = TidesConfig.get().resonance;
-		if (!rules.enabled || !(EquipmentService.equipment(player).totem().getItem() instanceof TotemItem)) {
+		if (!rules.enabled || !dev.grimm.tides.ability.LoadoutService.hasAny(player)) {
 			return;
 		}
 		if (fight) {

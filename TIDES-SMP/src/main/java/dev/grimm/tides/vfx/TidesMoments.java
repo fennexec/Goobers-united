@@ -1,12 +1,9 @@
 package dev.grimm.tides.vfx;
 
 import dev.grimm.tides.TidesSMP;
-import dev.grimm.tides.equipment.TidesEquipment;
-import dev.grimm.tides.patron.TotemItem;
+import dev.grimm.tides.ability.AbilityRegistry;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * Which effect each event of the game shows. These only present what has already happened; none of
@@ -19,41 +16,18 @@ public final class TidesMoments {
 
 	private TidesMoments() {}
 
-	/** Compare a player's slots before and after a change. */
-	public static void equipmentChanged(ServerPlayer player, TidesEquipment before, TidesEquipment after) {
-		if (player.connection == null || !player.isAlive()) {
-			return;
-		}
-		if (before.avatar() && !after.avatar()) {
-			self(player, TidesSMP.id("common/avatar_fade"));
-		}
-		if (!(after.totem().getItem() instanceof TotemItem totem)) {
-			return;
-		}
-		if (!before.avatar() && after.avatar()) {
-			self(player, patron(totem, "avatar"));
-		} else if (before.totem().getItem() != totem) {
-			self(player, patron(totem, "equip"));
-		} else if (TotemItem.stageOf(after.totem()).ordinal() > TotemItem.stageOf(before.totem()).ordinal()) {
-			self(player, patron(totem, "ascend"));
+	/** An ability was learned from its Glyph. */
+	public static void learned(ServerPlayer player, AbilityRegistry.Entry ability) {
+		if (player.connection != null && player.isAlive()) {
+			self(player, patron(ability, "ascend"));
 		}
 	}
 
-	public static void degraded(ServerPlayer player) {
-		at(player.level(), "common/degrade", player.position().add(0, 1, 0));
-	}
-
-	public static void soulRises(ServerLevel level, Vec3 position) {
-		at(level, "common/soul_rises", position);
-	}
-
-	/** Called repeatedly while a structure charges, so it stops as soon as charging does. */
-	public static void domainCharging(ServerLevel level, Vec3 centre) {
-		at(level, "common/domain_charge", centre);
-	}
-
-	public static void domainEstablished(ServerLevel level, Vec3 centre) {
-		at(level, "common/domain_established", centre);
+	/** An ability was put in its slot. */
+	public static void equipped(ServerPlayer player, AbilityRegistry.Entry ability) {
+		if (player.connection != null && player.isAlive()) {
+			self(player, patron(ability, "equip"));
+		}
 	}
 
 	public static void allied(ServerPlayer first, ServerPlayer second) {
@@ -67,16 +41,12 @@ public final class TidesMoments {
 		self(participant, TidesSMP.id("common/witness"));
 	}
 
-	private static Identifier patron(TotemItem totem, String moment) {
-		Identifier id = totem.patron().id();
+	private static Identifier patron(AbilityRegistry.Entry ability, String moment) {
+		Identifier id = ability.patron().id();
 		return id.withPath(id.getPath() + "/" + moment);
 	}
 
 	private static void self(ServerPlayer player, Identifier effect) {
 		Vfx.play(effect, player, player);
-	}
-
-	private static void at(ServerLevel level, String effect, Vec3 position) {
-		Vfx.playAt(TidesSMP.id(effect), level, position, position);
 	}
 }

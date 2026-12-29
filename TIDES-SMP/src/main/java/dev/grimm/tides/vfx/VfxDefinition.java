@@ -74,10 +74,11 @@ public record VfxDefinition(int duration, List<Actor> actors, List<Cue> cues) {
 		).apply(i, Key::new));
 	}
 
-	public record Trail(Identifier particle, int interval) {
+	public record Trail(Identifier particle, int interval, Optional<Integer> color) {
 		static final Codec<Trail> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Identifier.CODEC.fieldOf("particle").forGetter(Trail::particle),
-				Codec.intRange(1, 100).optionalFieldOf("interval", 2).forGetter(Trail::interval)
+				Codec.intRange(1, 100).optionalFieldOf("interval", 2).forGetter(Trail::interval),
+				COLOR.optionalFieldOf("color").forGetter(Trail::color)
 		).apply(i, Trail::new));
 	}
 
@@ -180,13 +181,15 @@ public record VfxDefinition(int duration, List<Actor> actors, List<Cue> cues) {
 		).apply(i, Sound::new));
 	}
 
-	public record Burst(Identifier particle, int count, double spread, double speed, Shape shape) {
+	public record Burst(Identifier particle, int count, double spread, double speed, Shape shape,
+			Optional<Integer> color) {
 		static final Codec<Burst> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Identifier.CODEC.fieldOf("particle").forGetter(Burst::particle),
 				Codec.intRange(1, 64).optionalFieldOf("count", 8).forGetter(Burst::count),
 				Codec.doubleRange(0, 64).optionalFieldOf("spread", 0.3).forGetter(Burst::spread),
 				Codec.doubleRange(0, 4).optionalFieldOf("speed", 0.05).forGetter(Burst::speed),
-				names(Shape.class).optionalFieldOf("shape", Shape.SCATTER).forGetter(Burst::shape)
+				names(Shape.class).optionalFieldOf("shape", Shape.SCATTER).forGetter(Burst::shape),
+				COLOR.optionalFieldOf("color").forGetter(Burst::color)
 		).apply(i, Burst::new));
 	}
 
@@ -195,7 +198,7 @@ public record VfxDefinition(int duration, List<Actor> actors, List<Cue> cues) {
 	 * {@code until}, for channelling.
 	 */
 	public record Cue(int time, Anchor anchor, Vec3 offset, Optional<Sound> sound, Optional<Burst> particles,
-			int every, int until) {
+			int every, int until, float shake) {
 		static final Codec<Cue> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.intRange(0, MAX_DURATION).fieldOf("time").forGetter(Cue::time),
 				names(Anchor.class).optionalFieldOf("anchor", Anchor.TARGET).forGetter(Cue::anchor),
@@ -203,7 +206,8 @@ public record VfxDefinition(int duration, List<Actor> actors, List<Cue> cues) {
 				Sound.CODEC.optionalFieldOf("sound").forGetter(Cue::sound),
 				Burst.CODEC.optionalFieldOf("particles").forGetter(Cue::particles),
 				Codec.intRange(0, MAX_DURATION).optionalFieldOf("every", 0).forGetter(Cue::every),
-				Codec.intRange(0, MAX_DURATION).optionalFieldOf("until", 0).forGetter(Cue::until)
+				Codec.intRange(0, MAX_DURATION).optionalFieldOf("until", 0).forGetter(Cue::until),
+				Codec.floatRange(0, 4).optionalFieldOf("shake", 0F).forGetter(Cue::shake)
 		).apply(i, Cue::new));
 
 		/** True if the cue fires at this age of the effect. */

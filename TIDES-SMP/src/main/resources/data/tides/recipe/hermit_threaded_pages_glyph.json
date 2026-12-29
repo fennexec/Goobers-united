@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:paper",
+		"B": "minecraft:lapis_lazuli",
+		"C": "minecraft:nether_star"
+	},
+	"pattern": [
+		"ABA",
+		"BCB",
+		"ABA"
+	],
+	"result": {
+		"id": "tides:hermit_threaded_pages_glyph"
+	}
+}

@@ -4,19 +4,20 @@ import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import dev.grimm.tides.ability.AbilityRegistry;
+import dev.grimm.tides.ability.LoadoutService;
 import dev.grimm.tides.config.TidesConfig;
-import dev.grimm.tides.content.TidesComponents;
 import dev.grimm.tides.content.TidesContent;
 import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.equipment.TidesAttachments;
 import dev.grimm.tides.frame.FrameEffect;
 import dev.grimm.tides.mythic.FrameSlots;
 import dev.grimm.tides.patron.Resonance;
-import dev.grimm.tides.patron.TotemStage;
 import dev.grimm.tides.patron.Wounds;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -41,12 +42,23 @@ public final class AdminCommands {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		var root = Commands.literal("tides").requires(Cmd.operator());
 
-		// /tides class <targets> <class> [stage]
-		var classNode = Commands.argument("class", StringArgument.word()).suggests(Cmd.CLASS_NAMES)
-				.executes(context -> setClass(context, TotemStage.PASSIVE))
-				.then(Commands.argument("stage", IntegerArgument.integer(1, 3))
-						.executes(context -> setClass(context, TotemStage.values()[IntegerArgument.getInteger(context, "stage") - 1])));
-		root.then(Commands.literal("class").then(Commands.argument(Cmd.TARGETS, EntityArgument.players()).then(classNode)));
+		// /tides class <targets> <class>: learn and choose all of a patron's abilities.
+		root.then(Commands.literal("class").then(Commands.argument(Cmd.TARGETS, EntityArgument.players())
+				.then(Commands.argument("class", StringArgument.word()).suggests(Cmd.CLASS_NAMES)
+						.executes(AdminCommands::setClass))));
+
+		// /tides learn|forget <targets> <ability>|all, /tides equip <targets> <ability>
+		root.then(Commands.literal("learn").then(Commands.argument(Cmd.TARGETS, EntityArgument.players())
+				.then(Commands.literal("all").executes(context -> learn(context, null)))
+				.then(Commands.argument("ability", IdentifierArgument.id()).suggests(Cmd.ABILITY_IDS)
+						.executes(context -> learn(context, IdentifierArgument.getId(context, "ability"))))));
+		root.then(Commands.literal("forget").then(Commands.argument(Cmd.TARGETS, EntityArgument.players())
+				.then(Commands.literal("all").executes(context -> forget(context, null)))
+				.then(Commands.argument("ability", IdentifierArgument.id()).suggests(Cmd.ABILITY_IDS)
+						.executes(context -> forget(context, IdentifierArgument.getId(context, "ability"))))));
+		root.then(Commands.literal("equip").then(Commands.argument(Cmd.TARGETS, EntityArgument.players())
+				.then(Commands.argument("ability", IdentifierArgument.id()).suggests(Cmd.ABILITY_IDS)
+						.executes(context -> equip(context, IdentifierArgument.getId(context, "ability"))))));
 
 		// /tides frame <targets> give <effect> | clear
 		root.then(Commands.literal("frame").then(Commands.argument(Cmd.TARGETS, EntityArgument.players())
@@ -136,27 +148,96 @@ public final class AdminCommands {
 		return Cmd.ok("Resonance " + set + "/" + Resonance.max() + ".");
 	}
 
-	private static int setClass(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context, TotemStage stage)
+	/** Learn and choose a patron's whole kit, replacing whatever was chosen. */
+	private static int setClass(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context)
 			throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 		String name = StringArgument.getString(context, "class");
-		var totem = Cmd.classes().get(name);
-		if (totem == null) {
+		var patron = Cmd.classes().get(name);
+		if (patron == null) {
 			context.getSource().sendFailure(Cmd.ok("Unknown class '" + name + "'. Try: " + String.join(", ", Cmd.classes().keySet())));
 			return 0;
 		}
 		int n = 0;
 		for (ServerPlayer player : EntityArgument.getPlayers(context, Cmd.TARGETS)) {
-			ItemStack before = EquipmentService.equipment(player).totem();
-			ItemStack stack = new ItemStack(totem);
-			stack.set(TidesComponents.TOTEM_STAGE, stage);
-			EquipmentService.setTotem(player, stack);
-			if (!before.isEmpty()) {
-				give(player, before);
-			}
+			equipKit(player, patron);
 			n++;
 		}
 		int count = n;
-		context.getSource().sendSuccess(() -> Cmd.ok(count + " player(s) are now " + name + ", stage " + (stage.ordinal() + 1) + "."), true);
+		context.getSource().sendSuccess(() -> Cmd.ok(count + " player(s) now have the " + name + "'s abilities."), true);
+		return n;
+	}
+
+	/** Learn every ability of a patron and put each in its slot; a slot the patron has nothing for is emptied. */
+	public static void equipKit(ServerPlayer player, dev.grimm.tides.patron.Patron patron) {
+		var loadout = LoadoutService.loadout(player);
+		for (var slot : dev.grimm.tides.patron.AbilitySlot.values()) {
+			loadout = loadout.equip(slot, null);
+		}
+		for (var entry : AbilityRegistry.all()) {
+			if (entry.patron().equals(patron)) {
+				loadout = loadout.learn(entry.id()).equip(entry.slot(), entry.id());
+			}
+		}
+		LoadoutService.set(player, loadout);
+	}
+
+	private static int learn(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context,
+			net.minecraft.resources.Identifier id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		var entry = id == null ? null : Cmd.ability(id);
+		if (id != null && entry == null) {
+			context.getSource().sendFailure(Cmd.ok("Unknown ability '" + id + "'."));
+			return 0;
+		}
+		int n = 0;
+		for (ServerPlayer player : EntityArgument.getPlayers(context, Cmd.TARGETS)) {
+			for (var learned : entry == null ? AbilityRegistry.all() : java.util.List.of(entry)) {
+				if (LoadoutService.learn(player, learned.id()) != LoadoutService.Learned.NOTHING) {
+					n++;
+				}
+			}
+		}
+		int count = n;
+		context.getSource().sendSuccess(() -> Cmd.ok("Taught " + count + " abilit" + (count == 1 ? "y." : "ies.")), true);
+		return n;
+	}
+
+	private static int forget(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context,
+			net.minecraft.resources.Identifier id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		var entry = id == null ? null : Cmd.ability(id);
+		if (id != null && entry == null) {
+			context.getSource().sendFailure(Cmd.ok("Unknown ability '" + id + "'."));
+			return 0;
+		}
+		int n = 0;
+		for (ServerPlayer player : EntityArgument.getPlayers(context, Cmd.TARGETS)) {
+			if (entry == null) {
+				n += LoadoutService.loadout(player).known().size();
+				LoadoutService.set(player, dev.grimm.tides.ability.Loadout.EMPTY);
+			} else if (LoadoutService.forget(player, entry.id())) {
+				n++;
+			}
+		}
+		int count = n;
+		context.getSource().sendSuccess(() -> Cmd.ok("Forgot " + count + " abilit" + (count == 1 ? "y." : "ies.")), true);
+		return n;
+	}
+
+	/** Learn the ability if needed and put it in its slot, even in combat. */
+	private static int equip(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context,
+			net.minecraft.resources.Identifier id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		var entry = Cmd.ability(id);
+		if (entry == null) {
+			context.getSource().sendFailure(Cmd.ok("Unknown ability '" + id + "'."));
+			return 0;
+		}
+		int n = 0;
+		for (ServerPlayer player : EntityArgument.getPlayers(context, Cmd.TARGETS)) {
+			LoadoutService.set(player, LoadoutService.loadout(player).learn(entry.id()).equip(entry.slot(), entry.id()));
+			n++;
+		}
+		int count = n;
+		context.getSource().sendSuccess(() -> Cmd.ok(count + " player(s) now have " + entry.id() + " as their "
+				+ entry.slot().getSerializedName() + "."), true);
 		return n;
 	}
 

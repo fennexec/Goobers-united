@@ -1,49 +1,149 @@
 {
-	"duration": 170,
+	"duration": 172,
 	"actors": [
 		{
-			"model": "tides:vfx/common/disc",
+			"model": "tides:vfx/common/gyro",
 			"texture": "tides:textures/entity/vfx/common/ring.png",
 			"start": 0,
-			"duration": 165,
+			"duration": 170,
+			"anchor": "source",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.5,
+					"ease": "out"
+				},
+				{
+					"time": 12,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 11.0,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#FFD86B",
+			"alpha": 0.35,
+			"fade_in": 6,
+			"fade_out": 16,
+			"spin": 2
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/hex_ring.png",
+			"start": 0,
+			"duration": 170,
 			"anchor": "source_feet",
 			"path": [
 				{
 					"time": 0,
 					"offset": [
 						0,
-						0.08,
+						0.05,
 						0
 					],
-					"scale": 1.0,
+					"scale": 0.5,
 					"ease": "out"
 				},
 				{
-					"time": 8,
+					"time": 12,
 					"offset": [
 						0,
-						0.08,
+						0.05,
 						0
 					],
 					"scale": 11.0,
 					"ease": "out"
-				},
-				{
-					"time": 160,
-					"offset": [
-						0,
-						0.08,
-						0
-					],
-					"scale": 11.0
 				}
 			],
 			"face": "forward",
 			"fullbright": true,
 			"tint": "#FFD86B",
+			"alpha": 0.6,
+			"fade_in": 6,
+			"fade_out": 16,
+			"spin": 1
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/hex_ring.png",
+			"start": 0,
+			"duration": 170,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.4,
+					"ease": "out"
+				},
+				{
+					"time": 14,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 6.5,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#7FA8C9",
 			"alpha": 0.5,
-			"fade_in": 2,
-			"fade_out": 15
+			"fade_in": 6,
+			"fade_out": 16,
+			"spin": -2.5
+		},
+		{
+			"model": "tides:vfx/common/column",
+			"texture": "tides:textures/entity/vfx/common/beam.png",
+			"start": 0,
+			"duration": 170,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.6,
+					"ease": "out"
+				},
+				{
+					"time": 14,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.9,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#FFD86B",
+			"alpha": 0.3,
+			"fade_in": 10,
+			"fade_out": 20,
+			"spin": 2
 		}
 	],
 	"cues": [
@@ -54,6 +154,102 @@
 				"id": "tides:vfx.bulwark.sanctuary",
 				"volume": 1.0,
 				"pitch": 1.0
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 28,
+				"spread": 10.0,
+				"speed": 0.1,
+				"shape": "ring",
+				"color": "#8FB4D4"
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 10,
+				"spread": 0.5,
+				"speed": 0.4,
+				"shape": "scatter",
+				"color": "#8FB4D4"
+			}
+		},
+		{
+			"time": 20,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 14,
+				"spread": 8.0,
+				"speed": 0.05,
+				"shape": "rise",
+				"color": "#8FB4D4"
+			}
+		},
+		{
+			"time": 44,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 14,
+				"spread": 8.0,
+				"speed": 0.05,
+				"shape": "rise",
+				"color": "#8FB4D4"
+			}
+		},
+		{
+			"time": 68,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 14,
+				"spread": 8.0,
+				"speed": 0.05,
+				"shape": "rise",
+				"color": "#8FB4D4"
+			}
+		},
+		{
+			"time": 92,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 14,
+				"spread": 8.0,
+				"speed": 0.05,
+				"shape": "rise",
+				"color": "#8FB4D4"
+			}
+		},
+		{
+			"time": 116,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 14,
+				"spread": 8.0,
+				"speed": 0.05,
+				"shape": "rise",
+				"color": "#8FB4D4"
+			}
+		},
+		{
+			"time": 140,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 14,
+				"spread": 8.0,
+				"speed": 0.05,
+				"shape": "rise",
+				"color": "#8FB4D4"
 			}
 		}
 	]

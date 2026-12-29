@@ -5,7 +5,6 @@ import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
-import dev.grimm.tides.patron.TotemItem;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion;
 import net.minecraft.commands.CommandSourceStack;
@@ -23,7 +22,7 @@ import java.util.function.Predicate;
 
 /**
  * The small toolkit every Tides command is built from, so they all behave alike: one permission
- * check, an optional trailing {@code [targets]} that defaults to yourself, suggestions for classes,
+ * check, an optional trailing {@code [targets]} that defaults to yourself, suggestions for patrons and abilities,
  * and one way to answer.
  */
 final class Cmd {
@@ -75,12 +74,24 @@ final class Cmd {
 		}
 	}
 
-	/** Every Totem class, by name, from whatever Totems are registered (so other modules appear too). */
-	static Map<String, TotemItem> classes() {
-		Map<String, TotemItem> out = new TreeMap<>();
-		BuiltInRegistries.ITEM.stream().filter(item -> item instanceof TotemItem).forEach(item ->
-				out.put(((TotemItem) item).patron().id().getPath(), (TotemItem) item));
+	/** Every patron with abilities, by name (so other modules' patrons appear too). */
+	static Map<String, dev.grimm.tides.patron.Patron> classes() {
+		Map<String, dev.grimm.tides.patron.Patron> out = new TreeMap<>();
+		dev.grimm.tides.ability.AbilityRegistry.patrons().forEach(patron -> out.put(patron.id().getPath(), patron));
 		return out;
+	}
+
+	/**
+	 * An ability by its ID, or by the path alone ({@code bulwark/windburst}), which the argument reads
+	 * as {@code minecraft:bulwark/windburst}.
+	 */
+	static dev.grimm.tides.ability.AbilityRegistry.Entry ability(net.minecraft.resources.Identifier id) {
+		var exact = dev.grimm.tides.ability.AbilityRegistry.get(id);
+		if (exact != null) {
+			return exact;
+		}
+		return dev.grimm.tides.ability.AbilityRegistry.all().stream().filter(entry -> entry.id().getPath().equals(id.getPath()))
+				.findFirst().orElse(null);
 	}
 
 	/** Tab-completion from a list of words that is read each time, so it is always current. */
@@ -102,4 +113,7 @@ final class Cmd {
 	static Component ok(String text) {
 		return Component.literal(text);
 	}
+
+	static final SuggestionProvider<CommandSourceStack> ABILITY_IDS = words(() -> dev.grimm.tides.ability.AbilityRegistry.all()
+			.stream().map(entry -> entry.id().toString()).toList());
 }

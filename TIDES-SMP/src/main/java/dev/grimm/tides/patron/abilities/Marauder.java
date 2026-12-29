@@ -3,10 +3,9 @@ package dev.grimm.tides.patron.abilities;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.combat.Stun;
 import dev.grimm.tides.config.TidesConfig;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
-import dev.grimm.tides.patron.TotemItem;
+import dev.grimm.tides.patron.Kit;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -40,23 +39,23 @@ import java.util.UUID;
  */
 public final class Marauder {
 
-	private static final double[] HEALTH = {0.10, 0.15, 0.20, 0.30};
-	private static final double[] POISE = {0.1, 0.2, 0.3, 0.5};
-	private static final float[] PUNCH = {10, 12, 14, 18};
+	private static final double HEALTH = 0.20;
+	private static final double POISE = 0.3;
+	private static final float PUNCH = 14;
 	private static final double BANNER_RADIUS = 6;
 	private static final Identifier WIND_POISE = dev.grimm.tides.TidesSMP.id("marauder_wind");
 
 	public static final Ability THICK_SKIN = Powers.passive("marauder/thick_skin", context -> List.of(
-			new Ability.Bonus(Attributes.MAX_HEALTH, "marauder_hide", HEALTH[context.tier()], Operation.ADD_MULTIPLIED_TOTAL),
-			new Ability.Bonus(Attributes.KNOCKBACK_RESISTANCE, "marauder_poise", POISE[context.tier()], Operation.ADD_VALUE)));
+			new Ability.Bonus(Attributes.MAX_HEALTH, "marauder_hide", HEALTH, Operation.ADD_MULTIPLIED_TOTAL),
+			new Ability.Bonus(Attributes.KNOCKBACK_RESISTANCE, "marauder_poise", POISE, Operation.ADD_VALUE)));
 	public static final Ability COUNTERPUNCH = Powers.skill("marauder/counterpunch", Marauder::windUp);
 	public static final Ability GRAVE_BANNER = Powers.ultimate("marauder/grave_banner", Marauder::banner);
 
-	public static final TotemItem.Abilities ABILITIES = new TotemItem.Abilities(THICK_SKIN, COUNTERPUNCH, GRAVE_BANNER);
+	public static final Kit KIT = new Kit(THICK_SKIN, COUNTERPUNCH, GRAVE_BANNER);
 
-	private record Winding(long until, int tier) {}
+	private record Winding(long until) {}
 
-	private record Banner(ServerLevel level, UUID owner, long until, boolean awakened) {}
+	private record Banner(ServerLevel level, UUID owner, long until) {}
 
 	private static final Map<UUID, Winding> WINDING = new HashMap<>();
 	private static final List<Banner> BANNERS = new ArrayList<>();
@@ -80,16 +79,11 @@ public final class Marauder {
 		});
 	}
 
-	private static int tier(ServerPlayer player) {
-		var equipment = EquipmentService.equipment(player);
-		return equipment.avatar() ? 3 : TotemItem.stageOf(equipment.totem()).ordinal();
-	}
-
 	// --- Counterpunch ---
 
 	private static boolean windUp(AbilityContext context) {
 		ServerPlayer player = context.player();
-		WINDING.put(player.getUUID(), new Winding(Powers.now(player) + Powers.ticks(TidesConfig.get().classes.windUpSeconds), context.tier()));
+		WINDING.put(player.getUUID(), new Winding(Powers.now(player) + Powers.ticks(TidesConfig.get().classes.windUpSeconds)));
 		player.getAttribute(Attributes.KNOCKBACK_RESISTANCE).addOrUpdateTransientModifier(
 				new AttributeModifier(WIND_POISE, 1.0, Operation.ADD_VALUE));
 		player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, Powers.ticks(TidesConfig.get().classes.windUpSeconds), 1, false, false));
@@ -103,19 +97,20 @@ public final class Marauder {
 		return victim instanceof ServerPlayer player && WINDING.containsKey(player.getUUID()) ? amount * 0.5F : amount;
 	}
 
-	private static void punch(ServerPlayer player, int tier) {
+	private static void punch(ServerPlayer player) {
 		ServerLevel level = (ServerLevel) player.level();
 		player.getAttribute(Attributes.KNOCKBACK_RESISTANCE).removeModifier(WIND_POISE);
 		Vec3 look = player.getLookAngle().multiply(1, 0, 1).normalize();
 		Vec3 centre = player.position().add(look.scale(2));
 		DamageSource source = player.damageSources().playerAttack(player);
 		for (LivingEntity target : Targeting.harmfulTargets(player, new AABB(centre, centre).inflate(2.6, 1.5, 2.6))) {
-			target.hurtServer(level, source, PUNCH[tier]);
+			target.hurt(source, PUNCH);
 			Powers.launch(target, look.scale(2.2).add(0, 0.5, 0));
-			Stun.apply(target, Powers.ticks(TidesConfig.get().classes.punchStunSeconds + 0.25 * tier));
+			Stun.apply(target, Powers.ticks(TidesConfig.get().classes.punchStunSeconds));
 		}
-		level.sendParticles(ParticleTypes.EXPLOSION, centre.x, centre.y + 1, centre.z, 3, 0.6, 0.4, 0.6, 0);
-		level.sendParticles(ParticleTypes.CRIT, centre.x, centre.y + 1, centre.z, 40, 1, 0.5, 1, 0.5);
+		level.sendParticles(Powers.veil(Powers.MARAUDER), centre.x, centre.y + 1, centre.z, 2, 0.6, 0.4, 0.6, 0);
+		level.sendParticles(Powers.shard(Powers.MARAUDER), centre.x, centre.y + 1, centre.z, 18, 1, 0.5, 1, 0.3);
+		Powers.impact(level, new Vec3(centre.x, player.getY(), centre.z), 2.6, 1.0F);
 		Powers.sound(player, SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.4F, 0.8F);
 		Powers.show("marauder/utility", player, player);
 	}
@@ -124,8 +119,8 @@ public final class Marauder {
 
 	private static boolean banner(AbilityContext context) {
 		ServerPlayer player = context.player();
-		long ticks = Powers.lengthTicks(TidesConfig.get().classes.bannerSeconds, context.avatar());
-		BANNERS.add(new Banner((ServerLevel) player.level(), player.getUUID(), Powers.now(player) + ticks, context.avatar()));
+		long ticks = Powers.ticks(TidesConfig.get().classes.bannerSeconds);
+		BANNERS.add(new Banner((ServerLevel) player.level(), player.getUUID(), Powers.now(player) + ticks));
 		Powers.sound(player, SoundEvents.WITHER_SPAWN, 0.8F, 1.4F);
 		Powers.show("marauder/active", player, player);
 		return true;
@@ -143,7 +138,7 @@ public final class Marauder {
 			ServerPlayer owner = attacker.level().getServer().getPlayerList().getPlayer(banner.owner());
 			if (owner != null && owner.level() == banner.level() && Targeting.isFriendly(owner, attacker)
 					&& Powers.inSphere(attacker, Powers.centreOf(owner), BANNER_RADIUS)) {
-				return amount * (banner.awakened() ? 1.25F : 1.15F);
+				return amount * 1.15F;
 			}
 		}
 		return amount;
@@ -159,10 +154,18 @@ public final class Marauder {
 			}
 			if (Powers.now(player) >= entry.getValue().until()) {
 				it.remove();
-				punch(player, entry.getValue().tier());
+				punch(player);
 			} else {
-				((ServerLevel) player.level()).sendParticles(ParticleTypes.ANGRY_VILLAGER, player.getX(),
-						player.getY() + 2, player.getZ(), 1, 0.3, 0.1, 0.3, 0);
+				// Anticipation: the Marauder gathers itself, flames drawn in from all round to its fists.
+				ServerLevel level = (ServerLevel) player.level();
+				var random = level.getRandom();
+				double left = Math.max(0, entry.getValue().until() - Powers.now(player));
+				for (int i = 0; i < 2; i++) {
+					double angle = random.nextDouble() * Math.PI * 2;
+					double reach = 1.2 + left * 0.07;
+					level.sendParticles(Powers.wisp(Powers.MARAUDER), player.getX() + Math.cos(angle) * reach, player.getY() + 0.3 + random.nextDouble() * 1.2,
+							player.getZ() + Math.sin(angle) * reach, 0, -Math.cos(angle) * 0.1, 0.02, -Math.sin(angle) * 0.1, 1);
+				}
 			}
 		}
 		for (Iterator<Banner> it = BANNERS.iterator(); it.hasNext();) {
@@ -176,7 +179,7 @@ public final class Marauder {
 			ServerLevel level = banner.level();
 			// The sphere is the Marauder's: it moves with it.
 			Vec3 c = Powers.centreOf(owner);
-			Powers.sphere(level, c, BANNER_RADIUS, ParticleTypes.SOUL_FIRE_FLAME, now, 80);
+			Powers.sphere(level, c, BANNER_RADIUS, Powers.wisp(Powers.MARAUDER), now, 40);
 			if (now % Powers.ticks(TidesConfig.get().classes.bannerTickSeconds) == 0) {
 				for (LivingEntity enemy : Targeting.harmfulTargets(owner, AABB.ofSize(c, BANNER_RADIUS * 2, BANNER_RADIUS * 2,
 						BANNER_RADIUS * 2))) {

@@ -1,0 +1,23 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": {
+			"item": "minecraft:iron_ingot"
+		},
+		"B": {
+			"item": "minecraft:gold_ingot"
+		},
+		"C": {
+			"item": "minecraft:book"
+		}
+	},
+	"pattern": [
+		" A ",
+		"BCB",
+		" A "
+	],
+	"result": {
+		"id": "tides:arbiter_keen_guard_glyph"
+	}
+}

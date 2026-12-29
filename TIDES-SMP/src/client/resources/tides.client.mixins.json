@@ -3,12 +3,10 @@
 	"package": "dev.grimm.tides.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"AvatarRendererMixin",
-		"CameraMixin",
-		"MinecraftGlowMixin"
+		"CameraMixin"
 	],
 	"injectors": {
-		"defaultRequire": 1
+		"defaultRequire": 0
 	},
 	"overwrites": {
 		"requireAnnotations": true

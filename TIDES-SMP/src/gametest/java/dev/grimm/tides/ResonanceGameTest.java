@@ -1,11 +1,8 @@
 package dev.grimm.tides;
 
 import dev.grimm.tides.ability.AbilityService.Result;
-import dev.grimm.tides.block.ShrineBlock;
-import dev.grimm.tides.content.TidesBlocks;
 import dev.grimm.tides.content.TidesContent;
 import dev.grimm.tides.content.TidesRules;
-import dev.grimm.tides.domain.DomainService;
 import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.equipment.TidesAttachments;
 import dev.grimm.tides.lifesteal.LifestealRules;
@@ -26,7 +23,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** Resonance, Primed abilities, wounds mended at the shrine, and the Lifesteal game rule. */
+/** Resonance, Primed abilities and the Lifesteal game rule. */
 public class ResonanceGameTest {
 
 	@GameTest(maxTicks = 100)
@@ -36,7 +33,7 @@ public class ResonanceGameTest {
 		ServerPlayer friend = arena.player(2, 0);
 		var zombie = arena.mob(EntityTypes.ZOMBIE, 0, 3);
 		arena.ally(player, friend);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 3);
+		Arena.equip(player, TidesContent.BULWARK);
 		var level = context.getLevel();
 		var damage = level.damageSources();
 
@@ -63,7 +60,7 @@ public class ResonanceGameTest {
 	public void chargeSpeedRuleScalesTheGauge(GameTestHelper context) {
 		Arena arena = new Arena(context, 265);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 2);
+		Arena.equip(player, TidesContent.BULWARK);
 		var level = context.getLevel();
 		var server = level.getServer();
 		int before = level.getGameRules().get(TidesRules.CHARGE_SPEED);
@@ -84,7 +81,7 @@ public class ResonanceGameTest {
 	public void gaugeChargesByItselfWithNoFighting(GameTestHelper context) {
 		Arena arena = new Arena(context, 266);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 2);
+		Arena.equip(player, TidesContent.BULWARK);
 		var level = context.getLevel();
 		int before = level.getGameRules().get(TidesRules.CHARGE_SPEED);
 		level.getGameRules().set(TidesRules.CHARGE_SPEED, 100, level.getServer());
@@ -94,47 +91,6 @@ public class ResonanceGameTest {
 			arena.check(Resonance.value(player) >= 2, "The gauge did not charge by itself: " + Resonance.value(player));
 			arena.finish();
 		});
-	}
-
-	@GameTest
-	public void woundsAreMendedOnlyWithAshAtTheShrineHoldingYourTotem(GameTestHelper context) {
-		var level = context.getLevel();
-		var server = level.getServer();
-		BlockPos relative = new BlockPos(1, 2, 1);
-		BlockPos base = context.absolutePos(relative);
-		DomainService.storage(server).removeAt(level.dimension(), base);
-		Arena arena = new Arena(context, 280);
-		ServerPlayer owner = arena.player(2, 0);
-		ServerPlayer other = arena.player(3, 0);
-		context.setBlock(relative.below(), Blocks.STONE);
-		for (int part = 0; part < 3; part++) {
-			level.setBlockAndUpdate(base.above(part), TidesBlocks.TOTEM_SHRINE.defaultBlockState()
-					.setValue(ShrineBlock.PART, part));
-		}
-		Arena.equip(owner, TidesContent.MIRAGE_TOTEM, 2);
-		Wounds.set(owner, 2);
-		Wounds.set(other, 1);
-
-		ItemStack ash = new ItemStack(TidesContent.ASH_OF_MENDING, 3);
-		click(context, owner, base.above(1), ash);
-		arena.check(Wounds.get(owner) == 2 && ash.getCount() == 3, "Ash healed with no Totem in the shrine");
-
-		ItemStack totem = EquipmentService.equipment(owner).totem().copy();
-		EquipmentService.setTotem(owner, ItemStack.EMPTY);
-		DomainService.place(owner, base, ShrineBlock.STRUCTURE_ID, totem);
-		click(context, other, base.above(1), ash);
-		arena.check(Wounds.get(other) == 1 && ash.getCount() == 3, "Someone mended at another player's shrine");
-		click(context, owner, base.above(1), ash);
-		arena.check(Wounds.get(owner) == 1 && ash.getCount() == 2, "Ash did not close a wound");
-		click(context, owner, base.above(1), ash);
-		click(context, owner, base.above(1), ash);
-		arena.check(Wounds.get(owner) == 0 && ash.getCount() == 1, "Ash was used with no wounds left");
-
-		DomainService.storage(server).removeAt(level.dimension(), base);
-		for (int part = 0; part < 3; part++) {
-			level.setBlockAndUpdate(base.above(part), Blocks.AIR.defaultBlockState());
-		}
-		arena.finish();
 	}
 
 	@GameTest

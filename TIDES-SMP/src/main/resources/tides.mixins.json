@@ -3,6 +3,7 @@
 	"package": "dev.grimm.tides.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"BlocksAttacksMixin",
 		"BowItemMixin",
 		"BundleContentsMixin",
 		"CrafterBlockMixin",
@@ -17,7 +18,7 @@
 		"ShulkerBoxSlotMixin"
 	],
 	"injectors": {
-		"defaultRequire": 1
+		"defaultRequire": 0
 	},
 	"overwrites": {
 		"requireAnnotations": true

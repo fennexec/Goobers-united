@@ -3,10 +3,9 @@ package dev.grimm.tides.patron.abilities;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.content.TidesContent;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
-import dev.grimm.tides.patron.TotemItem;
+import dev.grimm.tides.patron.Kit;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -35,14 +34,14 @@ import java.util.Map;
  */
 public final class Farsight {
 
-	private static final double[] KEEN = {0.08, 0.12, 0.16, 0.25};
-	private static final float[] SHOT = {20, 24, 28, 36};
+	private static final double KEEN = 0.16;
+	private static final float SHOT = 28;
 
 	public static final Ability KEEN_EYE = Powers.passive("farsight/keen_eye", context -> List.of());
 	public static final Ability MARK_DASH = Powers.skill("farsight/mark_dash", Farsight::dash);
 	public static final Ability PIERCING_SHOT = Powers.ultimate("farsight/piercing_shot", Farsight::shoot);
 
-	public static final TotemItem.Abilities ABILITIES = new TotemItem.Abilities(KEEN_EYE, MARK_DASH, PIERCING_SHOT);
+	public static final Kit KIT = new Kit(KEEN_EYE, MARK_DASH, PIERCING_SHOT);
 
 	private static final Map<LivingEntity, Long> MARKED = new HashMap<>();
 
@@ -54,34 +53,23 @@ public final class Farsight {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> MARKED.clear());
 	}
 
-	private static int tier(ServerPlayer player) {
-		var equipment = EquipmentService.equipment(player);
-		return equipment.avatar() ? 3 : TotemItem.stageOf(equipment.totem()).ordinal();
-	}
-
 	public static boolean marked(LivingEntity entity) {
 		return MARKED.containsKey(entity);
 	}
 
-	/** How much faster a Farsight draws a bow or charges a crossbow, by stage: 1 for everyone else. */
-	private static final double[] DRAW = {1.25, 1.5, 1.8, 2.5};
+	/** How much faster Keen Eye draws a bow or charges a crossbow: 1 without it. */
+	private static final double DRAW = 1.8;
 
 	/** Works on both sides: the client needs it for the pull animation. */
 	public static double drawSpeed(LivingEntity entity) {
-		if (entity instanceof net.minecraft.world.entity.player.Player player
-				&& EquipmentService.equipment(player).totem().getItem() instanceof TotemItem totem
-				&& totem.patron().equals(TidesContent.FARSIGHT)) {
-			var equipment = EquipmentService.equipment(player);
-			return DRAW[equipment.avatar() ? 3 : TotemItem.stageOf(equipment.totem()).ordinal()];
-		}
-		return 1;
+		return entity instanceof net.minecraft.world.entity.player.Player player && Powers.has(player, KEEN_EYE) ? DRAW : 1;
 	}
 
-	/** Arrows and other projectiles of a Farsight hit harder. */
+	/** Keen Eye: arrows and other projectiles hit harder. */
 	public static float projectileBonus(DamageSource source, float amount) {
 		if (source.getDirectEntity() instanceof Projectile projectile && projectile.getOwner() instanceof ServerPlayer owner
-				&& Powers.follows(owner, TidesContent.FARSIGHT)) {
-			return amount * (1 + (float) KEEN[tier(owner)]);
+				&& Powers.has(owner, KEEN_EYE)) {
+			return amount * (1 + (float) KEEN);
 		}
 		return amount;
 	}
@@ -106,10 +94,10 @@ public final class Farsight {
 			if (t < 0 || t > 8 || along.subtract(look.scale(t)).length() > 1.7) {
 				continue;
 			}
-			target.hurtServer(level, player.damageSources().playerAttack(player), 3 + context.tier());
+			target.hurt(player.damageSources().playerAttack(player), 5);
 			MARKED.put(target, level.getGameTime() + Powers.ticks(TidesConfig.get().classes.markSeconds));
 			target.addEffect(new MobEffectInstance(MobEffects.GLOWING, Powers.ticks(TidesConfig.get().classes.markSeconds), 0, false, false));
-			level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1, target.getZ(), 12, 0.3, 0.5, 0.3, 0.3);
+			level.sendParticles(Powers.shard(Powers.FARSIGHT), target.getX(), target.getY() + 1, target.getZ(), 8, 0.3, 0.5, 0.3, 0.2);
 		}
 		Powers.launch(player, look.scale(1.8).add(0, 0.2, 0));
 		Powers.cooldown(player, "farsight/mark_dash", 0, TidesConfig.get().classes.markDash);
@@ -123,16 +111,14 @@ public final class Farsight {
 	private static boolean shoot(AbilityContext context) {
 		ServerPlayer player = context.player();
 		ServerLevel level = (ServerLevel) player.level();
-		double reach = context.avatar() ? 64 : 48;
+		double reach = 48;
 		Vec3 eye = player.getEyePosition();
 		Vec3 look = player.getLookAngle();
 		Vec3 end = eye.add(look.scale(reach));
-		if (!context.avatar()) {
-			// Blocks stop the shot, except in the Awakened form.
-			var block = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-			if (block.getType() != HitResult.Type.MISS) {
-				end = block.getLocation();
-			}
+		// Blocks stop the shot.
+		var block = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+		if (block.getType() != HitResult.Type.MISS) {
+			end = block.getLocation();
 		}
 		// The shot is wide: everything within half the configured width of its line is hit.
 		double half = TidesConfig.get().classes.shotWidth / 2;
@@ -150,17 +136,17 @@ public final class Farsight {
 		}
 		hit.sort(Comparator.comparingDouble(e -> e.distanceToSqr(player)));
 		for (LivingEntity target : hit) {
-			target.hurtServer(level, Powers.source(player, Powers.damage("piercing")), SHOT[context.tier()]);
+			target.hurt(Powers.source(player, Powers.damage("piercing")), SHOT);
 		}
 		Vec3 dir = line.normalize();
 		Vec3 side = new Vec3(-dir.z, 0, dir.x).normalize();
 		for (double d = 1.5; d < line.length(); d += 0.6) {
 			Vec3 p = eye.add(dir.scale(d));
-			level.sendParticles(ParticleTypes.END_ROD, p.x, p.y - 0.15, p.z, 1, 0, 0, 0, 0);
+			level.sendParticles(Powers.glint(Powers.FARSIGHT), p.x, p.y - 0.15, p.z, 1, 0.04, 0.04, 0.04, 0);
 			// The edges of the band, so the width can be seen.
 			if (((int) (d / 0.6)) % 3 == 0) {
-				level.sendParticles(ParticleTypes.CRIT, p.x + side.x * half, p.y - 0.15, p.z + side.z * half, 1, 0, 0, 0, 0);
-				level.sendParticles(ParticleTypes.CRIT, p.x - side.x * half, p.y - 0.15, p.z - side.z * half, 1, 0, 0, 0, 0);
+				level.sendParticles(Powers.mote(Powers.FARSIGHT), p.x + side.x * half, p.y - 0.15, p.z + side.z * half, 1, 0, 0, 0, 0);
+				level.sendParticles(Powers.mote(Powers.FARSIGHT), p.x - side.x * half, p.y - 0.15, p.z - side.z * half, 1, 0, 0, 0, 0);
 			}
 		}
 		Powers.sound(player, SoundEvents.CROSSBOW_SHOOT, 1.6F, 0.5F);

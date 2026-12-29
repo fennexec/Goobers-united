@@ -10,20 +10,16 @@ import dev.grimm.tides.lifesteal.LifestealCommands;
 import dev.grimm.tides.lifesteal.LifestealService;
 import dev.grimm.tides.command.AdminCommands;
 import dev.grimm.tides.command.PlayerCommands;
-import dev.grimm.tides.content.TidesComponents;
 import dev.grimm.tides.content.TidesContent;
-import dev.grimm.tides.content.TidesBlocks;
 import dev.grimm.tides.content.TidesParticles;
 import dev.grimm.tides.content.TidesRegistries;
 import dev.grimm.tides.contract.ContractCommands;
-import dev.grimm.tides.domain.DomainService;
 import dev.grimm.tides.equipment.EquipmentMenu;
 import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.equipment.TidesAttachments;
 import dev.grimm.tides.mythic.MythicLedger;
 import dev.grimm.tides.network.TidesNetworking;
 import dev.grimm.tides.vfx.Vfx;
-import dev.grimm.tides.world.SoulOfTheEndDrop;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -46,10 +42,8 @@ public class TidesSMP implements ModInitializer {
 	public void onInitialize() {
 		// Registries and content first: everything else reads them.
 		TidesRegistries.init();
-		TidesComponents.init();
 		TidesContent.init();
 		dev.grimm.tides.content.TidesRules.init();
-		TidesBlocks.init();
 		TidesAttachments.init();
 		TidesParticles.init();
 		Vfx.init();
@@ -77,10 +71,7 @@ public class TidesSMP implements ModInitializer {
 		dev.grimm.tides.mythic.FrameSlots.register(id("frame_2"));
 		dev.grimm.tides.mythic.FrameSlots.register(id("frame_3"));
 		dev.grimm.tides.frame.Frames.init();
-		dev.grimm.tides.patron.Fate.init();
 		ContractCommands.init();
-		SoulOfTheEndDrop.init();
-		DomainService.init();
 		MythicLedger.init();
 		TidesNetworking.init();
 

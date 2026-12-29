@@ -42,17 +42,19 @@ public class NightfarerGameTest {
 	public void ultimateNeedsAFullGaugeAndEmptiesIt(GameTestHelper context) {
 		Arena arena = new Arena(context, 300);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.DRIFTER_TOTEM, 1);
-		arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.LOCKED, "The ultimate was open at stage I");
-		Arena.equip(player, TidesContent.DRIFTER_TOTEM, 2);
+		Arena.equip(player, TidesContent.DRIFTER);
 		arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.NOT_READY, "An empty gauge allowed the ultimate");
 		fill(player);
 		arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.SUCCESS, "A full gauge did not allow the ultimate");
 		arena.check(Resonance.value(player) == 0, "The ultimate did not empty the gauge");
 		// A skill never touches the gauge.
 		fill(player);
-		arena.check(arena.use(player, AbilitySlot.UTILITY) != Result.LOCKED, "The skill was locked at stage II");
+		arena.check(arena.use(player, AbilitySlot.UTILITY) != Result.NO_ABILITY, "The skill was missing");
 		arena.check(Resonance.full(player), "A skill spent the gauge");
+		// An empty slot has nothing to use.
+		dev.grimm.tides.ability.LoadoutService.set(player, dev.grimm.tides.ability.LoadoutService.loadout(player)
+				.equip(AbilitySlot.ACTIVE, null));
+		arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.NO_ABILITY, "An empty slot ran an ultimate");
 		arena.finish();
 	}
 
@@ -62,7 +64,7 @@ public class NightfarerGameTest {
 		ServerPlayer player = arena.player(0, 0);
 		var attacker = arena.mob(EntityTypes.ZOMBIE, 0, 1.5);
 		var target = arena.mob(EntityTypes.ZOMBIE, 0, 1.0);
-		Arena.equip(player, TidesContent.ARBITER_TOTEM, 1);
+		Arena.equip(player, TidesContent.ARBITER);
 		player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
 				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
 		var level = context.getLevel();
@@ -96,7 +98,7 @@ public class NightfarerGameTest {
 	public void arbiterPrimalAspectNeedsGaugeAndBoostsDamage(GameTestHelper context) {
 		Arena arena = new Arena(context, 320);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.ARBITER_TOTEM, 2);
+		Arena.equip(player, TidesContent.ARBITER);
 		fill(player);
 		double before = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
 		arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.SUCCESS, "Primal Aspect failed");
@@ -115,7 +117,7 @@ public class NightfarerGameTest {
 		// Daylight must not burn it: that would change its health on its own.
 		side.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
 				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_BUTTON));
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 2);
+		Arena.equip(player, TidesContent.BULWARK);
 		float before = side.getHealth();
 		arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "The gale failed");
 		context.runAfterDelay(25, () -> {
@@ -144,7 +146,9 @@ public class NightfarerGameTest {
 		var tapTarget = arena.mob(EntityTypes.ZOMBIE, 2, 2);
 		tapTarget.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
 				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_BUTTON));
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 2);
+		// Now and then this zombie lost its helmet and burned in the daylight, which has nothing to do with the test.
+		tapTarget.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100000, 0, false, false));
+		Arena.equip(player, TidesContent.BULWARK);
 		var level = context.getLevel();
 		fill(player);
 		arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.SUCCESS, "The dive failed");
@@ -178,7 +182,7 @@ public class NightfarerGameTest {
 		Arena arena = new Arena(context, 340);
 		ServerPlayer player = arena.player(0, 0);
 		var zombie = arena.mob(EntityTypes.ZOMBIE, 0, 8);
-		Arena.equip(player, TidesContent.DRIFTER_TOTEM, 2);
+		Arena.equip(player, TidesContent.DRIFTER);
 		var level = context.getLevel();
 		// Let the new creature settle in the world first, as it always has in play.
 		context.runAfterDelay(4, () -> {
@@ -208,7 +212,7 @@ public class NightfarerGameTest {
 		var level = context.getLevel();
 		net.minecraft.core.BlockPos wall = net.minecraft.core.BlockPos.containing(arena.at(0, 8).add(0, 1, 0));
 		level.setBlock(wall, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-		Arena.equip(player, TidesContent.DRIFTER_TOTEM, 1);
+		Arena.equip(player, TidesContent.DRIFTER);
 		float before = player.getHealth();
 		arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "Grapple Claw failed; block "
 				+ level.getBlockState(wall) + " at " + wall + " player " + player.position() + " eye "
@@ -225,7 +229,9 @@ public class NightfarerGameTest {
 		Arena arena = new Arena(context, 210);
 		ServerPlayer player = arena.player(0, 0);
 		var boss = arena.mob(EntityTypes.WITHER, 0, 8);
-		Arena.equip(player, TidesContent.DRIFTER_TOTEM, 1);
+		// A Wither chooses targets for its heads without goals, so only no AI at all keeps it from flying at the player.
+		boss.setNoAi(true);
+		Arena.equip(player, TidesContent.DRIFTER);
 		// Let the new creature settle in the world first, as it always has in play.
 		context.runAfterDelay(4, () -> {
 			arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "Grapple Claw failed on the boss");
@@ -251,7 +257,7 @@ public class NightfarerGameTest {
 		zombie.setNoGravity(false);
 		zombie.setNoAi(true);
 		zombie.snapTo(arena.at(0, 9).x, arena.at(0, 9).y, arena.at(0, 9).z);
-		Arena.equip(player, TidesContent.DRIFTER_TOTEM, 1);
+		Arena.equip(player, TidesContent.DRIFTER);
 		double start = zombie.getZ();
 		context.runAfterDelay(5, () -> {
 			arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "Grapple Claw failed");
@@ -280,7 +286,7 @@ public class NightfarerGameTest {
 		side.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
 				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_BUTTON));
 		side.snapTo(arena.at(3, 8).x, arena.at(3, 8).y, arena.at(3, 8).z);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 1);
+		Arena.equip(player, TidesContent.BULWARK);
 		// Aim at the ground ahead: the centre is where it lands, 8 blocks along.
 		player.setXRot(10);
 		arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "The gale failed");
@@ -301,14 +307,17 @@ public class NightfarerGameTest {
 		arena.ally(player, friend);
 		var zombie = arena.mob(EntityTypes.ZOMBIE, 0, 3);
 		var attacker = arena.mob(EntityTypes.ZOMBIE, 0, -3);
-		Arena.equip(player, TidesContent.MIRAGE_TOTEM, 2);
+		Arena.equip(player, TidesContent.MIRAGE);
 		var level = context.getLevel();
 		float before = player.getHealth();
+		// Two charges: two blows are slipped, the third lands.
+		for (int blow = 1; blow <= 2; blow++) {
+			player.hurtServer(level, level.damageSources().mobAttack(attacker), 6);
+			arena.check(player.getHealth() == before, "Blow " + blow + " was not slipped");
+			clearIframes(player);
+		}
 		player.hurtServer(level, level.damageSources().mobAttack(attacker), 6);
-		arena.check(player.getHealth() == before, "The first blow was not slipped");
-		clearIframes(player);
-		player.hurtServer(level, level.damageSources().mobAttack(attacker), 6);
-		arena.check(player.getHealth() < before, "A second blow was slipped too, with one charge");
+		arena.check(player.getHealth() < before, "A third blow was slipped too, with two charges");
 		// Echo.
 		arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.FAILED, "Echo worked with nothing to echo");
 		zombie.hurtServer(level, level.damageSources().playerAttack(player), 6);
@@ -345,7 +354,7 @@ public class NightfarerGameTest {
 		Arena arena = new Arena(context, 240);
 		ServerPlayer player = arena.player(0, 0);
 		var zombie = dummy(arena, 0, 2);
-		Arena.equip(player, TidesContent.MARAUDER_TOTEM, 2);
+		Arena.equip(player, TidesContent.MARAUDER);
 		var level = context.getLevel();
 		arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "Counterpunch failed");
 		// While winding nothing can kill it.
@@ -358,6 +367,9 @@ public class NightfarerGameTest {
 			player.setHealth(player.getMaxHealth());
 			fill(player);
 			zombie.setHealth(20);
+			// The punch threw it far away: bring it back inside the banner.
+			zombie.setDeltaMovement(0, 0, 0);
+			zombie.snapTo(arena.at(0, 2).x, arena.at(0, 2).y, arena.at(0, 2).z);
 			arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.SUCCESS, "Grave Banner failed");
 			context.runAfterDelay(70, () -> {
 				arena.check(zombie.getHealth() <= 17, "The banner did not wear the zombie down: " + zombie.getHealth());
@@ -372,7 +384,7 @@ public class NightfarerGameTest {
 		ServerPlayer player = arena.player(0, 0);
 		var near = dummy(arena, 0, 3);
 		var far = dummy(arena, 0, 9);
-		Arena.equip(player, TidesContent.FARSIGHT_TOTEM, 2);
+		Arena.equip(player, TidesContent.FARSIGHT);
 		var level = context.getLevel();
 		arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "Mark Dash failed");
 		arena.check(Farsight.marked(near), "The dash did not mark the zombie in its path");
@@ -400,7 +412,7 @@ public class NightfarerGameTest {
 		Arena arena = new Arena(context, 242);
 		ServerPlayer player = arena.player(0, 0);
 		var zombie = dummy(arena, 0, 4);
-		Arena.equip(player, TidesContent.HERMIT_TOTEM, 2);
+		Arena.equip(player, TidesContent.HERMIT);
 		var level = context.getLevel();
 		zombie.hurtServer(level, level.damageSources().playerAttack(player), 1);
 		arena.check(Hermit.residues(player) >= 1, "No residue after a hit nearby");
@@ -440,11 +452,35 @@ public class NightfarerGameTest {
 		});
 	}
 
+	@GameTest(maxTicks = 80)
+	public void aCalledWardenNeitherDigsAwayNorTurnsOnItsOwner(GameTestHelper context) {
+		Arena arena = new Arena(context, 253);
+		ServerPlayer player = arena.player(0, 0);
+		Arena.equip(player, TidesContent.WRAITH);
+		player.setAttached(dev.grimm.tides.ability.AbilityState.KILLS, java.util.List.of(new dev.grimm.tides.patron.abilities.Wraith.Fallen("minecraft:warden", java.util.List.of())));
+		arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "Call the Fallen failed");
+		var wardens = context.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.warden.Warden.class,
+				player.getBoundingBox().inflate(6));
+		arena.check(wardens.size() == 1, "Called " + wardens.size() + " Wardens");
+		var warden = wardens.getFirst();
+		// As if a minute had passed with nothing to do, and the Warden had heard its owner.
+		warden.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.DIG_COOLDOWN);
+		warden.increaseAngerAt(player, 100, false);
+		context.runAfterDelay(2, () -> {
+			arena.check(warden.isAlive() && warden.getBrain().hasMemoryValue(
+					net.minecraft.world.entity.ai.memory.MemoryModuleType.DIG_COOLDOWN), "The Warden is free to dig away");
+			arena.check(warden.getEntityAngryAt().filter(angry -> angry == player).isEmpty(),
+					"The Warden is still angry at its owner");
+			warden.discard();
+			arena.finish();
+		});
+	}
+
 	@GameTest(maxTicks = 120)
 	public void wraithCallsBackItsLastFiveKillsAndNobodyDiesInTheMarch(GameTestHelper context) {
 		Arena arena = new Arena(context, 243);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.WRAITH_TOTEM, 2);
+		Arena.equip(player, TidesContent.WRAITH);
 		// Test players are kept between runs, with whatever the last run left in the pool.
 		player.removeAttached(dev.grimm.tides.ability.AbilityState.KILLS);
 		var level = context.getLevel();
@@ -521,22 +557,20 @@ public class NightfarerGameTest {
 	}
 
 	@GameTest(maxTicks = 100)
-	public void farsightDrawsFasterAtEveryStage(GameTestHelper context) {
+	public void keenEyeDrawsFaster(GameTestHelper context) {
 		Arena arena = new Arena(context, 244);
 		ServerPlayer plain = arena.player(0, 0);
 		ServerPlayer archer = arena.player(6, 0);
-		Arena.equip(plain, TidesContent.ARBITER_TOTEM, 1);
+		Arena.equip(plain, TidesContent.ARBITER);
 		double base = arrowSpeed(context, plain, 8);
 		arena.check(base > 0, "The test bow loosed nothing");
-		double last = base;
-		for (int stage = 1; stage <= 3; stage++) {
-			Arena.equip(archer, TidesContent.FARSIGHT_TOTEM, stage);
-			double fast = arrowSpeed(context, archer, 8);
-			arena.check(fast > last * 1.04, "Stage " + stage + " was not quicker: " + fast + " after " + last);
-			last = fast;
-		}
-		Arena.equip(archer, TidesContent.FARSIGHT_TOTEM, 4);
-		arena.check(arrowSpeed(context, archer, 8) >= last, "Awakened drew slower");
+		// Keen Eye alone, with another patron's skill and ultimate: the draw is quicker.
+		Arena.equip(archer, TidesContent.ARBITER);
+		dev.grimm.tides.ability.LoadoutService.set(archer, dev.grimm.tides.ability.LoadoutService.loadout(archer)
+				.learn(dev.grimm.tides.patron.abilities.Farsight.KEEN_EYE.id())
+				.equip(AbilitySlot.PASSIVE, dev.grimm.tides.patron.abilities.Farsight.KEEN_EYE.id()));
+		double fast = arrowSpeed(context, archer, 8);
+		arena.check(fast > base * 1.04, "Keen Eye was not quicker: " + fast + " after " + base);
 		arena.finish();
 	}
 
@@ -547,7 +581,7 @@ public class NightfarerGameTest {
 		var centre = dummy(arena, 0, 8);
 		var inside = dummy(arena, 2.0, 12);
 		var outside = dummy(arena, 4.5, 12);
-		Arena.equip(player, TidesContent.FARSIGHT_TOTEM, 2);
+		Arena.equip(player, TidesContent.FARSIGHT);
 		fill(player);
 		arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.SUCCESS, "Piercing Shot failed");
 		arena.check(centre.getHealth() < 20 && inside.getHealth() < 20, "The shot missed one inside its width");
@@ -559,7 +593,7 @@ public class NightfarerGameTest {
 	public void cooldownsAndLengthsFollowTheConfig(GameTestHelper context) {
 		Arena arena = new Arena(context, 246);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 2);
+		Arena.equip(player, TidesContent.BULWARK);
 		var classes = dev.grimm.tides.config.TidesConfig.get().classes;
 		double cooldown = classes.windburst;
 		double gale = classes.galeSeconds;
@@ -582,7 +616,7 @@ public class NightfarerGameTest {
 		ServerPlayer player = arena.player(0, 0);
 		var inside = dummy(arena, 0, 6);
 		var elsewhere = dummy(arena, 20, 0);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 2);
+		Arena.equip(player, TidesContent.BULWARK);
 		context.runAfterDelay(4, () -> {
 			arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS, "The gale failed");
 			context.runAfterDelay(15, () -> {
@@ -603,7 +637,7 @@ public class NightfarerGameTest {
 		Arena arena = new Arena(context, 248);
 		ServerPlayer player = arena.player(0, 0);
 		var target = dummy(arena, 0, 1.2);
-		Arena.equip(player, TidesContent.ARBITER_TOTEM, 1);
+		Arena.equip(player, TidesContent.ARBITER);
 		int max = dev.grimm.tides.config.TidesConfig.get().classes.parryMax;
 		player.setAttached(dev.grimm.tides.ability.AbilityState.PARRIES, max);
 		var level = context.getLevel();
@@ -618,7 +652,7 @@ public class NightfarerGameTest {
 	public void elixirsShortenCooldownsAndQuickenTheGauge(GameTestHelper context) {
 		Arena arena = new Arena(context, 249);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 2);
+		Arena.equip(player, TidesContent.BULWARK);
 		player.removeAttached(dev.grimm.tides.ability.AbilityState.ELIXIR_COOLDOWN);
 		player.removeAttached(dev.grimm.tides.ability.AbilityState.ELIXIR_CHARGE);
 		var level = context.getLevel();
@@ -644,11 +678,102 @@ public class NightfarerGameTest {
 		arena.finish();
 	}
 
+	/** A shield in the off hand, raised. Mock players do not tick, so it is raised past its short delay here. */
+	private static void raiseShield(ServerPlayer player) {
+		player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+		player.startUsingItem(net.minecraft.world.InteractionHand.OFF_HAND);
+		try {
+			var field = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("useItemRemaining");
+			field.setAccessible(true);
+			field.setInt(player, field.getInt(player) - 20);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** A zombie standing still that daylight cannot burn, with an axe if asked. */
+	private static net.minecraft.world.entity.monster.zombie.Zombie zombie(Arena arena, double x, double z, boolean axe) {
+		var zombie = arena.mob(EntityTypes.ZOMBIE, x, z);
+		zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_BUTTON));
+		if (axe) {
+			zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
+					new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_AXE));
+		}
+		return zombie;
+	}
+
+	@GameTest(maxTicks = 60)
+	public void anAxeCannotDisableABulwarksShield(GameTestHelper context) {
+		Arena arena = new Arena(context, 254);
+		ServerPlayer bulwark = arena.player(0, 0);
+		ServerPlayer drifter = arena.player(4, 0);
+		var axe = zombie(arena, 0, 1.5, true);
+		var otherAxe = zombie(arena, 4, 1.5, true);
+		Arena.equip(bulwark, TidesContent.BULWARK);
+		Arena.equip(drifter, TidesContent.DRIFTER);
+		var level = context.getLevel();
+		raiseShield(bulwark);
+		raiseShield(drifter);
+		arena.check(bulwark.isBlocking() && drifter.isBlocking(), "The shields were not raised");
+		float full = bulwark.getHealth();
+		bulwark.hurtServer(level, level.damageSources().mobAttack(axe), 6);
+		drifter.hurtServer(level, level.damageSources().mobAttack(otherAxe), 6);
+		arena.check(bulwark.getHealth() == full, "The Bulwark's shield did not block: " + bulwark.getHealth());
+		// Anyone else's shield is disabled for a while, as usual.
+		arena.check(!drifter.isUsingItem() && drifter.getCooldowns().isOnCooldown(drifter.getOffhandItem()),
+				"The axe did not disable the Drifter's shield");
+		arena.check(bulwark.isBlocking() && !bulwark.getCooldowns().isOnCooldown(bulwark.getOffhandItem()),
+				"The axe disabled the Bulwark's shield");
+		// The setting turns it off.
+		var classes = dev.grimm.tides.config.TidesConfig.get().classes;
+		classes.unbreakableShield = false;
+		try {
+			clearIframes(bulwark);
+			bulwark.hurtServer(level, level.damageSources().mobAttack(axe), 6);
+		} finally {
+			classes.unbreakableShield = true;
+		}
+		arena.check(!bulwark.isUsingItem() && bulwark.getCooldowns().isOnCooldown(bulwark.getOffhandItem()),
+				"With unbreakableShield off, the axe did not disable the shield");
+		arena.finish();
+	}
+
+	@GameTest(maxTicks = 60)
+	public void theThornwardBroochReturnsAShareOfWhatTheShieldBlocks(GameTestHelper context) {
+		Arena arena = new Arena(context, 255);
+		ServerPlayer player = arena.player(0, 0);
+		var attacker = zombie(arena, 0, 1.5, false);
+		Arena.equip(player, TidesContent.BULWARK);
+		dev.grimm.tides.equipment.EquipmentService.set(player, dev.grimm.tides.equipment.EquipmentService.equipment(player)
+				.withFrame(dev.grimm.tides.TidesSMP.id("frame_1"), new net.minecraft.world.item.ItemStack(
+						TidesContent.FRAMES.get(dev.grimm.tides.frame.FrameEffect.THORNWARD_BROOCH))));
+		var level = context.getLevel();
+		raiseShield(player);
+		float full = player.getHealth();
+		float before = attacker.getHealth();
+		player.hurtServer(level, level.damageSources().mobAttack(attacker), 10);
+		float returned = before - attacker.getHealth();
+		arena.check(player.getHealth() == full, "The shield did not block: " + player.getHealth());
+		// 30% of the 10 blocked, a little less through the zombie's armour.
+		arena.check(returned > 2.5F && returned <= 3.0F, "The Brooch should return 30% of the 10 blocked: " + returned);
+		// A blow that gets through returns nothing.
+		player.stopUsingItem();
+		clearIframes(player);
+		clearIframes(attacker);
+		float now = attacker.getHealth();
+		player.hurtServer(level, level.damageSources().mobAttack(attacker), 4);
+		arena.check(player.getHealth() < full, "The unblocked blow did no damage");
+		arena.check(attacker.getHealth() == now, "Damage taken was returned: " + (now - attacker.getHealth()));
+		arena.finish();
+	}
+
 	@GameTest(maxTicks = 60)
 	public void craftedFramesWorkOnlyForTheirClass(GameTestHelper context) {
 		Arena arena = new Arena(context, 251);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 2);
+		Arena.equip(player, TidesContent.BULWARK);
 		var peg = new net.minecraft.world.item.ItemStack(TidesContent.FRAMES.get(dev.grimm.tides.frame.FrameEffect.BASTION_PEG));
 		var fang = new net.minecraft.world.item.ItemStack(TidesContent.FRAMES.get(dev.grimm.tides.frame.FrameEffect.RENDING_FANG));
 		var bone = new net.minecraft.world.item.ItemStack(TidesContent.FRAMES.get(dev.grimm.tides.frame.FrameEffect.HOLLOW_BONE));
@@ -665,7 +790,7 @@ public class NightfarerGameTest {
 		long left = AbilityService.cooldownRemaining(player, dev.grimm.tides.TidesSMP.id("bulwark/windburst"));
 		arena.check(left > 150 && left <= 200, "The Peg did not shorten the cooldown: " + left);
 		// Switch class to Hermit: the Hollow Bone now counts and the Peg does not.
-		Arena.equip(player, TidesContent.HERMIT_TOTEM, 1);
+		Arena.equip(player, TidesContent.HERMIT);
 		dev.grimm.tides.equipment.EquipmentService.set(player, dev.grimm.tides.equipment.EquipmentService.equipment(player)
 				.withFrame(dev.grimm.tides.TidesSMP.id("frame_1"), bone.copy()));
 		arena.check(dev.grimm.tides.frame.Frames.active(player, dev.grimm.tides.frame.FrameEffect.HOLLOW_BONE), "Hollow Bone not active for a Hermit");
@@ -681,10 +806,21 @@ public class NightfarerGameTest {
 		var server = context.getLevel().getServer();
 		String name = player.getGameProfile().name();
 		var source = server.createCommandSourceStack().withSuppressedOutput();
-		server.getCommands().performPrefixedCommand(source, "tides class " + name + " wraith 2");
-		var totem = dev.grimm.tides.equipment.EquipmentService.equipment(player).totem();
-		arena.check(totem.getItem() == TidesContent.WRAITH_TOTEM
-				&& dev.grimm.tides.patron.TotemItem.stageOf(totem) == dev.grimm.tides.patron.TotemStage.UTILITY, "class command: " + totem);
+		server.getCommands().performPrefixedCommand(source, "tides class " + name + " wraith");
+		var wraith = dev.grimm.tides.patron.abilities.Wraith.KIT;
+		arena.check(dev.grimm.tides.ability.LoadoutService.has(player, wraith.passive())
+				&& dev.grimm.tides.ability.LoadoutService.has(player, wraith.utility())
+				&& dev.grimm.tides.ability.LoadoutService.has(player, wraith.active()),
+				"class command: " + dev.grimm.tides.ability.LoadoutService.loadout(player));
+		server.getCommands().performPrefixedCommand(source, "tides equip " + name + " tides:bulwark/windburst");
+		arena.check(dev.grimm.tides.ability.LoadoutService.has(player, dev.grimm.tides.patron.abilities.Bulwark.WINDBURST)
+				&& dev.grimm.tides.ability.LoadoutService.has(player, wraith.passive()), "equip command");
+		server.getCommands().performPrefixedCommand(source, "tides forget " + name + " bulwark/windburst");
+		arena.check(!dev.grimm.tides.ability.LoadoutService.loadout(player).knows(dev.grimm.tides.patron.abilities.Bulwark.WINDBURST.id())
+				&& dev.grimm.tides.ability.LoadoutService.equipped(player, AbilitySlot.UTILITY) == null, "forget command");
+		server.getCommands().performPrefixedCommand(source, "tides learn " + name + " all");
+		arena.check(dev.grimm.tides.ability.LoadoutService.loadout(player).known().size()
+				== dev.grimm.tides.ability.AbilityRegistry.all().size(), "learn all");
 		server.getCommands().performPrefixedCommand(source, "tides frame " + name + " give faded_portrait");
 		arena.check(dev.grimm.tides.frame.Frames.active(player, dev.grimm.tides.frame.FrameEffect.FADED_PORTRAIT), "frame command did not equip");
 		server.getCommands().performPrefixedCommand(source, "tides frame " + name + " clear");

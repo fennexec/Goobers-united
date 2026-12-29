@@ -1,65 +1,53 @@
 package dev.grimm.tides;
 
-import dev.grimm.tides.ability.AbilityService;
 import dev.grimm.tides.ability.AbilityService.Result;
-import dev.grimm.tides.ability.AbilityState;
-import dev.grimm.tides.combat.CombatTracker;
-import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.content.TidesContent;
-import dev.grimm.tides.equipment.EquipmentMenu;
 import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.AbilitySlot;
-import dev.grimm.tides.patron.SoulTimers;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.zombie.Zombie;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
 
-import net.fabricmc.fabric.api.entity.event.v1.EntityElytraEvents;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 
 /** Every patron ability, on a real server, including how they meet each other. */
 public class AbilityGameTest {
 
 	@GameTest
-	public void fateGivesOneTotemAndTheRuneRerollsIt(GameTestHelper context) {
+	public void glyphsTeachAbilitiesForGood(GameTestHelper context) {
 		Arena arena = new Arena(context, 180);
 		ServerPlayer player = arena.player(0, 0);
-		dev.grimm.tides.patron.Fate.greet(player);
-		ItemStack first = EquipmentService.equipment(player).totem().copy();
-		arena.check(first.getItem() instanceof dev.grimm.tides.patron.TotemItem, "No Totem on first join");
-		EquipmentService.setTotem(player, ItemStack.EMPTY);
-		dev.grimm.tides.patron.Fate.greet(player);
-		arena.check(EquipmentService.equipment(player).totem().isEmpty(), "A second free Totem");
-
-		TestPlayers.use(player, new ItemStack(TidesContent.RUNE_OF_FATE));
-		arena.check(player.getMainHandItem().getCount() == 1, "A Rune was spent with no Totem");
-
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 4);
-		var soulless = EquipmentService.equipment(player);
-		ItemStack runes = TestPlayers.use(player, new ItemStack(TidesContent.RUNE_OF_FATE, 2));
-		var after = EquipmentService.equipment(player);
-		arena.check(after.totem().getItem() != soulless.totem().getItem() && runes.getCount() == 1,
-				"The Rune did not change the patron");
-		arena.check(after.avatar() && dev.grimm.tides.patron.TotemItem.stageOf(after.totem())
-				== dev.grimm.tides.patron.TotemStage.ACTIVE, "The reroll lost progression");
-
+		dev.grimm.tides.ability.LoadoutService.set(player, dev.grimm.tides.ability.Loadout.EMPTY);
+		var windburst = TidesContent.GLYPHS.get(dev.grimm.tides.patron.abilities.Bulwark.WINDBURST.id());
+		var grapple = TidesContent.GLYPHS.get(dev.grimm.tides.patron.abilities.Drifter.GRAPPLE_CLAW.id());
+		// Learned and used up; the first skill goes straight into the empty slot.
+		ItemStack left = TestPlayers.use(player, new ItemStack(windburst, 2));
+		var loadout = dev.grimm.tides.ability.LoadoutService.loadout(player);
+		arena.check(left.getCount() == 1, "The Glyph was not used up: " + left.getCount());
+		arena.check(loadout.knows(dev.grimm.tides.patron.abilities.Bulwark.WINDBURST.id())
+				&& dev.grimm.tides.patron.abilities.Bulwark.WINDBURST.id().equals(loadout.equipped(AbilitySlot.UTILITY)),
+				"Windburst was not learned into the empty slot: " + loadout);
+		// A Glyph already learned is refused and kept.
+		left = TestPlayers.use(player, left);
+		arena.check(left.getCount() == 1, "A known Glyph was used up");
+		// A second skill is learned but leaves the first in its slot until chosen.
+		TestPlayers.use(player, new ItemStack(grapple));
+		loadout = dev.grimm.tides.ability.LoadoutService.loadout(player);
+		arena.check(loadout.knows(dev.grimm.tides.patron.abilities.Drifter.GRAPPLE_CLAW.id())
+				&& dev.grimm.tides.patron.abilities.Bulwark.WINDBURST.id().equals(loadout.equipped(AbilitySlot.UTILITY)),
+				"The second skill took the slot: " + loadout);
+		arena.check(dev.grimm.tides.ability.LoadoutService.choose(player, dev.grimm.tides.patron.abilities.Drifter.GRAPPLE_CLAW.id())
+				== dev.grimm.tides.ability.LoadoutService.Choice.EQUIPPED, "Choosing a known skill failed");
+		arena.check(dev.grimm.tides.ability.LoadoutService.has(player, dev.grimm.tides.patron.abilities.Drifter.GRAPPLE_CLAW)
+				&& !dev.grimm.tides.ability.LoadoutService.has(player, dev.grimm.tides.patron.abilities.Bulwark.WINDBURST),
+				"Choosing did not replace the skill");
+		// An ability not learned cannot be chosen.
+		arena.check(dev.grimm.tides.ability.LoadoutService.choose(player, dev.grimm.tides.patron.abilities.Wraith.IMMORTAL_MARCH.id())
+				== dev.grimm.tides.ability.LoadoutService.Choice.UNKNOWN, "An unknown ability was chosen");
+		// Dying takes nothing learned or chosen.
+		var before = dev.grimm.tides.ability.LoadoutService.loadout(player);
 		EquipmentService.onDeath(player, null);
-		arena.check(EquipmentService.equipment(player).totem().getItem() == after.totem().getItem(),
-				"The Totem did not stay through death");
+		arena.check(dev.grimm.tides.ability.LoadoutService.loadout(player).equals(before), "Death changed the abilities");
 		arena.finish();
 	}
 
@@ -67,7 +55,7 @@ public class AbilityGameTest {
 	public void creativeSkipsEveryTimer(GameTestHelper context) {
 		Arena arena = new Arena(context, 200);
 		ServerPlayer player = arena.player(0, 0);
-		Arena.equip(player, TidesContent.BULWARK_TOTEM, 4);
+		Arena.equip(player, TidesContent.BULWARK);
 		player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
 
 		for (int i = 0; i < 2; i++) {
@@ -77,7 +65,6 @@ public class AbilityGameTest {
 			arena.place(player, 0, 0);
 			arena.check(arena.use(player, AbilitySlot.ACTIVE) == Result.SUCCESS, "Creative ran out of charges");
 		}
-		arena.check(EquipmentService.canRemoveSoul(player), "Creative Soul was bound");
 
 		player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 		arena.check(arena.use(player, AbilitySlot.UTILITY) == Result.SUCCESS

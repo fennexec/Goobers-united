@@ -8,47 +8,11 @@
 			}
 		]
 	},
-	"vfx.common.fade": {
-		"subtitle": "subtitles.tides.vfx.common.fade",
-		"sounds": [
-			{
-				"name": "minecraft:block.beacon.deactivate",
-				"type": "event"
-			}
-		]
-	},
 	"vfx.common.shatter": {
 		"subtitle": "subtitles.tides.vfx.common.shatter",
 		"sounds": [
 			{
 				"name": "minecraft:block.glass.break",
-				"type": "event"
-			}
-		]
-	},
-	"vfx.common.soul": {
-		"subtitle": "subtitles.tides.vfx.common.soul",
-		"sounds": [
-			{
-				"name": "minecraft:block.end_portal.spawn",
-				"type": "event"
-			}
-		]
-	},
-	"vfx.common.pulse": {
-		"subtitle": "subtitles.tides.vfx.common.pulse",
-		"sounds": [
-			{
-				"name": "minecraft:block.conduit.ambient",
-				"type": "event"
-			}
-		]
-	},
-	"vfx.common.domain": {
-		"subtitle": "subtitles.tides.vfx.common.domain",
-		"sounds": [
-			{
-				"name": "minecraft:block.conduit.activate",
 				"type": "event"
 			}
 		]
@@ -99,17 +63,6 @@
 				"type": "event",
 				"volume": 1,
 				"pitch": 1.2
-			}
-		]
-	},
-	"vfx.arbiter.avatar": {
-		"subtitle": "subtitles.tides.vfx.arbiter.avatar",
-		"sounds": [
-			{
-				"name": "minecraft:entity.wither.spawn",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.4
 			}
 		]
 	},
@@ -190,17 +143,6 @@
 			}
 		]
 	},
-	"vfx.bulwark.avatar": {
-		"subtitle": "subtitles.tides.vfx.bulwark.avatar",
-		"sounds": [
-			{
-				"name": "minecraft:entity.wither.spawn",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.4
-			}
-		]
-	},
 	"vfx.bulwark.utility": {
 		"subtitle": "subtitles.tides.vfx.bulwark.utility",
 		"sounds": [
@@ -256,17 +198,6 @@
 			}
 		]
 	},
-	"vfx.drifter.avatar": {
-		"subtitle": "subtitles.tides.vfx.drifter.avatar",
-		"sounds": [
-			{
-				"name": "minecraft:entity.wither.spawn",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.4
-			}
-		]
-	},
 	"vfx.drifter.utility": {
 		"subtitle": "subtitles.tides.vfx.drifter.utility",
 		"sounds": [
@@ -319,17 +250,6 @@
 				"type": "event",
 				"volume": 1,
 				"pitch": 1.2
-			}
-		]
-	},
-	"vfx.mirage.avatar": {
-		"subtitle": "subtitles.tides.vfx.mirage.avatar",
-		"sounds": [
-			{
-				"name": "minecraft:entity.wither.spawn",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.4
 			}
 		]
 	},
@@ -410,17 +330,6 @@
 			}
 		]
 	},
-	"vfx.marauder.avatar": {
-		"subtitle": "subtitles.tides.vfx.marauder.avatar",
-		"sounds": [
-			{
-				"name": "minecraft:entity.wither.spawn",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.4
-			}
-		]
-	},
 	"vfx.marauder.utility": {
 		"subtitle": "subtitles.tides.vfx.marauder.utility",
 		"sounds": [
@@ -462,17 +371,6 @@
 				"type": "event",
 				"volume": 1,
 				"pitch": 1.2
-			}
-		]
-	},
-	"vfx.farsight.avatar": {
-		"subtitle": "subtitles.tides.vfx.farsight.avatar",
-		"sounds": [
-			{
-				"name": "minecraft:entity.wither.spawn",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.4
 			}
 		]
 	},
@@ -520,17 +418,6 @@
 			}
 		]
 	},
-	"vfx.hermit.avatar": {
-		"subtitle": "subtitles.tides.vfx.hermit.avatar",
-		"sounds": [
-			{
-				"name": "minecraft:entity.wither.spawn",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.4
-			}
-		]
-	},
 	"vfx.hermit.utility": {
 		"subtitle": "subtitles.tides.vfx.hermit.utility",
 		"sounds": [
@@ -572,17 +459,6 @@
 				"type": "event",
 				"volume": 1,
 				"pitch": 1.2
-			}
-		]
-	},
-	"vfx.wraith.avatar": {
-		"subtitle": "subtitles.tides.vfx.wraith.avatar",
-		"sounds": [
-			{
-				"name": "minecraft:entity.wither.spawn",
-				"type": "event",
-				"volume": 0.8,
-				"pitch": 1.4
 			}
 		]
 	},

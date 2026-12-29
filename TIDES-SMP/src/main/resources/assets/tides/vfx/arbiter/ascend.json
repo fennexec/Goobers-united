@@ -51,11 +51,12 @@
 			"time": 0,
 			"anchor": "source",
 			"particles": {
-				"particle": "minecraft:end_rod",
-				"count": 40,
+				"particle": "tides:glint",
+				"count": 28,
 				"spread": 0.8,
 				"speed": 0.2,
-				"shape": "ring"
+				"shape": "ring",
+				"color": "#E8C14E"
 			}
 		}
 	]

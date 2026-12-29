@@ -1,0 +1,310 @@
+plugins {
+	id 'java-library'
+	id 'net.neoforged.moddev' version '2.0.152'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+	archivesName = 'tides-smp-neoforge-1.21.1'
+}
+
+// Mojang ships Java 21 with Minecraft 1.21.1.
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+	maven {
+		name = 'GeckoLib'
+		url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+		content { includeGroup 'software.bernie.geckolib' }
+	}
+}
+
+// Game tests and test-only content live in their own mod, "tides_test", as they did on Fabric.
+// Development-only client helpers (window on the second monitor, screenshots), in "tides_devtools".
+sourceSets {
+	gametest {
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
+	}
+	devtools {
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
+	}
+}
+
+configurations {
+	gametestImplementation.extendsFrom implementation
+	gametestRuntimeOnly.extendsFrom runtimeOnly
+	devtoolsImplementation.extendsFrom implementation
+	devtoolsRuntimeOnly.extendsFrom runtimeOnly
+}
+
+// -Pconnect=127.0.0.1:25565 makes a development client join that server on startup (the dev servers
+// listen on 127.0.0.1 only, so not "localhost", which may resolve to the IPv6 address first).
+def connect = providers.gradleProperty('connect')
+// -Pmonitor=primary or -Pmonitor=<number>: where development clients open their window (default: the second monitor).
+def monitor = providers.gradleProperty('monitor')
+
+neoForge {
+	version = project.neo_version
+
+	parchment {
+		mappingsVersion = project.parchment_mappings_version
+		minecraftVersion = project.parchment_minecraft_version
+	}
+
+	addModdingDependenciesTo(sourceSets.gametest)
+	addModdingDependenciesTo(sourceSets.devtools)
+
+	mods {
+		"${mod_id}" {
+			sourceSet(sourceSets.main)
+		}
+		tides_test {
+			sourceSet(sourceSets.gametest)
+		}
+		tides_devtools {
+			sourceSet(sourceSets.devtools)
+		}
+	}
+
+	runs {
+		configureEach {
+			systemProperty 'neoforge.enabledGameTestNamespaces', 'tides'
+			logLevel = org.slf4j.event.Level.INFO
+			if (monitor.present) {
+				systemProperty 'tides.monitor', monitor.get()
+			}
+		}
+		client {
+			client()
+			sourceSet = sourceSets.devtools
+			loadedMods = [mods.tides, mods.tides_devtools]
+			gameDirectory = file('run/client')
+			jvmArguments.add('-Xmx2G')
+			programArguments.addAll('--username', 'Alice')
+			if (connect.present) {
+				programArguments.addAll('--quickPlayMultiplayer', connect.get())
+			}
+		}
+		client2 {
+			client()
+			sourceSet = sourceSets.devtools
+			loadedMods = [mods.tides, mods.tides_devtools]
+			gameDirectory = file('run/client2')
+			jvmArguments.add('-Xmx2G')
+			programArguments.addAll('--username', 'Bob')
+			if (connect.present) {
+				programArguments.addAll('--quickPlayMultiplayer', connect.get())
+			}
+		}
+		server {
+			server()
+			loadedMods = [mods.tides]
+			gameDirectory = file('run/server')
+			jvmArguments.add('-Xmx2G')
+			programArgument '--nogui'
+		}
+		// Runs every game test on a fresh server, then exits; a failed required test fails the build.
+		gameTestServer {
+			type = 'gameTestServer'
+			sourceSet = sourceSets.gametest
+			loadedMods = [mods.tides, mods.tides_test]
+			gameDirectory = file('build/run/gameTestServer')
+			jvmArguments.add('-Xmx2G')
+		}
+		// The screenshot tour (DEVELOPMENT.md): a scripted client that joins the test server as an
+		// operator, and a server with a new flat world every time it starts.
+		testClient {
+			client()
+			sourceSet = sourceSets.devtools
+			loadedMods = [mods.tides, mods.tides_devtools]
+			gameDirectory = file('run/testclient')
+			jvmArguments.add('-Xmx2G')
+			programArguments.addAll('--username', 'Tester', '--quickPlayMultiplayer', connect.getOrElse('127.0.0.1:25566'))
+		}
+		testServer {
+			server()
+			loadedMods = [mods.tides]
+			gameDirectory = file('run/testserver')
+			jvmArguments.add('-Xmx2G')
+			programArgument '--nogui'
+		}
+	}
+
+	unitTest {
+		enable()
+		testedMod = mods."${mod_id}"
+	}
+}
+
+dependencies {
+	jarJar(implementation("software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"))
+
+	testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
+}
+
+// Every run starts in a new world, so that no player or world data is left from the last one.
+def gameTestWorld = file('build/run/gameTestServer/world')
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+	// A new config as well, so that the tests see the real defaults and not what an older build wrote.
+	doFirst {
+		gameTestWorld.deleteDir()
+		new File(gameTestWorld.parentFile, 'config/tides.json').delete()
+	}
+}
+
+// The game tests are part of "check", so "./gradlew build" runs them.
+tasks.named('check') {
+	dependsOn 'runGameTestServer'
+}
+
+// Dev clients are not signed in to Mojang, so the dev servers run in offline mode
+// and therefore only listen on this machine. An existing file is never changed.
+// Short timers for development; release defaults are in TidesConfig.
+def devConfigText = """\
+		{
+		  "combat": { "playerSeconds": 30, "mobSeconds": 5 },
+		  "lifesteal": { "pairCooldownMinutes": 1, "windowMinutes": 5, "minVictimPlayMinutes": 0 },
+		  "classes": {
+		    "windburst": 8, "grapple": 6, "echo": 8, "secondWind": 120
+		  }
+		}
+		""".stripIndent()
+def writeNew = { File target, String text ->
+	if (!target.exists()) {
+		target.parentFile.mkdirs()
+		target.text = text
+	}
+}
+def devServer = file('run/server')
+tasks.register('prepareDevServer') {
+	doLast {
+		writeNew(new File(devServer, 'config/tides.json'), devConfigText)
+		writeNew(new File(devServer, 'server.properties'), """\
+				online-mode=false
+				server-ip=127.0.0.1
+				server-port=25565
+				white-list=false
+				enforce-secure-profile=false
+				level-name=world
+				motd=TIDES development server
+				spawn-protection=0
+				""".stripIndent())
+	}
+}
+
+// The tour's server: flat, no structures or natural mobs, and the scripted client "Tester" (its
+// offline UUID) is an operator. The world is deleted before every start. It is started by scripts,
+// so its EULA file is written here (the dev server's is left for you to accept).
+def testServer = file('run/testserver')
+tasks.register('prepareTestServer') {
+	doLast {
+		new File(testServer, 'world').deleteDir()
+		writeNew(new File(testServer, 'config/tides.json'), devConfigText)
+		writeNew(new File(testServer, 'server.properties'), """\
+				online-mode=false
+				server-ip=127.0.0.1
+				server-port=25566
+				white-list=false
+				enforce-secure-profile=false
+				level-name=world
+				level-type=minecraft\\:flat
+				generate-structures=false
+				spawn-monsters=false
+				spawn-animals=false
+				spawn-npcs=false
+				motd=TIDES test server
+				spawn-protection=0
+				""".stripIndent())
+		writeNew(new File(testServer, 'eula.txt'), 'eula=true\n')
+		writeNew(new File(testServer, 'ops.json'),
+				'[{"uuid": "f3d28cb0-7225-3cb1-baeb-2dadd2be89ae", "name": "Tester", "level": 4, "bypassesPlayerLimit": false}]\n')
+	}
+}
+tasks.matching { it.name == 'runTestServer' }.configureEach {
+	dependsOn 'prepareTestServer'
+}
+
+// Development clients open on the second monitor (tides_devtools, -Dtides.monitor to change).
+// NeoForge's early loading window would open on the primary one first, so it is always off for them.
+// The scripted client also never pauses when another window has the focus, and is muted.
+['runClient': 'run/client', 'runClient2': 'run/client2', 'runTestClient': 'run/testclient'].each { taskName, dir ->
+	def fmlConfig = file("${dir}/config/fml.toml")
+	def options = file("${dir}/options.txt")
+	def scripted = taskName == 'runTestClient'
+	tasks.matching { it.name == taskName }.configureEach {
+		doFirst {
+			def lines = fmlConfig.exists() ? fmlConfig.readLines() : []
+			int at = lines.findIndexOf { it ==~ /\s*earlyWindowControl\s*=.*/ }
+			if (at >= 0) {
+				lines[at] = 'earlyWindowControl = false'
+			} else {
+				// First, before any [table].
+				lines.add(0, 'earlyWindowControl = false')
+			}
+			fmlConfig.parentFile.mkdirs()
+			fmlConfig.text = lines.join('\n') + '\n'
+			if (scripted && !options.exists()) {
+				options.text = """\
+						version:3955
+						onboardAccessibility:false
+						pauseOnLostFocus:false
+						tutorialStep:none
+						skipMultiplayerWarning:true
+						joinedFirstServer:true
+						realmsNotifications:false
+						soundCategory_master:0.0
+						""".stripIndent()
+			}
+		}
+	}
+}
+
+tasks.matching { it.name == 'runServer' }.configureEach {
+	dependsOn 'prepareDevServer'
+	// Lets you type server commands such as "op Alice" or "stop".
+	standardInput = System.in
+}
+
+// Fills in the version and IDs in META-INF/neoforge.mods.toml.
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+	var replaceProperties = [
+			minecraft_version_range: minecraft_version_range,
+			neo_version            : neo_version,
+			loader_version_range   : loader_version_range,
+			mod_id                 : mod_id,
+			mod_name               : mod_name,
+			mod_license            : mod_license,
+			mod_version            : mod_version,
+			geckolib_version       : geckolib_version,
+	]
+	inputs.properties replaceProperties
+	expand replaceProperties
+	from 'src/main/templates'
+	into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+}
+
+jar {
+	// Development and tests run the mixins strictly, so a missed injection fails loudly; the released
+	// jar lets one that another mod has changed simply skip its feature instead of crashing the game.
+	filesMatching('tides.mixins.json') {
+		filter { line -> line.replace('"defaultRequire": 1', '"defaultRequire": 0') }
+	}
+	from('LICENSE') {
+		rename { "${it}_tides" }
+	}
+}

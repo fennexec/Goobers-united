@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:leather",
+		"B": "minecraft:blaze_powder",
+		"C": "minecraft:book"
+	},
+	"pattern": [
+		" A ",
+		"BCB",
+		" A "
+	],
+	"result": {
+		"id": "tides:marauder_thick_skin_glyph"
+	}
+}

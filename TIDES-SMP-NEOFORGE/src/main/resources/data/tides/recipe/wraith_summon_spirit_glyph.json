@@ -1,0 +1,23 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": {
+			"item": "minecraft:bone"
+		},
+		"B": {
+			"item": "minecraft:soul_sand"
+		},
+		"C": {
+			"item": "minecraft:golden_apple"
+		}
+	},
+	"pattern": [
+		"ABA",
+		"BCB",
+		"ABA"
+	],
+	"result": {
+		"id": "tides:wraith_summon_spirit_glyph"
+	}
+}

@@ -3,7 +3,7 @@
 	"id": "tides",
 	"version": "${version}",
 	"name": "Tides SMP",
-	"description": "Mythological totem patrons, alliances and contracts for multiplayer.",
+	"description": "Eight classes with an Art gauge, Frames, Lifesteal, allies and contracts for survival multiplayer. Inspired by Elden Ring: Nightreign.",
 	"authors": [
 		"Grimm"
 	],

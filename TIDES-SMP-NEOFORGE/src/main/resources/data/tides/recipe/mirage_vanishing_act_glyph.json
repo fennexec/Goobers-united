@@ -1,0 +1,23 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": {
+			"item": "minecraft:amethyst_shard"
+		},
+		"B": {
+			"item": "minecraft:fermented_spider_eye"
+		},
+		"C": {
+			"item": "minecraft:nether_star"
+		}
+	},
+	"pattern": [
+		"ABA",
+		"BCB",
+		"ABA"
+	],
+	"result": {
+		"id": "tides:mirage_vanishing_act_glyph"
+	}
+}

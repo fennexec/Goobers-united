@@ -44,13 +44,13 @@ class TidesConfigTest {
 	@Test
 	void classTimesCanBeFractionsAndTheRestKeepTheirDefaults() throws IOException {
 		Path file = Files.writeString(folder.resolve("c.json"),
-				"{\"classes\":{\"galeSeconds\":1.5,\"parryWindow\":0.25,\"windburst\":3,\"awakenedDurationPercent\":0}}");
+				"{\"classes\":{\"galeSeconds\":1.5,\"parryWindow\":0.25,\"windburst\":3}}");
 		TidesConfig config = TidesConfig.load(file);
 		assertEquals(1.5, config.classes.galeSeconds);
 		assertEquals(0.25, config.classes.parryWindow);
 		assertEquals(3, config.classes.windburst);
-		// Untouched values keep their defaults, and an impossible percent is corrected.
+		// Untouched values keep their defaults.
 		assertEquals(8, config.classes.cocktail);
-		assertEquals(100, config.classes.awakenedDurationPercent);
+		assertTrue(config.classes.unbreakableShield);
 	}
 }

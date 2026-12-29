@@ -1,15 +1,11 @@
 package dev.grimm.tides.command;
 
-import dev.grimm.tides.content.TidesBlocks;
-import dev.grimm.tides.block.ShrineBlock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
@@ -57,11 +53,6 @@ public final class TestCourse {
 			course.station(i);
 		}
 		return STATIONS;
-	}
-
-	/** Where to stand to read a station. */
-	public static BlockPos stationStart(BlockPos origin, int station) {
-		return origin.offset(station * WIDTH + 4, 0, 0);
 	}
 
 	private void clear() {
@@ -163,7 +154,7 @@ public final class TestCourse {
 		set(x0 + 4, 0, 0, Blocks.SEA_LANTERN);
 		switch (index) {
 			case 0 -> start(x0);
-			case 1 -> totems(x0);
+			case 1 -> abilities(x0);
 			case 2 -> resonance(x0);
 			case 3 -> arbiter(x0);
 			case 4 -> bulwark(x0);
@@ -174,7 +165,7 @@ public final class TestCourse {
 			case 9 -> hermit(x0);
 			case 10 -> wraith(x0);
 			case 11 -> duel(x0);
-			case 12 -> shrine(x0);
+			case 12 -> wounds(x0);
 			case 13 -> hearts(x0);
 			default -> finish(x0);
 		}
@@ -183,7 +174,7 @@ public final class TestCourse {
 	private void start(int x0) {
 		board(x0, DyeColor.WHITE, List.of(
 				sign("TIDES", "TEST COURSE", "15 stations", "Walk east >>>"),
-				sign("1. Get items", "/tides kit", "Totems, Seed,", "Heart, Soul, gear"),
+				sign("1. Get items", "/tides kit", "Glyphs, Frames,", "elixirs, gear"),
 				sign("Reset", "/tides reset", "Clears timers,", "wounds, meter"),
 				sign("Dev timers", "Short cooldowns", "are in config/", "tides.json"),
 				sign("How to test", "Do what a sign", "says, then watch", "the result."),
@@ -193,14 +184,14 @@ public final class TestCourse {
 		fill(x0 + 2, 1, 6, x0 + 6, 1, 6, Blocks.CHEST);
 	}
 
-	private void totems(int x0) {
+	private void abilities(int x0) {
 		board(x0, DyeColor.PURPLE, List.of(
-				sign("2. THE TOTEM", "You start with", "a random one,", "already worn"),
-				sign("Menu: G", "Hover each", "slot to read", "its ability"),
-				sign("Stages", "Skill R from", "the start. Seed", "of Life = V"),
-				sign("Awakened", "Soul of the End", "needs the Demon", "Heart stage"),
-				sign("Reroll", "Rune of Fate:", "new class,", "same stage"),
-				sign("Swap Totem", "Take it out in", "the menu first", "(not in combat)"),
+				sign("2. ABILITIES", "Right-click a", "Glyph: you learn", "it for good"),
+				sign("Menu: G", "Click a learned", "ability to put it", "in its slot"),
+				sign("Slots", "1 passive, R", "skill, V ultimate", "any patron's"),
+				sign("Mix", "Bulwark passive,", "Drifter R, Wraith", "V: all allowed"),
+				sign("Swap", "Click it again", "to take it out", "(not in combat)"),
+				sign("Shortcut", "/tides class @s", "<name>: a whole", "patron's kit"),
 				sign("Keys", "R = skill", "V = ultimate", "(rebindable)"),
 				sign("Check", "HUD bottom-", "right: 3 slots", "icon + timer")));
 		set(x0 + 3, 1, 8, Blocks.ENCHANTING_TABLE);
@@ -210,12 +201,11 @@ public final class TestCourse {
 		board(x0, DyeColor.YELLOW, List.of(
 				sign("3. ART GAUGE", "Hit the zombies", "The V slot fills", "from the bottom"),
 				sign("Full", "Full: V slot", "glows. V uses", "it all up"),
-				sign("Needs II", "V needs stage II", "(Seed of Life)", "R needs none"),
+				sign("No V?", "Choose an", "ultimate in the", "menu (G) first"),
 				sign("Shortcut", "/tides resonance", "fill", "fills the gauge"),
 				sign("Allies", "Hitting an ally", "or a stand gives", "NO gauge"),
 				sign("Drain", "Idle 20 s: the", "gauge slowly", "drains"),
-				sign("Get a class", "/tides kit, then", "use a Sigil to", "equip it"),
-				sign("Old patrons", "Cerberus etc. are", "legacy: still in", "the kit")));
+				sign("Get abilities", "/tides class @s", "bulwark, or learn", "Glyphs (G menu)")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("yellow_terracotta"));
 		for (int i = 0; i < 5; i++) {
 			zombie(x0 + 1 + i * 2, 1, 9, true);
@@ -274,7 +264,7 @@ public final class TestCourse {
 	private void bulwark(int x0) {
 		board(x0, DyeColor.LIGHT_BLUE, List.of(
 				sign("5. BULWARK", "Tank. Passive:", "knockback resist", "armor toughness"),
-				sign("Iron Stance", "Block a hit with", "the shield: 4 s of", "Resistance, slow"),
+				sign("Iron Stance", "Shield block: 4 s", "Resistance; axes", "can't disable it"),
 				sign("Windburst R", "Face the zombies:", "they fly up and", "take damage"),
 				sign("Arrows", "Gold stand + the", "button: R sends", "arrows back"),
 				sign("Dive: TAP V", "/tides resonance", "fill, tap V: dive,", "MASSIVE damage"),
@@ -298,7 +288,7 @@ public final class TestCourse {
 				sign("Expect", "Big blast, damage,", "you are kicked", "back"),
 				sign("Second Wind", "/damage @s 1000", "You survive once", "10 min cooldown"),
 				sign("Again", "A 2nd lethal hit", "kills (/tides", "reset to retry)"),
-				sign("Awakened", "No recoil, blast", "pins targets 3 s", "(Soul)")));
+				sign("Mix", "Second Wind is", "the passive: it", "works with any R/V")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("green_terracotta"));
 		fill(x0 + 8, 1, 14, x0 + 9, 12, 15, Blocks.STONE_BRICKS);
 		for (int i = 0; i < 2; i++) {
@@ -313,12 +303,12 @@ public final class TestCourse {
 		board(x0, DyeColor.PURPLE, List.of(
 				sign("7. MIRAGE", "Evasion. Passive:", "faster, and slips", "the first hit"),
 				sign("Twin Step", "Stand at the bars:", "the first hit", "misses, you hop"),
-				sign("Recharge", "Back after ~8 s", "(2 charges at", "stage III)"),
+				sign("Recharge", "2 charges, each", "back after ~6 s", ""),
 				sign("Echo R", "Hit a zombie with", "a sword, then R:", "half hits again"),
 				sign("No hit", "R with no recent", "hit: nothing,", "no cooldown"),
 				sign("Vanish V", "/tides resonance", "fill, V: invisible", "10 s + speed"),
 				sign("Allies", "A 2nd player near", "is hidden too", "(not allied: no)"),
-				sign("Awakened", "15 s, and the", "first hit from", "hiding is +50%")));
+				sign("Echo alone", "Echo works", "without Twin Step", "(any passive)")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("purple_terracotta"));
 		pen(x0, 6);
 		for (int i = 0; i < 3; i++) {
@@ -334,7 +324,7 @@ public final class TestCourse {
 				sign("Expect", "Zombies in front", "fly back and are", "stunned"),
 				sign("Banner V", "/tides resonance", "fill, V: a column", "of soul fire"),
 				sign("Inside it", "Allies hit 15% more", "enemies take 2", "damage a second"),
-				sign("Lasts", "20 s where you", "stood (30 s with", "the Soul)"),
+				sign("Lasts", "20 s where you", "stood", ""),
 				sign("Cooldown", "R: 12 s", "(config)", "")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("red_terracotta"));
 		pen(x0, 6);
@@ -351,7 +341,7 @@ public final class TestCourse {
 				sign("Test", "Shoot a marked and", "an unmarked one:", "compare the damage"),
 				sign("Piercing V", "/tides resonance", "fill, V at the row", "of zombies"),
 				sign("Expect", "One arrow hits all", "in the line, armor", "ignored"),
-				sign("Walls", "Stop it (the Soul", "form goes through)", ""),
+				sign("Walls", "Stop it", "", ""),
 				sign("Cooldown", "R: 10 s", "(config)", "")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("light_blue_terracotta"));
 		for (int i = 0; i < 5; i++) {
@@ -361,8 +351,8 @@ public final class TestCourse {
 
 	private void hermit(int x0) {
 		board(x0, DyeColor.PURPLE, List.of(
-				sign("10. HERMIT", "Caster. Passive:", "residue pips over", "the first slot"),
-				sign("Residue", "Hit the zombies:", "each hit near you", "gives 1 (max 3)"),
+				sign("10. HERMIT", "Caster. Passive:", "Residue makes you", "faster"),
+				sign("Pips", "With Cocktail R:", "each hit near you", "gives 1 (max 3)"),
 				sign("Cocktail R", "Aim at a zombie,", "R: more residue =", "more damage"),
 				sign("Kinds", "1 pip: fire, 2: frost", "and slow, 3: shock +", "lightning to 3 more"),
 				sign("Pages V", "/tides resonance", "fill, V: zombies", "glow, threaded"),
@@ -378,13 +368,13 @@ public final class TestCourse {
 	private void wraith(int x0) {
 		board(x0, DyeColor.GRAY, List.of(
 				sign("11. WRAITH", "Summoner.", "Passive: the slain", "may rise for you"),
-				sign("Necromancy", "Kill zombies with", "a sword: 25% rise", "and fight for you"),
-				sign("Capture C", "Aim at a zombie, C:", "it glows. Kill it:", "it joins your pool"),
+				sign("Necromancy", "Kill zombies with", "a sword: 35% rise", "and fight for you"),
+				sign("Capture C", "Needs Call R. C at", "a zombie, kill it:", "it joins your pool"),
 				sign("Call R", "R calls back the", "pool (up to 5) for", "2 minutes"),
 				sign("Expect", "They fight your", "enemies, never you", "or allies"),
 				sign("March V", "/tides resonance", "fill, V: you and", "allies can't die"),
 				sign("Test", "/damage @s 1000:", "you stay at one", "heart for 15 s"),
-				sign("Awakened", "March 25 s, calls", "last 3 minutes", "")));
+				sign("Mix", "Call and Capture", "work without", "Necromancy")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("gray_terracotta"));
 		for (int i = 0; i < 4; i++) {
 			zombie(x0 + 2 + i * 2, 1, 10, true);
@@ -395,10 +385,10 @@ public final class TestCourse {
 		board(x0, DyeColor.GRAY, List.of(
 				sign("12. DUEL", "Needs TWO", "players", "(Alice & Bob)"),
 				sign("Setup", "/ally nobody:", "do NOT ally", "to test hits"),
-				sign("Pick", "Both /tides kit,", "use different", "Sigils"),
+				sign("Pick", "Each: /tides", "class @s <name>,", "or mix Glyphs"),
 				sign("Fight", "Gauge fills as", "you land hits", "then use V"),
 				sign("Death", "Dying to a", "player: 1 wound", "(HUD)"),
-				sign("Kept", "Totem stays; the", "Soul drops", ""),
+				sign("Kept", "Abilities stay;", "Frames drop", ""),
 				sign("Allies", "/ally request X", "/ally accept X", "no harm to ally"),
 				sign("Counters", "Arbiter absorbs", "Drifter's pull", "Bulwark is slow")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("gray_terracotta"));
@@ -408,20 +398,18 @@ public final class TestCourse {
 		fill(x0 + 10, 1, 5, x0 + 10, 3, 12, Blocks.IRON_BARS);
 	}
 
-	private void shrine(int x0) {
+	private void wounds(int x0) {
 		board(x0, DyeColor.GREEN, List.of(
-				sign("13. SHRINE", "Take your Totem", "out (menu, G)", "then use on it"),
-				sign("Charge", "Right-click the", "shrine with it:", "wait the time"),
-				sign("Domain", "Stay near: more", "hearts, shorter", "cooldowns"),
-				sign("Take back", "Sneak + empty", "hand on shrine", ""),
-				sign("WOUNDS", "/tides wounds", "<you> 2: slow", "cooldowns, HUD"),
-				sign("Mend", "Ash of Mending", "on the shrine", "holding YOUR Totem"),
-				sign("Not mended", "by time, food,", "or by others'", "shrines"),
-				sign("Break it", "3 blocks tall,", "breaks as one", "")));
+				sign("13. WOUNDS", "Dying to a", "player: 1 wound", "(max 3)"),
+				sign("Effect", "Slower cooldowns", "and gauge;", "nothing lost"),
+				sign("Shortcut", "/tides wounds 2", "sets them (add", "a player)"),
+				sign("Mend", "Right-click Ash", "of Mending: one", "wound closes"),
+				sign("No wound", "Ash with no", "wound: nothing", "is used up"),
+				sign("Not mended", "by time, food", "or sleep", ""),
+				sign("HUD", "Wounds: N shows", "above the slots", ""),
+				sign("Ash", "Craft it: see", "the recipe book", "")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("green_terracotta"));
-		for (int part = 0; part < 3; part++) {
-			set(x0 + 5, 1 + part, 9, TidesBlocks.TOTEM_SHRINE.defaultBlockState().setValue(ShrineBlock.PART, part));
-		}
+		fill(x0 + 2, 1, 6, x0 + 2, 1, 6, Blocks.CHEST);
 	}
 
 	private void hearts(int x0) {
@@ -432,8 +420,8 @@ public final class TestCourse {
 				sign("Reset", "/hearts set X 10", "(op)", ""),
 				sign("Stolen", "A heart drops if", "killer is at 20", "right-click it"),
 				sign("Settings", "config/tides.json", "lifesteal block", ""),
-				sign("Soul", "/give @s", "tides:soul_of_", "the_end"),
-				sign("Avatar", "Totem Active +", "Soul = Stage IV", "Totem glows")));
+				sign("Allies", "Allies never", "take hearts", "from each other"),
+				sign("Check", "/hearts shows", "your hearts", "")));
 		fill(x0, 0, 5, x0 + 10, 0, 12, named("red_terracotta"));
 	}
 

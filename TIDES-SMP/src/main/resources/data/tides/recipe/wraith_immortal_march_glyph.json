@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:bone",
+		"B": "minecraft:soul_sand",
+		"C": "minecraft:nether_star"
+	},
+	"pattern": [
+		"ABA",
+		"BCB",
+		"ABA"
+	],
+	"result": {
+		"id": "tides:wraith_immortal_march_glyph"
+	}
+}

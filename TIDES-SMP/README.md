@@ -2,16 +2,16 @@
 
 # 🌊 TIDES SMP
 
-### Eight classes. One Art gauge. A survival server where every player is a Nightfarer.
+### Eight patrons, twenty-three abilities, one Art gauge. Choose any three and make them yours.
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.4-62B47A?style=for-the-badge)
 ![Fabric](https://img.shields.io/badge/Fabric-0.20.1-DBD0B4?style=for-the-badge)
 ![Java](https://img.shields.io/badge/Java-25-E76F00?style=for-the-badge)
 ![Licence](https://img.shields.io/badge/licence-CC0-2ea44f?style=for-the-badge)
 
-<img src="docs/images/equipment-screen.png" alt="The Totem equipment screen" width="560">
+<img src="docs/images/abilities-menu.png" alt="The abilities menu" width="560">
 
-*The equipment screen: Totem in the centre, Frames around it, upgrades on the left.*
+*The abilities menu: every ability (a column for each patron), the three chosen, and the Frame slots.*
 
 </div>
 
@@ -20,16 +20,17 @@
 ## Contents
 
 1. [What it is](#what-it-is)
-2. [The eight classes](#the-eight-classes)
+2. [The eight patrons](#the-eight-patrons)
 3. [How a fight works](#how-a-fight-works)
 4. [Frames](#frames)
 5. [Elixirs](#elixirs)
-6. [Totem progression](#totem-progression)
+6. [Learning abilities](#learning-abilities)
 7. [The wider SMP](#the-wider-smp)
 8. [Controls](#controls)
 9. [Commands](#commands)
 10. [Configuration](#configuration)
-11. [Install and run](#install-and-run)
+11. [Compatibility](#compatibility)
+12. [Install and run](#install-and-run)
 12. [Build and test](#build-and-test)
 13. [Project layout](#project-layout)
 14. [Status](#status)
@@ -39,17 +40,19 @@
 
 ## What it is
 
-**Tides SMP** is a Fabric mod for Minecraft **26.4** that turns a survival multiplayer server into a class
-based power game. It is inspired by the *Nightfarers* of *Elden Ring: Nightreign*: the same kinds of effects,
-with original names, and it still plays and looks like Minecraft.
+**Tides SMP** is a Fabric mod for Minecraft **26.4** that turns a survival multiplayer server into an
+ability-based power game. It is inspired by the *Nightfarers* of *Elden Ring: Nightreign*: the same kinds of
+effects, with original names, and it still plays and looks like Minecraft. (A NeoForge build for 1.21.1 has the same
+abilities and is kept in its own folder, `TIDES-SMP-NEOFORGE`, in the same repository.)
 
-Every player carries a **Totem** of one class. A class has:
+Every ability is learned from its **Glyph**, a crafted item, and stays learned. A player chooses three, from any
+patrons they like:
 
 | | Slot | Key | What it is |
 |---|---|---|---|
-| 🟦 | **Passive** | always on | The class's identity, such as a sword parry or faster bow draw. |
+| 🟦 | **Passive** | always on | Such as a sword parry, a shield no axe can disable, or a faster bow draw. |
 | 🟨 | **Skill** | `R` | A short-cooldown tool. |
-| 🟥 | **Ultimate** | `V` | A powerful move that runs on the **Art gauge**. Two of them (the Avatar and Awakened forms) are meant to dominate a fight. |
+| 🟥 | **Ultimate** | `V` | A powerful move that runs on the **Art gauge**. |
 
 Design goals: **PvP and PvE both viable**, readable at a glance, **server-authoritative** and safe in
 multiplayer, and **everything tunable** from one JSON file.
@@ -59,18 +62,22 @@ multiplayer, and **everything tunable** from one JSON file.
 
 ---
 
-## The eight classes
+## The eight patrons
 
-| Class | Style | Passive | Skill (`R`) | Ultimate (`V`) |
+Each patron's tradition offers a passive, a skill and an ultimate (the Arbiter has no skill: its parry lives in
+its passive). Any ability works on its own and with any others: a Bulwark passive, a Drifter skill and a Wraith
+ultimate is a fine set.
+
+| Patron | Style | Passive | Skill (`R`) | Ultimate (`V`) |
 |---|---|---|---|---|
-| **Arbiter** | Counter / parry | **Keen Guard**: hold a sword to halve damage; raise it just before a blow to *parry* it completely and bank a charge (up to 5). Your next hit spends them all as knockback; at full charges you strike with a golden arc | none (the parry is the skill) | **Primal Aspect** |
-| **Bulwark** | Defence / protection | **Iron Stance** | **Windburst**: throw a gale where you aim; it stays put, drags and damages enemies for 3 s | **Sanctuary Dive**: tap `V` to smash for massive damage, or hold through the landing to make a no-damage sphere that follows you |
-| **Drifter** | Mobility / grapple | **Second Wind**: cheat death once | **Grapple Claw**: drag any creature to you; bosses drag *you* to them; no fall damage until you land | **Siege Spike** |
-| **Mirage** | Evasion / stealth | Evasive footwork | **Twin Step**, **Echo** (replay the last 5 s of damage you took, in full, through armour) and **Vanishing Act** (invisible, hidden from other players, mobs lose you) | **Vanishing Act** window |
-| **Marauder** | Brawler / resolve | Resolve | **Counterpunch** wind-up | **Grave Banner**: a sphere that follows you, +15% damage for allies, damage over time to enemies |
-| **Farsight** | Ranged / marking | **Keen Eye**: arrows hit harder and bows and crossbows charge faster as your stage rises | **Mark Dash** | **Piercing Shot**: a 5 block wide beam, its edges marked in particles |
-| **Hermit** | Spells / brand | **Residue**: pips (max 3) | **Cocktail**: a bolt whose effect depends on your residue: 1 burns, 2 chills and slows, 3 shocks, weakens and chains lightning | **Threaded Pages**: threaded enemies share damage, allies heal, damage is reflected |
-| **Wraith** | Summons / return | **Necromancy**: slain creatures sometimes rise for you | **Call the Fallen**: summon your pool of up to 5 captured creatures, with their gear; press again to recall. Press `C` to *capture* a hostile creature so that it joins the pool on death | **Immortal March**: you and allies cannot die for a while |
+| **Arbiter** | Counter / parry | **Keen Guard**: hold a sword to halve damage; raise it just before a blow to *parry* it completely and bank a charge (up to 5). Your next hit spends them all as knockback; at full charges you strike with a golden arc | none (the parry is its skill) | **Primal Aspect**: +50% damage, and every blow cleaves, for 20 s |
+| **Bulwark** | Defence / protection | **Iron Stance**: a blocked blow gives Resistance for 4 s; axes cannot disable your shield | **Windburst**: throw a gale where you aim; it stays put, drags and damages enemies for 3 s | **Sanctuary Dive**: tap `V` to smash for massive damage, or hold through the landing to make a no-damage sphere that follows you |
+| **Drifter** | Mobility / grapple | **Second Wind**: cheat death once in 10 minutes | **Grapple Claw**: drag any creature to you; bosses drag *you* to them; no fall damage until you land | **Siege Spike**: an explosive stake where you aim |
+| **Mirage** | Evasion / stealth | **Twin Step**: faster, and a creature's blow is slipped entirely (two charges) | **Echo**: replay all the damage you dealt in the last 5 s, through armour | **Vanishing Act**: you and allies nearby vanish: invisible, hidden from other players, and mobs lose you |
+| **Marauder** | Brawler / resolve | **Thick Skin**: more health and knockback resistance | **Counterpunch**: wind up (you cannot be moved or killed and take half damage), then a huge punch that stuns | **Grave Banner**: a sphere that follows you, +15% damage for allies, damage over time to enemies |
+| **Farsight** | Ranged / marking | **Keen Eye**: arrows hit harder and bows and crossbows charge faster | **Mark Dash**: dash through enemies and mark them (+10% damage taken) | **Piercing Shot**: a 5 block wide beam, its edges marked in particles |
+| **Hermit** | Spells / brand | **Residue**: light on your feet | **Cocktail**: gathers residue (max 3) from enemies hurt near you; the bolt's effect depends on it: 1 burns, 2 chills and slows, 3 shocks, weakens and chains lightning | **Threaded Pages**: threaded enemies share damage, allies heal, damage is reflected |
+| **Wraith** | Summons / return | **Necromancy**: slain creatures sometimes rise for you | **Call the Fallen**: summon your pool of up to 5 captured creatures, with their gear; press again to recall. With it chosen, press `C` to *capture* a hostile creature so that it joins the pool on death | **Immortal March**: you and allies cannot die for a while |
 
 Numbers (cooldowns, durations, radii) are all in [the config](#configuration).
 
@@ -82,8 +89,8 @@ Numbers (cooldowns, durations, radii) are all in [the config](#configuration).
   next ability is *charged* (stronger) and spends the gauge. It charges faster when you are low on health.
   Game rules `tides:charge_speed` (percent) and `tides:lifesteal` change the pace and the heart rule.
 - **Cooldowns** are per ability and shown on the HUD. Creative mode skips them.
-- **Wounds.** Dying to another player wounds you: slower cooldowns and slower gauge. Cure a wound with **Ash of
-  Mending** at the Totem Shrine that holds your Totem.
+- **Wounds.** Dying to another player wounds you: slower cooldowns and slower gauge. Using an **Ash of
+  Mending** closes one.
 - **No downed state.** You die when your health reaches zero.
 - **Zones are spheres.** Sanctuary and the Grave Banner are measured in 3D around the caster, so height matters.
 - **The HUD** shows an icon slot for each ability with its cooldown. Charge counts (parry charges, residue) are
@@ -93,8 +100,8 @@ Numbers (cooldowns, durations, radii) are all in [the config](#configuration).
 
 ## Frames
 
-Frames are crafted items that sit in three slots around your Totem. **Each Frame carries one effect and works
-only for the class it was made for** (the tooltip says which). Every recipe is shapeless: *a diamond, an
+Frames are crafted items that sit in the three Frame slots of the abilities menu. **Each Frame carries one
+effect and works only while you have an ability of the patron it was made for chosen** (the tooltip says which). Every recipe is shapeless: *a diamond, an
 amethyst shard and two items that suit the class*.
 
 | Class | Frame | Effect (default numbers) |
@@ -102,7 +109,7 @@ amethyst shard and two items that suit the class*.
 | Arbiter | **Gilded Shoot** | Sword hits heal 1 HP |
 | Arbiter | **Hungering Blade** | Sword hits +25% damage, each hit costs 1 HP |
 | Bulwark | **Bastion Peg** | Skill cooldowns at 70% |
-| Bulwark | **Thornward Brooch** | Reflect 30% of damage taken |
+| Bulwark | **Thornward Brooch** | Reflect 30% of the damage your shield blocks |
 | Drifter | **Tide Tear** | Art gauge charges 40% faster |
 | Drifter | **Rending Fang** | Melee hits wither the target |
 | Mirage | **Dewdrop Coin** | Slow health regeneration |
@@ -131,14 +138,15 @@ Both leave an empty bottle. Percentages and durations are in the config.
 
 ---
 
-## Totem progression
+## Learning abilities
 
-1. **You join** and receive a random Totem, already equipped. A **Rune of Fate** rerolls it.
-2. **Seed of Life** unlocks the Skill (Stage II). **Demon Heart** unlocks the Ultimate (Stage III).
-3. **Soul of the End** with an Ultimate Totem takes you to the Avatar form (Stage IV).
-4. The Totem stays with you when you die. Fighting locks the equipment screen for a while.
-5. **Totem Shrine** (craft and place, three blocks tall): leave your Totem in it to charge a **Domain**. Within 64
-   blocks of the shrine, that Totem is stronger.
+1. **Craft a Glyph** (the recipe book shows them): a book for a passive, a golden apple for a skill or a nether
+   star for an ultimate in the middle, with two of the patron's own materials around it.
+2. **Use it** (right-click): you learn that ability for good and the Glyph is used up. The first ability of each
+   kind goes straight into its slot.
+3. **Choose** in the abilities menu (`G`): click any learned ability to put it in its slot, and click it again
+   to take it out. One passive, one skill, one ultimate, from any patrons. Fighting seals the menu for a while.
+4. **Abilities stay** through death. The Frames drop, unless the world keeps inventories.
 
 ---
 
@@ -159,10 +167,10 @@ All keys are rebindable in *Options → Controls → Tides*.
 
 | Key | Action |
 |---|---|
-| `G` | Open the Totem screen |
+| `G` | Open the abilities menu |
 | `R` | Skill |
 | `V` | Ultimate |
-| `C` | Wraith: capture the creature you look at |
+| `C` | With Call the Fallen chosen: capture the creature you look at |
 | `Y` | HUD: charge pips above the crosshair / over the slot |
 | `U` | HUD: hide |
 | `I` | HUD: charges only |
@@ -173,15 +181,15 @@ HUD choices are saved in `config/tides-client.json`.
 
 ## Commands
 
-### Players: `/totem`
+### Players: `/abilities`
 
 | Command | Does |
 |---|---|
-| `/totem` | Open the equipment screen |
-| `/totem info` | Your class, stage, gauge, wounds and Frames |
-| `/totem frames` | Worn Frames and what they do (red = not for your class) |
-| `/totem cooldowns` | What is on cooldown and for how long |
-| `/totem skill` / `/totem ultimate` | Same as `R` / `V` |
+| `/abilities` | Open the abilities menu |
+| `/abilities info` | Your chosen abilities, how many you know, gauge, wounds and Frames |
+| `/abilities frames` | Worn Frames and what they do (red = no ability of its patron chosen) |
+| `/abilities cooldowns` | What is on cooldown and for how long |
+| `/abilities skill` / `/abilities ultimate` | Same as `R` / `V` |
 
 ### Operators: `/tides`
 
@@ -189,7 +197,10 @@ A trailing `[targets]` (a player or selector) defaults to yourself.
 
 | Command | Does |
 |---|---|
-| `/tides class <targets> <class> [1-3]` | Equip a class at a stage |
+| `/tides class <targets> <patron>` | Learn and choose a patron's three abilities |
+| `/tides learn <targets> <ability>` / `all` | Learn one ability, or every one |
+| `/tides forget <targets> <ability>` / `all` | Forget one ability, or every one |
+| `/tides equip <targets> <ability>` | Learn an ability if needed and put it in its slot |
 | `/tides frame <targets> give <effect>` / `clear` | Give a Frame into a free slot, or take them out |
 | `/tides cooldown [targets]` | Clear cooldowns |
 | `/tides resonance <n\|fill> [targets]` | Set the Art gauge |
@@ -201,7 +212,7 @@ A trailing `[targets]` (a player or selector) defaults to yourself.
 | `/tides config get <path>` | Read one setting |
 | `/tides config set <path> <value>` | Change a setting, save and apply it at once |
 
-Class names, Frame names and config paths tab-complete. `/tidesfx play <effect> <target>` previews a visual effect.
+Patron names, ability IDs (such as `tides:bulwark/windburst`), Frame names and config paths tab-complete. `/tidesfx play <effect> <target>` previews a visual effect.
 
 ---
 
@@ -213,15 +224,30 @@ defaults in memory. The sections:
 
 | Section | Holds |
 |---|---|
-| `classes` | Every cooldown, duration and radius for the eight classes, the elixirs and the Wraith's pool |
+| `classes` | Every cooldown, duration and radius of the abilities, the elixirs and the Wraith's pool |
 | `frames` | The numbers behind each Frame |
 | `resonance` | Gauge size, passive and hit gains, comeback bonus, drain |
 | `wounds` | How many wounds, how much they slow things |
-| `combat` | How long fights lock the equipment screen |
+| `combat` | How long fights seal the abilities menu |
 | `lifesteal` | Hearts, caps, cooldowns and anti-farm rules |
-| `domain` | Shrine charge time and range |
 
 Example: `/tides config set classes.spirit 30` makes Call the Fallen a 30 second cooldown, saved immediately.
+
+---
+
+## Compatibility
+
+- **Namespaced:** every item, block, recipe, attachment, game rule and tag is under `tides:`.
+- **Gentle mixins:** no `@Overwrite` or `@Redirect`. The mixins only add small injections (damage, targeting,
+  bow draw speed, slot rules, visibility), and all are set to *not crash* if another mod changes the method they
+  hook; the feature is skipped and a warning is logged instead.
+- **Fabric API events** are used wherever one exists (damage, death, ticks, commands, attachments).
+- **GeckoLib** is bundled in the jar.
+- **Commands:** `/abilities`, `/tides`, `/hearts`, `/ally` and `/contract` are plain top-level names. If another mod
+  registers the same name, Brigadier merges the two trees, so check for clashing subcommands.
+- **Ender chests, bundles and shulker boxes** refuse Mythic items; a mod that adds its own storage may need to
+  respect the `tides:mythics` item tag.
+- **Not tested** with other mods. Only Fabric API and GeckoLib have been run alongside it.
 
 ---
 
@@ -230,6 +256,7 @@ Example: `/tides config set classes.spirit 30` makes Call the Fallen a 30 second
 **Requirements:** Minecraft **26.4**, [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer, and
 [Fabric API](https://modrinth.com/mod/fabric-api) 0.169.4+26.4. GeckoLib is bundled in the jar.
 
+- **Jar:** download `tides-smp-0.1.0-alpha.1.jar` from the [Releases](../../releases) page (the release is tagged `tides-v0.1.0-alpha.1`).
 - **Players:** put the mod jar in `mods/`.
 - **Server:** put the same jar and Fabric API in the server's `mods/` folder. Everyone who joins needs the mod.
 - **Textures:** the item, HUD and menu art are normal resource-pack files under
@@ -258,17 +285,18 @@ signed test stations and `/tides kit` for every test item.
 ```
 TIDES-SMP/
 ├── src/main/java/dev/grimm/tides/
-│   ├── patron/         classes and abilities, Art gauge, wounds, elixirs
+│   ├── ability/        the ability registry, each player's loadout, Glyphs
+│   ├── patron/         patrons and their abilities, Art gauge, wounds, elixirs
 │   ├── frame/          crafted Frames and their effects
-│   ├── command/        /totem and /tides
+│   ├── command/        /abilities and /tides
 │   ├── config/         tides.json
-│   ├── equipment/      the Totem and Frame slots
-│   ├── domain/ block/  the Totem Shrine and Domains
+│   ├── equipment/      the abilities menu and the Frame slots
 │   ├── lifesteal/ ally/ contract/
 │   ├── vfx/            data-driven effects
-│   └── mixin/          damage, targeting, bow speed, visibility
-├── src/client/         HUD, keys, screens, rendering
-├── src/gametest/       server and client game tests
+│   ├── client/         HUD, keys, screens, effect rendering
+│   └── mixin/          damage, targeting, bow speed, guards, visibility
+├── src/client/         HUD, keys, screens, effect rendering (client only)
+├── src/gametest/       the game tests and test-only content (mod "tides-test", never in the jar)
 ├── src/main/resources/ textures, lang, models, recipes, effect definitions
 └── docs/               Lifesteal rules
 ```
@@ -277,12 +305,13 @@ TIDES-SMP/
 
 ## Status
 
-Working and covered by automated tests: all eight classes, the Art gauge, wounds, Domains, Lifesteal, Frames,
-elixirs, commands and the config. **Not yet done:** Frame effects that change the abilities themselves, and
+Working and covered by automated tests: all twenty-three abilities, learning and choosing them, the Art gauge,
+wounds, Lifesteal, Frames, elixirs, commands and the config. The abilities menu, HUD and effects have been
+checked in a real client. **Not yet done:** Frame effects that change the abilities themselves, and
 final art for the effects (rings and particles stand in for hand-made models). The Frames and the newest
 commands have automated tests only and have not been played through by hand.
 
 ## Credits
 
-Created by **Grimm**. Inspired by *Elden Ring: Nightreign* (FromSoftware). Built on Fabric, Fabric API and GeckoLib.
+Created by **Grimm**. Inspired by *Elden Ring: Nightreign* (FromSoftware). Built on Fabric and GeckoLib.
 Released under **CC0**: see [LICENSE](LICENSE).

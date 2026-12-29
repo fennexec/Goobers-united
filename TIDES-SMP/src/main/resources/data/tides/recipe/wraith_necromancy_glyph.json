@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:bone",
+		"B": "minecraft:soul_sand",
+		"C": "minecraft:book"
+	},
+	"pattern": [
+		" A ",
+		"BCB",
+		" A "
+	],
+	"result": {
+		"id": "tides:wraith_necromancy_glyph"
+	}
+}

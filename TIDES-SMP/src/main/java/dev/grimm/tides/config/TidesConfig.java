@@ -46,9 +46,6 @@ public final class TidesConfig {
 		public int combatLogSeconds = 15;
 	}
 
-	/** Kept so that config files and the network payload keep their shape; the classes use {@link Classes}. */
-	public static final class Abilities {}
-
 	/** Resonance: a meter that fills in fights and charges the next ability. */
 	public static final class Resonance {
 		public boolean enabled = true;
@@ -69,7 +66,7 @@ public final class TidesConfig {
 		public int primedSeconds = 6;
 	}
 
-	/** Wounds: a recoverable cost of dying. Healed with Ash of Mending at the Totem Shrine. */
+	/** Wounds: a recoverable cost of dying. Healed with Ash of Mending. */
 	public static final class Wounds {
 		public boolean enabled = true;
 		public int max = 3;
@@ -84,15 +81,12 @@ public final class TidesConfig {
 	public static final class Classes {
 		// All times are in seconds, and every one of them can be a fraction.
 
-		/** The Awakened (Soul) form lasts this many percent as long as the normal form, wherever it lasts longer. */
-		public int awakenedDurationPercent = 150;
-
 		// Arbiter
 		/** Most sword-block charges the Arbiter can hold, and how long they last unrefreshed. */
 		public int parryMax = 5;
 		public double parrySeconds = 10;
-		/** How long before a blow the sword must have been raised to parry it; it grows by 0.1 per stage. */
-		public double parryWindow = 0.5;
+		/** How long before a blow the sword must have been raised to parry it. */
+		public double parryWindow = 0.7;
 		public double primalSeconds = 20;
 
 		// Bulwark
@@ -102,14 +96,13 @@ public final class TidesConfig {
 		public double galeDamageInterval = 0.5;
 		/** How long a blocked blow hardens the Bulwark. */
 		public double ironStanceSeconds = 4;
-		public int sanctuaryHeal = 6;
+		/** True: nothing disables the Bulwark's shield, not even an axe. */
+		public boolean unbreakableShield = true;
 		/** Longest a held Sanctuary lasts. */
 		public double sanctuarySeconds = 8;
-		/** How long the Awakened dive stuns. */
-		public double awakenedStunSeconds = 2;
 
 		// Drifter
-		public double grapple = 10;
+		public double grapple = 8;
 		/** Seconds before Second Wind can save the Drifter again, and what it gives. */
 		public double secondWind = 10 * 60;
 		public double secondWindRegenSeconds = 6;
@@ -117,21 +110,19 @@ public final class TidesConfig {
 		/** How long a grappled creature is dragged, and the longest fall immunity lasts. */
 		public double dragSeconds = 1;
 		public double grappleImmunitySeconds = 20;
-		/** How long the Awakened Siege Spike pins what it hits. */
-		public double pinSeconds = 3;
 
 		// Mirage
 		public double echo = 15;
 		/** Echo repeats damage dealt this far back. */
 		public double echoWindowSeconds = 5;
 		public double vanishSeconds = 10;
-		public double evadeRecharge = 8;
+		public double evadeRecharge = 6;
 
 		// Marauder
 		public double counterpunch = 12;
 		public double windUpSeconds = 0.8;
-		/** The punch's stun, plus a quarter second per stage. */
-		public double punchStunSeconds = 1;
+		/** How long the punch stuns. */
+		public double punchStunSeconds = 1.5;
 		public double bannerSeconds = 20;
 		public double bannerTickSeconds = 1;
 
@@ -178,6 +169,7 @@ public final class TidesConfig {
 		public int bladePercent = 25;
 		public float bladeCost = 1;
 		public float shootHeal = 1;
+		/** Thornward Brooch: this percent of the damage the wearer's shield blocks goes back to the attacker. */
 		public int reflectPercent = 30;
 		public double fangSeconds = 4;
 		public double poisonSeconds = 6;
@@ -199,14 +191,7 @@ public final class TidesConfig {
 	public Resonance resonance = new Resonance();
 	public Wounds wounds = new Wounds();
 
-	public static final class Domains {
-		/** How long a Totem must stay in a shrine. */
-		public int chargeSeconds = 5 * 60;
-	}
-
-	public Domains domain = new Domains();
 	public Combat combat = new Combat();
-	public Abilities abilities = new Abilities();
 	public Lifesteal lifesteal = new Lifesteal();
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(TidesConfig.class);
@@ -314,17 +299,8 @@ public final class TidesConfig {
 		if (classes == null) {
 			classes = new Classes();
 		}
-		if (classes.awakenedDurationPercent <= 0) {
-			classes.awakenedDurationPercent = 100;
-		}
 		if (wounds == null) {
 			wounds = new Wounds();
-		}
-		if (domain == null) {
-			domain = new Domains();
-		}
-		if (abilities == null) {
-			abilities = new Abilities();
 		}
 		if (lifesteal == null) {
 			lifesteal = new Lifesteal();

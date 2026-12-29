@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Locale;
@@ -42,7 +43,19 @@ public final class TidesNetworking {
 		}
 	}
 
-	/** The Wraith's capture key: mark the creature being looked at. */
+	/** In the abilities menu: put this known ability in its slot, or take it out if it is there. */
+	public record ChooseAbility(Identifier ability) implements CustomPacketPayload {
+		public static final Type<ChooseAbility> TYPE = new Type<>(TidesSMP.id("choose_ability"));
+		static final StreamCodec<ByteBuf, ChooseAbility> CODEC = Identifier.STREAM_CODEC.map(ChooseAbility::new,
+				ChooseAbility::ability);
+
+		@Override
+		public Type<ChooseAbility> type() {
+			return TYPE;
+		}
+	}
+
+	/** The capture key, part of Call the Fallen: mark the creature being looked at. */
 	public record Capture() implements CustomPacketPayload {
 		public static final Type<Capture> TYPE = new Type<>(TidesSMP.id("capture"));
 		static final StreamCodec<ByteBuf, Capture> CODEC = StreamCodec.unit(new Capture());
@@ -69,22 +82,29 @@ public final class TidesNetworking {
 	private TidesNetworking() {}
 
 	public static void init() {
-		PayloadTypeRegistry.clientboundPlay().register(BloodSightPayload.TYPE, BloodSightPayload.CODEC);
-		PayloadTypeRegistry.clientboundPlay().register(ViewKickPayload.TYPE, ViewKickPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(AbilityNumbersPayload.TYPE, AbilityNumbersPayload.CODEC);
 		ServerPlayConnectionEvents.JOIN.register((listener, sender, server) -> {
 			if (ServerPlayNetworking.canSend(listener.player, AbilityNumbersPayload.TYPE)) {
 				sender.sendPacket(new AbilityNumbersPayload(new com.google.gson.Gson().toJson(TidesConfig.get())));
 			}
 		});
-		PayloadTypeRegistry.clientboundPlay().register(TotemRevealPayload.TYPE, TotemRevealPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(OpenEquipment.TYPE, OpenEquipment.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(UseAbility.TYPE, UseAbility.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(ReleaseAbility.TYPE, ReleaseAbility.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(Capture.TYPE, Capture.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(ChooseAbility.TYPE, ChooseAbility.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(OpenEquipment.TYPE, (payload, context) -> {
 			if (!context.player().isSpectator()) {
 				EquipmentMenu.open(context.player());
+			}
+		});
+		ServerPlayNetworking.registerGlobalReceiver(ChooseAbility.TYPE, (payload, context) -> {
+			// Only from the open menu, which closes itself in combat.
+			if (context.player().containerMenu instanceof EquipmentMenu) {
+				var choice = dev.grimm.tides.ability.LoadoutService.choose(context.player(), payload.ability());
+				if (choice == dev.grimm.tides.ability.LoadoutService.Choice.IN_COMBAT) {
+					EquipmentMenu.refuseInCombat(context.player());
+				}
 			}
 		});
 		ServerPlayNetworking.registerGlobalReceiver(Capture.TYPE,
@@ -98,7 +118,8 @@ public final class TidesNetworking {
 	/** Use an ability and tell the player why if nothing happened. */
 	public static AbilityService.Result useAbility(ServerPlayer player, AbilitySlot slot) {
 		AbilityService.Result result = AbilityService.activate(player, slot);
-		if (result != AbilityService.Result.SUCCESS) {
+		// NOT_READY already told the player why (the gauge is empty).
+		if (result != AbilityService.Result.SUCCESS && result != AbilityService.Result.NOT_READY) {
 			player.sendOverlayMessage(Component.translatable(
 					"message.tides.ability." + result.name().toLowerCase(Locale.ROOT)));
 		}

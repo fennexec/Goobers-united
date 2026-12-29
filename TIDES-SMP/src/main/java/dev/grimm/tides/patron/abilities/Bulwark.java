@@ -3,10 +3,9 @@ package dev.grimm.tides.patron.abilities;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.content.TidesContent;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
-import dev.grimm.tides.patron.TotemItem;
+import dev.grimm.tides.patron.Kit;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -32,34 +31,32 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Bulwark, an armoured bird of a guardian: a blocked blow hardens it, wings throw enemies and
- * arrows back, and the Sanctuary Dive crashes down to shield everyone near.
+ * The Bulwark, an armoured bird of a guardian: a blocked blow hardens it and its shield cannot be
+ * disabled, wings throw enemies and arrows back, and the Sanctuary Dive crashes down to shield everyone near.
  */
 public final class Bulwark {
 
-	private static final double[] KNOCKBACK_RESISTANCE = {0.2, 0.3, 0.4, 0.6};
-	private static final double[] TOUGHNESS = {0, 1, 2, 4};
-	private static final float[] SLAM = {8, 10, 12, 16};
+	private static final double KNOCKBACK_RESISTANCE = 0.4;
+	private static final double TOUGHNESS = 2;
+	private static final float SLAM = 12;
 
 	public static final Ability IRON_STANCE = Powers.passive("bulwark/iron_stance", context -> List.of(
-			new Ability.Bonus(Attributes.KNOCKBACK_RESISTANCE, "bulwark_poise", KNOCKBACK_RESISTANCE[context.tier()],
+			new Ability.Bonus(Attributes.KNOCKBACK_RESISTANCE, "bulwark_poise", KNOCKBACK_RESISTANCE,
 					Operation.ADD_VALUE),
-			new Ability.Bonus(Attributes.ARMOR_TOUGHNESS, "bulwark_plate", TOUGHNESS[context.tier()],
+			new Ability.Bonus(Attributes.ARMOR_TOUGHNESS, "bulwark_plate", TOUGHNESS,
 					Operation.ADD_VALUE)));
 	public static final Ability WINDBURST = Powers.skill("bulwark/windburst", Bulwark::windburst);
 	public static final Ability SANCTUARY_DIVE = Powers.ultimate("bulwark/sanctuary_dive", Bulwark::dive, Bulwark::released);
 
-	public static final TotemItem.Abilities ABILITIES = new TotemItem.Abilities(IRON_STANCE, WINDBURST, SANCTUARY_DIVE);
+	public static final Kit KIT = new Kit(IRON_STANCE, WINDBURST, SANCTUARY_DIVE);
 
-	/** Players mid-dive: when they left the ground, and whether this is the Awakened form. */
+	/** Players mid-dive: when they left the ground, and whether the key is still held. */
 	private static final class Dive {
 		final long since;
-		final boolean awakened;
 		boolean held = true;
 
-		Dive(long since, boolean awakened) {
+		Dive(long since) {
 			this.since = since;
-			this.awakened = awakened;
 		}
 	}
 
@@ -81,21 +78,21 @@ public final class Bulwark {
 		});
 	}
 
-	private static int tier(ServerPlayer player) {
-		var equipment = EquipmentService.equipment(player);
-		return equipment.avatar() ? 3 : TotemItem.stageOf(equipment.totem()).ordinal();
-	}
-
 	public static boolean diving(ServerPlayer player) {
 		return DIVES.containsKey(player.getUUID());
+	}
+
+	/** True if nothing may disable this creature's shield: a Bulwark's guard is never knocked aside. */
+	public static boolean shieldHolds(LivingEntity entity) {
+		return entity instanceof ServerPlayer player && TidesConfig.get().classes.unbreakableShield
+				&& Powers.has(player, IRON_STANCE);
 	}
 
 	/** A blocked blow hardens the Bulwark for a few seconds, at the price of speed. */
 	private static void afterDamage(LivingEntity victim, DamageSource source, float base, float taken,
 			boolean blocked) {
-		if (blocked && victim instanceof ServerPlayer player && Powers.follows(player, TidesContent.BULWARK)) {
-			int tier = tier(player);
-			player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, Powers.ticks(TidesConfig.get().classes.ironStanceSeconds), tier >= 2 ? 2 : 1, false, true));
+		if (blocked && victim instanceof ServerPlayer player && Powers.has(player, IRON_STANCE)) {
+			player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, Powers.ticks(TidesConfig.get().classes.ironStanceSeconds), 2, false, true));
 			player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, Powers.ticks(TidesConfig.get().classes.ironStanceSeconds), 0, false, false));
 			Powers.sound(player, SoundEvents.ANVIL_LAND, 0.5F, 1.4F);
 		}
@@ -107,8 +104,8 @@ public final class Bulwark {
 	private record Gale(ServerLevel level, UUID owner, Vec3 centre, double radius, long until, float damage) {}
 
 	private static final java.util.List<Gale> GALES = new java.util.ArrayList<>();
-	private static final double[] GALE_RADIUS = {3.5, 4.0, 4.5, 5.5};
-	private static final float[] GALE_DAMAGE = {1.0F, 1.0F, 1.5F, 2.0F};
+	private static final double GALE_RADIUS = 4.5;
+	private static final float GALE_DAMAGE = 1.5F;
 
 	private static boolean windburst(AbilityContext context) {
 		ServerPlayer player = context.player();
@@ -120,9 +117,9 @@ public final class Bulwark {
 		}
 		// The sphere is centred a body-height above the spot, so that it holds whatever stands there.
 		Vec3 centre = ground.add(0, 1, 0);
-		double radius = GALE_RADIUS[context.tier()] * (context.inDomain() ? 1.25 : 1);
+		double radius = GALE_RADIUS;
 		GALES.add(new Gale((ServerLevel) player.level(), player.getUUID(), centre, radius,
-				Powers.now(player) + Powers.ticks(TidesConfig.get().classes.galeSeconds), GALE_DAMAGE[context.tier()]));
+				Powers.now(player) + Powers.ticks(TidesConfig.get().classes.galeSeconds), GALE_DAMAGE));
 		Powers.cooldown(player, "bulwark/windburst", 0, TidesConfig.get().classes.windburst);
 		Powers.sound(player, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 1.4F, 0.8F);
 		dev.grimm.tides.vfx.Vfx.playAt(dev.grimm.tides.TidesSMP.id("bulwark/utility"), (ServerLevel) player.level(), ground,
@@ -141,11 +138,12 @@ public final class Bulwark {
 			}
 			ServerLevel level = gale.level();
 			Vec3 c = gale.centre();
-			Powers.sphere(level, c, gale.radius(), ParticleTypes.END_ROD, now, (int) Math.max(48, gale.radius() * gale.radius() * 3));
+			Powers.sphere(level, c, gale.radius(), Powers.glint(Powers.BULWARK), now, (int) Math.max(26, gale.radius() * gale.radius() * 1.5));
+			Powers.lift(level, c, gale.radius(), now);
 			for (int i = 0; i < 3; i++) {
 				double angle = now * 0.5 + i * (Math.PI * 2 / 3);
 				double r = gale.radius() * (0.2 + 0.7 * ((now + i * 3) % 20) / 20.0);
-				level.sendParticles(ParticleTypes.CLOUD, c.x + Math.cos(angle) * r, c.y - 1 + ((now + i * 5) % 20) * 0.1,
+				level.sendParticles(Powers.veil(Powers.BULWARK), c.x + Math.cos(angle) * r, c.y - 1 + ((now + i * 5) % 20) * 0.1,
 						c.z + Math.sin(angle) * r, 1, 0, 0, 0, 0);
 			}
 			AABB box = AABB.ofSize(c, gale.radius() * 2, gale.radius() * 2, gale.radius() * 2);
@@ -179,7 +177,7 @@ public final class Bulwark {
 		ServerPlayer player = context.player();
 		Vec3 look = player.getLookAngle();
 		Powers.launch(player, new Vec3(look.x * 0.6, 1.5, look.z * 0.6));
-		DIVES.put(player.getUUID(), new Dive(Powers.now(player), context.avatar()));
+		DIVES.put(player.getUUID(), new Dive(Powers.now(player)));
 		Powers.sound(player, SoundEvents.ENDER_DRAGON_FLAP, 1.5F, 0.9F);
 		Powers.show("bulwark/active", player, player);
 		return true;
@@ -218,32 +216,29 @@ public final class Bulwark {
 
 	private static void land(ServerPlayer player, Dive dive) {
 		if (dive.held) {
-			sanctuary(player, dive.awakened);
+			sanctuary(player);
 		} else {
-			smash(player, dive.awakened);
+			smash(player);
 		}
 	}
 
 	/** Tapped: the landing does massive damage and throws everything around it. */
-	private static void smash(ServerPlayer player, boolean awakened) {
+	private static void smash(ServerPlayer player) {
 		ServerLevel level = (ServerLevel) player.level();
-		int tier = tier(player);
-		double radius = awakened ? 8 : 5.5;
+		double radius = 5.5;
 		var source = player.damageSources().playerAttack(player);
 		for (LivingEntity target : Targeting.harmfulTargets(player, player.getBoundingBox().inflate(radius))) {
-			if (target.distanceTo(player) <= radius) {
-				target.hurtServer(level, source, SLAM[tier] * 2.5F);
+			if (Powers.reach(target, player.position()) <= radius) {
+				target.hurt(source, SLAM * 2.5F);
 				Vec3 away = target.position().subtract(player.position()).multiply(1, 0, 1).normalize();
 				Powers.launch(target, away.scale(1.4).add(0, 0.7, 0));
-				if (awakened) {
-					dev.grimm.tides.combat.Stun.apply(target, Powers.ticks(TidesConfig.get().classes.awakenedStunSeconds));
-				}
 			}
 		}
-		level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.2, player.getZ(), 8, radius / 3,
+		level.sendParticles(Powers.veil(Powers.BULWARK), player.getX(), player.getY() + 0.2, player.getZ(), 4, radius / 3,
 				0.2, radius / 3, 0);
-		level.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 0.5, player.getZ(), 80, radius / 2, 0.8,
-				radius / 2, 0.4);
+		level.sendParticles(Powers.shard(Powers.BULWARK), player.getX(), player.getY() + 0.5, player.getZ(), 24, radius / 2, 0.6,
+				radius / 2, 0.25);
+		Powers.impact(level, player.position(), radius, 1.3F);
 		Powers.sound(player, SoundEvents.GENERIC_EXPLODE.value(), 1.6F, 0.6F);
 		Powers.show("bulwark/slam", player, player);
 	}
@@ -253,11 +248,12 @@ public final class Bulwark {
 
 	private static final List<Sanctuary> SANCTUARIES = new java.util.ArrayList<>();
 
-	private static void sanctuary(ServerPlayer player, boolean awakened) {
-		double radius = awakened ? 8 : 5.5;
-		long ticks = Powers.lengthTicks(TidesConfig.get().classes.sanctuarySeconds, awakened);
+	private static void sanctuary(ServerPlayer player) {
+		double radius = 5.5;
+		long ticks = Powers.ticks(TidesConfig.get().classes.sanctuarySeconds);
 		SANCTUARIES.add(new Sanctuary((ServerLevel) player.level(), player.getUUID(), radius, Powers.now(player) + ticks));
 		Powers.sound(player, SoundEvents.BEACON_ACTIVATE, 1.4F, 0.8F);
+		Powers.impact((ServerLevel) player.level(), player.position(), 3, 0.6F);
 		Powers.show("bulwark/sanctuary", player, player);
 	}
 
@@ -284,8 +280,8 @@ public final class Bulwark {
 			}
 			ServerLevel level = zone.level();
 			Vec3 c = Powers.centreOf(owner);
-			Powers.sphere(level, c, zone.radius(), ParticleTypes.END_ROD, now, (int) Math.max(60, zone.radius() * zone.radius() * 4));
-			Powers.sphere(level, c, zone.radius() * 0.97, ParticleTypes.GLOW, now + 40, 30);
+			Powers.sphere(level, c, zone.radius(), Powers.glint(Powers.BULWARK), now, (int) Math.max(30, zone.radius() * zone.radius() * 2));
+			Powers.sphere(level, c, zone.radius() * 0.97, Powers.mote(0xFFE9A8), now + 40, 18);
 			if (now % 20 == 0) {
 				for (LivingEntity friend : Targeting.beneficialTargets(owner, AABB.ofSize(c, zone.radius() * 2,
 						zone.radius() * 2, zone.radius() * 2))) {

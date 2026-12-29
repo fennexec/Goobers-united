@@ -4,10 +4,9 @@ import dev.grimm.tides.ability.AbilityState;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.content.TidesContent;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
-import dev.grimm.tides.patron.TotemItem;
+import dev.grimm.tides.patron.Kit;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -20,14 +19,12 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.AABB;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -36,23 +33,24 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Wraith, a vengeful summoner: the slain sometimes rise to fight for it, a spirit fights at its
- * side, and the Immortal March lets it and its friends survive what should kill them.
+ * The Wraith, a vengeful summoner. Necromancy: the slain sometimes rise to fight for it. Call the
+ * Fallen: creatures marked with the capture key and then killed come back to fight. The Immortal
+ * March lets it and its friends survive what should kill them.
  */
 public final class Wraith {
 
-	private static final double[] RISE = {0.25, 0.30, 0.35, 0.50};
-	private static final double[] GUARD = {0.05, 0.08, 0.12, 0.2};
+	private static final double RISE = 0.35;
+	private static final double GUARD = 0.12;
 	private static final double MARCH_RADIUS = 16;
 	/** How many fallen creatures Summon Spirit remembers and calls back. */
 	private static final int SPIRITS = 5;
 
 	public static final Ability NECROMANCY = Powers.passive("wraith/necromancy", context -> List.of(
-			new Ability.Bonus(Attributes.KNOCKBACK_RESISTANCE, "wraith_veil", GUARD[context.tier()], Operation.ADD_VALUE)));
+			new Ability.Bonus(Attributes.KNOCKBACK_RESISTANCE, "wraith_veil", GUARD, Operation.ADD_VALUE)));
 	public static final Ability SUMMON_SPIRIT = Powers.skill("wraith/summon_spirit", Wraith::summon, Wraith::hasSpirits);
 	public static final Ability IMMORTAL_MARCH = Powers.ultimate("wraith/immortal_march", Wraith::march);
 
-	public static final TotemItem.Abilities ABILITIES = new TotemItem.Abilities(NECROMANCY, SUMMON_SPIRIT, IMMORTAL_MARCH);
+	public static final Kit KIT = new Kit(NECROMANCY, SUMMON_SPIRIT, IMMORTAL_MARCH);
 
 	/** A creature fighting for a Wraith: whose it is, until when, and whether it is the spirit. */
 	private record Servant(UUID owner, long until, boolean spirit) {}
@@ -107,12 +105,12 @@ public final class Wraith {
 				// A marked creature that dies joins its Wraith's pool, in place of the oldest.
 				ServerPlayer taker = victim.level().getServer().getPlayerList().getPlayer(capture.owner());
 				List<net.minecraft.world.item.ItemStack> held = LAST_GEAR.remove(victim);
-				if (taker != null && Powers.follows(taker, TidesContent.WRAITH)) {
+				if (taker != null && Powers.has(taker, SUMMON_SPIRIT)) {
 					remember(taker, victim, held != null ? held : gearOf(victim));
 					taker.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.tides.captured",
 							victim.getType().getDescription()));
 					Powers.sound(taker, SoundEvents.SOUL_ESCAPE.value(), 1.2F, 1.3F);
-					((ServerLevel) victim.level()).sendParticles(ParticleTypes.SOUL_FIRE_FLAME, victim.getX(),
+					((ServerLevel) victim.level()).sendParticles(Powers.wisp(Powers.WRAITH), victim.getX(),
 							victim.getY() + 1, victim.getZ(), 30, 0.4, 0.8, 0.4, 0.08);
 				}
 				return;
@@ -127,11 +125,12 @@ public final class Wraith {
 			if (gear == null) {
 				gear = gearOf(victim);
 			}
-			if (owner != null && Powers.follows(owner, TidesContent.WRAITH)) {
-				if (TidesConfig.get().classes.autoRecordKills) {
+			if (owner != null) {
+				// Call the Fallen may take every kill into its pool; Necromancy may raise it at once.
+				if (TidesConfig.get().classes.autoRecordKills && Powers.has(owner, SUMMON_SPIRIT)) {
 					remember(owner, victim, gear);
 				}
-				if (owner.getRandom().nextDouble() < RISE[tier(owner)]) {
+				if (Powers.has(owner, NECROMANCY) && owner.getRandom().nextDouble() < RISE) {
 					raise(owner, victim, gear);
 				}
 			}
@@ -181,11 +180,6 @@ public final class Wraith {
 		});
 	}
 
-	private static int tier(ServerPlayer player) {
-		var equipment = EquipmentService.equipment(player);
-		return equipment.avatar() ? 3 : TotemItem.stageOf(equipment.totem()).ordinal();
-	}
-
 	/**
 	 * True if this creature is a Wraith's servant and the target is that Wraith, its friends or another of
 	 * its servants: the servant must never aim at, or hurt, them.
@@ -215,10 +209,10 @@ public final class Wraith {
 		return CAPTURES.containsKey(mob);
 	}
 
-	/** The capture key: mark the hostile creature the Wraith is looking at. */
+	/** The capture key, part of Call the Fallen: mark the hostile creature being looked at. */
 	public static boolean capture(ServerPlayer player) {
-		if (!Powers.follows(player, TidesContent.WRAITH)) {
-			player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.tides.capture_wraith_only"));
+		if (!Powers.has(player, SUMMON_SPIRIT)) {
+			player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.tides.capture_needs_call"));
 			return false;
 		}
 		Drifter.Aim aim = Drifter.aim(player, 24);
@@ -246,16 +240,12 @@ public final class Wraith {
 		int ticks = Powers.ticks(TidesConfig.get().classes.captureMarkSeconds);
 		CAPTURES.put(target, new Capture(owner.getUUID(), Powers.now(owner) + ticks));
 		target.addEffect(new MobEffectInstance(MobEffects.GLOWING, ticks, 0, false, false));
-		((ServerLevel) target.level()).sendParticles(ParticleTypes.SOUL, target.getX(), target.getY() + 1, target.getZ(), 20,
+		((ServerLevel) target.level()).sendParticles(Powers.mote(Powers.WRAITH), target.getX(), target.getY() + 1, target.getZ(), 20,
 				0.4, 0.6, 0.4, 0.05);
 		Powers.sound(owner, SoundEvents.SOUL_ESCAPE.value(), 0.8F, 1.6F);
 		owner.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.tides.capture_marked",
 				target.getType().getDescription()));
 		return true;
-	}
-
-	public static boolean immortal(ServerPlayer player) {
-		return IMMORTAL.getOrDefault(player.getUUID(), 0L) > Powers.now(player);
 	}
 
 	// --- Necromancy and the spirit ---
@@ -272,7 +262,7 @@ public final class Wraith {
 		raised.setHealth(Math.max(4, raised.getMaxHealth() * 0.6F));
 		level.addFreshEntity(raised);
 		SERVANTS.put(raised, new Servant(owner.getUUID(), level.getGameTime() + Powers.ticks(TidesConfig.get().classes.riseSeconds), false));
-		level.sendParticles(ParticleTypes.SOUL, raised.getX(), raised.getY() + 1, raised.getZ(), 20, 0.4, 0.6, 0.4, 0.05);
+		level.sendParticles(Powers.mote(Powers.WRAITH), raised.getX(), raised.getY() + 1, raised.getZ(), 20, 0.4, 0.6, 0.4, 0.05);
 		Powers.sound(owner, SoundEvents.SOUL_ESCAPE.value(), 1.0F, 0.8F);
 	}
 
@@ -316,7 +306,7 @@ public final class Wraith {
 		// The previous host is sent away first.
 		SERVANTS.entrySet().stream().filter(e -> e.getValue().spirit() && e.getValue().owner().equals(player.getUUID()))
 				.map(Map.Entry::getKey).toList().forEach(Wraith::dismiss);
-		long ticks = Powers.lengthTicks(TidesConfig.get().classes.callSeconds, context.avatar());
+		long ticks = Powers.ticks(TidesConfig.get().classes.callSeconds);
 		int called = 0;
 		for (Fallen fallen : kills) {
 			var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
@@ -332,7 +322,7 @@ public final class Wraith {
 			spirit.addEffect(new MobEffectInstance(MobEffects.GLOWING, (int) ticks, 0, false, false));
 			level.addFreshEntity(spirit);
 			SERVANTS.put(spirit, new Servant(player.getUUID(), level.getGameTime() + ticks, true));
-			level.sendParticles(ParticleTypes.SOUL, spirit.getX(), spirit.getY() + 1, spirit.getZ(), 20, 0.3, 0.5, 0.3, 0.05);
+			level.sendParticles(Powers.mote(Powers.WRAITH), spirit.getX(), spirit.getY() + 1, spirit.getZ(), 20, 0.3, 0.5, 0.3, 0.05);
 			called++;
 		}
 		if (called == 0) {
@@ -344,10 +334,25 @@ public final class Wraith {
 		return true;
 	}
 
+	/**
+	 * A Warden left undisturbed digs back into the ground and is gone, and it chooses whom to attack
+	 * by its own anger. A called Warden stays until its time is up and is never angry at its owner or
+	 * the owner's friends.
+	 */
+	static void keepWarden(net.minecraft.world.entity.monster.warden.Warden warden, ServerPlayer owner) {
+		warden.getBrain().setMemoryWithExpiry(net.minecraft.world.entity.ai.memory.MemoryModuleType.DIG_COOLDOWN,
+				net.minecraft.util.Unit.INSTANCE, 1200L);
+		warden.getEntityAngryAt().ifPresent(angry -> {
+			if (angry == owner || angry instanceof LivingEntity living && Targeting.isFriendly(owner, living)) {
+				warden.clearAnger(angry);
+			}
+		});
+	}
+
 	private static void dismiss(Mob mob) {
 		SERVANTS.remove(mob);
 		if (mob.level() instanceof ServerLevel level) {
-			level.sendParticles(ParticleTypes.SOUL, mob.getX(), mob.getY() + 1, mob.getZ(), 15, 0.3, 0.5, 0.3, 0.05);
+			level.sendParticles(Powers.mote(Powers.WRAITH), mob.getX(), mob.getY() + 1, mob.getZ(), 15, 0.3, 0.5, 0.3, 0.05);
 		}
 		mob.discard();
 	}
@@ -356,7 +361,7 @@ public final class Wraith {
 
 	private static boolean march(AbilityContext context) {
 		ServerPlayer player = context.player();
-		long ticks = Powers.lengthTicks(TidesConfig.get().classes.marchSeconds, context.avatar());
+		long ticks = Powers.ticks(TidesConfig.get().classes.marchSeconds);
 		for (LivingEntity friend : Targeting.beneficialTargets(player, player.getBoundingBox().inflate(MARCH_RADIUS))) {
 			if (friend instanceof ServerPlayer ally && ally.distanceTo(player) <= MARCH_RADIUS) {
 				IMMORTAL.put(ally.getUUID(), Powers.now(player) + ticks);
@@ -392,10 +397,13 @@ public final class Wraith {
 			if (owner == null || mob.level().getGameTime() >= entry.getValue().until()) {
 				it.remove();
 				if (mob.level() instanceof ServerLevel level) {
-					level.sendParticles(ParticleTypes.SOUL, mob.getX(), mob.getY() + 1, mob.getZ(), 15, 0.3, 0.5, 0.3, 0.05);
+					level.sendParticles(Powers.mote(Powers.WRAITH), mob.getX(), mob.getY() + 1, mob.getZ(), 15, 0.3, 0.5, 0.3, 0.05);
 				}
 				mob.discard();
 				continue;
+			}
+			if (mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+				keepWarden(warden, owner);
 			}
 			// They fight the owner's enemies, never the owner or its friends.
 			if (now % 10 == 0) {
@@ -412,7 +420,15 @@ public final class Wraith {
 							best = candidate;
 						}
 					}
-					mob.setTarget(best);
+					if (mob instanceof net.minecraft.world.entity.monster.warden.Warden warden) {
+						// A Warden chooses by anger, not by target.
+						if (best != null) {
+							warden.increaseAngerAt(best,
+									net.minecraft.world.entity.monster.warden.AngerLevel.ANGRY.getMinimumAnger() + 20, false);
+						}
+					} else {
+						mob.setTarget(best);
+					}
 				}
 			}
 		}
@@ -420,7 +436,7 @@ public final class Wraith {
 			for (UUID id : IMMORTAL.keySet()) {
 				ServerPlayer player = server.getPlayerList().getPlayer(id);
 				if (player != null) {
-					((ServerLevel) player.level()).sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(),
+					((ServerLevel) player.level()).sendParticles(Powers.wisp(Powers.WRAITH), player.getX(),
 							player.getY() + 1, player.getZ(), 6, 0.4, 0.8, 0.4, 0.02);
 				}
 			}

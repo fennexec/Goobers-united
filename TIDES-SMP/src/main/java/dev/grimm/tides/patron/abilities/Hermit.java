@@ -4,10 +4,9 @@ import dev.grimm.tides.ability.AbilityState;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.content.TidesContent;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
-import dev.grimm.tides.patron.TotemItem;
+import dev.grimm.tides.patron.Kit;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -32,23 +31,24 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Hermit, a frail caster: spells leave residue on whoever is hurt nearby, the Cocktail spends
- * it in one mixed bolt, and the Threaded Pages bind enemies together so that pain is shared.
+ * The Hermit, a frail caster. Residue makes it light on its feet; the Cocktail gathers residue from
+ * enemies hurt nearby and spends it in one mixed bolt; the Threaded Pages bind enemies together so
+ * that pain is shared.
  */
 public final class Hermit {
 
-	private static final double[] WARD = {0.05, 0.08, 0.12, 0.2};
-	private static final float[] BOLT = {4, 5, 6, 8};
+	private static final double WARD = 0.12;
+	private static final float BOLT = 6;
 	private static final double RESIDUE_RANGE = 16;
 	private static final double THREAD_RADIUS = 16;
 
 	public static final Ability RESIDUE = Powers.passive("hermit/residue", context -> List.of(
-			new Ability.Bonus(Attributes.MOVEMENT_SPEED, "hermit_light", WARD[context.tier()],
+			new Ability.Bonus(Attributes.MOVEMENT_SPEED, "hermit_light", WARD,
 					Operation.ADD_MULTIPLIED_TOTAL)));
 	public static final Ability COCKTAIL = Powers.skill("hermit/cocktail", Hermit::cast);
 	public static final Ability THREADED_PAGES = Powers.ultimate("hermit/threaded_pages", Hermit::thread);
 
-	public static final TotemItem.Abilities ABILITIES = new TotemItem.Abilities(RESIDUE, COCKTAIL, THREADED_PAGES);
+	public static final Kit KIT = new Kit(RESIDUE, COCKTAIL, THREADED_PAGES);
 
 	/** A creature bound by the pages: whose they are, until when, and whether it is a friend. */
 	private record Thread(UUID singer, long until, boolean friend) {}
@@ -69,16 +69,11 @@ public final class Hermit {
 		});
 	}
 
-	private static int tier(ServerPlayer player) {
-		var equipment = EquipmentService.equipment(player);
-		return equipment.avatar() ? 3 : TotemItem.stageOf(equipment.totem()).ordinal();
-	}
-
 	public static int residues(ServerPlayer player) {
 		return player.getAttachedOrElse(AbilityState.RESIDUES, 0);
 	}
 
-	/** A Hermit gathers residue when an enemy near it is hurt by it or by its friends. */
+	/** With the Cocktail, residue gathers when an enemy nearby is hurt by its bearer or their friends. */
 	private static void afterDamage(LivingEntity victim, DamageSource source, float base, float taken, boolean blocked) {
 		if (taken > 0 && !sharing) {
 			shareThreads(victim, source, taken);
@@ -87,7 +82,7 @@ public final class Hermit {
 			return;
 		}
 		for (ServerPlayer hermit : attacker.level().getServer().getPlayerList().getPlayers()) {
-			if (hermit.level() == victim.level() && Powers.follows(hermit, TidesContent.HERMIT)
+			if (hermit.level() == victim.level() && Powers.has(hermit, COCKTAIL)
 					&& Targeting.isFriendly(hermit, attacker) && Targeting.canHarm(hermit, victim)
 					&& victim.distanceTo(hermit) <= RESIDUE_RANGE
 					&& Powers.now(hermit) - LAST_RESIDUE.getOrDefault(hermit.getUUID(), -100L) >= Powers.ticks(TidesConfig.get().classes.residueCooldownSeconds)
@@ -107,12 +102,12 @@ public final class Hermit {
 		int residue = residues(player);
 		Drifter.Aim aim = Drifter.aim(player, 32);
 		Vec3 at = aim.entity() != null ? aim.entity().position().add(0, aim.entity().getBbHeight() / 2, 0) : aim.point();
-		float damage = BOLT[context.tier()] + 4 * residue;
+		float damage = BOLT + 4 * residue;
 		double radius = residue == 3 ? 4 : 2;
 		var source = Powers.source(player, Powers.damage("spell"));
 		LivingEntity first = null;
 		for (LivingEntity target : Targeting.harmfulTargets(player, AABB.ofSize(at, radius * 2, radius * 2, radius * 2))) {
-			if (target.position().add(0, target.getBbHeight() / 2, 0).distanceTo(at) > radius + 0.5) {
+			if (Powers.reach(target, at) > radius + 0.5) {
 				continue;
 			}
 			first = first == null ? target : first;
@@ -138,7 +133,7 @@ public final class Hermit {
 			bolt.setVisualOnly(true);
 			level.addFreshEntity(bolt);
 			for (LivingEntity target : Targeting.harmfulTargets(player, AABB.ofSize(at, 20, 10, 20)).stream()
-					.filter(t -> t.position().distanceTo(at) > radius + 0.5)
+					.filter(t -> Powers.reach(t, at) > radius + 0.5)
 					.sorted(java.util.Comparator.comparingDouble(t -> t.position().distanceToSqr(at))).limit(3).toList()) {
 				target.hurtServer(level, source, damage * 0.6F);
 			}
@@ -164,7 +159,7 @@ public final class Hermit {
 	private static boolean thread(AbilityContext context) {
 		ServerPlayer player = context.player();
 		ServerLevel level = (ServerLevel) player.level();
-		long ticks = Powers.lengthTicks(TidesConfig.get().classes.threadSeconds, context.avatar());
+		long ticks = Powers.ticks(TidesConfig.get().classes.threadSeconds);
 		long until = Powers.now(player) + ticks;
 		AABB area = player.getBoundingBox().inflate(THREAD_RADIUS);
 		for (LivingEntity enemy : Targeting.harmfulTargets(player, area)) {

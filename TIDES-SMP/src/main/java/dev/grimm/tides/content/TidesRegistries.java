@@ -9,7 +9,7 @@ import net.minecraft.resources.ResourceKey;
 
 /**
  * TIDES content registries. Other code iterates these instead of naming entries, so new content
- * only has to be registered. Totems are ordinary items ({@link dev.grimm.tides.patron.TotemItem}).
+ * only has to be registered. Abilities are in {@link dev.grimm.tides.ability.AbilityRegistry}.
  */
 public final class TidesRegistries {
 

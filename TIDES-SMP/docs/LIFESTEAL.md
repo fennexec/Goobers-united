@@ -2,7 +2,7 @@
 
 Hearts move between players on PvP kills. They are **only moved, never created**: there is no
 crafted heart and no heart from the environment. Code is in `lifesteal/` and knows nothing about
-Totems or Patrons.
+abilities or patrons.
 
 ## Rules
 | | |
@@ -15,8 +15,7 @@ Totems or Patrons.
 | Leaving within 15 s of a player's hit | counts as being killed by them (hearts only) |
 
 **Why these limits.** A floor instead of elimination keeps a losing player in the game. A ceiling of
-15 keeps the leader beatable, especially with Cerberus and Domain health bonuses still to come on
-top.
+15 keeps the leader beatable, with passives such as Thick Skin adding health on top.
 
 ## Against farming
 | Abuse | Protection |
@@ -35,7 +34,7 @@ compared live and never stored.
 
 ## With other systems
 - A **Totem of Undying**, or a rebirth ability, means there was no death: nothing moves and no
-  death is counted against a Totem.
+  wound is counted.
 - **Death degradation** is separate and unchanged: it counts every death, farmed or not.
 - Hearts are a flat change to maximum health, so percentage bonuses apply on top of them.
 - Creative and spectator players are ignored.

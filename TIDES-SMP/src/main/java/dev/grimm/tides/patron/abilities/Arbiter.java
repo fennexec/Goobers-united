@@ -1,16 +1,14 @@
 package dev.grimm.tides.patron.abilities;
 
 import dev.grimm.tides.TidesSMP;
-import dev.grimm.tides.ability.AbilityService;
 import dev.grimm.tides.ability.AbilityState;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.content.TidesContent;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
+import dev.grimm.tides.patron.Kit;
 import dev.grimm.tides.patron.Resonance;
-import dev.grimm.tides.patron.TotemItem;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -22,8 +20,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
@@ -36,23 +32,23 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The Arbiter, a master of the counter: a sword blocks and halves what it meets, a sword raised just
- * before a blow lands parries it outright and stores a charge for a knockback, and the Primal Aspect
- * makes every swing a beast's. It has no skill key: the parry takes the skill's place.
+ * The Arbiter, a master of the counter. Keen Guard: a sword blocks and halves what it meets, a sword
+ * raised just before a blow lands parries it outright and stores a charge for a knockback. The Primal
+ * Aspect makes every swing a beast's. It has no skill: the parry, part of Keen Guard, takes its place.
  */
 public final class Arbiter {
 
-	private static final double[] KNOCKBACK_RESISTANCE = {0.1, 0.2, 0.3, 0.5};
-	private static final double[] PRIMAL_DAMAGE = {0.35, 0.40, 0.50, 0.75};
+	private static final double KNOCKBACK_RESISTANCE = 0.3;
+	private static final double PRIMAL_DAMAGE = 0.50;
 	private static final Identifier PRIMAL = TidesSMP.id("arbiter_primal");
 	private static final Identifier PRIMAL_SPEED = TidesSMP.id("arbiter_primal_speed");
 
 	public static final Ability KEEN_GUARD = Powers.passive("arbiter/keen_guard", context -> List.of(
-			new Ability.Bonus(Attributes.KNOCKBACK_RESISTANCE, "arbiter_poise", KNOCKBACK_RESISTANCE[context.tier()],
+			new Ability.Bonus(Attributes.KNOCKBACK_RESISTANCE, "arbiter_poise", KNOCKBACK_RESISTANCE,
 					Operation.ADD_VALUE)));
 	public static final Ability PRIMAL_ASPECT = Powers.ultimate("arbiter/primal_aspect", Arbiter::primal);
 
-	public static final TotemItem.Abilities ABILITIES = new TotemItem.Abilities(KEEN_GUARD, null, PRIMAL_ASPECT);
+	public static final Kit KIT = new Kit(KEEN_GUARD, null, PRIMAL_ASPECT);
 
 	private static final Map<UUID, Long> RAISED = new HashMap<>();
 	private static final Map<UUID, Boolean> WAS_BLOCKING = new HashMap<>();
@@ -73,8 +69,7 @@ public final class Arbiter {
 		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) ->
 				player.getItemInHand(hand).has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS)
 						&& player.getItemInHand(hand).is(net.minecraft.tags.ItemTags.SWORDS)
-						&& !(EquipmentService.equipment(player).totem().getItem() instanceof TotemItem totem
-								&& totem.patron().equals(TidesContent.ARBITER))
+						&& !canGuard(player, player.getItemInHand(hand))
 						? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			RAISED.clear();
@@ -82,6 +77,17 @@ public final class Arbiter {
 			PRIMALS.clear();
 			LAST_PARRY.clear();
 		});
+	}
+
+	/** True if this entity may raise this item as a guard: a sword, held with Keen Guard. Same answer on client and server. */
+	public static boolean canGuard(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.item.ItemStack stack) {
+		return stack.is(net.minecraft.tags.ItemTags.SWORDS) && entity instanceof net.minecraft.world.entity.player.Player player
+				&& Powers.has(player, KEEN_GUARD);
+	}
+
+	/** Holding a sword up as a guard right now. */
+	public static boolean guarding(net.minecraft.world.entity.LivingEntity entity) {
+		return entity.isUsingItem() && canGuard(entity, entity.getUseItem());
 	}
 
 	/** What a sword blocks with: half of everything from the front, at no cost to the blade. A parry is more. */
@@ -99,12 +105,7 @@ public final class Arbiter {
 	}
 
 	private static boolean mine(ServerPlayer player) {
-		return Powers.follows(player, TidesContent.ARBITER);
-	}
-
-	private static int tier(ServerPlayer player) {
-		var equipment = EquipmentService.equipment(player);
-		return equipment.avatar() ? 3 : TotemItem.stageOf(equipment.totem()).ordinal();
+		return Powers.has(player, KEEN_GUARD);
 	}
 
 	public static boolean primal(ServerPlayer player) {
@@ -119,7 +120,7 @@ public final class Arbiter {
 		// Parry: a sword raised only a moment before the blow lands negates it and gives a charge.
 		if (player.isBlocking() && player.getUseItem().is(net.minecraft.tags.ItemTags.SWORDS)
 				&& Powers.now(player) - RAISED.getOrDefault(player.getUUID(), -1000L)
-						<= Powers.ticks(TidesConfig.get().classes.parryWindow + 0.1 * tier(player))
+						<= Powers.ticks(TidesConfig.get().classes.parryWindow)
 				&& facing(player, attacker(source))) {
 			int max = TidesConfig.get().classes.parryMax;
 			player.setAttached(AbilityState.PARRIES, Math.min(max, charges(player) + 1));
@@ -174,18 +175,17 @@ public final class Arbiter {
 
 	private static boolean primal(AbilityContext context) {
 		ServerPlayer player = context.player();
-		int tier = context.tier();
-		int ticks = Powers.lengthTicks(TidesConfig.get().classes.primalSeconds, context.avatar());
+		int ticks = Powers.ticks(TidesConfig.get().classes.primalSeconds);
 		PRIMALS.put(player.getUUID(), Powers.now(player) + ticks);
-		apply(player, tier);
+		apply(player);
 		Powers.sound(player, SoundEvents.RAVAGER_ROAR, 1.2F, 0.7F);
 		Powers.show("arbiter/active", player, player);
 		return true;
 	}
 
-	private static void apply(ServerPlayer player, int tier) {
+	private static void apply(ServerPlayer player) {
 		player.getAttribute(Attributes.ATTACK_DAMAGE).addOrUpdateTransientModifier(
-				new AttributeModifier(PRIMAL, PRIMAL_DAMAGE[tier], Operation.ADD_MULTIPLIED_TOTAL));
+				new AttributeModifier(PRIMAL, PRIMAL_DAMAGE, Operation.ADD_MULTIPLIED_TOTAL));
 		player.getAttribute(Attributes.ATTACK_SPEED).addOrUpdateTransientModifier(
 				new AttributeModifier(PRIMAL_SPEED, 0.2, Operation.ADD_MULTIPLIED_TOTAL));
 	}
@@ -195,7 +195,7 @@ public final class Arbiter {
 		player.getAttribute(Attributes.ATTACK_SPEED).removeModifier(PRIMAL_SPEED);
 	}
 
-	/** In the Primal Aspect each blow also cleaves nearby enemies, and an Awakened beast heals. */
+	/** Keen Guard's charged blow, and in the Primal Aspect each blow also cleaves nearby enemies. */
 	private static void afterDamage(LivingEntity victim, DamageSource source, float base, float taken,
 			boolean blocked) {
 		// Keen Guard: the next blow spends the parry charges, throwing its target back.
@@ -224,9 +224,6 @@ public final class Arbiter {
 			}
 			level.sendParticles(ParticleTypes.SWEEP_ATTACK, victim.getX(), victim.getY() + 1, victim.getZ(), 1, 0, 0,
 					0, 0);
-			if (EquipmentService.equipment(player).avatar()) {
-				player.heal(taken * 0.15F);
-			}
 		} finally {
 			cleaving = false;
 		}
@@ -246,7 +243,7 @@ public final class Arbiter {
 				player.setAttached(AbilityState.PARRIES, 0);
 			}
 			Long until = PRIMALS.get(id);
-			if (until != null && (until <= now || !player.isAlive() || !mine(player))) {
+			if (until != null && (until <= now || !player.isAlive())) {
 				PRIMALS.remove(id);
 				clearPrimal(player);
 			}

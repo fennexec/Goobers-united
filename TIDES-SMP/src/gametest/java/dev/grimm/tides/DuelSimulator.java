@@ -1,10 +1,8 @@
 package dev.grimm.tides;
 
 import dev.grimm.tides.ability.AbilityService;
-import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.patron.AbilitySlot;
-import dev.grimm.tides.patron.Resonance;
-import dev.grimm.tides.patron.TotemItem;
+import dev.grimm.tides.patron.Patron;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -51,7 +49,7 @@ final class DuelSimulator {
 
 	private DuelSimulator() {}
 
-	static void run(GameTestHelper context, Item first, Item second, Kit kit) {
+	static void run(GameTestHelper context, Patron first, Patron second, Kit kit) {
 		Arena arena = new Arena(context, 60);
 		ServerPlayer a = arena.player(0, 0);
 		ServerPlayer b = arena.player(0, 2);
@@ -59,10 +57,10 @@ final class DuelSimulator {
 		b.setYHeadRot(180);
 		a.removeAttached(dev.grimm.tides.equipment.TidesAttachments.COMBAT_UNTIL);
 		if (first != null) {
-			Arena.equip(a, first, 3);
+			Arena.equip(a, first);
 		}
 		if (second != null) {
-			Arena.equip(b, second, 3);
+			Arena.equip(b, second);
 		}
 		gear(a, kit);
 		gear(b, kit);
@@ -71,8 +69,8 @@ final class DuelSimulator {
 		}
 		a.setHealth(a.getMaxHealth());
 		b.setHealth(b.getMaxHealth());
-		String name = (first == null ? "none" : ((TotemItem) first).patron().id().getPath()) + ","
-				+ (second == null ? "none" : ((TotemItem) second).patron().id().getPath()) + "," + kit;
+		String name = (first == null ? "none" : first.id().getPath()) + ","
+				+ (second == null ? "none" : second.id().getPath()) + "," + kit;
 		double[] damageDealt = new double[2];
 		float[] lastHealth = {a.getHealth(), b.getHealth()};
 		boolean[] done = {false};
@@ -126,12 +124,10 @@ final class DuelSimulator {
 			return;
 		}
 		AbilityService.activate(player, AbilitySlot.UTILITY);
-		if (dev.grimm.tides.equipment.EquipmentService.equipment(player).totem().getItem() instanceof TotemItem) {
-			AbilityService.activate(player, AbilitySlot.ACTIVE);
-		}
+		AbilityService.activate(player, AbilitySlot.ACTIVE);
 	}
 
-	private static void gear(ServerPlayer player, Kit kit) {
+	static void gear(ServerPlayer player, Kit kit) {
 		var registry = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
 		boolean enchanted = kit != Kit.IRON;
 		Item[][] pieces = {
@@ -173,7 +169,7 @@ final class DuelSimulator {
 		arena.finish();
 	}
 
-	private static Object get(Object target, String field) {
+	static Object get(Object target, String field) {
 		try {
 			Field f = find(target.getClass(), field);
 			return f.get(target);
@@ -182,7 +178,7 @@ final class DuelSimulator {
 		}
 	}
 
-	private static void set(Object target, String field, Object value) {
+	static void set(Object target, String field, Object value) {
 		try {
 			find(target.getClass(), field).set(target, value);
 		} catch (ReflectiveOperationException e) {

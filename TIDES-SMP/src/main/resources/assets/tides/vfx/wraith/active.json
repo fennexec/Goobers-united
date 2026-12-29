@@ -1,11 +1,191 @@
 {
-	"duration": 64,
+	"duration": 66,
 	"actors": [
 		{
 			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/rune_ring.png",
+			"start": 0,
+			"duration": 64,
+			"anchor": "target",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.06,
+						0
+					],
+					"scale": 0.8,
+					"ease": "out"
+				},
+				{
+					"time": 10,
+					"offset": [
+						0,
+						0.06,
+						0
+					],
+					"scale": 12.0,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.55,
+			"fade_in": 2,
+			"fade_out": 14,
+			"spin": 2
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/rune_ring.png",
+			"start": 0,
+			"duration": 64,
+			"anchor": "target",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.07,
+						0
+					],
+					"scale": 0.6,
+					"ease": "out"
+				},
+				{
+					"time": 12,
+					"offset": [
+						0,
+						0.07,
+						0
+					],
+					"scale": 8.0,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#FFFFFF",
+			"alpha": 0.5,
+			"fade_in": 2,
+			"fade_out": 14,
+			"spin": -3
+		},
+		{
+			"model": "tides:vfx/common/gyro",
 			"texture": "tides:textures/entity/vfx/common/ring.png",
 			"start": 0,
-			"duration": 60,
+			"duration": 62,
+			"anchor": "target",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						1,
+						0
+					],
+					"scale": 0.5,
+					"ease": "out"
+				},
+				{
+					"time": 10,
+					"offset": [
+						0,
+						1,
+						0
+					],
+					"scale": 5.0,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#FFFFFF",
+			"alpha": 0.4,
+			"fade_in": 2,
+			"fade_out": 16,
+			"spin": 5
+		},
+		{
+			"model": "tides:vfx/common/column",
+			"texture": "tides:textures/entity/vfx/common/beam.png",
+			"start": 0,
+			"duration": 64,
+			"anchor": "target",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.6,
+					"ease": "out"
+				},
+				{
+					"time": 12,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 1.1,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.5,
+			"fade_in": 4,
+			"fade_out": 20,
+			"spin": 3
+		},
+		{
+			"model": "tides:vfx/common/shards",
+			"texture": "tides:textures/entity/vfx/common/shard.png",
+			"start": 6,
+			"duration": 40,
+			"anchor": "target",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.5,
+					"ease": "out"
+				},
+				{
+					"time": 39,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 3.2,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#8FE8D8",
+			"alpha": 0.7,
+			"fade_in": 2,
+			"fade_out": 16,
+			"spin": 2
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/star.png",
+			"start": 0,
+			"duration": 24,
 			"anchor": "target",
 			"path": [
 				{
@@ -15,35 +195,26 @@
 						0.08,
 						0
 					],
-					"scale": 1.0,
+					"scale": 0.5,
 					"ease": "out"
 				},
 				{
-					"time": 8,
+					"time": 23,
 					"offset": [
 						0,
 						0.08,
 						0
 					],
-					"scale": 12.0,
+					"scale": 6.0,
 					"ease": "out"
-				},
-				{
-					"time": 59,
-					"offset": [
-						0,
-						0.08,
-						0
-					],
-					"scale": 12.0
 				}
 			],
 			"face": "forward",
 			"fullbright": true,
-			"tint": "#A8B0BC",
-			"alpha": 0.5,
-			"fade_in": 2,
-			"fade_out": 12
+			"tint": "#FFFFFF",
+			"alpha": 0.9,
+			"fade_in": 0,
+			"fade_out": 10
 		}
 	],
 	"cues": [
@@ -60,11 +231,71 @@
 			"time": 0,
 			"anchor": "target",
 			"particles": {
-				"particle": "minecraft:soul",
+				"particle": "tides:wisp",
+				"count": 40,
+				"spread": 9.0,
+				"speed": 0.15,
+				"shape": "ring",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "target",
+			"particles": {
+				"particle": "tides:glint",
+				"count": 10,
+				"spread": 0.5,
+				"speed": 0.4,
+				"shape": "scatter",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "target",
+			"particles": {
+				"particle": "minecraft:totem_of_undying",
 				"count": 30,
-				"spread": 0.8,
-				"speed": 0.2,
-				"shape": "ring"
+				"spread": 2.0,
+				"speed": 0.3,
+				"shape": "scatter"
+			}
+		},
+		{
+			"time": 14,
+			"anchor": "target",
+			"particles": {
+				"particle": "tides:mote",
+				"count": 18,
+				"spread": 8.0,
+				"speed": 0.08,
+				"shape": "rise",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 30,
+			"anchor": "target",
+			"particles": {
+				"particle": "tides:mote",
+				"count": 18,
+				"spread": 8.0,
+				"speed": 0.08,
+				"shape": "rise",
+				"color": "#7FE0E8"
+			}
+		},
+		{
+			"time": 46,
+			"anchor": "target",
+			"particles": {
+				"particle": "tides:mote",
+				"count": 18,
+				"spread": 8.0,
+				"speed": 0.08,
+				"shape": "rise",
+				"color": "#7FE0E8"
 			}
 		}
 	]

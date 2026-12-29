@@ -10,7 +10,6 @@ import dev.grimm.tides.frame.Frames;
 import dev.grimm.tides.network.TidesNetworking;
 import dev.grimm.tides.patron.AbilitySlot;
 import dev.grimm.tides.patron.Resonance;
-import dev.grimm.tides.patron.TotemItem;
 import dev.grimm.tides.patron.Wounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -23,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * {@code /totem}: everything a player may do. With no argument it opens the equipment screen; the
+ * {@code /abilities}: everything a player may do. With no argument it opens the abilities menu; the
  * rest answer "what is my state" and use abilities without a key. Operators may add a player.
  */
 public final class PlayerCommands {
@@ -31,7 +30,7 @@ public final class PlayerCommands {
 	private PlayerCommands() {}
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-		var root = Commands.literal("totem").executes(context -> {
+		var root = Commands.literal("abilities").executes(context -> {
 			EquipmentMenu.open(context.getSource().getPlayerOrException());
 			return 1;
 		});
@@ -50,14 +49,14 @@ public final class PlayerCommands {
 	}
 
 	private static Component info(ServerPlayer player) {
-		var equipment = EquipmentService.equipment(player);
-		if (!(equipment.totem().getItem() instanceof TotemItem totem)) {
-			return Component.translatable("command.tides.info.none");
+		var loadout = dev.grimm.tides.ability.LoadoutService.loadout(player);
+		Component[] chosen = new Component[AbilitySlot.values().length];
+		for (AbilitySlot slot : AbilitySlot.values()) {
+			var entry = dev.grimm.tides.ability.LoadoutService.equipped(player, slot);
+			chosen[slot.ordinal()] = entry == null ? Component.translatable("command.tides.info.empty") : entry.name();
 		}
-		return Component.translatable("command.tides.info", totem.patron().id().getPath().toUpperCase(Locale.ROOT).charAt(0)
-						+ totem.patron().id().getPath().substring(1),
-				TotemItem.stageOf(equipment.totem()).displayName(), Resonance.value(player), Resonance.max(),
-				Wounds.get(player), equipment.frames().size());
+		return Component.translatable("command.tides.info", chosen[0], chosen[1], chosen[2], loadout.known().size(),
+				Resonance.value(player), Resonance.max(), Wounds.get(player), EquipmentService.equipment(player).frames().size());
 	}
 
 	private static Component frames(ServerPlayer player) {

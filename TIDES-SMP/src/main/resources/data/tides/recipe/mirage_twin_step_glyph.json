@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:amethyst_shard",
+		"B": "minecraft:fermented_spider_eye",
+		"C": "minecraft:book"
+	},
+	"pattern": [
+		" A ",
+		"BCB",
+		" A "
+	],
+	"result": {
+		"id": "tides:mirage_twin_step_glyph"
+	}
+}

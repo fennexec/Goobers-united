@@ -16,11 +16,6 @@ public interface Ability {
 	/** Stable ID. Cooldowns are saved under it, so never rename it. */
 	Identifier id();
 
-	/** The stage that unlocks this ability, or null for the usual stage of its slot. */
-	default @org.jspecify.annotations.Nullable TotemStage unlocksAt() {
-		return null;
-	}
-
 	/** True for an Ultimate: it needs a full Art gauge, spends all of it, and has no cooldown. */
 	default boolean usesGauge() {
 		return false;
@@ -49,7 +44,7 @@ public interface Ability {
 		return false;
 	}
 
-	/** Passive abilities: called every server tick while the Totem is equipped. */
+	/** Passive abilities: called every server tick while equipped. */
 	default void tick(AbilityContext context) {}
 
 	/** Passive abilities: attribute changes that apply right now. They are removed when they end. */
@@ -60,6 +55,6 @@ public interface Ability {
 	/** An attribute change; {@code key} tells apart two changes to the same attribute. */
 	record Bonus(Holder<Attribute> attribute, String key, double amount, AttributeModifier.Operation operation) {}
 
-	/** Passive abilities: undo lasting effects. Also called on leaving the server. */
+	/** Passive abilities: undo lasting effects when taken off. Also called on leaving the server. */
 	default void onLost(ServerPlayer player) {}
 }

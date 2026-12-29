@@ -1,0 +1,160 @@
+{
+	"duration": 26,
+	"actors": [
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/star.png",
+			"start": 0,
+			"duration": 18,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.4,
+					"ease": "out"
+				},
+				{
+					"time": 17,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 3.6,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#FFD86B",
+			"alpha": 0.95,
+			"fade_in": 0,
+			"fade_out": 8
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/hex_ring.png",
+			"start": 0,
+			"duration": 22,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 21,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 4.6,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#7FA8C9",
+			"alpha": 0.9,
+			"fade_in": 0,
+			"fade_out": 10,
+			"spin": 2
+		},
+		{
+			"model": "tides:vfx/common/shards",
+			"texture": "tides:textures/entity/vfx/common/shard.png",
+			"start": 0,
+			"duration": 18,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 17,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 1.8,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#7FA8C9",
+			"alpha": 0.9,
+			"fade_in": 0,
+			"fade_out": 8,
+			"spin": 3
+		}
+	],
+	"cues": [
+		{
+			"time": 0,
+			"anchor": "source",
+			"sound": {
+				"id": "tides:vfx.bulwark.slam",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:veil",
+				"count": 4,
+				"spread": 2.0,
+				"speed": 0.1,
+				"shape": "ring",
+				"color": "#8C9CAF"
+			},
+			"shake": 0.9
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:veil",
+				"count": 7,
+				"spread": 4.0,
+				"speed": 0.3,
+				"shape": "ring",
+				"color": "#8C9CAF"
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:shard",
+				"count": 14,
+				"spread": 1.5,
+				"speed": 0.35,
+				"shape": "scatter",
+				"color": "#ABC6DE"
+			}
+		}
+	]
+}

@@ -2,7 +2,6 @@ package dev.grimm.tides.patron;
 
 import dev.grimm.tides.ability.AbilityService;
 import dev.grimm.tides.config.TidesConfig;
-import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.equipment.TidesAttachments;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,9 +9,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * What dying costs a Totem-bearer: a wound, up to a maximum. Wounds lengthen cooldowns and slow
- * Resonance, and take nothing away. They are healed with Ash of Mending at the Totem Shrine that
- * holds the bearer's Totem, and by nothing else.
+ * What dying costs anyone with an ability equipped: a wound, up to a maximum. Wounds lengthen
+ * cooldowns and slow the Art gauge, and take nothing away. Ash of Mending heals them, and nothing else.
  */
 public final class Wounds {
 
@@ -33,10 +31,10 @@ public final class Wounds {
 		player.setAttached(TidesAttachments.WOUNDS, clamped);
 	}
 
-	/** A bearer died: wound them if the cause counts. */
+	/** A player died: wound them if the cause counts. */
 	public static void onDeath(ServerPlayer player, DamageSource source) {
 		TidesConfig.Wounds rules = TidesConfig.get().wounds;
-		if (!rules.enabled || !(EquipmentService.equipment(player).totem().getItem() instanceof TotemItem)) {
+		if (!rules.enabled || !dev.grimm.tides.ability.LoadoutService.hasAny(player)) {
 			return;
 		}
 		boolean byPlayer = source != null && source.getEntity() instanceof Player killer && killer != player

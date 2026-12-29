@@ -4,11 +4,9 @@ import dev.grimm.tides.ability.AbilityService;
 import dev.grimm.tides.ability.Targeting;
 import dev.grimm.tides.config.TidesConfig;
 import dev.grimm.tides.content.TidesContent;
-import dev.grimm.tides.equipment.EquipmentService;
-import dev.grimm.tides.equipment.TidesAttachments;
 import dev.grimm.tides.patron.Ability;
 import dev.grimm.tides.patron.AbilityContext;
-import dev.grimm.tides.patron.TotemItem;
+import dev.grimm.tides.patron.Kit;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +25,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -36,19 +33,19 @@ import java.util.List;
  */
 public final class Drifter {
 
-	private static final double[] REACH = {20, 24, 28, 36};
-	private static final float[] SPIKE = {12, 15, 18, 24};
-	private static final double[] STEP = {0.01, 0.015, 0.02, 0.03};
+	private static final double REACH = 28;
+	private static final float SPIKE = 18;
+	private static final double STEP = 0.02;
 	private static final String WIND = "drifter/second_wind";
 
 	public static final Ability SECOND_WIND = Powers.passive(WIND, context -> List.of(
 			new Ability.Bonus(Attributes.STEP_HEIGHT, "drifter_stride", 0.4, Operation.ADD_VALUE),
-			new Ability.Bonus(Attributes.MOVEMENT_SPEED, "drifter_pace", STEP[context.tier()],
+			new Ability.Bonus(Attributes.MOVEMENT_SPEED, "drifter_pace", STEP,
 					Operation.ADD_MULTIPLIED_TOTAL)));
 	public static final Ability GRAPPLE_CLAW = Powers.skill("drifter/grapple_claw", Drifter::grapple);
 	public static final Ability SIEGE_SPIKE = Powers.ultimate("drifter/siege_spike", Drifter::spike);
 
-	public static final TotemItem.Abilities ABILITIES = new TotemItem.Abilities(SECOND_WIND, GRAPPLE_CLAW, SIEGE_SPIKE);
+	public static final Kit KIT = new Kit(SECOND_WIND, GRAPPLE_CLAW, SIEGE_SPIKE);
 
 	private Drifter() {}
 
@@ -110,14 +107,9 @@ public final class Drifter {
 		});
 	}
 
-	private static int tier(ServerPlayer player) {
-		var equipment = EquipmentService.equipment(player);
-		return equipment.avatar() ? 3 : TotemItem.stageOf(equipment.totem()).ordinal();
-	}
-
 	/** Second Wind: the first deadly blow in a long while leaves the Drifter standing. */
 	private static boolean allowDeath(LivingEntity entity, DamageSource source, float amount) {
-		if (!(entity instanceof ServerPlayer player) || !Powers.follows(player, TidesContent.DRIFTER)
+		if (!(entity instanceof ServerPlayer player) || !Powers.has(player, SECOND_WIND)
 				|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return true;
 		}
@@ -125,7 +117,7 @@ public final class Drifter {
 			return true;
 		}
 		Powers.cooldown(player, WIND, 0, TidesConfig.get().classes.secondWind);
-		player.setHealth(Math.min(player.getMaxHealth(), 6 + tier(player) * 2));
+		player.setHealth(Math.min(player.getMaxHealth(), 10));
 		player.removeAllEffects();
 		player.clearFire();
 		player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, Powers.ticks(TidesConfig.get().classes.secondWindRegenSeconds), 2));
@@ -149,10 +141,16 @@ public final class Drifter {
 		AABB box = new AABB(eye, stop).inflate(1.5);
 		for (Entity entity : level.getEntities(player, box, e -> e instanceof LivingEntity living && living.isAlive()
 				&& !living.isSpectator())) {
-			var hit = entity.getBoundingBox().inflate(0.3).clip(eye, stop);
-			if (hit.isPresent() && hit.get().distanceToSqr(eye) < best) {
-				best = hit.get().distanceToSqr(eye);
-				nearest = (LivingEntity) entity;
+			// A Dragon is hit through its parts: its own box is sixteen blocks wide, and you may stand in it.
+			var boxes = entity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon dragon
+					? java.util.Arrays.stream(dragon.getSubEntities()).map(part -> part.getBoundingBox()).toList()
+					: java.util.List.of(entity.getBoundingBox());
+			for (AABB candidate : boxes) {
+				var hit = candidate.inflate(0.3).clip(eye, stop);
+				if (hit.isPresent() && hit.get().distanceToSqr(eye) < best) {
+					best = hit.get().distanceToSqr(eye);
+					nearest = (LivingEntity) entity;
+				}
 			}
 		}
 		return new Aim(nearest != null ? eye.add(player.getLookAngle().scale(Math.sqrt(best))) : stop, nearest);
@@ -174,8 +172,8 @@ public final class Drifter {
 	private static boolean grapple(AbilityContext context) {
 		ServerPlayer player = context.player();
 		ServerLevel level = (ServerLevel) player.level();
-		Aim aim = aim(player, REACH[context.tier()]);
-		boolean noTarget = aim.entity() == null && aim.point().distanceTo(player.getEyePosition()) >= REACH[context.tier()] - 0.5;
+		Aim aim = aim(player, REACH);
+		boolean noTarget = aim.entity() == null && aim.point().distanceTo(player.getEyePosition()) >= REACH - 0.5;
 		if (noTarget) {
 			player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.tides.nothing_to_grab"));
 			return false;
@@ -184,7 +182,7 @@ public final class Drifter {
 		Vec3 line = aim.point().subtract(start);
 		for (int i = 1; i < line.length(); i++) {
 			Vec3 p = start.add(line.normalize().scale(i));
-			level.sendParticles(ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+			level.sendParticles(Powers.glint(Powers.DRIFTER), p.x, p.y, p.z, 1, 0, 0, 0, 0);
 		}
 		LivingEntity target = aim.entity();
 		// Anything is dragged to the Drifter, except a creature with a boss bar: it drags the Drifter to it.
@@ -207,7 +205,7 @@ public final class Drifter {
 			player.resetFallDistance();
 			GRAPPLING.put(player.getUUID(), Powers.now(player));
 		}
-		Powers.cooldown(player, "drifter/grapple_claw", 0, Math.max(3.0, TidesConfig.get().classes.grapple - context.tier()));
+		Powers.cooldown(player, "drifter/grapple_claw", 0, TidesConfig.get().classes.grapple);
 		Powers.sound(player, SoundEvents.FISHING_BOBBER_RETRIEVE, 1.2F, 0.7F);
 		Powers.show("drifter/utility", player, target != null ? target : player);
 		return true;
@@ -218,33 +216,28 @@ public final class Drifter {
 	private static boolean spike(AbilityContext context) {
 		ServerPlayer player = context.player();
 		ServerLevel level = (ServerLevel) player.level();
-		Aim aim = aim(player, REACH[context.tier()]);
+		Aim aim = aim(player, REACH);
 		Vec3 at = aim.point();
-		float damage = SPIKE[context.tier()];
-		double radius = context.avatar() ? 4.5 : 3.5;
+		float damage = SPIKE;
+		double radius = 3.5;
 		DamageSource source = Powers.source(player, Powers.damage("siege"));
 		for (LivingEntity target : Targeting.harmfulTargets(player, AABB.ofSize(at, radius * 2, radius * 2, radius * 2))) {
-			if (target.position().add(0, target.getBbHeight() / 2, 0).distanceTo(at) <= radius) {
-				target.hurtServer(level, source, damage);
+			if (Powers.reach(target, at) <= radius) {
+				target.hurt(source, damage);
 				Vec3 away = target.position().subtract(at).multiply(1, 0, 1).normalize();
 				Powers.launch(target, away.scale(0.9).add(0, 0.35, 0));
-				if (context.avatar()) {
-					// Awakened: it pins what it hits in place.
-					dev.grimm.tides.combat.Stun.apply(target, Powers.ticks(TidesConfig.get().classes.pinSeconds));
-				}
 			}
 		}
 		Vec3 line = at.subtract(player.getEyePosition());
 		for (int i = 2; i < line.length(); i += 1) {
 			Vec3 p = player.getEyePosition().add(line.normalize().scale(i));
-			level.sendParticles(ParticleTypes.FIREWORK, p.x, p.y - 0.2, p.z, 1, 0, 0, 0, 0);
+			level.sendParticles(Powers.glint(Powers.DRIFTER), p.x, p.y - 0.2, p.z, 1, 0, 0, 0, 0);
 		}
-		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+		level.sendParticles(Powers.veil(Powers.DRIFTER), at.x, at.y, at.z, 3, radius / 3, 0.3, radius / 3, 0);
+		Powers.impact(level, at, radius, 1.1F);
 		Powers.sound(player, SoundEvents.GENERIC_EXPLODE.value(), 1.6F, 0.8F);
-		if (!context.avatar()) {
-			// Without the Awakened grip the stake kicks back.
-			Powers.launch(player, line.normalize().scale(-1.0).add(0, 0.25, 0));
-		}
+		// The stake kicks back.
+		Powers.launch(player, line.normalize().scale(-1.0).add(0, 0.25, 0));
 		// The ring marks where the stake lands.
 		dev.grimm.tides.vfx.Vfx.playAt(dev.grimm.tides.TidesSMP.id("drifter/active"), level, at, at);
 		dev.grimm.tides.vfx.SurfaceMark.mark(level, at, at.subtract(player.getEyePosition()), radius + 0.5, 0x7FBF6A, 30);

@@ -1,0 +1,206 @@
+{
+	"duration": 26,
+	"actors": [
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/star.png",
+			"start": 0,
+			"duration": 18,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.4,
+					"ease": "out"
+				},
+				{
+					"time": 17,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 3.8,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#FFC060",
+			"alpha": 0.95,
+			"fade_in": 0,
+			"fade_out": 8
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/ring.png",
+			"start": 0,
+			"duration": 16,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 15,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 5.0,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#E0583C",
+			"alpha": 0.9,
+			"fade_in": 0,
+			"fade_out": 8
+		},
+		{
+			"model": "tides:vfx/common/slash",
+			"texture": "tides:textures/entity/vfx/common/crescent.png",
+			"start": 0,
+			"duration": 14,
+			"anchor": "source",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.1,
+						1.2
+					],
+					"scale": 1.8,
+					"ease": "out"
+				},
+				{
+					"time": 12,
+					"offset": [
+						0,
+						0.1,
+						2.0
+					],
+					"scale": 3.4,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#E98A76",
+			"alpha": 0.95,
+			"fade_in": 0,
+			"fade_out": 8
+		},
+		{
+			"model": "tides:vfx/common/shards",
+			"texture": "tides:textures/entity/vfx/common/shard.png",
+			"start": 0,
+			"duration": 18,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 17,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 2.0,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#E0583C",
+			"alpha": 0.9,
+			"fade_in": 0,
+			"fade_out": 8,
+			"spin": 3
+		}
+	],
+	"cues": [
+		{
+			"time": 0,
+			"anchor": "source",
+			"sound": {
+				"id": "tides:vfx.marauder.utility",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:shard",
+				"count": 24,
+				"spread": 1.5,
+				"speed": 0.45,
+				"shape": "scatter",
+				"color": "#E7816C"
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:wisp",
+				"count": 16,
+				"spread": 1.4,
+				"speed": 0.15,
+				"shape": "ring",
+				"color": "#E0583C"
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:veil",
+				"count": 2,
+				"spread": 0.8,
+				"speed": 0.0,
+				"shape": "scatter",
+				"color": "#B0736B"
+			},
+			"shake": 0.8
+		},
+		{
+			"time": 2,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:veil",
+				"count": 10,
+				"spread": 1.6,
+				"speed": 0.15,
+				"shape": "ring",
+				"color": "#B0736B"
+			}
+		}
+	]
+}

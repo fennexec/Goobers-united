@@ -2,7 +2,6 @@ package dev.grimm.tides;
 
 import dev.grimm.tides.ability.AbilityService;
 import dev.grimm.tides.ally.AllyService;
-import dev.grimm.tides.content.TidesContent;
 import dev.grimm.tides.equipment.EquipmentService;
 import dev.grimm.tides.patron.AbilitySlot;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -10,7 +9,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
@@ -59,22 +57,13 @@ final class Arena {
 		return mob;
 	}
 
-	/** Equip a Totem and raise it through the items, as far as {@code stage}; 4 adds the Soul. */
-	static void equip(ServerPlayer player, Item totem, int stage) {
-		// Upgrades are refused in combat, and these tests are not about that.
+	/** Learn and choose all of a patron's abilities, as {@code /tides class} does. */
+	static void equip(ServerPlayer player, dev.grimm.tides.patron.Patron patron) {
+		// Choosing is refused in combat, and these tests are not about that.
 		player.removeAttached(dev.grimm.tides.equipment.TidesAttachments.COMBAT_UNTIL);
 		// Test players are kept between runs, with whatever cooldowns the last run left.
 		player.removeAttached(dev.grimm.tides.equipment.TidesAttachments.COOLDOWNS);
-		EquipmentService.setTotem(player, new ItemStack(totem));
-		if (stage >= 2) {
-			TestPlayers.use(player, new ItemStack(TidesContent.SEED_OF_LIFE));
-		}
-		if (stage >= 3) {
-			TestPlayers.use(player, new ItemStack(TidesContent.DEMON_HEART));
-		}
-		if (stage >= 4) {
-			TestPlayers.use(player, new ItemStack(TidesContent.SOUL_OF_THE_END));
-		}
+		dev.grimm.tides.command.AdminCommands.equipKit(player, patron);
 		AbilityService.tickPassive(player);
 	}
 

@@ -1,0 +1,12 @@
+{
+	"replace": false,
+	"values": [
+		"tides:siege",
+		"tides:echo",
+		"tides:counter",
+		"tides:gust",
+		"tides:banner",
+		"tides:piercing",
+		"tides:spell"
+	]
+}
