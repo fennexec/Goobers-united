@@ -253,8 +253,15 @@ Example: `/tides config set classes.spirit 30` makes Call the Fallen a 30 second
 
 ## Install and run
 
-**Requirements:** Minecraft **26.4**, [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer, and
-[Fabric API](https://modrinth.com/mod/fabric-api) 0.169.4+26.4. GeckoLib is bundled in the jar.
+**Requirements:**
+
+| Dependency | Version | You install it? |
+|---|---|---|
+| [Minecraft: Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition) | 26.4 | yes |
+| [Java](https://adoptium.net/) | 25 or newer | yes (the launcher usually brings it) |
+| [Fabric Loader](https://fabricmc.net/use/installer/) ([source](https://github.com/FabricMC/fabric-loader)) | 0.20.1 or newer | yes |
+| [Fabric API](https://modrinth.com/mod/fabric-api) | 0.169.4+26.4 or newer | yes, in `mods/` |
+| [GeckoLib](https://modrinth.com/mod/geckolib) ([source](https://github.com/bernie-g/geckolib)) | 5.6-alpha-1 | no, it is bundled in the jar |
 
 - **Jar:** download `tides-smp-0.1.0-alpha.1.jar` from the [Releases](../../releases) page (the release is tagged `tides-v0.1.0-alpha.1`).
 - **Players:** put the mod jar in `mods/`.

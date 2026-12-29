@@ -254,9 +254,16 @@ Example: `/tides config set classes.spirit 30` makes Call the Fallen a 30 second
 
 ## Install and run
 
-**Requirements:** Minecraft **1.21.1** with [NeoForge](https://neoforged.net/) 21.1.268 or newer (the 21.1
-line). GeckoLib is bundled in the jar. This is the NeoForge port; the Fabric version for Minecraft 26.4 is
-kept separately.
+**Requirements:**
+
+| Dependency | Version | You install it? |
+|---|---|---|
+| [Minecraft: Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition) | 1.21.1 | yes |
+| [Java](https://adoptium.net/) | 21 or newer | yes (the launcher usually brings it) |
+| [NeoForge](https://neoforged.net/) ([source](https://github.com/neoforged/NeoForge)) | 21.1.268 or newer (the 21.1 line) | yes |
+| [GeckoLib](https://modrinth.com/mod/geckolib) ([source](https://github.com/bernie-g/geckolib)) | bundled version | no, it is bundled in the jar; if you also install it, NeoForge uses the newer copy |
+
+This is the NeoForge build; the Fabric build for Minecraft 26.4 is in `TIDES-SMP` in the same repository.
 
 - **Jar:** `tides-smp-neoforge-1.21.1-0.1.0-alpha.1.jar`, built with `./gradlew build` (see below).
 - **Players:** put the mod jar in `mods/` of a NeoForge 1.21.1 profile.
