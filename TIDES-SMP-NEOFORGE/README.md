@@ -265,7 +265,7 @@ Example: `/tides config set classes.spirit 30` makes Call the Fallen a 30 second
 
 This is the NeoForge build; the Fabric build for Minecraft 26.4 is in `TIDES-SMP` in the same repository.
 
-- **Jar:** `tides-smp-neoforge-1.21.1-0.1.0-alpha.1.jar`, built with `./gradlew build` (see below).
+- **Jar:** download `tides-smp-neoforge-1.21.1-0.1.0-alpha.1.jar` from the [release page](https://github.com/fennexec/Goobers-united/releases/tag/tides-v0.1.0-alpha.1-glyphs) ([all releases](https://github.com/fennexec/Goobers-united/releases)), or build it with `./gradlew build` (see below).
 - **Players:** put the mod jar in `mods/` of a NeoForge 1.21.1 profile.
 - **Server:** put the same jar in a NeoForge 1.21.1 server's `mods/` folder. Everyone who joins needs the mod.
 - **Textures:** the item, HUD and menu art are normal resource-pack files under

@@ -263,7 +263,7 @@ Example: `/tides config set classes.spirit 30` makes Call the Fallen a 30 second
 | [Fabric API](https://modrinth.com/mod/fabric-api) | 0.169.4+26.4 or newer | yes, in `mods/` |
 | [GeckoLib](https://modrinth.com/mod/geckolib) ([source](https://github.com/bernie-g/geckolib)) | 5.6-alpha-1 | no, it is bundled in the jar |
 
-- **Jar:** download `tides-smp-0.1.0-alpha.1.jar` from the [Releases](../../releases) page (the release is tagged `tides-v0.1.0-alpha.1`).
+- **Jar:** download `tides-smp-0.1.0-alpha.1.jar` from the [release page](https://github.com/fennexec/Goobers-united/releases/tag/tides-v0.1.0-alpha.1-glyphs) ([all releases](https://github.com/fennexec/Goobers-united/releases)).
 - **Players:** put the mod jar in `mods/`.
 - **Server:** put the same jar and Fabric API in the server's `mods/` folder. Everyone who joins needs the mod.
 - **Textures:** the item, HUD and menu art are normal resource-pack files under
