@@ -1,0 +1,35 @@
+{
+	"schemaVersion": 1,
+	"id": "tides",
+	"version": "${version}",
+	"name": "Tides SMP",
+	"description": "Eight classes with an Art gauge, Frames, Lifesteal, allies and contracts for survival multiplayer. Inspired by Elden Ring: Nightreign.",
+	"authors": [
+		"Grimm"
+	],
+	"license": "CC0-1.0",
+	"icon": "assets/tides/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.grimm.tides.TidesSMP"
+		],
+		"client": [
+			"dev.grimm.tides.client.TidesSMPClient"
+		]
+	},
+	"mixins": [
+		"tides.mixins.json",
+		{
+			"config": "tides.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "1.21.9",
+		"java": ">=21",
+		"fabric-api": "*",
+		"geckolib": ">=5.3-alpha-3"
+	}
+}

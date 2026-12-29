@@ -1,0 +1,27 @@
+{
+	"required": true,
+	"package": "dev.grimm.tides.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"BlocksAttacksMixin",
+		"BowItemMixin",
+		"BundleContentsMixin",
+		"CrafterBlockMixin",
+		"CraftingMenuMixin",
+		"CrossbowItemMixin",
+		"DimensionDataStorageMixin",
+		"LivingEntityMixin",
+		"MobMixin",
+		"ResultSlotMixin",
+		"ServerPlayerMixin",
+		"SlotMixin",
+		"ShulkerBoxBlockEntityMixin",
+		"ShulkerBoxSlotMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

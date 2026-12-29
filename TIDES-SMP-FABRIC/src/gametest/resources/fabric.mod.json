@@ -1,0 +1,44 @@
+{
+	"schemaVersion": 1,
+	"id": "tides-test",
+	"version": "${version}",
+	"name": "Tides Game Tests",
+	"description": "Game tests for TIDES SMP, including test-only content added the way new content would be",
+	"license": "CC0-1.0",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.grimm.tides.ExpansionContent"
+		],
+		"fabric-client-gametest": [
+			"dev.grimm.tides.ClientGameTest"
+		],
+		"fabric-gametest": [
+			"dev.grimm.tides.TidesGameTest",
+			"dev.grimm.tides.AllyGameTest",
+			"dev.grimm.tides.AllyCommandGameTest",
+			"dev.grimm.tides.ContentGameTest",
+			"dev.grimm.tides.ContractGameTest",
+			"dev.grimm.tides.DeathGameTest",
+			"dev.grimm.tides.LifestealGameTest",
+			"dev.grimm.tides.AbilityGameTest",
+			"dev.grimm.tides.LoadoutGameTest",
+			"dev.grimm.tides.BossBalanceGameTest",
+			"dev.grimm.tides.ResonanceGameTest",
+			"dev.grimm.tides.NightfarerGameTest",
+			"dev.grimm.tides.CombatSimulationGameTest"
+		],
+		"client": [
+			"dev.grimm.tides.WindowCheck"
+		]
+	},
+	"depends": {
+		"tides": "*"
+	},
+	"mixins": [
+		{
+			"config": "tides-test.mixins.json",
+			"environment": "client"
+		}
+	]
+}

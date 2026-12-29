@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:diamond",
+		"minecraft:amethyst_shard",
+		"minecraft:coal",
+		"minecraft:flint"
+	],
+	"result": {
+		"id": "tides:ashen_claw"
+	}
+}

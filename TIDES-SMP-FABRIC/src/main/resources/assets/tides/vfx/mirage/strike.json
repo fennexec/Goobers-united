@@ -1,0 +1,156 @@
+{
+	"duration": 24,
+	"actors": [
+		{
+			"model": "tides:vfx/common/slash",
+			"texture": "tides:textures/entity/vfx/common/crescent.png",
+			"start": 0,
+			"duration": 14,
+			"anchor": "source",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.2,
+						1.0
+					],
+					"scale": 1.4,
+					"ease": "out"
+				},
+				{
+					"time": 12,
+					"offset": [
+						0,
+						0.2,
+						1.6
+					],
+					"scale": 3.0,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#CEAEF4",
+			"alpha": 0.95,
+			"fade_in": 0,
+			"fade_out": 8
+		},
+		{
+			"model": "tides:vfx/common/slash",
+			"texture": "tides:textures/entity/vfx/common/crescent.png",
+			"start": 2,
+			"duration": 14,
+			"anchor": "source",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						-0.2,
+						1.0
+					],
+					"scale": 1.1,
+					"ease": "out"
+				},
+				{
+					"time": 12,
+					"offset": [
+						0,
+						-0.2,
+						1.5
+					],
+					"scale": 2.4,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#CEAEF4",
+			"alpha": 0.8,
+			"fade_in": 0,
+			"fade_out": 8
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/star.png",
+			"start": 0,
+			"duration": 16,
+			"anchor": "source_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 15,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 2.4,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#F0D8FF",
+			"alpha": 0.9,
+			"fade_in": 0,
+			"fade_out": 8
+		}
+	],
+	"cues": [
+		{
+			"time": 0,
+			"anchor": "source",
+			"sound": {
+				"id": "tides:vfx.mirage.strike",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:shard",
+				"count": 22,
+				"spread": 1.2,
+				"speed": 0.4,
+				"shape": "scatter",
+				"color": "#CAA8F3"
+			}
+		},
+		{
+			"time": 0,
+			"anchor": "source",
+			"particles": {
+				"particle": "tides:rune",
+				"count": 12,
+				"spread": 1.0,
+				"speed": 0.2,
+				"shape": "scatter",
+				"color": "#B98CF0"
+			}
+		},
+		{
+			"time": 1,
+			"anchor": "source",
+			"particles": {
+				"particle": "minecraft:sweep_attack",
+				"count": 1,
+				"spread": 0.4,
+				"speed": 0,
+				"shape": "scatter"
+			}
+		}
+	]
+}

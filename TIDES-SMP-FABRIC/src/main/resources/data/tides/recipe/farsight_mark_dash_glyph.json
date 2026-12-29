@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:arrow",
+		"B": "minecraft:glowstone_dust",
+		"C": "minecraft:golden_apple"
+	},
+	"pattern": [
+		"ABA",
+		"BCB",
+		"ABA"
+	],
+	"result": {
+		"id": "tides:farsight_mark_dash_glyph"
+	}
+}

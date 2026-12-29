@@ -1,0 +1,6 @@
+{
+	"accent": "#6A78E0",
+	"glow": "#6A78E0",
+	"backdrop": "tides:textures/gui/container/equipment/themes/hermit_backdrop.png",
+	"seal": "tides:textures/gui/container/equipment/themes/hermit_seal.png"
+}

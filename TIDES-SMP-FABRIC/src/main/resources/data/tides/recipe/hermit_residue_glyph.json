@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:paper",
+		"B": "minecraft:lapis_lazuli",
+		"C": "minecraft:book"
+	},
+	"pattern": [
+		" A ",
+		"BCB",
+		" A "
+	],
+	"result": {
+		"id": "tides:hermit_residue_glyph"
+	}
+}

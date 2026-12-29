@@ -1,0 +1,6 @@
+{
+	"accent": "#B7A9CC",
+	"glow": "#C9A6FF",
+	"backdrop": "tides:textures/gui/container/equipment/themes/common_backdrop.png",
+	"seal": "tides:textures/gui/container/equipment/themes/common_seal.png"
+}

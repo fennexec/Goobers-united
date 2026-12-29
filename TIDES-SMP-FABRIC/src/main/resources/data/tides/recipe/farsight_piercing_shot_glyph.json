@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:arrow",
+		"B": "minecraft:glowstone_dust",
+		"C": "minecraft:nether_star"
+	},
+	"pattern": [
+		"ABA",
+		"BCB",
+		"ABA"
+	],
+	"result": {
+		"id": "tides:farsight_piercing_shot_glyph"
+	}
+}

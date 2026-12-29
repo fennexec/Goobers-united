@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "minecraft:leather",
+		"B": "minecraft:blaze_powder",
+		"C": "minecraft:nether_star"
+	},
+	"pattern": [
+		"ABA",
+		"BCB",
+		"ABA"
+	],
+	"result": {
+		"id": "tides:marauder_grave_banner_glyph"
+	}
+}

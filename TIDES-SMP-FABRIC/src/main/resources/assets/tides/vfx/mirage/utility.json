@@ -1,0 +1,238 @@
+{
+	"duration": 40,
+	"actors": [
+		{
+			"model": "tides:vfx/common/crystal",
+			"texture": "tides:textures/entity/vfx/common/shard.png",
+			"start": 0,
+			"duration": 10,
+			"anchor": "source",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 1.6,
+					"ease": "linear",
+					"anchor": "source"
+				},
+				{
+					"time": 9,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 1.6,
+					"ease": "out",
+					"anchor": "target"
+				}
+			],
+			"face": "travel",
+			"fullbright": true,
+			"tint": "#F0D8FF",
+			"alpha": 1.0,
+			"fade_in": 0,
+			"fade_out": 2,
+			"trail": {
+				"particle": "tides:rune",
+				"interval": 1,
+				"color": "#B98CF0"
+			}
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/rune_ring.png",
+			"start": 8,
+			"duration": 30,
+			"anchor": "target_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 29,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 3.2,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#B07CE0",
+			"alpha": 0.85,
+			"fade_in": 0,
+			"fade_out": 12,
+			"spin": 5
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/rune_ring.png",
+			"start": 12,
+			"duration": 26,
+			"anchor": "target_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 25,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 2.4,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#F0D8FF",
+			"alpha": 0.75,
+			"fade_in": 0,
+			"fade_out": 10,
+			"spin": -7
+		},
+		{
+			"model": "tides:vfx/common/disc",
+			"texture": "tides:textures/entity/vfx/common/rune_ring.png",
+			"start": 16,
+			"duration": 22,
+			"anchor": "target_feet",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 0.3,
+					"ease": "out"
+				},
+				{
+					"time": 21,
+					"offset": [
+						0,
+						0.05,
+						0
+					],
+					"scale": 1.6,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#B07CE0",
+			"alpha": 0.7,
+			"fade_in": 0,
+			"fade_out": 10,
+			"spin": 9
+		},
+		{
+			"model": "tides:vfx/common/gyro",
+			"texture": "tides:textures/entity/vfx/common/ring.png",
+			"start": 8,
+			"duration": 24,
+			"anchor": "target",
+			"path": [
+				{
+					"time": 0,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 0.5,
+					"ease": "out"
+				},
+				{
+					"time": 23,
+					"offset": [
+						0,
+						0,
+						0
+					],
+					"scale": 1.8,
+					"ease": "out"
+				}
+			],
+			"face": "forward",
+			"fullbright": true,
+			"tint": "#F0D8FF",
+			"alpha": 0.5,
+			"fade_in": 2,
+			"fade_out": 10,
+			"spin": 8
+		}
+	],
+	"cues": [
+		{
+			"time": 0,
+			"anchor": "source",
+			"sound": {
+				"id": "tides:vfx.mirage.utility",
+				"volume": 1.0,
+				"pitch": 1.0
+			}
+		},
+		{
+			"time": 8,
+			"anchor": "target",
+			"particles": {
+				"particle": "tides:rune",
+				"count": 14,
+				"spread": 1.2,
+				"speed": 0.2,
+				"shape": "inward",
+				"color": "#B98CF0"
+			}
+		},
+		{
+			"time": 10,
+			"anchor": "target",
+			"particles": {
+				"particle": "tides:rune",
+				"count": 18,
+				"spread": 1.5,
+				"speed": 0.3,
+				"shape": "ring",
+				"color": "#B98CF0"
+			}
+		},
+		{
+			"time": 12,
+			"anchor": "target",
+			"particles": {
+				"particle": "tides:shard",
+				"count": 13,
+				"spread": 1.0,
+				"speed": 0.3,
+				"shape": "scatter",
+				"color": "#CAA8F3"
+			}
+		}
+	]
+}

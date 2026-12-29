@@ -1,0 +1,6 @@
+{
+	"accent": "#C8553D",
+	"glow": "#C8553D",
+	"backdrop": "tides:textures/gui/container/equipment/themes/marauder_backdrop.png",
+	"seal": "tides:textures/gui/container/equipment/themes/marauder_seal.png"
+}
