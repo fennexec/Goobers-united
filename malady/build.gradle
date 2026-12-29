@@ -6,6 +6,7 @@ plugins {
 version = mod_version
 group = maven_group
 base { archivesName = 'malady' }
+tasks.withType(AbstractArchiveTask).configureEach { archiveVersion = mod_version.replace('+', '-') }
 
 repositories {
 	// Only NexTech comes from this computer
@@ -102,3 +103,5 @@ publishing.publications {
 }
 
 apply from: 'gradle/api-check.gradle'
+
+jar { from 'LICENSE' }
