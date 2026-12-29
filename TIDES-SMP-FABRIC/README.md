@@ -267,8 +267,9 @@ Example: `/tides config set classes.spirit 30` makes Call the Fallen a 30 second
 | [Fabric API](https://modrinth.com/mod/fabric-api) | 0.134.1+1.21.9 or newer | yes, in `mods/` |
 | [GeckoLib](https://modrinth.com/mod/geckolib) ([source](https://github.com/bernie-g/geckolib)) | 5.3-alpha-3, [adjusted for 1.21.9](tools/geckolib/README.md) | no, it is bundled in the jar |
 
-- **Jar:** build it (below). The jars on the [release page](https://github.com/fennexec/Goobers-united/releases)
-  are for Minecraft 26.4 and do not load on 1.21.9.
+- **Jar:** download `tides-smp-fabric-1.21.9-0.1.0-alpha.1.jar` from the
+  [1.21.9 release](https://github.com/fennexec/Goobers-united/releases/tag/tides-v0.1.0-alpha.1-fabric-1.21.9), or build it (below). The other
+  Tides SMP releases are for other Minecraft versions and do not load on 1.21.9.
 - **Players:** put the mod jar in `mods/`.
 - **Server:** put the same jar and Fabric API in the server's `mods/` folder. Everyone who joins needs the mod.
 - **Textures:** the item, HUD and menu art are normal resource-pack files under
